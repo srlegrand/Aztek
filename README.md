@@ -427,6 +427,9 @@ per task, and a render can name that copy in its images.
 ![Two screens: the floor and the stage's post and ball in the view, and in the Compute context the stage wired into two render nodes, by shots's default render settings and by shots's draft, both wired into a job with its dispatcher](docs/mantis-compute-stage-render.png)
 *`a_render_by_a_stages_settings_in_a_job` (a unit scene): two renders by a USD stage's own render settings, each Run in a process of its own, and a job that cuts them into tasks of two frames.*
 
+![Two screens: a still life in the view, and in the Compute context the turntable render node with a Cancel button and the line "rendering in the background, 2 of 48 frames done" under it](docs/mantis-compute-render-in-the-background.png)
+*`a_render_in_the_background` (a unit scene): Run on a render node renders in the background by a process of its own, so the window goes on answering; the button is Cancel while it goes, the line under the node counts the frames, and the Script Editor says how it ended. A render that finishes no frame for the node's `stallLimit` is ended.*
+
 ![The plan from above that the stage's topPlan product wrote: the post and the ball seen from over them, lit by the stage's sky](docs/mantis-compute-stage-render-plan.png)
 *Frame 3 of the stage's `topPlan` product, rendered through its own orthographic camera at its own 128 x 128 by the render process, shown larger.*
 

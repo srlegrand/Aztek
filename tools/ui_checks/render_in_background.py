@@ -39,6 +39,7 @@ project = Path(os.environ["AZTEK_RIB_PROJECT"])
 keep = os.environ.get("AZTEK_RIB_PICTURES")
 BUTTON = (232, 200, 110)
 check = {"longest_answer": 0.0}
+PHASE = ["opening"]
 
 
 def settle(seconds=0.5):
@@ -47,7 +48,10 @@ def settle(seconds=0.5):
     while time.time() < end:
         t = time.time()
         QApplication.processEvents()
-        check["longest_answer"] = max(check["longest_answer"], round(time.time() - t, 2))
+        took = round(time.time() - t, 2)
+        if took > check["longest_answer"]:
+            check["longest_answer"] = took
+            check["longest_during"] = PHASE[0]
         time.sleep(0.02)
 
 
@@ -133,7 +137,16 @@ def run():
     cmds.lookThru("orbitCam")
     settle(1.5)
     frame_all()
+    # What the window takes to answer with nothing rendering: an edit redraws the view and the context in software.
+    PHASE[0] = "baseline"
+    check["longest_answer"] = 0.0
+    for v in (301, 300):
+        cmds.setAttr("turntable.stallLimit", v)
+        settle(3.0)
+    check["baseline_answer"] = check["longest_answer"]
+    check["longest_answer"] = 0.0
     nodes_before = sorted(cmds.ls())
+    PHASE[0] = "rendering"
     found = buttons()
     check["buttons"] = len(found)
     # Each Run in turn, by the pointer, until turntable is the one running.
@@ -151,7 +164,9 @@ def run():
     cmds.move(0, 3, 0, "meanwhile")
     cmds.undo()
     cmds.undo()
+    started = time.time()
     check["two_frames"] = wait(lambda: frames_done() >= 2, 600)
+    check["render_seconds"] = round(time.time() - started, 1)
     settle(2.0)
     if keep:
         subprocess.run(["import", "-window", "root", str(Path(keep) / "mantis-compute-render-in-the-background.png")], check=True)
@@ -218,8 +233,10 @@ QApplication.instance().quit()
     assert "failed" not in got, got["failed"]
     assert got["running"] == ["turntable"], got
     assert got["two_frames"] and got["ended"] and got["kept"] >= 2, got
-    # Software drawing on two cores: a redraw of the view and the context after an edit can take a few seconds.
-    assert got["longest_answer"] < 5.0, "the window did not answer for %s s" % got["longest_answer"]
+    # Software drawing: a redraw of the textured view after an edit takes seconds with nothing rendering (baseline). The
+    # window may be a little slower while the render shares the processors, but is never held for the render.
+    assert got["longest_answer"] < max(5.0, 2 * got["baseline_answer"]), "the window did not answer for %s s" % got["longest_answer"]
+    assert got["longest_answer"] < got["render_seconds"], got
     assert got["hidden"] == [] and got["same_nodes"], got
     assert "rendering in the background already" in got["twice"], got
     assert "not rendering in the background" in got["cancel_again"], got

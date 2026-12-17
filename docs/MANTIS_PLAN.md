@@ -344,7 +344,7 @@ How an item is worked:
      Slices:
      - c1. Run on a Compute render node, by the scene or by a stage's settings, done in the background by a process of
        its own: the window stays free, the node says how far it is, Cancel ends it, a stall limit ends one that has
-       stopped. (in progress, 17/12/2026 17:45 UTC)
+       stopped: done 17/12/2026 (see Done).
      - c2. The viewport's Harold picture made by a worker process.
    - d. The OpenGL viewport: Harold's picture in a view that draws with OpenGL, with the selection and guides over
      it. (in progress, 17/12/2026 18:50 UTC)
@@ -682,6 +682,22 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Harold 7.1c1, a render node's Run in the background (`crates/aztek_host/src/render_bg.rs`). Run on an
+  `azRenderOut` is `outputRun -background`: a copy of the scene as it is, named as the scene, rendered a frame at a
+  time by `aztek --batch --script` at a lower priority; the command returns at once, the idle step reads how far it is,
+  the button is Cancel and the line under the node counts the frames, the Script Editor says how it ended and the files
+  are noted for a copy output after it. `-cancel`, `-running`, `-imagesFolder`; `stallLimit` (1800 s) ends a process
+  that finishes no frame; a new scene, the node deleted or Aztek closing end it (on Linux the system ends it with
+  Aztek). A failure, death, kill or silence is an error line, the frames done kept, the scene untouched. Checked:
+  `render_bg` (8 tests: stand-ins that render, stall, fail, die, say nothing and name a missing file; Cancel; a new
+  scene; the node deleted; wrong nodes before anything starts; the real program against a batch render, and killed half
+  way), `stage_render_out`, `pipeline`, `copy_out`, `script_out`, `context_graph`, `mantis_examples`, `scene_format`,
+  `tools/compat/run.py` (7 of 9, as expected), and under Xvfb on two screens `tools/ui_checks/render_in_background.py`
+  (Run and Cancel by the pointer, Run twice, Cancel twice, a camera that is not one, a new scene while it renders, no
+  process left) and `stage_render_out.py`. The window's longest wait while rendering was 7.8 s against 6.8 s for the
+  same edit with nothing rendering: the software view's redraw of a textured scene, not the render (two frames took
+  23 s). Unit scene `a_render_in_the_background`. Left: `outputRun` without `-background` still renders a node by the
+  scene in Aztek's own process and waits; the viewport's picture is 7.1c2.
 - 17/12/2026: Lighting 6.1e4b, per-shot overrides on a shared sequence as layers (`crates/aztek_usd/src/shots.rs`, rows
   in `aztek_host/src/context_graph.rs`). A sublayer whose `customLayerData` has `sequence` is the sequence's and one with
   `shot` a shot's (working names, see Questions); their time codes are their frames. `usdShot -choose` mutes every other

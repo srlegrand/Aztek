@@ -291,16 +291,25 @@ pub(crate) fn start(s: &mut Session, id: NodeId, frames: Frames, images: Option<
     cmd.args(["--batch", "--script", &slashed(&script)]).stdin(Stdio::null()).stdout(log).stderr(log_err);
     // The process answers to nothing of this one's: not the script history echo.
     cmd.env_remove("AZTEK_ECHO");
-    #[cfg(target_os = "linux")]
+    // Below the application in the machine's eyes, so the window it shares the processors with goes on answering.
+    #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
-        // Ended by the system with Aztek, should Aztek be ended without closing.
         unsafe {
             cmd.pre_exec(|| {
+                libc::setpriority(libc::PRIO_PROCESS, 0, 10);
+                // Ended by the system with Aztek, should Aztek be ended without closing.
+                #[cfg(target_os = "linux")]
                 libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL);
                 Ok(())
             });
         }
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;
+        cmd.creation_flags(BELOW_NORMAL_PRIORITY_CLASS);
     }
     let child = cmd.spawn().map_err(|e| err(format!("{program} could not be started to render: {e}")))?;
     let limit = pipeline::float(&s.graph, id, STALL);

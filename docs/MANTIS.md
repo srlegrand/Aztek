@@ -1185,7 +1185,8 @@ Since 17/12/2026 a render can be a stage's (Lighting 6.1e3c; `crates/aztek_host/
   fails, panics, runs out of memory or is ended from outside ends that process: Run fails with what it said (`the
   render failed: ...`, `the scene's copy did not open`, `it was ended from outside (or ran out of memory)`), a line in
   the Script Editor, and the scene and its time are as they were. The hidden folder is removed whatever happened; one
-  left by a run that was ended is removed by the next. Run waits for the process, as a playblast's does.
+  left by a run that was ended is removed by the next. `outputRun` waits for the process; Run in the context does not
+  (A render in the background, below).
 - A batch process (a task of a job, `aztek --batch`) is already apart from the application and renders by the settings
   itself. In a job the node is cut into tasks as any render is, and a task's share of a longer range is numbered by
   frame even when it is one frame, so no two tasks write the same file. `sceneInMetadata` names the run's copy in each
@@ -1793,7 +1794,44 @@ Jobs: Job, Dispatcher) or with `createNode`:
 Every output has `after`: the outputs wired into it are done before it starts (Outputs that wait, below).
 
 `outputRun node...` runs outputs here, with no job, and returns the files written; `-frames "first last step"` overrides
-the range. Run on an output's node does the same; Run on a job's node is `computeRun`.
+the range, `-imagesFolder` the folder render outputs write into. Run on an output's node does the same, except on a
+render node, which renders in the background (below); Run on a job's node is `computeRun`.
+
+### A render in the background
+
+Since 17/12/2026 (Harold 7.1c1; `crates/aztek_host/src/render_bg.rs`) Run on a render node (`azRenderOut`) is
+`outputRun -background node`: the render, by the scene through the node's camera and layers or by a stage's settings,
+is done by a process of its own and the application goes on answering while it goes.
+
+- The scene as it is, unsaved changes and all, is written to a hidden folder in the images folder under the scene's
+  own name (so images named after the scene are named the same), and `aztek --batch --script` opens that copy and runs
+  `outputRun` on it a frame at a time into the same images folder, at a lower priority than the application's so the
+  window it shares the processors with goes on answering. The command returns the node's name at once and a
+  line says what started.
+- While it goes the node's button is Cancel (`outputRun -cancel node`), and the line under it says `rendering 96 frames
+  in the background`, then `rendering in the background, 12 of 96 frames done`. `outputRun -running` lists the nodes
+  rendering. Asked to run again, or to run without `-background`, the node says it is rendering.
+- When it ends, a line in the Script Editor says how it went: `shots: rendered 3 frames in 41 s, 3 files in .../images`,
+  and the files are noted as `outputRun` notes them, so a copy output after it copies them. A process that fails, dies,
+  runs out of memory, is killed from outside or says nothing of what it wrote is an error line and nothing more; the
+  frames finished before are kept and the line says where. The scene and its time are never touched by it, and the
+  hidden folder is removed whatever happened.
+- `stallLimit` on the node (seconds, 1800 by default, 0 for none): a process that finishes no frame in that time is
+  taken as stopped and ended, with a line that says so.
+- Cancel, another scene opened or the node deleted end the process. Aztek closing ends it too; Aztek ended without
+  closing, the process stops at the end of its frame (at once on Linux, where the system ends it with Aztek).
+- What is wrong is said before anything starts: a camera that is not one, render layers that are not there, a stage's
+  settings that are not there, another kind of output, more than one node. One render node runs in the background at a
+  time per node; several nodes can.
+- In a batch process (`aztek --batch`, a task of a job) `-background` runs the render there, as without it.
+
+Left: `outputRun` without `-background` (a script's call) still renders a node by the scene in Aztek's own process
+and waits; the viewport's Harold picture is still made in Aztek's process (7.1c2). On two cores with no GPU, the
+window's longest wait while `a_render_in_the_background` rendered was 7.8 s, against 6.8 s for the same edit with
+nothing rendering (the software view redrawing a textured scene), while two frames took 23 s.
+Tests: `crates/aztek_host/tests/render_bg.rs` (stand-ins that render, stall, fail, die, say nothing and name a missing
+file; Cancel; a new scene; the node deleted; the real program against a batch render of the same frames, and killed
+half way); `tools/ui_checks/stage_render_out.py` presses Run under Xvfb and checks the window kept answering.
 
 ### A script as an output
 
