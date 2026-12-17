@@ -1537,7 +1537,7 @@ fn info(g: &Graph, id: NodeId, context: &str) -> String {
         "lighting" if is_any(g, shape, FILTER_TYPES) => filter_line(g, shape),
         "lighting" if stage_shape(g, id).is_some() => {
             let sh = stage_shape(g, id).unwrap_or(shape);
-            match aztek_usd::lights::last_read(sh) {
+            let mut t = match aztek_usd::lights::last_read(sh) {
                 Some(l) if !l.is_empty() => {
                     let on = l.iter().filter(|x| x.visible).count();
                     let mut t = format!("{} light{}", l.len(), if l.len() == 1 { "" } else { "s" });
@@ -1551,7 +1551,11 @@ fn info(g: &Graph, id: NodeId, context: &str) -> String {
                     t
                 }
                 _ => "no lights".to_string(),
+            };
+            if let Some(v) = aztek_usd::variants::last_read(sh).filter(|v| !v.is_empty()) {
+                t.push_str(&format!(", {} variant set{}", v.len(), if v.len() == 1 { "" } else { "s" }));
             }
+            t
         }
         "lighting" => {
             let mut parts = Vec::new();
@@ -1747,11 +1751,63 @@ fn stage_shape(g: &Graph, id: NodeId) -> Option<NodeId> {
     dag::shapes(g, id, false).into_iter().find(|&s| aztek_usd::stages::is_proxy(g, s))
 }
 
-/// Reads each stage's lights again where its stage, time or filter changed, so the network shows them as they are.
+/// Reads each stage's lights and variant sets again where its stage, time or filter changed, so the network shows
+/// them as they are.
 pub fn refresh_stage_lights(g: &mut Graph) {
-    for shape in aztek_usd::stages::all_proxies(g) {
+    let shapes = aztek_usd::stages::all_proxies(g);
+    for &shape in &shapes {
         let _ = aztek_usd::lights::of_proxy(g, shape);
+        let _ = aztek_usd::variants::of_proxy(g, shape);
     }
+    aztek_usd::variants::retain(&shapes);
+}
+
+/// A stage's variant sets as rows, after its lights: the prim, the set, the variant chosen and the others. The square
+/// steps to the next variant; the menu chooses any of them (`usdPrim -setVariant`, one undo step) or selects the prim.
+fn stage_variant_rows(g: &Graph, shape: NodeId, room: usize) -> Vec<Value> {
+    let Some(sets) = aztek_usd::variants::last_read(shape) else { return Vec::new() };
+    let proxy = g.path(shape);
+    let q = |t: &str| t.replace('\\', "\\\\").replace('"', "\\\"");
+    let mut out: Vec<Value> = sets
+        .iter()
+        .take(room)
+        .enumerate()
+        .map(|(i, v)| {
+            let prim = format!("{proxy},{}", v.path);
+            let leaf = v.path.rsplit('/').next().unwrap_or(&v.path);
+            let set_to = |o: &str| format!("usdPrim -setVariant \"{}\" \"{}\" \"{}\"", q(&v.set), q(o), q(&prim));
+            let chosen = if v.selection.is_empty() {
+                "none chosen".to_string()
+            } else if v.chosen_is_known() {
+                v.selection.clone()
+            } else {
+                format!("{} (not one of its variants)", v.selection)
+            };
+            let others: Vec<&str> = v.options.iter().map(String::as_str).filter(|o| *o != v.selection).collect();
+            let mut text = format!("{leaf}  {}: {chosen}", v.set);
+            if v.options.is_empty() {
+                text.push_str("  no variants");
+            } else if !others.is_empty() {
+                text.push_str(&format!("  or {}", others.join(", ")));
+            }
+            let mut actions: Vec<Value> = Vec::new();
+            if let Some(n) = v.next().filter(|n| *n != v.selection) {
+                actions.push(json!([format!("Next: {n}"), set_to(n)]));
+            }
+            for o in &v.options {
+                if *o == v.selection {
+                    continue;
+                }
+                actions.push(json!([format!("Choose {o}"), set_to(o)]));
+            }
+            actions.push(json!(["Select", format!("select -r \"{}\"", q(&prim))]));
+            json!({"text": text, "on": v.chosen_is_known(), "index": 100_000 + i, "actions": actions, "settings": [], "set": "", "kind": "variant"})
+        })
+        .collect();
+    if sets.len() > room {
+        out.push(json!({"text": format!("{} more variant sets", sets.len() - room), "on": true, "index": Value::Null, "actions": [], "settings": [], "set": ""}));
+    }
+    out
 }
 
 /// A stage's lights as rows: each light, its kind and intensity and what it lights; the square turns it off and on
@@ -1788,7 +1844,10 @@ fn stage_light_rows(g: &Graph, shape: NodeId) -> Vec<Value> {
 
 fn rows(g: &Graph, id: NodeId) -> Vec<Value> {
     if let Some(sh) = stage_shape(g, id) {
-        return stage_light_rows(g, sh);
+        let mut out = stage_light_rows(g, sh);
+        let room = MAX_ROWS.saturating_sub(out.len()).max(1);
+        out.extend(stage_variant_rows(g, sh, room));
+        return out;
     }
     if type_name(g, id) != aztek_scene::poly_edits::TYPE {
         return Vec::new();

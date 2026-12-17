@@ -302,3 +302,109 @@ fn a_scene_area_light_linked_away_lights_nothing_by_any_path() {
     assert!(l.x > 0.02, "{l:?} {warnings:?}");
     assert!(r.x < 0.01 * l.x, "the right cube is not lit: {r:?}");
 }
+
+/// A lighting rig in a variant set: `left` lights only the left cube, `right` only the right one, `dark` has no lights.
+const RIG_VARIANTS: &str = r#"        def Xform "Rig" (
+            variants = {
+                string rig = "left"
+            }
+            prepend variantSets = "rig"
+        )
+        {
+            variantSet "rig" = {
+                "left" {
+                    def RectLight "key" (
+                        prepend apiSchemas = ["CollectionAPI:lightLink"]
+                    )
+                    {
+                        float inputs:width = 20
+                        float inputs:height = 20
+                        float inputs:intensity = 1
+                        uniform bool collection:lightLink:includeRoot = 0
+                        rel collection:lightLink:includes = </World/left>
+                        double3 xformOp:translate = (0, 0, 10)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                    }
+                }
+                "right" {
+                    def RectLight "key" (
+                        prepend apiSchemas = ["CollectionAPI:lightLink"]
+                    )
+                    {
+                        float inputs:width = 20
+                        float inputs:height = 20
+                        float inputs:intensity = 1
+                        uniform bool collection:lightLink:includeRoot = 0
+                        rel collection:lightLink:includes = </World/right>
+                        double3 xformOp:translate = (0, 0, 10)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                    }
+                }
+                "dark" {
+                }
+            }
+        }"#;
+
+#[test]
+fn a_lighting_variant_chosen_is_what_harold_renders_and_undo_takes_it_back() {
+    let (mut s, _) = session_with("variants", &stage(RIG_VARIANTS));
+    let shape = aztek_usd::stages::all_proxies(&s.graph)[0];
+    let rig = format!("{},/World/Lights/Rig", s.graph.path(shape));
+    let sets = aztek_usd::variants::of_proxy(&mut s.graph, shape);
+    assert_eq!(sets.len(), 1, "{sets:?}");
+    assert_eq!((sets[0].path.as_str(), sets[0].set.as_str(), sets[0].selection.as_str()), ("/World/Lights/Rig", "rig", "left"));
+    assert_eq!(sets[0].options, ["left", "right", "dark"]);
+    assert_eq!(sets[0].next(), Some("right"));
+    let (l, r, _, n) = render(&mut s);
+    assert_eq!(n, 1);
+    assert!(l.x > 0.05 && r.x < 0.01 * l.x, "left lit only: {l:?} {r:?}");
+
+    s.run("usdPrim", json!({"args": [rig.clone()], "setVariant": ["rig", "right"]})).unwrap();
+    assert_eq!(aztek_usd::variants::of_proxy(&mut s.graph, shape)[0].selection, "right", "read again after the edit");
+    let (l, r, _, n) = render(&mut s);
+    assert_eq!(n, 1);
+    assert!(r.x > 0.05 && l.x < 0.01 * r.x, "right lit only: {l:?} {r:?}");
+
+    // The same choice again changes nothing and is no error.
+    s.run("usdPrim", json!({"args": [rig.clone()], "setVariant": ["rig", "right"]})).unwrap();
+    let (_, r2, _, _) = render(&mut s);
+    assert!((r2.x - r.x).abs() < 0.02, "{r:?} {r2:?}");
+
+    // A rig with no lights leaves the default light to come on, and says so.
+    s.run("usdPrim", json!({"args": [rig.clone()], "setVariant": ["rig", "dark"]})).unwrap();
+    let (_, _, warnings, n) = render(&mut s);
+    assert!(warnings.iter().any(|w| w.contains("no lights")), "{warnings:?}");
+    assert_eq!(n, 5, "the default lights");
+
+    // Undo goes back through each choice.
+    s.run("undo", json!({})).unwrap();
+    s.run("undo", json!({})).unwrap();
+    s.run("undo", json!({})).unwrap();
+    assert_eq!(aztek_usd::variants::of_proxy(&mut s.graph, shape)[0].selection, "left");
+    let (l, r, _, _) = render(&mut s);
+    assert!(l.x > 0.05 && r.x < 0.01 * l.x, "left lit again: {l:?} {r:?}");
+}
+
+#[test]
+fn a_variant_not_in_the_set_composes_none_and_a_stage_without_a_file_has_no_sets() {
+    let (mut s, f) = session_with("variants_wrong", &stage(RIG_VARIANTS));
+    let shape = aztek_usd::stages::all_proxies(&s.graph)[0];
+    let rig = format!("{},/World/Lights/Rig", s.graph.path(shape));
+    s.run("usdPrim", json!({"args": [rig.clone()], "setVariant": ["rig", "nope"]})).unwrap();
+    let v = aztek_usd::variants::of_proxy(&mut s.graph, shape);
+    assert_eq!(v[0].selection, "nope");
+    assert!(!v[0].chosen_is_known());
+    assert_eq!(v[0].next(), Some("left"), "the first when the choice is unknown");
+    let (_, _, _, n) = render(&mut s);
+    assert_eq!(n, 5, "no stage light: the default lights");
+    // A set filtered out by the proxy's prim path is not listed.
+    s.run("setAttr", json!({"args": [format!("{}.primPath", s.graph.path(shape)), "/World/left"], "type": "string"})).unwrap();
+    assert!(aztek_usd::variants::of_proxy(&mut s.graph, shape).is_empty());
+    s.run("setAttr", json!({"args": [format!("{}.primPath", s.graph.path(shape)), ""], "type": "string"})).unwrap();
+    assert_eq!(aztek_usd::variants::of_proxy(&mut s.graph, shape).len(), 1);
+    // The file gone: no sets, no failure.
+    drop(f);
+    s.run("setAttr", json!({"args": [format!("{}.filePath", s.graph.path(shape)), "/no/such/stage.usda"], "type": "string"})).unwrap();
+    assert!(aztek_usd::variants::of_proxy(&mut s.graph, shape).is_empty());
+    assert!(aztek_usd::variants::last_read(shape).is_none_or(|v| v.is_empty()));
+}
