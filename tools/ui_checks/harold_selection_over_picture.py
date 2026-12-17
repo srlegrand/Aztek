@@ -7,8 +7,11 @@ face mode (their tint must show), and with the grid turned off (the grid must ha
 the ball). The wrong way after that: every face of every mesh selected at once, the selection changed ten times in a
 row while it renders, component mode with the grid off and on, wireframe on shaded, a new scene with components
 selected. It fails when one of those is not seen, the Script Editor gets a line from Harold in the view, or Aztek is
-gone.
-Usage: xvfb-run -a -s "-screen 0 1920x1080x24" harold_selection_over_picture.py build/Aztek/AppRun [folder for pictures]."""
+gone. Last, the views are put in Legacy, and the picture must have been Harold's: the floor and the ball look otherwise.
+With --opengl the views draw with OpenGL (AZTEK_VIEWPORT=opengl, plan item 7.1d) and the pictures are named
+mantis-harold-opengl-*.png.
+Usage: xvfb-run -a -s "-screen 0 1920x1080x24" harold_selection_over_picture.py [--opengl] build/Aztek/AppRun
+[folder for pictures]."""
 import json
 import os
 from pathlib import Path
@@ -16,8 +19,10 @@ import subprocess
 import sys
 import tempfile
 
-app = Path(sys.argv[1]).resolve()
-pictures = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else None
+args = [a for a in sys.argv[1:] if a != "--opengl"]
+opengl = "--opengl" in sys.argv[1:]
+app = Path(args[0]).resolve()
+pictures = Path(args[1]).resolve() if len(args) > 1 else None
 root = Path(__file__).resolve().parents[2]
 scene = root / "tests/unit_scenes/viewport/selection_over_harold.ma"
 
@@ -32,12 +37,13 @@ import subprocess
 import time
 from pathlib import Path
 from PySide6.QtCore import QPoint
-from PySide6.QtGui import QImage
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtGui import QAction, QImage
+from PySide6.QtWidgets import QApplication, QMenu, QWidget
 from maya import cmds, mel
 
 window = next(w for w in QApplication.topLevelWidgets() if w.objectName() == "MayaWindow")
 keep = os.environ.get("AZTEK_HO_PICTURES")
+prefix = os.environ.get("AZTEK_HO_PREFIX", "mantis-harold-")
 work = Path(os.environ["AZTEK_HO_WORK"])
 check = {}
 
@@ -143,7 +149,7 @@ def run():
     # The selected ball's wire: pixels much greener than the red ball and the picture round it.
     greenish = lambda r, gg, b: gg > 150 and gg > r + 60
     cmds.select("ball", replace=True)
-    wired = grab("mantis-harold-selection-over-picture.png", 12.0)
+    wired = grab(prefix + "selection-over-picture.png", 12.0)
     check["ball_wire_before"] = count(plain, ball, greenish)
     check["ball_wire_after"] = count(wired, ball, greenish)
 
@@ -151,7 +157,7 @@ def run():
     cmds.select(clear=True)
     mel.eval("selectMode -component; selectType -facet true")
     cmds.select("box.f[0:1]", replace=True)
-    tinted = grab("mantis-harold-faces-over-picture.png", 12.0)
+    tinted = grab(prefix + "faces-over-picture.png", 12.0)
     check["box_tint"] = redder(plain, tinted, box)
     check["box_pixels"] = (box[2] - box[0]) * (box[3] - box[1]) // 4
     mel.eval("selectMode -object")
@@ -186,6 +192,51 @@ def run():
     mel.eval("selectMode -component; selectType -vertex true")
     cmds.select("ball.vtx[0:20]", replace=True)
     settle(1.0)
+    mel.eval("selectMode -object")
+    cmds.select(clear=True)
+    # The picture was Harold's: with the views in Legacy the floor and the ball are drawn otherwise.
+    legacy = [a for a in window.findChildren(QAction) if a.text() == "Legacy" and a.data() == "viewport2"]
+    check["legacy_entries"] = len(legacy)
+    for a in legacy:
+        a.trigger()
+    drawn = grab("legacy.png", 3.0)
+    check["harold_vs_legacy"] = differ(plain, drawn, floor)
+    check["floor_pixels"] = (floor[2] - floor[0]) * (floor[3] - floor[1]) // 4
+
+    # The Renderer menus as they show: Harold can be chosen with Vulkan and OpenGL alike, Default with Vulkan only.
+    harold = [a for a in window.findChildren(QAction) if a.text() == "Harold" and a.data() == "harold"]
+    default = [a for a in window.findChildren(QAction) if a.text() == "Default" and a.data() == "realtime"]
+    # Four views, so each view is made and knows what it draws with.
+    mel.eval("FourViewLayout")
+    settle(3.0)
+    menus = [m for m in window.findChildren(QMenu) if any(a in harold for a in m.actions())]
+    check["renderer_menus"] = len(menus)
+    for m in menus:
+        m.aboutToShow.emit()
+    check["harold_enabled"] = [a.isEnabled() for a in harold]
+    check["default_enabled"] = [a.isEnabled() for a in default]
+    mel.eval("SingleViewLayout")
+    settle(1.0)
+
+    # The wrong way: Harold and Legacy in turn, quickly; the camera moved and the window resized while it renders;
+    # Harold chosen twice; a new scene while it renders.
+    for k in range(10):
+        for a in (harold if k % 2 == 0 else legacy):
+            a.trigger()
+        settle(0.15)
+    for a in harold:
+        a.trigger()
+        a.trigger()
+    for k in range(8):
+        cmds.setAttr("shotCam.rotateY", k * 3)
+        settle(0.2)
+    window.showNormal()
+    window.resize(700, 500)
+    settle(1.0)
+    window.resize(1500, 900)
+    settle(1.0)
+    window.showMaximized()
+    settle(2.0)
     cmds.file(new=True, force=True)
     settle(3.0)
     mel.eval("selectMode -object")
@@ -205,7 +256,11 @@ QApplication.instance().quit()
     result = work / "result.json"
     env = dict(os.environ, XDG_CONFIG_HOME=str(work / "config"), AZTEK_PREFS=str(work / "prefs"), AZTEK_APP_DIR=str(work / "aztek"),
                AZTEK_HO_PROBE=str(result), AZTEK_HO_SCENE=str(scene), AZTEK_HO_WORK=str(work), AZTEK_ECHO="1",
-               AZTEK_VIEW_RENDERER="harold")
+               AZTEK_VIEW_RENDERER="harold", AZTEK_HO_PREFIX="mantis-harold-opengl-" if opengl else "mantis-harold-")
+    if opengl:
+        env["AZTEK_VIEWPORT"] = "opengl"
+    else:
+        env.pop("AZTEK_VIEWPORT", None)
     if pictures:
         pictures.mkdir(parents=True, exist_ok=True)
         env["AZTEK_HO_PICTURES"] = str(pictures)
@@ -220,4 +275,9 @@ QApplication.instance().quit()
     assert got["box_tint"] > max(40, got["box_pixels"] // 10), "the box's selected faces are not tinted over the picture"
     assert got["grid_beside"] > 30, "the grid does not show beside the floor over the picture"
     assert got["grid_on_ball"] < max(4, got["ball_pixels"] // 200), "the grid shows through the ball"
-    print("The selection and the grid over Harold's picture passed.")
+    assert got["legacy_entries"] > 0, "no Legacy entry in a Renderer menu"
+    assert got["renderer_menus"] > 0, "no Renderer menu found"
+    assert got["harold_enabled"] and all(got["harold_enabled"]), "Harold cannot be chosen in a Renderer menu"
+    assert all(e != opengl for e in got["default_enabled"]), "Default is %s in a Renderer menu" % ("offered with OpenGL" if opengl else "greyed with Vulkan")
+    assert got["harold_vs_legacy"] > got["floor_pixels"] // 20, "the picture was not Harold's: Legacy draws the floor the same"
+    print("The selection and the grid over Harold's picture passed%s." % (" with OpenGL" if opengl else ""))

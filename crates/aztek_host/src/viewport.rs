@@ -814,6 +814,10 @@ pub struct Viewport {
     /// A rendered picture standing in for the surfaces (Harold in the Renderer menu): drawn over them, filling the view,
     /// before the guides and manipulators, which still read the surfaces' depth.
     pub picture: Option<crate::textures::Loaded>,
+    /// The same picture in the OpenGL view, which has no texture sets: its pixels, sent to the driver when new.
+    pub gl_picture: Option<std::sync::Arc<aztek_scene::harold::swatch::Picture>>,
+    /// Why the OpenGL view could not draw the picture, said once in the script history by the view.
+    pub gl_picture_failure: Option<String>,
     /// The mesh that is the reflector, left out of the mirrored draw.
     pub planar_skip: NodeId,
     /// A flat colour for the mirrored pass instead of the material, for measuring its image (#302).
@@ -928,6 +932,8 @@ impl Viewport {
             environment: None,
             planar: None,
             picture: None,
+            gl_picture: None,
+            gl_picture_failure: None,
             planar_skip: NO_NODE,
             planar_debug_color: None,
             back: false,
@@ -1410,7 +1416,8 @@ impl Viewport {
         // Harold's picture stands in for the surfaces, which are still drawn underneath for their depth. What the view
         // lays over a surface (wires, points, face tints, the grid) waits until the picture is down, so the selection
         // and the components show over the render and are still hidden behind what is in front of them.
-        let over_picture = !planar && !self.back && !gpu.is_gl() && r.materials() && self.picture.is_some();
+        let has_picture = if gpu.is_gl() { self.gl_picture.is_some() } else { self.picture.is_some() };
+        let over_picture = !planar && !self.back && r.materials() && has_picture;
         let mut after: Vec<Over> = Vec::new();
         for it in items {
             // The ground plane's own mesh is the reflector, not part of what it reflects (#302).
@@ -2143,8 +2150,14 @@ impl Viewport {
         if !gpu.is_gl() {
             crate::usd_view::draw(gpu, r, s, vp, view);
         }
-        if let Some(t) = self.picture.filter(|_| over_picture) {
-            self.draw_picture(gpu, r, t, view);
+        if over_picture {
+            if gpu.is_gl() {
+                if let Some(pic) = self.gl_picture.clone() {
+                    self.draw_gl_picture(gpu, r, &pic);
+                }
+            } else if let Some(t) = self.picture {
+                self.draw_picture(gpu, r, t, view);
+            }
             self.draw_over_picture(gpu, r, after);
             if self.show_grid {
                 self.draw_grid(gpu, r, vp, view, w, h);
@@ -2607,6 +2620,24 @@ impl Viewport {
         r.bind_material(gpu, Kind::MaterialBlend, t.set, white, self.lit.as_ref().map_or(vk::DescriptorSet::null(), |l| l.set));
         r.push_material(gpu, &mp);
         r.draw_material(gpu, &vb, &ub, &ib, 0, 6);
+        gpu.drop_buffer(vb);
+        gpu.drop_buffer(ub);
+        gpu.drop_buffer(ib);
+    }
+
+    /// The OpenGL view's picture: the same quad as `draw_picture`'s, the picture's pixels in place of a texture set.
+    fn draw_gl_picture(&mut self, gpu: &mut Gpu, r: &Renderer, pic: &aztek_scene::harold::swatch::Picture) {
+        let z = 0.999;
+        let corners = [[-1.0f32, -1.0, z], [1.0, -1.0, z], [1.0, 1.0, z], [-1.0, 1.0, z]];
+        let verts: Vec<crate::render::ShadedVertex> = corners.iter().map(|c| crate::render::ShadedVertex { pos: *c, nrm: [0.0, 0.0, 1.0] }).collect();
+        let uvs: Vec<[f32; 2]> = vec![[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
+        let idx: Vec<u32> = vec![0, 1, 2, 0, 2, 3];
+        let vb = gpu.buffer_with(vk::BufferUsageFlags::VERTEX_BUFFER, &verts);
+        let ub = gpu.buffer_with(vk::BufferUsageFlags::VERTEX_BUFFER, &uvs);
+        let ib = gpu.buffer_with(vk::BufferUsageFlags::INDEX_BUFFER, &idx);
+        if let Err(why) = r.draw_gl_picture(gpu, pic, &vb, &ub, &ib) {
+            self.gl_picture_failure = Some(why);
+        }
         gpu.drop_buffer(vb);
         gpu.drop_buffer(ub);
         gpu.drop_buffer(ib);

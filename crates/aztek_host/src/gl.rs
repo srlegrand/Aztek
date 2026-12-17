@@ -1,8 +1,8 @@
 //! The OpenGL viewport, for machines whose graphics have no Vulkan driver (#315): OpenGL 3.3 core in a context the shell
 //! makes and keeps current, drawing the Legacy renderer's shaded surfaces, materials in their colours, wireframes,
-//! components, curves, manipulators and the guides, straight into the shell's framebuffer. The Default renderer, the post
-//! effects, textures, scene lights and USD stages stay with Vulkan: here a material draws in its colour under the default
-//! key and fill.
+//! components, curves, manipulators and the guides, straight into the shell's framebuffer, and Harold's picture with the
+//! selection and guides over it (Mantis). The Default renderer, the post effects, textures, scene lights and USD stages
+//! stay with Vulkan: here a material draws in its colour under the default key and fill.
 //!
 //! Draws arrive as they do for Vulkan, through `Gpu` and `Renderer`, so the viewport's own code is the same for both. The
 //! vertex shaders take Vulkan's clip space (y down, depth 0 to 1, reversed) to OpenGL's.
@@ -212,6 +212,50 @@ out vec4 out_color;
     )
 }
 
+/// Harold's picture over the whole view (Mantis): a quad given in Vulkan's clip space, its colour as it came, already
+/// through the view transform. The picture's first row is its top, and a UV's v runs up, as the Vulkan view samples it.
+fn picture_vs() -> String {
+    format!(
+        "{HEAD}layout(location = 0) in vec3 a_pos;
+layout(location = 2) in vec2 a_uv;
+out vec2 v_uv;
+void main() {{
+    gl_Position = vec4(a_pos, 1.0);
+    v_uv = a_uv;
+{TO_GL}}}
+"
+    )
+}
+
+fn picture_fs() -> String {
+    format!(
+        "{HEAD}uniform sampler2D u_pic;
+in vec2 v_uv;
+out vec4 out_color;
+void main() {{
+    out_color = vec4(texture(u_pic, vec2(v_uv.x, 1.0 - v_uv.y)).rgb, 1.0);
+}}
+"
+    )
+}
+
+/// Whether a picture of `w` by `h` with `bytes` of RGBA can be sent to a driver that takes textures up to `max` a side;
+/// why not when it can't.
+fn picture_fits(w: u32, h: u32, bytes: usize, max: u32) -> Result<(), String> {
+    if w == 0 || h == 0 || bytes != w as usize * h as usize * 4 {
+        return Err(format!("a picture of {w} by {h} with {bytes} bytes"));
+    }
+    if w > max || h > max {
+        return Err(format!("a picture of {w} by {h}, larger than this OpenGL takes ({max} by {max})"));
+    }
+    Ok(())
+}
+
+/// The program `GlRenderer::draw_picture` draws with, by its place in `sources`.
+const PICTURE_PROGRAM: usize = 4;
+/// The texture unit the picture is read from: 0 is left alone, 1 holds the view transform's table.
+const PICTURE_UNIT: u32 = 2;
+
 /// Every program's source, for the tests.
 pub(crate) fn sources() -> Vec<(&'static str, String, String)> {
     vec![
@@ -219,6 +263,7 @@ pub(crate) fn sources() -> Vec<(&'static str, String, String)> {
         ("lines", line_vs(), line_fs()),
         ("smooth lines", smooth_vs(), smooth_fs()),
         ("material", material_vs(), material_fs()),
+        ("picture", picture_vs(), picture_fs()),
     ]
 }
 
@@ -452,6 +497,11 @@ pub struct GlRenderer {
     kind: Cell<Kind>,
     /// The widths lines can be drawn at.
     line_range: [f32; 2],
+    /// Harold's picture, and the key of the picture it holds: a new picture is sent only when its key changes.
+    picture: glow::Texture,
+    picture_key: std::cell::RefCell<String>,
+    /// The largest texture the driver takes, on each side.
+    max_texture: u32,
 }
 
 unsafe fn program(gl: &glow::Context, name: &str, vs: &str, fs: &str) -> Result<glow::Program, String> {
@@ -484,6 +534,11 @@ unsafe fn program(gl: &glow::Context, name: &str, vs: &str, fs: &str) -> Result<
     if let Some(at) = gl.get_uniform_location(p, "u_view") {
         gl.use_program(Some(p));
         gl.uniform_1_i32(Some(&at), 1);
+        gl.use_program(None);
+    }
+    if let Some(at) = gl.get_uniform_location(p, "u_pic") {
+        gl.use_program(Some(p));
+        gl.uniform_1_i32(Some(&at), PICTURE_UNIT as i32);
         gl.use_program(None);
     }
     Ok(p)
@@ -531,7 +586,9 @@ impl GlRenderer {
             gl.buffer_data_size(glow::UNIFORM_BUFFER, 16, glow::DYNAMIC_DRAW);
             gl.bind_buffer(glow::UNIFORM_BUFFER, None);
             let view_table = gl.create_texture()?;
-            let r = GlRenderer { gl, programs, constants, color, view_table, color_generation: Cell::new(0), kind: Cell::new(Kind::Shaded), line_range: range };
+            let picture = gl.create_texture()?;
+            let max_texture = gl.get_parameter_i32(glow::MAX_TEXTURE_SIZE).max(1) as u32;
+            let r = GlRenderer { gl, programs, constants, color, view_table, color_generation: Cell::new(0), kind: Cell::new(Kind::Shaded), line_range: range, picture, picture_key: std::cell::RefCell::new(String::new()), max_texture };
             r.set_color(&aztek_render::color::current());
             Ok(r)
         }
@@ -678,6 +735,52 @@ impl GlRenderer {
         self.check("draw");
     }
 
+    /// Harold's picture over the whole view: `vb` the quad's corners in Vulkan's clip space (ShadedVertex), `uvs` their
+    /// UVs, `ib` its two triangles. Depth tested so nothing drawn hides it, and written to no depth, so what is drawn
+    /// after it still meets the surfaces' depth, as the Vulkan view draws it. The picture is sent to the driver only when
+    /// it is a new one. Says why when it can't be drawn (a picture larger than the driver takes, or one whose pixels
+    /// don't fill its size), and draws nothing then.
+    pub fn draw_picture(&self, _gpu: &Gpu, pic: &aztek_scene::harold::swatch::Picture, vb: &Buffer, uvs: &Buffer, ib: &Buffer) -> Result<(), String> {
+        let (w, h) = (pic.width, pic.height);
+        picture_fits(w, h, pic.rgba.len(), self.max_texture)?;
+        let gl = &self.gl;
+        unsafe {
+            gl.active_texture(glow::TEXTURE0 + PICTURE_UNIT);
+            gl.bind_texture(glow::TEXTURE_2D, Some(self.picture));
+            if *self.picture_key.borrow() != pic.key {
+                gl.pixel_store_i32(glow::UNPACK_ALIGNMENT, 1);
+                gl.tex_image_2d(glow::TEXTURE_2D, 0, glow::RGBA8 as i32, w as i32, h as i32, 0, glow::RGBA, glow::UNSIGNED_BYTE, glow::PixelUnpackData::Slice(Some(&pic.rgba)));
+                for p in [glow::TEXTURE_MIN_FILTER, glow::TEXTURE_MAG_FILTER] {
+                    gl.tex_parameter_i32(glow::TEXTURE_2D, p, glow::LINEAR as i32);
+                }
+                for p in [glow::TEXTURE_WRAP_S, glow::TEXTURE_WRAP_T] {
+                    gl.tex_parameter_i32(glow::TEXTURE_2D, p, glow::CLAMP_TO_EDGE as i32);
+                }
+                *self.picture_key.borrow_mut() = pic.key.clone();
+            }
+            gl.use_program(Some(self.programs[PICTURE_PROGRAM]));
+            gl.enable(glow::DEPTH_TEST);
+            gl.depth_func(glow::GEQUAL);
+            gl.depth_mask(false);
+            gl.disable(glow::CULL_FACE);
+            for i in 0..4 {
+                gl.disable_vertex_attrib_array(i);
+            }
+            gl.bind_buffer(glow::ARRAY_BUFFER, NonZeroU32::new(vb.gl).map(glow::NativeBuffer));
+            gl.enable_vertex_attrib_array(0);
+            gl.vertex_attrib_pointer_f32(0, 3, glow::FLOAT, false, 24, 0);
+            gl.bind_buffer(glow::ARRAY_BUFFER, NonZeroU32::new(uvs.gl).map(glow::NativeBuffer));
+            gl.enable_vertex_attrib_array(2);
+            gl.vertex_attrib_pointer_f32(2, 2, glow::FLOAT, false, 8, 0);
+            gl.bind_buffer(glow::ARRAY_BUFFER, None);
+            gl.bind_buffer(glow::ELEMENT_ARRAY_BUFFER, NonZeroU32::new(ib.gl).map(glow::NativeBuffer));
+            gl.draw_elements(glow::TRIANGLES, 6, glow::UNSIGNED_INT, 0);
+            gl.active_texture(glow::TEXTURE0);
+        }
+        self.check("draw_picture");
+        Ok(())
+    }
+
     pub fn set_line_width(&self, _gpu: &Gpu, w: f32) {
         unsafe { self.gl.line_width(w.clamp(self.line_range[0].max(1.0), self.line_range[1].max(1.0))) };
         self.check("line_width");
@@ -703,6 +806,7 @@ impl Drop for GlRenderer {
             self.gl.delete_buffer(self.constants);
             self.gl.delete_buffer(self.color);
             self.gl.delete_texture(self.view_table);
+            self.gl.delete_texture(self.picture);
         }
     }
 }
@@ -722,6 +826,8 @@ mod tests {
                 format!("layout(std140, binding = 1) uniform CM{rest}")
             } else if let Some(rest) = line.strip_prefix("layout(std140) uniform") {
                 format!("layout(std140, binding = 0) uniform{rest}")
+            } else if line == "uniform sampler2D u_pic;" {
+                "layout(binding = 4) uniform texture2D u_pic_t;\nlayout(binding = 5) uniform sampler u_pic_s;".to_string()
             } else if line == "uniform sampler3D u_view;" {
                 // naga reads no combined samplers: the texture and its sampler apart, as Vulkan GLSL has them.
                 "layout(binding = 2) uniform texture3D u_view_t;\nlayout(binding = 3) uniform sampler u_view_s;".to_string()
@@ -734,7 +840,7 @@ mod tests {
             } else {
                 line.to_string()
             };
-            out.push_str(&line.replace("texture(u_view,", "texture(sampler3D(u_view_t, u_view_s),"));
+            out.push_str(&line.replace("texture(u_view,", "texture(sampler3D(u_view_t, u_view_s),").replace("texture(u_pic,", "texture(sampler2D(u_pic_t, u_pic_s),"));
             out.push('\n');
         }
         out
@@ -751,6 +857,23 @@ mod tests {
                 front.parse(&naga::front::glsl::Options::from(stage), &src).unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(&src)));
             }
         }
+    }
+
+    /// The picture's program is the one `draw_picture` names, and no kind draws with it.
+    #[test]
+    fn the_picture_has_its_own_program() {
+        assert_eq!(sources()[PICTURE_PROGRAM].0, "picture");
+        assert!(PICTURE_UNIT != 0 && PICTURE_UNIT != 1);
+    }
+
+    /// A picture is sent only when its pixels fill its size and the driver takes it; otherwise the reason.
+    #[test]
+    fn a_picture_fits_or_says_why() {
+        assert!(picture_fits(4, 2, 32, 16384).is_ok());
+        assert!(picture_fits(0, 2, 0, 16384).unwrap_err().contains("0 by 2"));
+        assert!(picture_fits(4, 2, 31, 16384).unwrap_err().contains("31 bytes"));
+        assert!(picture_fits(20000, 2, 160000, 16384).unwrap_err().contains("larger than this OpenGL takes (16384 by 16384)"));
+        assert!(picture_fits(2, 20000, 160000, 16384).is_err());
     }
 
     #[test]

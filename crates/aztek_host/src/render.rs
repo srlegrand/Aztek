@@ -1442,6 +1442,15 @@ impl Renderer {
         }
     }
 
+    /// Harold's picture over the OpenGL view (the Vulkan view draws it as a material with the picture's set). Says why
+    /// when it can't be drawn; the Vulkan renderer has nothing to do here.
+    pub fn draw_gl_picture(&self, gpu: &Gpu, pic: &aztek_scene::harold::swatch::Picture, vb: &Buffer, uvs: &Buffer, ib: &Buffer) -> Result<(), String> {
+        match self {
+            Renderer::Vk(_) => Ok(()),
+            Renderer::Gl(r) => r.draw_picture(gpu, pic, vb, uvs, ib),
+        }
+    }
+
     pub fn draw_material(&self, gpu: &Gpu, vb: &Buffer, uvs: &Buffer, ib: &Buffer, first: u32, count: u32) {
         match self {
             Renderer::Vk(r) => r.draw_material(gpu, vb, uvs, ib, first, count),
