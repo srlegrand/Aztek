@@ -923,6 +923,45 @@ editRenderLayerAdjustment keyShape.color keyShape.intensity ($settings[0] + ".AA
 setAttr keyShape.color -type double3 1 0.6 0.3; setAttr keyShape.intensity 320; setAttr ($settings[0] + ".AASamples") 6;
 mantisSave("lighting", "three_layers_and_their_overrides");
 }
+// A render per layer: three layers beside the default one, rendered one after the other by a batch render, each into
+// a folder of its own. The ball's layer turns the key up and warmer; the crate's renders with more samples; the third is not
+// renderable and is passed over.
+{
+file -f -new;
+polyPlane -n "floor" -w 20 -h 20;
+float $light[] = {0.55, 0.42, 0.3};
+float $dark[] = {0.35, 0.25, 0.17};
+mantisPattern("floor", "checker", $light, $dark, 6, 0.6);
+polySphere -n "ball" -r 1.2; move -2 1.2 0 ball;
+mantisColor("ball", 0.8, 0.15, 0.1, 0.25, 0);
+polyCube -n "crate" -w 2 -h 2 -d 2; move 2.5 1 0 crate; rotate 0 25 0 crate;
+float $wood[] = {0.6, 0.45, 0.25};
+float $knot[] = {0.4, 0.28, 0.15};
+mantisPattern("crate", "noise", $wood, $knot, 3, 0.7);
+polyCone -n "marker" -r 0.5 -h 1.2; move 0 0.6 3 marker;
+mantisColor("marker", 0.2, 0.4, 0.9, 0.4, 0);
+spotLight -n "key" -intensity 1.6 -coneAngle 60 -penumbra 10 -rgb 1 0.92 0.8; move 0 8 6 key; rotate -50 0 0 key;
+directionalLight -n "fill" -intensity 0.4 -rgb 0.6 0.7 1; rotate -40 -60 0 fill;
+camera -n "shotCam"; move 0 5 12 shotCam; rotate -20 0 0 shotCam;
+setAttr "shotCamShape.renderable" 1; setAttr "perspShape.renderable" 0;
+setAttr "defaultResolution.width" 320; setAttr "defaultResolution.height" 180;
+string $options[] = `ls -type aiOptions`;
+setAttr ($options[0] + ".AASamples") 3;
+createRenderLayer -n "ballAlone" -empty;
+editRenderLayerMembers ballAlone floor ball key fill;
+createRenderLayer -n "crateAlone" -empty;
+editRenderLayerMembers crateAlone floor crate key fill;
+createRenderLayer -n "markerOnly" -empty;
+editRenderLayerMembers markerOnly marker key;
+setAttr markerOnly.renderable 0;
+editRenderLayerGlobals -crl ballAlone;
+editRenderLayerAdjustment keyShape.intensity keyShape.color; setAttr keyShape.intensity 3.5; setAttr keyShape.color -type double3 1 0.7 0.45;
+editRenderLayerGlobals -crl crateAlone;
+string $settings[] = `ls -type aiOptions`;
+editRenderLayerAdjustment ($settings[0] + ".AASamples"); setAttr ($settings[0] + ".AASamples") 6;
+editRenderLayerGlobals -crl defaultRenderLayer;
+mantisSave("lighting", "layers_rendered_one_by_one");
+}
 // Gobos: a spot throws the picture of an arched window (an image) on a wall, a faint fill on the rest.
 {
 file -f -new;
