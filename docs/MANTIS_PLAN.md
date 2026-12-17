@@ -353,6 +353,15 @@ How an item is worked:
 
 1. A Compositing context: read, merge, grade, transform, blur, keyer, shuffle of AOVs, write. Reads Harold's AOVs
    straight from a render node. GPU first.
+   Slices:
+   - a. The nodes (working type names `azCompRead`, `azCompMerge`, `azCompGrade`, `azCompTransform`, `azCompBlur`,
+     `azCompKeyer`, `azCompShuffle`, `azCompWrite`) with their image operations on the processor in a crate with no
+     scene dependency, a command that writes a Write node's image for a frame, saved in `.ma` as plain nodes and
+     connections, and the Compositing context showing the network with a Tab menu (in progress, 17/12/2026 20:45 UTC).
+   - b. A Write node's Run done by a worker process over a frame range, with progress and Cancel.
+   - c. A Read wired to a Compute render node takes Harold's images and their AOV layers from it.
+   - d. The picture at any node, shown in the Context View.
+   - e. The same operations by Vulkan compute, the processor kept where there is no GPU.
 
 ## 9. The node language
 
@@ -701,6 +710,17 @@ How an item is worked:
   `tests/unit_scenes/viewport/harold_view_in_its_own_process`. Left: a worker killed while the view is idle is found at
   the next change, not at once; the Lighting context's preview (`haroldPreview` from the Context View) still renders in
   Aztek's process.
+- 17/12/2026: Stability pass, Compute, the render scenes again after 7.1c1 (`AZTEK_STABILITY_SCENES='*render*'
+  context_stability.py compute compute` under Xvfb). All 8 scenes passed and Aztek was there at the end, in 36 minutes
+  where the pass of the morning did not get past `a_night_of_renders` in 25: each render node's Run started a process
+  of its own and the next press, on the same button, cancelled it (lines say which frames were kept); a node deleted
+  by the pass ended its process. No dialog; the only error lines were `renderJob`'s 34 tasks failing with exit 127,
+  as its hosts (render01 to render04) do not exist here. No render process was left when the pass ended.
+- 17/12/2026: Stability pass, Lighting, the five scenes of a stage's shots (`a_terrace_in_three_shots` and the unit
+  scenes `a_live_preview_through_the_shot_camera`, `a_stage_sequence_alone`, `a_stage_shot_chosen_over_the_sequence`,
+  `a_stage_shot_whose_layer_is_missing`), run with the views drawing with OpenGL and in Harold (`AZTEK_VIEWPORT=opengl
+  AZTEK_VIEW_RENDERER=harold`, `AZTEK_STABILITY_SCENES='*shot*'` then `'*sequence*'`). Every button, menu entry, Tab
+  entry and drag pressed; Aztek was there at the end of both runs and the Script Editor got no error line. Nothing found.
 - 17/12/2026: Harold 7.1c1, a render node's Run in the background (`crates/aztek_host/src/render_bg.rs`). Run on an
   `azRenderOut` is `outputRun -background`: a copy of the scene as it is, named as the scene, rendered a frame at a
   time by `aztek --batch --script` at a lower priority; the command returns at once, the idle step reads how far it is,
