@@ -278,6 +278,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "aztek_comp"
+version = "1.0.0"
+dependencies = [
+ "exr",
+ "half",
+ "image",
+ "rayon",
+]
+
+[[package]]
 name = "aztek_core"
 version = "1.0.0"
 dependencies = [
@@ -320,6 +330,7 @@ dependencies = [
  "ab_glyph",
  "ash",
  "ash-window",
+ "aztek_comp",
  "aztek_core",
  "aztek_geo",
  "aztek_ml",
