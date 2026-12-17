@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Check a file holding the reference's render setup in the Lighting context under Xvfb: the layers its setup layers
-drive (rs_beauty, rs_shadow) stand as nodes with their overrides, worked out from the collections when the file was
-read; each layer's Make Current button, clicked, makes it current with the values the setup's overrides give; the
-default layer's puts every value back. Then the file is opened twice more and the scene is cleared while the context
+"""Check a file holding the reference's render setup in the Lighting context under Xvfb: its setup layers (beauty,
+shadow) stand as nodes with their collections and overrides under them, and drive the render layers rs_beauty and
+rs_shadow, worked out from the collections when the file was read; each setup layer's Make Current button, clicked,
+makes its layer current with the values the setup's overrides give; the default layer's puts every value back; the
+collections' Select What It Picks buttons are clicked on the way. Then the file is opened twice more and the scene is cleared while the context
 is up. The scene is the unit scene `a_render_setup_of_two_layers`.
 Usage: xvfb-run -a -s "-screen 0 3840x1080x24" context_render_setup.py build/Aztek/AppRun [folder for pictures].
 With a folder, the app at 1920x1080 on the left and the Context View filling 1920x1080 on the right are saved there as
@@ -127,7 +128,9 @@ def run():
             check["visited"][now[0]] = now
         if {"rs_beauty", "rs_shadow", "defaultRenderLayer"} <= set(check["visited"]):
             break
-    # Into rs_beauty for the picture.
+    # Into rs_beauty for the picture, from the default layer, so the last click is a switch and undo takes it back.
+    cmds.editRenderLayerGlobals(crl="defaultRenderLayer")
+    settle(0.8)
     for _ in range(6):
         if cmds.editRenderLayerGlobals(q=True, crl=True) == "rs_beauty":
             break

@@ -1734,3 +1734,160 @@ fn the_three_layers_scene_opens_with_its_layers_and_overrides() {
     let fill = v["nodes"].as_array().unwrap().iter().find(|n| n["label"] == "fillShape.intensity").unwrap();
     assert_eq!(fill["info"], "0, outside 0.3");
 }
+
+/// The render setup in Lighting (6.1d3b4): each setup layer stands for the render layer it drives, wired to its
+/// collections, each collection to the collections and overrides under it and to what it picks; the lines say what each
+/// picks by and sets; a layer is made current from its button, and a collection selects what it picks.
+#[test]
+fn the_render_setup_stands_in_the_lighting_context() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/unit_scenes/lighting/a_render_setup_of_two_layers.ma");
+    let mut c = Core::new();
+    c.mel_checked(&format!("file -f -o {};", support::mel_path(&path))).unwrap();
+    let v = net(&c, "lighting", "");
+    let all = ids(&v);
+    for shown in ["beauty", "shadow", "props", "propShapes", "keys", "castsShadows", "intensity", "RenderSettingsCollection", "width", "catcher", "off", "defaultRenderLayer"] {
+        assert!(all.contains(&shown.to_string()), "{shown} missing from {all:?}");
+    }
+    // The driven render layers, the setup's root and the selectors are not nodes of their own.
+    for hidden in ["rs_beauty", "rs_shadow", "renderSetup", "propsSelector", "keysSelector"] {
+        assert!(!all.contains(&hidden.to_string()), "{hidden} shown in {all:?}");
+    }
+    assert_eq!(node(&v, "defaultRenderLayer")["info"], "current, holds all");
+    assert_eq!(node(&v, "beauty")["info"], "2 collections, holds 3, 3 overrides");
+    assert_eq!(node(&v, "shadow")["info"], "3 collections, holds 1, 1 override");
+    assert_eq!(node(&v, "beauty")["type"], "renderSetupLayer");
+    assert_eq!(node(&v, "beauty")["home"], "lighting");
+    assert_eq!(node(&v, "props")["info"], "\"ball, box\", picks 2");
+    assert_eq!(node(&v, "propShapes")["info"], "\"*\", shapes, picks 2");
+    assert_eq!(node(&v, "keys")["info"], "\"::*key*\", lights, picks 1");
+    assert_eq!(node(&v, "catcher")["info"], "1 named, picks 1");
+    assert_eq!(node(&v, "off")["info"], "off, \"box\", picks 1");
+    assert_eq!(node(&v, "RenderSettingsCollection")["info"], "2 named, picks 2");
+    assert_eq!(node(&v, "castsShadows")["info"], "castsShadows = off");
+    assert_eq!(node(&v, "intensity")["info"], "intensity = 400");
+    assert_eq!(node(&v, "width")["info"], "defaultResolution.width = 320");
+    for (a, b) in [
+        ("beauty", "props"),
+        ("beauty", "keys"),
+        ("props", "propShapes"),
+        ("propShapes", "castsShadows"),
+        ("keys", "intensity"),
+        ("props", "ball"),
+        ("props", "box"),
+        ("propShapes", "ball"),
+        ("keys", "key"),
+        ("shadow", "RenderSettingsCollection"),
+        ("shadow", "catcher"),
+        ("shadow", "off"),
+        ("RenderSettingsCollection", "width"),
+        ("width", "defaultResolution"),
+        ("catcher", "floor"),
+        ("off", "box"),
+    ] {
+        assert!(wired(&v, a, b), "{a} -> {b} not in {}", v["wires"]);
+    }
+    assert_eq!(node(&v, "ball")["edge"], true);
+    // No list links, no wires back, and nothing of the setup feeds the render settings as a light does.
+    for (a, b) in [("props", "keys"), ("keys", "props"), ("props", "beauty"), ("beauty", "shadow"), ("beauty", "defaultHarold" ), ("keys", "defaultHaroldRenderOptions")] {
+        assert!(!wired(&v, a, b), "{a} -> {b} in {}", v["wires"]);
+    }
+    assert!(!v["wires"].as_array().unwrap().iter().any(|w| w[0].as_str().unwrap().starts_with("rs_") || w[1].as_str().unwrap().starts_with("rs_")), "{}", v["wires"]);
+    // A collection's click selects its selector with it, so the Attribute Editor reaches what it picks by.
+    let select: Vec<&str> = node(&v, "props")["select"].as_array().unwrap().iter().map(|s| s.as_str().unwrap()).collect();
+    assert_eq!(select, vec!["props", "propsSelector"]);
+    let y = |v: &Value, id: &str| node(v, id)["y"].as_f64().unwrap();
+    assert!(y(&v, "beauty") < y(&v, "props") && y(&v, "props") < y(&v, "propShapes") && y(&v, "propShapes") < y(&v, "castsShadows"));
+    // Make Current, from the layer's button: the setup's values go on.
+    let actions = node(&v, "beauty")["actions"].as_array().unwrap().clone();
+    assert_eq!(actions[0][0], "Make Current");
+    assert!(node(&v, "beauty")["button"].is_array());
+    c.mel_checked(actions[0][1].as_str().unwrap()).unwrap();
+    assert_eq!(c.mel_checked("editRenderLayerGlobals -q -crl").unwrap(), "rs_beauty");
+    assert_eq!(c.mel_checked("getAttr keyShape.intensity").unwrap(), 400.0);
+    let v = net(&c, "lighting", "");
+    assert_eq!(node(&v, "beauty")["info"], "current, 2 collections, holds 3, 3 overrides");
+    assert_eq!(node(&v, "defaultRenderLayer")["info"], "holds all");
+    let actions = node(&v, "beauty")["actions"].as_array().unwrap().clone();
+    assert_eq!(actions[0][0], "Select Members");
+    c.mel_checked(actions[0][1].as_str().unwrap()).unwrap();
+    let mut sel: Vec<String> = c.mel_checked("ls -sl").unwrap().as_array().unwrap().iter().map(|s| s.as_str().unwrap().to_string()).collect();
+    sel.sort();
+    assert!(sel.contains(&"ball".to_string()) && sel.contains(&"box".to_string()) && sel.contains(&"keyShape".to_string()), "{sel:?}");
+    // A collection selects what it picks; an override of one node selects that node.
+    let pick = node(&v, "props")["actions"][0].clone();
+    assert_eq!(pick[0], "Select What It Picks");
+    c.mel_checked(pick[1].as_str().unwrap()).unwrap();
+    assert_eq!(c.mel_checked("ls -sl").unwrap(), serde_json::json!(["ball", "box"]));
+    let target = node(&v, "width")["actions"][0].clone();
+    assert_eq!(target[0], "Select defaultResolution");
+    c.mel_checked(target[1].as_str().unwrap()).unwrap();
+    assert_eq!(c.mel_checked("ls -sl").unwrap(), serde_json::json!(["defaultResolution"]));
+    assert!(node(&v, "intensity")["actions"].as_array().unwrap().is_empty());
+    // The other layer, then back to the default one, from their buttons; undo goes back a layer.
+    c.mel_checked(node(&v, "shadow")["actions"][0][1].as_str().unwrap()).unwrap();
+    assert_eq!(c.mel_checked("getAttr defaultResolution.width").unwrap(), 320.0);
+    assert_eq!(c.mel_checked("getAttr keyShape.intensity").unwrap(), 120.0);
+    let v = net(&c, "lighting", "");
+    c.mel_checked(node(&v, "defaultRenderLayer")["actions"][0][1].as_str().unwrap()).unwrap();
+    assert_eq!(c.mel_checked("editRenderLayerGlobals -q -crl").unwrap(), "defaultRenderLayer");
+    c.mel_checked("undo").unwrap();
+    assert_eq!(c.mel_checked("editRenderLayerGlobals -q -crl").unwrap(), "rs_shadow");
+    assert!(node(&net(&c, "lighting", ""), "shadow")["info"].as_str().unwrap().starts_with("current, "));
+    // A wire dragged onto a setup node offers nothing yet: collections are edited through the setup's commands.
+    assert!(options(&c, "lighting", "floor", "props").is_empty());
+    // The setup layer deleted while its layer is current: the network still reads, and its layer shows again.
+    c.mel_checked("delete shadow").unwrap();
+    let v = net(&c, "lighting", "");
+    assert!(ids(&v).contains(&"rs_shadow".to_string()), "{:?}", ids(&v));
+}
+
+/// A render setup built wrong: a layer that drives none, a collection with no selector, collections in a loop, an
+/// override with no attribute or value, one naming a node not in the scene, a collection under one turned off, and
+/// many picks. The network reads, says so on each line, and offers nothing it cannot do.
+#[test]
+fn a_render_setup_built_wrong_still_reads_in_the_lighting_context() {
+    let mut c = Core::new();
+    c.mel_checked("for ($i = 0; $i < 20; $i++) polyCube -n (\"brick\" + $i); select -cl;").unwrap();
+    c.mel_checked(
+        "createNode renderSetup -n rs; createNode renderSetupLayer -n lost; connectAttr rs.lit lost.pls; \
+         createNode collection -n bare; connectAttr lost.lit bare.pls; \
+         createNode collection -n loopA; createNode collection -n loopB; connectAttr loopA.lit loopB.pls; connectAttr loopB.lit loopA.pls; connectAttr loopA.nxt loopB.prv; connectAttr loopB.nxt loopA.prv; \
+         createNode absOverride -n empty; connectAttr bare.lit empty.pls; \
+         createNode absUniqueOverride -n ghost; connectAttr bare.lit ghost.pls; setAttr -type \"string\" ghost.attribute \"width\"; setAttr -type \"string\" ghost.targetNodeName \"noSuchNode\"; \
+         createNode collection -n walls; createNode simpleSelector -n wallsSel; setAttr -type \"string\" wallsSel.pattern \"brick*\"; setAttr wallsSel.typeFilter 1; connectAttr wallsSel.c walls.sel; connectAttr lost.lit walls.pls; setAttr walls.selfEnabled 0; \
+         createNode collection -n inner; createNode simpleSelector -n innerSel; setAttr -type \"string\" innerSel.pattern \"brick1*\"; connectAttr innerSel.c inner.sel; connectAttr walls.lit inner.pls; \
+         createRenderLayer -empty -n rs_kept; createNode renderSetupLayer -n kept; connectAttr rs.lit kept.pls; connectAttr rs_kept.msg kept.lrl; \
+         createNode collection -n weird; createNode simpleSelector -n weirdSel; setAttr weirdSel.typeFilter 9; setAttr -type \"string\" weirdSel.pattern \"brick0\"; connectAttr weirdSel.c weird.sel; connectAttr kept.lit weird.pls;",
+    )
+    .unwrap();
+    let v = net(&c, "lighting", "");
+    assert_eq!(node(&v, "lost")["info"], "drives no render layer");
+    assert!(node(&v, "lost")["actions"].as_array().unwrap().is_empty());
+    assert!(node(&v, "lost")["button"].is_null());
+    assert_eq!(node(&v, "bare")["info"], "no selector, picks nothing");
+    assert!(node(&v, "bare")["actions"].as_array().unwrap().is_empty());
+    assert_eq!(node(&v, "empty")["info"], "no attribute = no value");
+    assert!(node(&v, "ghost")["info"].as_str().unwrap().starts_with("noSuchNode.width = "), "{}", node(&v, "ghost")["info"]);
+    assert!(node(&v, "ghost")["actions"].as_array().unwrap().is_empty());
+    assert!(ids(&v).contains(&"loopA".to_string()) && ids(&v).contains(&"loopB".to_string()));
+    assert_eq!(node(&v, "walls")["info"], "off, \"brick*\", transforms, picks 20");
+    assert_eq!(node(&v, "inner")["info"], "off above, \"brick1*\", picks 11");
+    // Twenty picks: not wired to each.
+    assert!(!wired(&v, "walls", "brick0") && wired(&v, "walls", "inner"));
+    // Eleven: wired to each.
+    assert!(wired(&v, "inner", "brick1") && wired(&v, "inner", "brick19"));
+    // A type filter not known here: any node, as when the layer is worked out.
+    assert_eq!(node(&v, "weird")["info"], "\"brick0\", picks 1");
+    // Not worked out until the layer is made current, as when read from a file.
+    assert_eq!(node(&v, "kept")["info"], "1 collection, holds nothing");
+    // Made current twice, and the picks deleted under it: no failure, the network reads.
+    let make = node(&v, "kept")["actions"][0][1].as_str().unwrap().to_string();
+    c.mel_checked(&make).unwrap();
+    c.mel_checked(&make).unwrap();
+    assert_eq!(node(&net(&c, "lighting", ""), "kept")["info"], "current, 1 collection, holds 1");
+    c.mel_checked("delete brick0").unwrap();
+    let v = net(&c, "lighting", "");
+    assert_eq!(node(&v, "weird")["info"], "\"brick0\", picks nothing");
+    c.mel_checked("file -f -new").unwrap();
+    assert!(!ids(&net(&c, "lighting", "")).contains(&"kept".to_string()));
+}
