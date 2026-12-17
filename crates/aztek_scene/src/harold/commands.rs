@@ -232,6 +232,8 @@ pub fn layer_file_name(g: &crate::Graph, layer: NodeId) -> String {
     if Some(layer) == crate::render_layers::default_layer(g) {
         return "masterLayer".into();
     }
+    // A layer a render setup drives goes by the setup layer's name (`beauty`, not `rs_beauty`).
+    let layer = crate::render_setup::setup_layer_of(g, layer).unwrap_or(layer);
     g.node(layer).map_or_else(|| "masterLayer".into(), |n| n.name().to_string())
 }
 
@@ -261,7 +263,8 @@ pub fn with_layer_folder(prefix: &str) -> String {
     }
 }
 
-/// The layers a batch render renders. Named (comma or space between names, `masterLayer` for the default layer):
+/// The layers a batch render renders. Named (comma or space between names, `masterLayer` for the default layer, a
+/// render setup's layer by its own name or its render layer's):
 /// those, in the order given; a name that is no render layer is an error. Else every layer whose `renderable` is on,
 /// the default layer first; with no layer but the default one, the current layer alone, as before layers existed.
 pub fn batch_layers(g: &crate::Graph, names: Option<&str>) -> Result<Vec<NodeId>, String> {
@@ -277,7 +280,12 @@ pub fn batch_layers(g: &crate::Graph, names: Option<&str>) -> Result<Vec<NodeId>
     if !text.is_empty() {
         let mut out = Vec::new();
         for n in text.split([',', ' ', ';']).map(str::trim).filter(|n| !n.is_empty()) {
-            let id = if n == "masterLayer" { def } else { g.find(n).ok().flatten().filter(|&id| rl::is_layer(g, id)) };
+            // A render setup's layer by its own name stands for the render layer it drives.
+            let id = if n == "masterLayer" {
+                def
+            } else {
+                g.find(n).ok().flatten().and_then(|id| if rl::is_layer(g, id) { Some(id) } else { crate::render_setup::legacy_layer(g, id) })
+            };
             let Some(id) = id else { return Err(format!("{n} is not a render layer")) };
             if !out.contains(&id) {
                 out.push(id);

@@ -494,3 +494,27 @@ fn the_layer_folder_goes_before_the_file_name() {
     assert_eq!(with_layer_folder("a/<renderlayer>/b"), "a/<renderlayer>/b");
     assert_eq!(with_layer_folder("x_<Layer>"), "x_<Layer>");
 }
+
+#[test]
+fn a_render_setups_layers_render_by_their_own_names() {
+    let mut s = session();
+    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/unit_scenes/lighting/a_render_setup_of_two_layers.ma");
+    aztek_scene::ma_file::open_scene(&mut s, file.to_str().unwrap()).unwrap();
+    let dir = std::env::temp_dir().join(format!("aztek_layers_setup_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    set(&mut s, "defaultResolution.width", json!(16));
+    set(&mut s, "defaultResolution.height", json!(16));
+    set(&mut s, "defaultHaroldRenderOptions.AASamples", json!(1));
+    set(&mut s, "defaultHaroldDriver.ai_translator", json!("png"));
+    set(&mut s, "defaultRenderGlobals.imageFilePrefix", json!(format!("{}/<Scene>", dir.display())));
+    let before = current(&mut s);
+    let d = dir.display().to_string().replace('\\', "/");
+    let got = files(run(&mut s, "hrender", json!({"batch": true, "camera": "shotCam"})));
+    let name = "a_render_setup_of_two_layers.png";
+    assert_eq!(got, vec![format!("{d}/masterLayer/{name}"), format!("{d}/beauty/{name}"), format!("{d}/shadow/{name}")]);
+    // The setup layer's own name and its render layer's both name it.
+    let got = files(run(&mut s, "hrender", json!({"batch": true, "camera": "shotCam", "renderLayer": "shadow,rs_beauty"})));
+    assert_eq!(got, vec![format!("{d}/shadow/{name}"), format!("{d}/beauty/{name}")]);
+    assert_eq!(current(&mut s), before);
+    let _ = std::fs::remove_dir_all(&dir);
+}
