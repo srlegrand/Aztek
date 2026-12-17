@@ -70,7 +70,7 @@ assert cs.attributeName() == "castsShadows" and cs.getAttrValue() in (True, 1)
 cs.setAttrValue(False)
 assert props.getCollections() == [shapes] and shapes.getOverrides() == [cs]
 assert beauty.getCollectionByName("propShapes", nested=True) == shapes
-assert "cannot be made yet" in raises(shapes.createOverride, "rel", typeIDs.relOverride)
+assert "cannot be made yet" in raises(shapes.createOverride, "conn", "connectionOverride")
 assert raises(cs.finalize, "ballShape.noSuchAttribute")
 assert raises(cs.finalize, "notAPlug")
 
@@ -183,6 +183,62 @@ assert rs.getRenderLayers() == [] and current() == "defaultRenderLayer"
 assert not [l for l in cmds.ls(type="renderLayer") if l.startswith("rs_")]
 rs.clearAll()
 assert raises(renderLayer.delete, rs.getDefaultRenderLayer())
+
+# Relative overrides (Lighting 6.1d3c1): the value outside the layer, or the one set before them, times multiply
+# plus offset.
+scene()
+cmds.setAttr("keyShape.intensity", 2.0)
+cmds.setAttr("keyShape.color", 0.8, 0.8, 0.8)
+rs = renderSetup.instance()
+night = rs.createRenderLayer("night")
+lamps = night.createCollection("lamps")
+lamps.getSelector().setPattern("key*")
+lamps.getSelector().setFilterType(selector.Filters.kLights)
+dim = lamps.createRelativeOverride("keyShape", "intensity")
+assert isinstance(dim, override.RelOverride) and dim.attributeName() == "intensity"
+assert dim.getMultiply() == 1.0 and dim.getOffset() == 0.0, (dim.getMultiply(), dim.getOffset())
+assert dim.multiplyPlugName() == dim.name() + ".multiply"
+dim.setMultiplyVal(0.5)
+dim.setOffsetVal(0.25)
+tint = lamps.createRelativeOverride("keyShape", "color")
+assert tuple(round(v, 3) for v in tint.getMultiply()) == (1.0, 1.0, 1.0), tint.getMultiply()
+tint.setMultiplyVal((1.0, 0.5, 0.25))
+half = night.renderSettingsCollectionInstance().createRelativeOverride("defaultResolution", "width")
+assert isinstance(half, override.RelUniqueOverride) and half.targetNodeName() == "defaultResolution"
+half.setMultiplyVal(0.5)
+assert lamps.getOverrides() == [dim, tint]
+rs.switchToLayer(night)
+assert abs(cmds.getAttr("keyShape.intensity") - 1.25) < 1e-6, cmds.getAttr("keyShape.intensity")
+assert [round(v, 3) for v in cmds.getAttr("keyShape.color")[0]] == [0.8, 0.4, 0.2], cmds.getAttr("keyShape.color")
+assert cmds.getAttr("defaultResolution.width") == 320, cmds.getAttr("defaultResolution.width")
+# Edited while the layer is visible: worked out from the value outside again, not from what it shows.
+dim.setMultiplyVal(2.0)
+assert abs(cmds.getAttr("keyShape.intensity") - 4.25) < 1e-6, cmds.getAttr("keyShape.intensity")
+cmds.undo()
+assert abs(cmds.getAttr("keyShape.intensity") - 1.25) < 1e-6, cmds.getAttr("keyShape.intensity")
+rs.switchToLayer(None)
+assert cmds.getAttr("keyShape.intensity") == 2.0 and cmds.getAttr("defaultResolution.width") == 640
+# Wrong ways: a bool, a string, a plug that is not there, a value that is not a number.
+assert "number or a colour" in raises(lamps.createRelativeOverride, "keyShape", "emitDiffuse")
+assert raises(lamps.createRelativeOverride, "keyShape", "noSuchAttribute")
+assert "takes a number" in raises(dim.setMultiplyVal, "a lot")
+bare = lamps.createOverride("bare", typeIDs.relOverride)
+assert "finalize" in raises(bare.setOffsetVal, 1.0)
+override.delete(bare)
+# Saved and opened: the same factors, applied when switched to.
+rel_path = os.path.join(tempfile.gettempdir(), "aztek_render_setup_rel_api.ma")
+cmds.file(rename=rel_path)
+cmds.file(save=True, type="mayaAscii", force=True)
+cmds.file(rel_path, open=True, force=True)
+rs = renderSetup.instance()
+night = rs.getRenderLayer("night")
+dim = night.getCollectionByName("lamps").getOverrides()[0]
+assert isinstance(dim, override.RelOverride) and dim.getMultiply() == 0.5 and dim.getOffset() == 0.25
+rs.switchToLayer(night)
+assert abs(cmds.getAttr("keyShape.intensity") - 1.25) < 1e-6
+assert cmds.getAttr("defaultResolution.width") == 320
+rs.switchToLayer(None)
+os.remove(rel_path)
 
 # A new scene: no setup until asked for.
 cmds.file(new=True, force=True)
