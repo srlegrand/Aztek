@@ -11630,7 +11630,11 @@ Harold's live picture of the scene through the render camera, progressive and st
 | `camera` | `cam` | Camera to look through; the render camera without it. |
 | `width` | `w` | Picture width in pixels; 240 without it. |
 | `height` | `h` | Picture height; from the render settings' picture without it. |
-| `file` | `f` | Where to write the picture; a temporary file without it. |
+| `file` | `f` | Where to write the picture; a temporary file without it. A name ending in .pam is written with the picture's alpha. |
+| `viewMatrix` | `vm` | Look from this place instead of the camera's own: 16 numbers, camera to world, column by column, looking down -z. The camera's lens stays; a name that is no camera renders through the render camera moved here. |
+| `horizontalFieldOfView` | `hfv` | With -viewMatrix, the field of view across the width in degrees. |
+| `orthographic` | `o` | With -viewMatrix, an orthographic view. |
+| `orthographicWidth` | `ow` | With -viewMatrix and -orthographic, how wide the view is. |
 | `stop` | `st` | Stop this id's render and forget it. |
 | `stopAll` | `sa` | Stop every preview. |
 

@@ -197,3 +197,70 @@ fn previews_are_kept_apart_by_id_and_stop_when_asked() {
     let (r, _) = finish(&mut s, json!({"width": 12}));
     assert!(r["status"] == "done" || r["status"] == "failed", "{r}");
 }
+
+/// A camera to world matrix, column by column: at `at`, looking down -z.
+fn eye(at: [f64; 3]) -> Value {
+    json!([1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, at[0], at[1], at[2], 1.0])
+}
+
+/// The picture of a .pam file: width, height, RGBA bytes.
+fn read_pam(path: &str) -> (u32, u32, Vec<u8>) {
+    let bytes = std::fs::read(path).expect("the picture");
+    let end = bytes.windows(7).position(|w| w == b"ENDHDR\n").expect("a PAM header");
+    let head = String::from_utf8_lossy(&bytes[..end]).to_string();
+    assert!(head.starts_with("P7\n") && head.contains("DEPTH 4") && head.contains("TUPLTYPE RGB_ALPHA"), "{head}");
+    let num = |k: &str| head.lines().find_map(|l| l.strip_prefix(k)).and_then(|v| v.trim().parse::<u32>().ok()).unwrap();
+    (num("WIDTH "), num("HEIGHT "), bytes[end + 7..].to_vec())
+}
+
+#[test]
+fn a_preview_looks_from_a_place_of_its_own_and_keeps_its_alpha_in_a_pam() {
+    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let mut s = scene();
+    let file = std::env::temp_dir().join(format!("aztek_view_preview_{}.pam", std::process::id()));
+    let f = file.to_string_lossy().to_string();
+    // From five units back: the ball in the middle, the corners empty and see-through.
+    let (r, got) = finish(&mut s, json!({"id": "eye", "camera": "persp", "viewMatrix": eye([0.0, 0.0, 5.0]), "horizontalFieldOfView": 40.0, "width": 32, "height": 24, "file": f}));
+    assert_eq!(r["status"], "done", "{r}");
+    assert_eq!(got.as_deref(), Some(f.as_str()));
+    let (w, h, px) = read_pam(&f);
+    assert_eq!((w, h, px.len()), (32, 24, 32 * 24 * 4));
+    let alpha = |x: u32, y: u32| px[((y * w + x) * 4 + 3) as usize];
+    assert_eq!(alpha(16, 12), 255, "the ball covers the middle");
+    assert_eq!(alpha(0, 0), 0, "nothing in the corner");
+    // Moved to the side, the ball leaves the middle: the place given is the place looked from, not the camera's.
+    let (r, _) = finish(&mut s, json!({"id": "eye", "camera": "persp", "viewMatrix": eye([6.0, 0.0, 5.0]), "horizontalFieldOfView": 40.0, "width": 32, "height": 24, "file": f}));
+    assert_eq!(r["status"], "done", "{r}");
+    let (_, _, px) = read_pam(&f);
+    assert_eq!(px[((12 * 32 + 16) * 4 + 3) as usize], 0, "the middle is empty from the side");
+    // A name that is no camera renders through the render camera moved to the place given.
+    let (r, _) = finish(&mut s, json!({"id": "eye", "camera": "pointLight1", "viewMatrix": eye([0.0, 0.0, 5.0]), "width": 16, "height": 16, "file": f}));
+    assert_eq!(r["status"], "done", "{r}");
+    // Orthographic, and as a string of numbers.
+    let text = "1 0 0 0 0 1 0 0 0 0 1 0 0 0 5 1";
+    let (r, _) = finish(&mut s, json!({"id": "eye", "camera": "persp", "viewMatrix": text, "orthographic": true, "orthographicWidth": 3.0, "width": 16, "height": 16, "file": f}));
+    assert_eq!(r["status"], "done", "{r}");
+    let _ = std::fs::remove_file(&file);
+    preview(&mut s, json!({"id": "eye", "stop": true}));
+}
+
+#[test]
+fn a_place_that_is_wrong_is_a_status_and_nothing_more() {
+    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let mut s = scene();
+    for (flags, says) in [
+        (json!({"id": "bad", "viewMatrix": [1.0, 2.0, 3.0]}), "16 numbers"),
+        (json!({"id": "bad", "viewMatrix": "one two"}), "16 numbers"),
+        (json!({"id": "bad", "viewMatrix": vec![0.0; 16]}), "cannot be inverted"),
+        (json!({"id": "bad", "viewMatrix": eye([0.0, 0.0, 5.0]), "horizontalFieldOfView": 0.0}), "between 0 and 180"),
+        (json!({"id": "bad", "viewMatrix": eye([0.0, 0.0, 5.0]), "horizontalFieldOfView": 200.0}), "between 0 and 180"),
+    ] {
+        let r = preview(&mut s, flags.clone());
+        assert_eq!(r["status"], "failed", "{flags}: {r}");
+        assert!(r["message"].as_str().unwrap_or("").contains(says), "{flags}: {r}");
+    }
+    // A place with no camera node at all in the scene, and a name that is nothing.
+    let (r, _) = finish(&mut s, json!({"id": "bad", "camera": "nothing", "viewMatrix": eye([0.0, 0.0, 5.0]), "width": 8, "height": 8}));
+    assert_eq!(r["status"], "done", "{r}");
+    preview(&mut s, json!({"id": "bad", "stop": true}));
+}
