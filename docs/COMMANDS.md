@@ -3,7 +3,7 @@
 Generated from the command registry by `cargo run -p aztek_host --example gen_commands`; do not edit by hand.
 Commands take the reference's flags, long or short, in MEL and in Python (`aztek.cmds` or `maya.cmds`).
 
-1611 commands.
+1616 commands.
 
 ## AL_usdmaya_LayerCreateLayer
 
@@ -24768,6 +24768,17 @@ Arguments: camera
 | `region` | `reg` | x0 y0 x1 y1, pixels from the top left. |
 | `batch` | `b` | Render the frames the render settings name. |
 
+## renderLayerMembers
+
+The objects that are in any of the render layers named with -renderLayers (with -notIn, in none of them), as given. A render setup layer holds what its collections pick and what is under that.
+
+Arguments: objects
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `renderLayers` | `rl` | A render setup layer or render layer. Repeat it. |
+| `notIn` | `n` | The objects in none of the layers instead. |
+
 ## renderSettings
 
 Output file names the render settings give.
@@ -24783,6 +24794,47 @@ Output file names the render settings give.
 | `fullPathTemp` | `fpt` | The folder of images the render view keeps. |
 | `camera` | `cam` | For this camera. |
 | `layer` | `lyr` | For this render layer. |
+
+## renderSetup
+
+The render setup: -query -renderLayers names its layers, in the order of its list.
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `query` | `q` | Query the flag named. |
+| `renderLayers` | `rl` | With -query: the render setup's layers. |
+
+## renderSetupFind
+
+The collections that pick the objects or a node above them, in the layers named with -inRenderLayers (every layer when none is). With -includeLayers each layer that has one comes before its collections.
+
+Arguments: objects
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `inRenderLayers` | `irl` | A render setup layer to look in. Repeat it. |
+| `includeLayers` | `il` | List each layer before its collections. |
+
+## renderSetupLegacyLayer
+
+The render layer a render setup layer drives, by name.
+
+Arguments: render setup layer
+
+## renderSetupSelect
+
+Select render setup layers, collections and overrides (replacing the selection, adding with -additive, taking out with -deselect). -query -renderLayers, -collections or -overrides lists the selected ones.
+
+Arguments: layers, collections or overrides
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `query` | `q` | Query the flag named. |
+| `additive` | `a` | Add to the selection. |
+| `deselect` | `d` | Take them out of the selection. |
+| `renderLayers` | `rl` | With -query: the selected render setup layers. |
+| `collections` | `c` | With -query: the selected collections. |
+| `overrides` | `o` | With -query: the selected overrides. |
 
 ## renderThumbnailUpdate
 

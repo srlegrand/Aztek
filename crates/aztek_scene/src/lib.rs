@@ -83,6 +83,7 @@ pub mod poly_edits;
 pub mod collections;
 pub mod render_layers;
 pub mod render_setup;
+pub mod render_setup_cmds;
 pub mod poly_extra;
 pub mod poly_model;
 pub mod poly_tail;
