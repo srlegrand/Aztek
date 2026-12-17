@@ -168,7 +168,10 @@ pub fn register_type() {
         create: Some(Arc::new(|| Box::new(PolyEditsNode))),
         ..Default::default()
     };
-    types::register_type(t).expect(TYPE);
+    // Two sessions made at once on two threads may both get here: the one that registers second finds it there.
+    if let Err(e) = types::register_type(t) {
+        assert!(types::find(TYPE).is_some(), "{TYPE}: {e}");
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

@@ -148,7 +148,8 @@ pub fn register_type() {
     }
     crate::object_sets::register_types();
     let set = types::find(crate::object_sets::TYPE_NAME).expect("objectSet");
-    types::register_type(NodeType {
+    // Two sessions made at once on two threads may both get here: the one that registers second finds it there.
+    let made = types::register_type(NodeType {
         name: TYPE.into(),
         base: Some(set.clone()),
         icon: "list-search".into(),
@@ -159,8 +160,10 @@ pub fn register_type() {
         ],
         create: set.create.clone(),
         ..Default::default()
-    })
-    .expect(TYPE);
+    });
+    if let Err(e) = made {
+        assert!(types::find(TYPE).is_some(), "{TYPE}: {e}");
+    }
 }
 
 /// Makes a collection with this pattern and type filter; an empty name is `collection1` (or the next free).
