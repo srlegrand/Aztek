@@ -1,0 +1,400 @@
+//! The reference's render setup, read from and written to files (Mantis, Lighting 6.1d3a).
+//!
+//! A render setup is a list of `renderSetupLayer` nodes under the `renderSetup` node. Each drives a render layer of
+//! its own (its `legacyRenderLayer`, named `rs_` and the layer's name in the reference's files), and holds a list of
+//! collections. A collection's `simpleSelector` picks objects; under a collection are overrides (`absOverride`: a
+//! value for an attribute on what the collection picked) and collections of its own, which pick among what their
+//! parent picked. A `renderSettingsCollection` holds `absUniqueOverride`s, each naming the node it sets.
+//!
+//! Aztek keeps these nodes as the reference's files hold them, so a file round-trips, and works out from them what
+//! the driven render layer (render_layers.rs) holds: its members are what the collections pick, its adjustments the
+//! overrides' values. That is done when a file has been read and when the layer is made current, so switching to it
+//! shows and renders it as the setup says. The driven layer's adjustments are not saved: they are worked out again.
+//!
+//! How a selector picks (from what the reference's files hold; not checked against the reference itself here):
+//! - `staticSelection` is node names or paths, one a line.
+//! - `pattern` is names split by commas, with `*` and `?`. A name starting with `-` leaves out what it matches; a
+//!   pattern of such names alone leaves them out of everything. `::` in front matches the name in any namespace, `|`
+//!   matches against the path, and a name with neither matches in the root namespace.
+//! - `typeFilter`: 0 any node, 1 transforms, 2 shapes, 3 shaders, 4 lights (2 and 4 as files use them, 1 and 3 by
+//!   their order in the reference's menu). Another value is read as any node, with a warning.
+//!
+//! Lists are linked as the reference writes them: a parent's `listItems` into each child's `parentList`, a child's
+//! `next` into the following one's `previous`. A list item turned off (`selfEnabled` 0), or under one that is off,
+//! adds nothing. Relative overrides and the other kinds of collection are kept in the file but not applied yet.
+
+use std::collections::{HashMap, HashSet};
+
+use crate::graph::Graph;
+use crate::plug::{NodeId, PlugRef, PlugValue};
+use crate::render_layers as rl;
+
+pub const SETUP: &str = "renderSetup";
+pub const LAYER: &str = "renderSetupLayer";
+pub const COLLECTION: &str = "collection";
+pub const SETTINGS_COLLECTION: &str = "renderSettingsCollection";
+pub const SELECTOR: &str = "simpleSelector";
+pub const ABS_OVERRIDE: &str = "absOverride";
+pub const ABS_UNIQUE_OVERRIDE: &str = "absUniqueOverride";
+
+/// The node types of the render setup, kept and saved as the reference writes them.
+pub const TYPES: &[&str] = &[SETUP, LAYER, COLLECTION, SETTINGS_COLLECTION, SELECTOR, ABS_OVERRIDE, ABS_UNIQUE_OVERRIDE];
+
+/// The reference's other render setup types: kept from a file as unknown nodes, not applied.
+const NOT_APPLIED: &[&str] = &["relOverride", "relUniqueOverride", "lightsCollection", "lightsChildCollection", "aovCollection", "aovChildCollection", "connectionOverride", "shaderOverride", "materialOverride"];
+
+fn type_name(g: &Graph, id: NodeId) -> String {
+    g.node(id).map(|n| n.ty().name.clone()).unwrap_or_default()
+}
+
+fn is(g: &Graph, id: NodeId, ty: &str) -> bool {
+    g.node(id).is_some_and(|n| n.ty().name == ty)
+}
+
+fn plug(g: &Graph, id: NodeId, attr: &str) -> Option<PlugRef> {
+    let i = g.node(id)?.ty().attr_index(attr)?;
+    Some(PlugRef::new(id, i as i32))
+}
+
+/// The node connected into the attribute.
+fn source(g: &Graph, id: NodeId, attr: &str) -> Option<NodeId> {
+    plug(g, id, attr).and_then(|p| g.source(&p)).map(|s| s.node)
+}
+
+fn text(g: &Graph, id: NodeId, attr: &str) -> String {
+    match plug(g, id, attr).and_then(|p| g.peek(&p)) {
+        Some(PlugValue::String(s)) => s,
+        _ => String::new(),
+    }
+}
+
+fn number(g: &Graph, id: NodeId, attr: &str) -> i64 {
+    plug(g, id, attr).and_then(|p| g.peek(&p)).and_then(|v| v.scalar()).map_or(0, |v| v as i64)
+}
+
+fn self_enabled(g: &Graph, id: NodeId) -> bool {
+    match plug(g, id, "selfEnabled").and_then(|p| g.peek(&p)) {
+        Some(PlugValue::Bool(b)) => b,
+        Some(v) => v.scalar().is_none_or(|x| x != 0.0),
+        None => true,
+    }
+}
+
+/// The render setup layer that drives a render layer, if one does.
+pub fn setup_layer_of(g: &Graph, legacy: NodeId) -> Option<NodeId> {
+    let msg = plug(g, legacy, "message")?;
+    g.destinations(&msg).into_iter().map(|d| d.node).find(|&n| is(g, n, LAYER) && source(g, n, "legacyRenderLayer") == Some(legacy))
+}
+
+/// The render layer a render setup layer drives.
+pub fn legacy_layer(g: &Graph, layer: NodeId) -> Option<NodeId> {
+    source(g, layer, "legacyRenderLayer").filter(|&l| rl::is_layer(g, l))
+}
+
+/// Every render setup layer, in node order.
+pub fn layers(g: &Graph) -> Vec<NodeId> {
+    g.nodes().into_iter().filter(|&n| is(g, n, LAYER)).collect()
+}
+
+/// A list's items in order: those whose `parentList` comes from the parent's `listItems`, from the one with no
+/// `previous` along `next`; any not reached that way after them, in node order.
+pub fn children(g: &Graph, parent: NodeId) -> Vec<NodeId> {
+    let Some(lit) = plug(g, parent, "listItems") else { return Vec::new() };
+    let mut items: Vec<NodeId> = g.destinations(&lit).into_iter().filter(|d| g.attr(d).name == "parentList").map(|d| d.node).collect();
+    items.sort();
+    items.dedup();
+    let set: HashSet<NodeId> = items.iter().copied().collect();
+    let next_of = |n: NodeId| -> Option<NodeId> {
+        let p = plug(g, n, "next")?;
+        g.destinations(&p).into_iter().filter(|d| g.attr(d).name == "previous").map(|d| d.node).find(|m| set.contains(m))
+    };
+    let mut out = Vec::new();
+    let mut seen = HashSet::new();
+    let heads: Vec<NodeId> = items.iter().copied().filter(|&n| source(g, n, "previous").is_none_or(|p| !set.contains(&p))).collect();
+    for h in heads {
+        let mut n = Some(h);
+        while let Some(x) = n {
+            if !seen.insert(x) {
+                break;
+            }
+            out.push(x);
+            n = next_of(x);
+        }
+    }
+    out.extend(items.into_iter().filter(|n| !seen.contains(n)));
+    out
+}
+
+/// Whether the item and every list above it are on.
+pub fn enabled(g: &Graph, item: NodeId) -> bool {
+    let mut seen = HashSet::new();
+    let mut n = Some(item);
+    while let Some(x) = n {
+        if !seen.insert(x) {
+            break;
+        }
+        if !self_enabled(g, x) {
+            return false;
+        }
+        n = source(g, x, "parentList");
+    }
+    true
+}
+
+/// What one pattern word matches against: the path for `|`, the name in any namespace for `::`, else the name.
+fn word_matches(g: &Graph, id: NodeId, word: &str) -> bool {
+    let Some(n) = g.node(id) else { return false };
+    if word.contains('|') {
+        let path = g.path(id);
+        let full = if path.starts_with('|') { path } else { format!("|{path}") };
+        let w = if word.starts_with('|') || word.starts_with('*') { word.to_string() } else { format!("*|{word}") };
+        return crate::ref_core::glob(&w, &full);
+    }
+    let name = n.name();
+    if let Some(rest) = word.strip_prefix("::") {
+        let short = name.rsplit(':').next().unwrap_or(name);
+        return crate::ref_core::glob(rest, short) || crate::ref_core::glob(rest, name);
+    }
+    crate::ref_core::glob(word, name)
+}
+
+fn of_kind(g: &Graph, id: NodeId, filter: i64) -> bool {
+    let Some(n) = g.node(id) else { return false };
+    let t = n.ty();
+    match filter {
+        1 => t.dag && t.is_a("transform"),
+        2 => t.dag && t.is_a("shape"),
+        3 => crate::shading::is_material_type(t),
+        4 => crate::lights::is_light_type(&t.name),
+        _ => true,
+    }
+}
+
+/// Nodes a selector may pick: everything but the render setup's own nodes and the render layers.
+fn candidates(g: &Graph) -> Vec<NodeId> {
+    g.nodes()
+        .into_iter()
+        .filter(|&n| {
+            let t = type_name(g, n);
+            !TYPES.contains(&t.as_str()) && !NOT_APPLIED.contains(&t.as_str()) && t != rl::TYPE && t != rl::MANAGER
+        })
+        .collect()
+}
+
+/// What a selector picks, among `pool` when given.
+pub fn select(g: &Graph, selector: NodeId, pool: Option<&HashSet<NodeId>>, warnings: &mut Vec<String>) -> Vec<NodeId> {
+    let filter = number(g, selector, "typeFilter");
+    if !(0..=4).contains(&filter) {
+        warnings.push(format!("{}: type filter {filter} is not known here; any node is taken", g.path(selector)));
+    }
+    let all = candidates(g);
+    let mut picked: HashSet<NodeId> = HashSet::new();
+    for line in text(g, selector, "staticSelection").lines().map(str::trim).filter(|l| !l.is_empty()) {
+        match g.find(line) {
+            Ok(Some(id)) => {
+                picked.insert(id);
+            }
+            _ => warnings.push(format!("{}: {line} is not in the scene", g.path(selector))),
+        }
+    }
+    let pattern = text(g, selector, "pattern");
+    let words: Vec<(bool, String)> = pattern
+        .split(',')
+        .map(str::trim)
+        .filter(|w| !w.is_empty() && *w != "-")
+        .map(|w| match w.strip_prefix('-') {
+            Some(rest) => (true, rest.trim().to_string()),
+            None => (false, w.to_string()),
+        })
+        .collect();
+    if !words.is_empty() {
+        let only_out = words.iter().all(|w| w.0);
+        for &id in &all {
+            let inside = only_out || words.iter().any(|(out, w)| !out && word_matches(g, id, w));
+            if inside && !words.iter().any(|(out, w)| *out && word_matches(g, id, w)) {
+                picked.insert(id);
+            }
+        }
+    }
+    let mut out: Vec<NodeId> = picked.into_iter().filter(|&id| of_kind(g, id, filter) && pool.is_none_or(|p| p.contains(&id))).collect();
+    out.sort();
+    out
+}
+
+/// What a render setup layer comes to: its members and each plug's value (as render_layers keeps values, as text).
+#[derive(Debug, Default, Clone)]
+pub struct Resolved {
+    pub members: Vec<NodeId>,
+    pub overrides: Vec<(PlugRef, String)>,
+}
+
+fn override_value(g: &mut Graph, o: NodeId) -> Option<PlugValue> {
+    let path = g.path(o);
+    let p = g.plug(&format!("{path}.attrValue")).ok()?;
+    g.value(&p).ok()
+}
+
+fn target_plug(g: &Graph, node: NodeId, attr: &str) -> Option<PlugRef> {
+    let p = g.plug(&format!("{}.{attr}", g.path(node))).ok()?;
+    // A plug driven by a connection takes no value.
+    let whole = PlugRef { component: -1, ..p };
+    (g.source(&p).is_none() && g.source(&whole).is_none()).then_some(p)
+}
+
+struct Walk<'a> {
+    out: Resolved,
+    warnings: &'a mut Vec<String>,
+    order: HashMap<PlugRef, usize>,
+    skipped: HashSet<String>,
+}
+
+impl Walk<'_> {
+    fn put(&mut self, g: &Graph, p: PlugRef, v: &PlugValue) {
+        let v = rl::fit(g, &p, v.clone());
+        let Some(t) = rl::encode(&v) else { return };
+        match self.order.get(&p) {
+            Some(&i) => self.out.overrides[i].1 = t,
+            None => {
+                self.order.insert(p, self.out.overrides.len());
+                self.out.overrides.push((p, t));
+            }
+        }
+    }
+
+    fn collection(&mut self, g: &mut Graph, c: NodeId, pool: Option<&HashSet<NodeId>>, depth: usize) {
+        if depth > 64 || !enabled(g, c) {
+            return;
+        }
+        let settings = is(g, c, SETTINGS_COLLECTION);
+        let picked = match source(g, c, "selector").filter(|&s| is(g, s, SELECTOR)) {
+            Some(s) => select(g, s, pool, self.warnings),
+            None => Vec::new(),
+        };
+        if !settings {
+            self.out.members.extend(picked.iter().copied().filter(|&n| g.node(n).is_some_and(|x| x.ty().dag)));
+        }
+        let mut within: HashSet<NodeId> = HashSet::new();
+        for &n in &picked {
+            within.insert(n);
+            within.extend(g.descendants(n));
+        }
+        for child in children(g, c) {
+            let ty = type_name(g, child);
+            match ty.as_str() {
+                COLLECTION | SETTINGS_COLLECTION => self.collection(g, child, Some(&within), depth + 1),
+                ABS_OVERRIDE | ABS_UNIQUE_OVERRIDE => {
+                    if !enabled(g, child) {
+                        continue;
+                    }
+                    let attr = text(g, child, "attribute");
+                    if attr.is_empty() {
+                        continue;
+                    }
+                    let Some(v) = override_value(g, child) else {
+                        self.warnings.push(format!("{}: no value to set", g.path(child)));
+                        continue;
+                    };
+                    if ty == ABS_UNIQUE_OVERRIDE {
+                        let target = text(g, child, "targetNodeName");
+                        match g.find(&target).ok().flatten().and_then(|t| target_plug(g, t, &attr)) {
+                            Some(p) => self.put(g, p, &v),
+                            None => self.warnings.push(format!("{}: no plug {target}.{attr} to set", g.path(child))),
+                        }
+                    } else {
+                        for &n in &picked {
+                            if let Some(p) = target_plug(g, n, &attr) {
+                                self.put(g, p, &v);
+                            }
+                        }
+                    }
+                }
+                other => {
+                    if self.skipped.insert(other.to_string()) {
+                        self.warnings.push(format!("{}: a {other} is kept but not applied yet", g.path(child)));
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// What a render setup layer holds and sets, worked out from its collections.
+pub fn resolve(g: &mut Graph, layer: NodeId, warnings: &mut Vec<String>) -> Resolved {
+    let mut w = Walk { out: Resolved::default(), warnings, order: HashMap::new(), skipped: HashSet::new() };
+    for c in children(g, layer) {
+        w.collection(g, c, None, 0);
+    }
+    let mut out = w.out;
+    out.members.sort();
+    out.members.dedup();
+    out
+}
+
+/// Makes a render layer driven by a render setup layer hold what the setup says: its members and its adjustments.
+/// When the layer is current, the plugs take the values at once and the default layer keeps the values outside it.
+/// Returns what could not be done; a layer no setup drives is left as it is.
+pub fn sync(g: &mut Graph, legacy: NodeId) -> Vec<String> {
+    let mut warnings = Vec::new();
+    let Some(layer) = setup_layer_of(g, legacy) else { return warnings };
+    let Some(def) = rl::default_layer(g) else { return warnings };
+    if legacy == def {
+        return warnings;
+    }
+    let r = resolve(g, layer, &mut warnings);
+    // Members.
+    let have = rl::members(g, legacy);
+    let gone: Vec<NodeId> = have.iter().copied().filter(|m| !r.members.contains(m)).collect();
+    rl::remove_members(g, legacy, &gone);
+    let new: Vec<NodeId> = r.members.iter().copied().filter(|m| !have.contains(m)).collect();
+    if let Err(e) = rl::add_members(g, legacy, &new) {
+        warnings.push(format!("{}: {e}", g.path(legacy)));
+    }
+    // Adjustments.
+    let current = rl::current(g) == Some(legacy);
+    let wanted: HashMap<PlugRef, &String> = r.overrides.iter().map(|(p, v)| (*p, v)).collect();
+    for a in rl::adjustments(g, legacy) {
+        if !wanted.contains_key(&a.plug) {
+            let _ = rl::unadjust(g, legacy, &a.plug);
+        }
+    }
+    for (p, v) in &r.overrides {
+        let had = rl::adjustment_of(g, legacy, p);
+        let result = match had {
+            Some(a) if &a.value == v => Ok(()),
+            Some(a) => rl::set_element_value(g, legacy, a.element, v),
+            None => {
+                let base = if current && rl::adjustment_of(g, def, p).is_none() { rl::now(g, p) } else { None };
+                match base {
+                    Some(b) => rl::add_raw(g, def, p, b),
+                    None => Ok(()),
+                }
+                .and_then(|_| rl::add_raw(g, legacy, p, v.clone()))
+            }
+        };
+        if let Err(e) = result {
+            warnings.push(format!("{}: {e}", g.plug_name(p)));
+            continue;
+        }
+        if current {
+            rl::set_text(g, p, v, &mut warnings);
+        }
+    }
+    warnings
+}
+
+/// After a file is read: every layer the render setup drives holds what it says.
+pub fn after_read(g: &mut Graph) -> Vec<String> {
+    let mut warnings = Vec::new();
+    for layer in layers(g) {
+        match legacy_layer(g, layer) {
+            Some(l) => warnings.extend(sync(g, l)),
+            None => warnings.push(format!("{}: drives no render layer", g.path(layer))),
+        }
+    }
+    warnings
+}
+
+/// Whether the render layer's adjustments are the render setup's to work out, and so not saved.
+pub fn drives(g: &Graph, legacy: NodeId) -> bool {
+    setup_layer_of(g, legacy).is_some()
+}

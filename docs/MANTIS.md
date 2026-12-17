@@ -1054,9 +1054,11 @@ How it works:
   while a layer other than the default is current joins it, so it is seen where it was made.
 - A layer deleted while current leaves the default layer current; the values outside it come back at the next switch.
 - In `.ma`, `.aza` and `.azb` a layer is `createNode renderLayer`, its number from `renderLayerManager.rlmi[n]` into
-  its `.rlid`, a member as `object.rlio[k]` into `.dsm`, an adjustment as the plug into `.adjs[k].plg` with the value in
-  `.adjs[k].val`, and the current layer as the manager's `.crl`, as the reference writes a legacy render layer (from
-  what its files are remembered to hold; not checked against the reference itself here). A file saved in a layer opens
+  its `.rlid`, a member as the layer's `.ri` into `object.rlio[k]` (as a file the reference saved shows; until
+  16/12/2026 Aztek wrote `object.rlio[k]` into the layer's `.dsm`, which is still read), an adjustment as the plug into
+  `.adjs[k].plg` with the value in `.adjs[k].val`, and the current layer as the manager's `.crl` (the adjustments and
+  the current layer from what the reference's files are remembered to hold; not checked against the reference itself
+  here). A file saved in a layer opens
   in it. An imported file's layers join the scene's, renamed and renumbered where theirs are taken, and the scene's
   current layer stays; the imported plugs take their values outside their layers.
 - Inside Aztek an adjustment's value is kept as text with its type (`f 0.5`, `v 1 0 0`, `b 1`), so `getAttr
@@ -1110,8 +1112,8 @@ In the Lighting context (since 16/12/2026):
 - Each is one command, echoed in the Script Editor and one undo. A layer and its overrides are drawn in blue, apart
   from the lights.
 
-Not yet: the render setup's layers, collections and overrides (6.1d3), a layer chosen in the Render View (6.1d4b),
-the Render Layer Editor, editing an override's value from its node (it is set by making its layer current and setting the plug, as in
+Not yet: making and editing a render setup (6.1d3b), a layer chosen in the Render View (6.1d4b), the Render Layer
+Editor, editing an override's value from its node (it is set by making its layer current and setting the plug, as in
 the reference), and adjusting a connection or a material assignment.
 
 `the_night_market` (Lighting) has two layers: `midnight`, a global layer whose own values dim the sky dome and
@@ -1120,6 +1122,43 @@ scenes `a_layer_with_two_of_three_objects`, `a_layer_that_changes_a_light` and `
 each, and `three_layers_and_their_overrides` (a statue on its plinth alone with its key light warmer and brighter and the
 render settings' samples raised, a global layer with the fill off, and fourteen fence posts) the context's layers and
 overrides.
+
+### The render setup in files
+
+Since 16/12/2026 a file holding the reference's render setup opens with it working (Lighting 6.1d3a,
+`crates/aztek_scene/src/render_setup.rs`). The setup's nodes are kept as the file made them and saved back the same
+way, under `requires "renderSetup.py"` (Aztek's built-in plug-in `aztekRenderSetup`, which that name finds):
+
+- `renderSetup` lists the render setup layers. Each `renderSetupLayer` drives a render layer of its own (its `.lrl`,
+  `rs_` and the layer's name in the reference's files) and lists collections.
+- A `collection` picks objects with its `simpleSelector`: `staticSelection` (names or paths, one a line), `pattern`
+  (names split by commas, `*` and `?`, `-` in front to leave out, `::` in front for any namespace, a pattern of
+  leavings-out alone leaving them out of everything) and `typeFilter` (0 any node, 1 transforms, 2 shapes, 3 shaders,
+  4 lights). Under a collection, an `absOverride` sets its attribute to its `attrValue` on every node picked that has
+  it, and a collection of its own picks among what its parent picked and what is under it.
+- A `renderSettingsCollection` holds `absUniqueOverride`s, each naming the node it sets (`targetNodeName`).
+- Lists are linked as the reference writes them (`listItems` into `parentList`, `next` into `previous`); a later
+  override of the same plug wins. An item turned off (`selfEnabled` 0), or under one turned off, adds nothing.
+
+What a setup layer picks becomes its render layer's members, and its overrides that layer's adjustments, when the file
+is read and each time the layer is made current. So `editRenderLayerGlobals -currentRenderLayer rs_beauty` shows and
+renders the layer as the setup says, and switching back puts every value back, as for any render layer. A file saved
+in a setup layer opens in it. The driven layer's members are written as the reference writes them; its adjustments are
+not written, since they are worked out again from the overrides.
+
+Wrong files read with a warning and no hang: a name the selector does not find, a type filter not known (any node is
+taken), an override with no value, a setup layer that drives no render layer, a list whose items point at each other.
+
+Where this comes from: the layout and short names are those of a file the reference saved, read for its format (a
+lighting setup published on GitHub, not kept here). Where a file gives only a short name (`frl`, `cl`, `ch`, `nic`,
+`pic`) the long name is Aztek's; attributes no file showed (`selfEnabled`, `isolateSelected`) use their long name as
+their short one; typeFilter 1 and 3 are by their order in the reference's menu. None of it was checked against the
+reference itself here.
+
+Not yet: making and editing a render setup (the reference's `renderSetup` commands and Python API, its window, the
+setup's own nodes in the Lighting context: 6.1d3b), relative overrides and the light and AOV collections, which are
+kept but not applied (6.1d3c), and a setup layer that follows changes to the scene while it is current (it is worked
+out when made current). The unit scene `a_render_setup_of_two_layers` holds the case the tests are built on.
 
 ## Compute
 

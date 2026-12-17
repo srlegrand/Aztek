@@ -253,7 +253,7 @@ pub fn adjustments(g: &Graph, layer: NodeId) -> Vec<Adjustment> {
         .collect()
 }
 
-fn adjustment_of(g: &Graph, layer: NodeId, p: &PlugRef) -> Option<Adjustment> {
+pub(crate) fn adjustment_of(g: &Graph, layer: NodeId, p: &PlugRef) -> Option<Adjustment> {
     adjustments(g, layer).into_iter().find(|a| a.plug == *p)
 }
 
@@ -279,6 +279,13 @@ pub fn add_at(g: &mut Graph, layer: NodeId, p: &PlugRef, value: String, element:
     Ok(())
 }
 
+/// Changes the layer's value at an element.
+pub(crate) fn set_element_value(g: &mut Graph, layer: NodeId, element: i32, value: &str) -> CmdResult<()> {
+    let Some(av) = attr(g, layer, ADJ_VALUE) else { fail!("{} holds no adjustments", g.path(layer)) };
+    g.set_value(PlugRef::element(layer, av, element), PlugValue::String(value.to_string()))?;
+    Ok(())
+}
+
 pub fn drop_element(g: &mut Graph, layer: NodeId, element: i32) {
     for name in [ADJ_PLUG, ADJ_VALUE] {
         if let Some(a) = attr(g, layer, name) {
@@ -291,7 +298,7 @@ pub fn drop_element(g: &mut Graph, layer: NodeId, element: i32) {
     }
 }
 
-fn set_text(g: &mut Graph, p: &PlugRef, text: &str, warnings: &mut Vec<String>) {
+pub(crate) fn set_text(g: &mut Graph, p: &PlugRef, text: &str, warnings: &mut Vec<String>) {
     let Some(v) = decode(text) else {
         warnings.push(format!("{}: the value {text:?} could not be read", g.plug_name(p)));
         return;
@@ -302,7 +309,7 @@ fn set_text(g: &mut Graph, p: &PlugRef, text: &str, warnings: &mut Vec<String>) 
     }
 }
 
-fn now(g: &mut Graph, p: &PlugRef) -> Option<String> {
+pub(crate) fn now(g: &mut Graph, p: &PlugRef) -> Option<String> {
     g.value(p).ok().as_ref().and_then(encode)
 }
 
@@ -315,6 +322,10 @@ pub fn set_current(g: &mut Graph, target: NodeId) -> CmdResult<Vec<String>> {
     let cur = current(g).unwrap_or(def);
     if cur == target && current_number(g) == identification(g, target) {
         return Ok(warnings);
+    }
+    // A layer the render setup drives holds what the setup says now.
+    if target != def {
+        warnings.extend(crate::render_setup::sync(g, target));
     }
     if cur != def {
         if let Some(av) = attr(g, cur, ADJ_VALUE) {

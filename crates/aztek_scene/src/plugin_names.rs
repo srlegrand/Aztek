@@ -39,6 +39,12 @@ pub const PLUGINS: &[PluginName] = &[
     PluginName { aztek: "aztekPoseInterpolator", reference: &["poseInterpolator"], node_types: &["poseInterpolator"], prefixes: &[] },
     PluginName { aztek: "aztekCurveWarp", reference: &["curveWarp"], node_types: &["curveWarp"], prefixes: &[] },
     PluginName { aztek: "aztekSweep", reference: &["sweep"], node_types: &["sweepMeshCreator"], prefixes: &[] },
+    PluginName {
+        aztek: "aztekRenderSetup",
+        reference: &["renderSetup.py"],
+        node_types: &["renderSetup", "renderSetupLayer", "collection", "renderSettingsCollection", "simpleSelector", "absOverride", "absUniqueOverride"],
+        prefixes: &[],
+    },
     PluginName { aztek: "aztekBookmarks", reference: &["timeSliderBookmark"], node_types: &["timeSliderBookmark"], prefixes: &[] },
     PluginName { aztek: "aztekNearestPoint", reference: &["nearestPointOnMesh"], node_types: &["nearestPointOnMesh"], prefixes: &[] },
     PluginName { aztek: "aztekMeshReorder", reference: &["meshReorder"], node_types: &[], prefixes: &[] },
