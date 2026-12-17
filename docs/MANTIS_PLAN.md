@@ -346,7 +346,8 @@ How an item is worked:
        its own: the window stays free, the node says how far it is, Cancel ends it, a stall limit ends one that has
        stopped. (in progress, 17/12/2026 17:45 UTC)
      - c2. The viewport's Harold picture made by a worker process.
-   - d. The OpenGL viewport.
+   - d. The OpenGL viewport: Harold's picture in a view that draws with OpenGL, with the selection and guides over
+     it. (in progress, 17/12/2026 18:50 UTC)
 
 ## 8. Compositing
 
