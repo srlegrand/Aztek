@@ -256,7 +256,9 @@ named after it, or the layers `-rl` names. The Render View renders the layer cho
 current in the scene, and Every renderable layer renders them one after the other, keeping each image under its
 layer's name. A USD stage's own lights light Harold's render without being imported:
 sphere and spot, distant, rect, disk, cylinder and dome lights, keyed ones moving, each lighting only the prims its
-light links take in, and they stand as rows under the stage in this context, each turned off and on with one click. The renderer's settings node shows Harold's live picture of the scene
+light links take in, and they stand as rows under the stage in this context, each turned off and on with one click. The
+stage's variant sets stand there too, so a lighting rig held as variants (day or night, after hours or opening night) is
+chosen with a click on its row and Harold renders the rig chosen. The renderer's settings node shows Harold's live picture of the scene
 through the render camera under its name, refined pass by pass and started again at every change, so a light moved,
 recoloured or linked is seen in the context at once; its menu pauses it for a heavy scene, and its buttons render in
 full and open the settings.
@@ -272,6 +274,12 @@ full and open the settings.
 
 ![Two screens: the gallery in the view with the vase's spot selected and its UsdLux attributes in the Attribute Editor, and in the Lighting context the stage's node listing its eight lights, the cleaners' light off](docs/mantis-lighting-stage-lights.png)
 *The stage's lights as rows in the Lighting context: kind, intensity and what each lights; a square turns one off.*
+
+![Two screens: the gallery in the view, and in the Lighting context the stage's node listing its lights with the opening night's fill and two track spots added, its evening variant set on openingNight as the last row, and Harold's live preview of the warm room under the settings node](docs/mantis-lighting-stage-variants.png)
+*The stage's `evening` variant set as the last row: one click on its square chose `openingNight`, which adds a warm fill and two track spots, three more rows.*
+
+![Harold's render of the gallery on opening night: the same statue, vase, head, paintings, rope and guard, now in a warm fill and two warm track spots](docs/mantis-lighting-opening-night-harold.png)
+*`a_gallery_after_hours` with `openingNight` chosen, at frame 60, by `aztek -render`.*
 
 ![Two screens: the last act at frame 60, the king walking to his throne under the follow spot, and the Lighting context with each light wired to the objects it alone lights](docs/mantis-lighting-links.png)
 *`the_last_act` at frame 60: the follow spot is wired to the king's three parts, the moon to the backdrop and the painted moon, the candle to the jester and his table; the footlights and the house lights light too many to wire, and their lines say how many. Over the moon and the footlights stand their filters: the cloud drawn in orange over the painted moon, and the footlights' fade.*

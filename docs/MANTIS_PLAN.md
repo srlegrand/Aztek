@@ -310,7 +310,12 @@ How an item is worked:
        the Lighting context as rows under their stage, each turned off and on from there: done 17/12/2026 (see Done).
      - e2. Making and breaking a stage light's links from the Lighting context (wires to prims, the Tab menu). (in progress, 17/12/2026 11:45 UTC)
      - e3. Render settings and products as prims. (in progress, 17/12/2026 12:45 UTC)
-     - e4. Variants and per-shot overrides on a shared sequence as layers. (in progress, 17/12/2026 13:40 UTC)
+     - e4. Variants and per-shot overrides on a shared sequence as layers.
+       Slices of e4:
+       - e4a. A stage's variant sets as rows under it in the Lighting context: the square steps to the next variant,
+         the menu chooses any, with undo; Harold renders what the choice composes: done 17/12/2026 (see Done).
+       - e4b. Per-shot overrides on a shared sequence as layers: a sequence layer the shots share, each shot's
+         overrides a layer over it, the shot chosen from the Lighting context.
    - f. A live Harold preview in the context: done 17/12/2026 (see Done).
 
 ## 7. Harold in the viewport
@@ -652,6 +657,21 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Lighting 6.1e4a, a stage's variant sets in the Lighting context (`crates/aztek_usd/src/variants.rs`,
+  rows in `aztek_host/src/context_graph.rs`). Each variant set of a stage's prims is a row under its lights: the prim,
+  the set, the chosen variant and the others; the square steps to the next variant, the menu has Next, Choose for each
+  other variant and Select; each choice is `usdPrim -setVariant`, one undo step; a set with nothing or an unknown
+  variant chosen is struck out; the stage's line counts the sets; past 40 rows a last row says how many more. Harold
+  renders what the choice composes. `a_gallery_after_hours` gained an `evening` set (`afterHours`, chosen, and
+  `openingNight`: a warm fill and two track spots); unit scenes `a_stage_lighting_rig_by_variant` and
+  `a_stage_variant_not_in_its_set`. Tests in `aztek_usd/tests/stage_lights.rs` and `aztek_host/tests/context_graph.rs`;
+  Xvfb check `tools/ui_checks/context_stage_variants.py` (the square, the menu by pointer, undo and redo, ten fast
+  clicks and ten undos, an unknown variant, the scene opened again, the stage file taken away and back, a new scene).
+  Found and fixed on the way: `aztek -render` (Render Sequence and Compute's render node with it) loaded no built-in
+  plug-ins, so a scene's USD stages were left out of a batch render (no prims, no stage lights); test
+  `aztek_host/tests/render_batch.rs` through the program, failing on the program before. Seen, not fixed: a batch
+  render of a Mantis example looks for its `sourceimages/` under the default project, so the gallery's bench legs
+  render untextured there. Left: 6.1e4b, per-shot overrides on a shared sequence as layers.
 - 17/12/2026: Lighting 6.1f, a live Harold preview in the context (`crates/aztek_scene/src/harold/commands.rs`
   `haroldPreview`, `view_render.rs` `update_through_camera`, `app/src/contextview.cpp`). The renderer's settings node
   shows Harold's progressive picture through the render camera at the settings' shape, started again at every change,
