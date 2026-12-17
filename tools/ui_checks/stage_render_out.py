@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """A Compute render node by a USD stage's render settings, under Xvfb with xdotool, on two screens (Lighting 6.1e3c).
 The unit scene a_render_by_a_stages_settings_in_a_job: the stage `shots` is wired into frontShots and draftShots, whose
-lines say whose settings they render by; Run on each, pressed with the pointer, renders them in a process of its own
-(frontShots: the front EXR and the plan PNG for frames 1 to 4, draftShots: a beauty named draft); the job's Run renders
+lines say whose settings they render by; Run on each, pressed with the pointer, renders them in the background in a
+process of its own while the window goes on answering (Harold 7.1c1) (frontShots: the front EXR and the plan PNG for frames 1 to 4, draftShots: a beauty named draft); the job's Run renders
 them again as tasks of two frames. The scene and its time are as they were, and no hidden folder is left. Then the wrong
 way: a node pointed at settings that are not there (an error, nothing started, the app goes on), and Run again by MEL.
 A process that fails, dies or says nothing is checked with stand-ins in crates/aztek_host/tests/stage_render_out.rs.
@@ -104,11 +104,24 @@ def frame_all():
 
 
 def press_all():
+    # Presses each Run, and waits for what a render node runs in the background to end before the next. Notes the
+    # longest the window took to answer meanwhile: a render done in Aztek's own process would hold it for the whole one.
     frame_all()
     found = buttons()
+    check["longest_answer"] = []
     for b in found:
+        longest = 0.0
         click_canvas((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
-        settle(1.0)
+        end = time.time() + 600
+        first = True
+        while first or (cmds.outputRun(running=True) and time.time() < end):
+            first = False
+            for _ in range(20):
+                t = time.time()
+                QApplication.processEvents()
+                longest = max(longest, time.time() - t)
+                time.sleep(0.05)
+        check["longest_answer"].append(round(longest, 2))
     return len(found)
 
 
@@ -196,6 +209,8 @@ QApplication.instance().quit()
     print(json.dumps(got, indent=1))
     assert "failed" not in got, got["failed"]
     assert got["buttons"] == 3, "Run on frontShots, draftShots and the job: %r" % got
+    # The job's Run waits for its tasks (computeRun); the two render nodes' Run must leave the window answering.
+    assert sorted(got["longest_answer"])[1] < 3.0, "the window did not answer while a render node ran: %r" % got["longest_answer"]
     frames = ["0001", "0002", "0003", "0004"]
     want = sorted(["two_shots_front.%s.exr" % f for f in frames] + ["two_shots_top.%s.png" % f for f in frames] + ["draft.%s.exr" % f for f in frames])
     assert got["written"] == want, got["written"]
