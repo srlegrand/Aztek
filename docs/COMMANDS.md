@@ -3,7 +3,7 @@
 Generated from the command registry by `cargo run -p aztek_host --example gen_commands`; do not edit by hand.
 Commands take the reference's flags, long or short, in MEL and in Python (`aztek.cmds` or `maya.cmds`).
 
-1610 commands.
+1611 commands.
 
 ## AL_usdmaya_LayerCreateLayer
 
@@ -2311,7 +2311,8 @@ Arguments: camera
 | `height` | `h` | Image height. |
 | `region` | `reg` | x0 y0 x1 y1, pixels from the top left. |
 | `seq` | `seq` | Frames: "1 10", "1 10 2" or one frame. |
-| `batch` | `b` | Render the frames the render settings name and write them. |
+| `batch` | `b` | Render the frames the render settings name and write them, once for each renderable render layer. |
+| `renderLayer` | `rl` | The render layers to render, comma between names (masterLayer is the default layer); every renderable one without it. |
 | `ipr` | `ipr` | start, stop, refresh or pause interactive rendering. |
 | `async` | `as` | Start the current frame and return at once; the render view shows it as it refines. |
 
@@ -5374,6 +5375,36 @@ Arguments: path
 | `toCharacters` | `tc` | Map each character in the file to the scene's character of that name. |
 | `name` | `n` | The imported clip's name. |
 | `at` | `at` | The frame to schedule it at (the current one by default). |
+
+## clipKeys
+
+Edit keys in source clips shown by the Dope Sheet: -keys [[curve, index], ...] with the source-clip curve ids the clipAnimCurves query gives, or -curves [...] with -insert. Moves, sets, retimes, snaps, copies, pastes and deletes keys in the source, so the scheduled clips play them.
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `keys` | `k` | The keys: [[curve, index], ...]. |
+| `curves` | `c` | Source-clip curve ids to insert on or paste onto. |
+| `timeOffset` | `dt` | Frames to move them by. |
+| `valueOffset` | `dv` | Value to move them by. |
+| `time` | `t` | Frame to put them at, or to insert at. |
+| `value` | `v` | Value to give them, or to insert. |
+| `inTangentType` | `itt` | Tangent into them. |
+| `outTangentType` | `ott` | Tangent out of them. |
+| `breakdown` | `bd` | Make them breakdowns, or normal keys. |
+| `delete` | `del` | Remove them. |
+| `insert` | `i` | Insert keys on the named curves at -time. |
+| `timeScale` | `ts` | Scale their times about -timePivot. |
+| `timePivot` | `tp` | Pivot for -timeScale. |
+| `valueScale` | `vs` | Scale their values about -valuePivot. |
+| `valuePivot` | `vp` | Pivot for -valueScale. |
+| `timeMultiple` | `tm` | Snap their times to this multiple. |
+| `valueMultiple` | `vm` | Snap their values to this multiple. |
+| `mergeDuplicate` | `md` | Let a snapped key merge onto a neighbour at the same time. |
+| `copy` | `cp` | Copy the selected keys to the key clipboard. |
+| `cut` | `ct` | Copy the selected keys to the key clipboard and delete them. |
+| `paste` | `pst` | Paste the key clipboard onto -curves. |
+| `option` | `o` | Paste mode: merge (default), insert, replace or replaceCompletely. |
+| `includeUpperBound` | `iub` | Whether a paste replace range's end counts. |
 
 ## clipMatching
 
@@ -12282,7 +12313,8 @@ Arguments: camera
 | `height` | `h` | Image height. |
 | `region` | `reg` | x0 y0 x1 y1, pixels from the top left. |
 | `seq` | `seq` | Frames: "1 10", "1 10 2" or one frame. |
-| `batch` | `b` | Render the frames the render settings name and write them. |
+| `batch` | `b` | Render the frames the render settings name and write them, once for each renderable render layer. |
+| `renderLayer` | `rl` | The render layers to render, comma between names (masterLayer is the default layer); every renderable one without it. |
 | `ipr` | `ipr` | start, stop, refresh or pause interactive rendering. |
 | `async` | `as` | Start the current frame and return at once; the render view shows it as it refines. |
 

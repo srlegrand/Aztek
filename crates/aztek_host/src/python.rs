@@ -872,6 +872,7 @@ fn source(name: &str) -> Option<&'static str> {
         "om1_render" => include_str!("../python/om1_render.py"),
         "maya_mixin" => include_str!("../python/maya_mixin.py"),
         "maya_misc" => include_str!("../python/maya_misc.py"),
+        "render_setup_api" => include_str!("../python/render_setup_api.py"),
         "skin_tools_api" => include_str!("../python/skin_tools_api.py"),
         "skin_tools_pkg" => "def open_ui():\n    import maya.mel\n    maya.mel.eval('SkinToolsWindow;')\n",
         _ => return None,

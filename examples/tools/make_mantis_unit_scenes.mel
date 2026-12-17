@@ -923,6 +923,45 @@ editRenderLayerAdjustment keyShape.color keyShape.intensity ($settings[0] + ".AA
 setAttr keyShape.color -type double3 1 0.6 0.3; setAttr keyShape.intensity 320; setAttr ($settings[0] + ".AASamples") 6;
 mantisSave("lighting", "three_layers_and_their_overrides");
 }
+// A render per layer: three layers beside the default one, rendered one after the other by a batch render, each into
+// a folder of its own. The ball's layer turns the key up and warmer; the crate's renders with more samples; the third is not
+// renderable and is passed over.
+{
+file -f -new;
+polyPlane -n "floor" -w 20 -h 20;
+float $light[] = {0.55, 0.42, 0.3};
+float $dark[] = {0.35, 0.25, 0.17};
+mantisPattern("floor", "checker", $light, $dark, 6, 0.6);
+polySphere -n "ball" -r 1.2; move -2 1.2 0 ball;
+mantisColor("ball", 0.8, 0.15, 0.1, 0.25, 0);
+polyCube -n "crate" -w 2 -h 2 -d 2; move 2.5 1 0 crate; rotate 0 25 0 crate;
+float $wood[] = {0.6, 0.45, 0.25};
+float $knot[] = {0.4, 0.28, 0.15};
+mantisPattern("crate", "noise", $wood, $knot, 3, 0.7);
+polyCone -n "marker" -r 0.5 -h 1.2; move 0 0.6 3 marker;
+mantisColor("marker", 0.2, 0.4, 0.9, 0.4, 0);
+spotLight -n "key" -intensity 1.6 -coneAngle 60 -penumbra 10 -rgb 1 0.92 0.8; move 0 8 6 key; rotate -50 0 0 key;
+directionalLight -n "fill" -intensity 0.4 -rgb 0.6 0.7 1; rotate -40 -60 0 fill;
+camera -n "shotCam"; move 0 5 12 shotCam; rotate -20 0 0 shotCam;
+setAttr "shotCamShape.renderable" 1; setAttr "perspShape.renderable" 0;
+setAttr "defaultResolution.width" 320; setAttr "defaultResolution.height" 180;
+string $options[] = `ls -type aiOptions`;
+setAttr ($options[0] + ".AASamples") 3;
+createRenderLayer -n "ballAlone" -empty;
+editRenderLayerMembers ballAlone floor ball key fill;
+createRenderLayer -n "crateAlone" -empty;
+editRenderLayerMembers crateAlone floor crate key fill;
+createRenderLayer -n "markerOnly" -empty;
+editRenderLayerMembers markerOnly marker key;
+setAttr markerOnly.renderable 0;
+editRenderLayerGlobals -crl ballAlone;
+editRenderLayerAdjustment keyShape.intensity keyShape.color; setAttr keyShape.intensity 3.5; setAttr keyShape.color -type double3 1 0.7 0.45;
+editRenderLayerGlobals -crl crateAlone;
+string $settings[] = `ls -type aiOptions`;
+editRenderLayerAdjustment ($settings[0] + ".AASamples"); setAttr ($settings[0] + ".AASamples") 6;
+editRenderLayerGlobals -crl defaultRenderLayer;
+mantisSave("lighting", "layers_rendered_one_by_one");
+}
 // The reference's render setup, as its files hold one, made node by node: a beauty layer whose collections pick the
 // ball and box (their shapes cast no shadow) and the key light (brighter), and a shadow layer that holds the floor by
 // path, a collection turned off, and the render settings' width overridden. Opened, its layers drive rs_beauty and
@@ -982,6 +1021,51 @@ createNode collection -n "off"; createNode simpleSelector -n "offSelector";
 setAttr -type "string" offSelector.pattern "box"; setAttr off.selfEnabled 0;
 connectAttr offSelector.c off.sel; connectAttr shadow.lit off.pls; connectAttr catcher.nxt off.prv;
 mantisSave("lighting", "a_render_setup_of_two_layers");
+}
+// A render setup made by a script through the reference's Python model (Lighting 6.1d3b1): a still life of a vase, a
+// bowl and two apples under a key and a cool rim. "warm" holds everything, turns the key orange and brighter, and the
+// apples cast no shadow; "rimOnly" keeps the key from everything by a pattern that leaves it out, and halves the picture's width.
+{
+file -f -new;
+polyPlane -n "table" -w 12 -h 8;
+mantisImage("table", "planks.jpg", 3, 0.6);
+polyCylinder -n "vase" -r 0.7 -h 2.4 -sx 24; move -2 1.2 -1 vase;
+float $glazeA[] = {0.15, 0.35, 0.6};
+float $glazeB[] = {0.9, 0.9, 0.85};
+mantisPattern("vase", "grid", $glazeA, $glazeB, 6, 0.25);
+polyTorus -n "bowl" -r 1.2 -sr 0.35; move 1.5 0.35 0.5 bowl;
+mantisColor("bowl", 0.85, 0.8, 0.7, 0.4, 0);
+polySphere -n "appleA" -r 0.45; move 1.2 0.9 0.6 appleA;
+mantisColor("appleA", 0.8, 0.1, 0.08, 0.35, 0);
+polySphere -n "appleB" -r 0.4; move 1.9 0.85 0.3 appleB;
+mantisColor("appleB", 0.55, 0.75, 0.15, 0.35, 0);
+spotLight -n "key" -intensity 1.4 -coneAngle 55 -rgb 1 0.95 0.85; move 3 6 5 key; rotate -45 30 0 key;
+pointLight -n "rim" -intensity 0.6 -rgb 0.55 0.7 1; move -4 3 -4 rim;
+camera -n "shotCam"; move 0 4 10 shotCam; rotate -18 0 0 shotCam;
+python("import maya.app.renderSetup.model.renderSetup as renderSetup\n"
+    + "import maya.app.renderSetup.model.selector as selector\n"
+    + "import maya.app.renderSetup.model.typeIDs as typeIDs\n"
+    + "rs = renderSetup.instance()\n"
+    + "warm = rs.createRenderLayer('warm')\n"
+    + "still = warm.createCollection('stillLife')\n"
+    + "still.getSelector().setPattern('*')\n"
+    + "fruitShapes = still.createCollection('fruitShapes')\n"
+    + "fruitShapes.getSelector().setPattern('apple*')\n"
+    + "fruitShapes.getSelector().setFilterType(selector.Filters.kShapes)\n"
+    + "shadows = fruitShapes.createOverride('noShadows', typeIDs.absOverride)\n"
+    + "shadows.finalize('appleAShape.castsShadows')\n"
+    + "shadows.setAttrValue(False)\n"
+    + "lights = warm.createCollection('warmKey')\n"
+    + "lights.getSelector().staticSelection.set(['keyShape'])\n"
+    + "lights.getSelector().setFilterType(selector.Filters.kLights)\n"
+    + "lights.createAbsoluteOverride('keyShape', 'color').setAttrValue((1.0, 0.55, 0.2))\n"
+    + "lights.createAbsoluteOverride('keyShape', 'intensity').setAttrValue(2.6)\n"
+    + "rimOnly = rs.createRenderLayer('rimOnly')\n"
+    + "everything = rimOnly.createCollection('allButTheKey')\n"
+    + "everything.getSelector().setPattern('*, -key*')\n"
+    + "rimOnly.renderSettingsCollectionInstance().createAbsoluteOverride('defaultResolution', 'width').setAttrValue(480)\n"
+    + "rs.switchToLayer(None)\n");
+mantisSave("lighting", "a_render_setup_made_by_a_script");
 }
 // Gobos: a spot throws the picture of an arched window (an image) on a wall, a faint fill on the rest.
 {

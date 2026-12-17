@@ -284,13 +284,20 @@ How an item is worked:
          its window, the setup's nodes in the Lighting context.
          Slices of d3b:
          - d3b1. The Python API scripts use (`maya.app.renderSetup.model.renderSetup`: the instance, layers,
-           collections, selectors, absolute overrides, switching layers), over the nodes of d3a, with undo. (in progress, 17/12/2026 00:45 UTC)
+           collections, selectors, absolute overrides, switching layers), over the nodes of d3a, with undo: done 17/12/2026
+           (see Done).
          - d3b2. The `renderSetup` MEL command and the other commands scripts call on a setup.
          - d3b3. The basics of the Render Setup window.
          - d3b4. The setup's nodes in the Lighting context: done 17/12/2026 (see Done).
        - d3c. Relative overrides, the light and AOV collections, and a setup layer that follows the scene while
          current.
-     - d4. A render per layer: `aztek -render -rl`, the Render View and Compute's render node. (in progress, 16/12/2026 23:45 UTC)
+     - d4. A render per layer: `aztek -render -rl`, the Render View and Compute's render node.
+       Slices of d4:
+       - d4a. Batch renders by layer: `aztek -render -rl`, `hrender -batch` and `-renderLayer`, Render Sequence's
+         Render layers, Compute's `azRenderOut.renderLayers`, a folder per layer, `renderSettings -layer`: done
+         17/12/2026 (see Done).
+       - d4b. The Render View: a layer chosen in its toolbar rendered without making it current in the scene, and its
+         images kept by layer.
    - e. A stage's lighting: its lights, their links (USD's collections), render settings and products as prims,
      variants, and per-shot overrides on a shared sequence as layers.
    - f. A live Harold preview in the context.
@@ -353,6 +360,16 @@ How an item is worked:
 - Lighting 6.1d3b4 (17/12/2026): a render layer made with `createNode renderLayer` has no id from the manager
   (`rlid` 0, the default layer's), and `editRenderLayerGlobals -crl` on it does nothing and says nothing. Should it
   give the layer an id then, fail with an error, or stay as it is? What the reference does here was not checked.
+- Lighting 6.1d3b1 (17/12/2026): the render setup's Python model is written from the reference's documented interface
+  as remembered, not checked against the reference: a new collection's selector picks nothing until given a pattern or
+  names (`*` must be set, as scripts for the reference do), a pattern of `*` also picks the default cameras, a type
+  filter is one of five numbers, and `createAbsoluteOverride` on an ordinary collection makes an `absOverride` (on the
+  render settings collection an `absUniqueOverride`). Could a script for the reference that builds a setup, with the file
+  it saves, be put in the ignored folder to check against?
+- Lighting 6.1d4a (17/12/2026): a batch render of a scene with layers writes each layer's images into a folder named
+  after the layer (`masterLayer` for the default one, a render setup's layer by its own name), unless the prefix has
+  `<RenderLayer>`; a non-renderable layer named with `-rl` is rendered all the same. Both from memory of the
+  reference, not checked against it. Right?
 - Lighting 6.1d1 (16/12/2026): the reference's legacy render layers are written from memory of its files (`rlio` into
   `dsm`, `adjs[k].plg` and `.val`, the manager's `rlmi` and `crl`, the default layer's adjustments holding the values
   outside the current layer), and the viewport drawing only the current layer's members and new objects joining the
@@ -607,10 +624,40 @@ How an item is worked:
   missing node, an unknown type filter, twenty picks, made current twice, picks deleted, the setup layer deleted while
   current, a new scene. Tests in `aztek_host/tests/context_graph.rs`; checked under Xvfb by
   `tools/ui_checks/context_render_setup.py`; picture `docs/mantis-lighting-render-setup.png`. Left: a wire dragged to a
-  collection to add to it, and editing from the nodes, which wait for d3b1 and d3b2.
+  collection to add to it, and editing from the nodes, which wait for d3b2.
   Found: a `renderLayer` made with `createNode` (no `renderLayerManager.rlmi` id, so `rlid` 0 as the default layer's)
   cannot be made current: `editRenderLayerGlobals -crl` says nothing and the default layer stays current. Listed
   under Questions for srlegrand.
+- 17/12/2026: Stability pass, Lighting, the two render setup scenes (`AZTEK_STABILITY_SCENES='*render_setup*'
+  context_stability.py lighting lighting` under Xvfb, `a_render_setup_made_by_a_script` among them): every button,
+  menu entry, Tab entry and drag pressed; Aztek still there at the end, no error lines.
+- 17/12/2026: Lighting 6.1d3b1, the render setup's Python model for scripts
+  (`crates/aztek_host/python/render_setup_api.py`): `maya.app.renderSetup.model.renderSetup`, `renderLayer`,
+  `collection`, `selector`, `override` and `typeIDs` make, link, edit, rename, delete and switch layers, collections,
+  selectors and absolute overrides over the nodes of d3a, one undo step a call, the visible layer brought in line at once
+  (`editRenderLayerGlobals -currentRenderLayer` on the current layer now does that for a layer the setup drives). Tests
+  `aztek_host/tests/render_setup_api.rs` (made, switched, edited while visible, undo, saved and opened, deleted while
+  visible, 40 layers, empty and repeated names, a missing plug, a relative override refused, a deleted handle, a new
+  scene); unit scene `a_render_setup_made_by_a_script`, written by the model from `make_mantis_unit_scenes.mel`; its three
+  layers rendered by Harold (`docs/mantis-lighting-render-setup-script.png`); in the interface under Xvfb, a script
+  switching to `warm` with the Script Editor open (`docs/mantis-lighting-render-setup-script-editor.png`). Checked: `render_layers`, `render_setup`,
+  `examples_open`, `ma_file`, `mantis_examples`, `scene_format`, `context_graph`, `python`, `batch`,
+  `tools/compat/run.py` (7 of 9, as before). Left: d3b2 to d3b4; `encode` and `decode`, `names()`, relative overrides.
+- 17/12/2026: Lighting 6.1d4a, batch renders by layer. `aztek -render`, `hrender -batch` and `render -batch` render
+  once for each renderable layer (each made current in turn, the one current before current again at the end, also
+  after a failure), each into a folder named after it unless the prefix has `<RenderLayer>`; `-rl` (and `hrender
+  -renderLayer`) names the layers, `masterLayer` the default one, `on` and `off` as the reference takes them; a wrong
+  name renders nothing. Render Sequence has Render layers; Compute's `azRenderOut` has `renderLayers`;
+  `renderSettings -layer` names a layer's images; a render setup's layer goes by its own name (`beauty`, not
+  `rs_beauty`) in folders and in `-rl`. Found and fixed: Render Sequence's output folder was the first
+  image's folder, so a prefix with folders in it was taken twice. Unit scene `layers_rendered_one_by_one`. Checked:
+  `aztek_scene` `render_layers` (six new tests) and `harold`, `aztek_host` `pipeline` (one new test), `mantis_examples`,
+  `scene_format`, `batch`, `tools/compat/run.py`, the command line the wrong ways (an unknown layer, `-rl` with no
+  name, a missing file, a layer not renderable named), and under Xvfb `tools/ui_checks/render_sequence_layers.py`.
+  Left: the Render View (6.1d4b).
+- 17/12/2026: Stability pass, Lighting, the five render layer scenes (`AZTEK_STABILITY_SCENES='*layer*'
+  context_stability.py lighting lighting` under Xvfb, `layers_rendered_one_by_one` among them): every button, menu
+  entry, Tab entry and drag pressed; Aztek still there at the end, no error lines.
 - 16/12/2026: Lighting 6.1d3a, the reference's render setup in files (`crates/aztek_scene/src/render_setup.rs`).
   `renderSetup`, `renderSetupLayer`, `collection`, `renderSettingsCollection`, `simpleSelector`, `absOverride` and
   `absUniqueOverride` are node types of the built-in plug-in `aztekRenderSetup` (found as `renderSetup.py`), read and

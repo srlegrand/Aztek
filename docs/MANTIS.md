@@ -1064,6 +1064,31 @@ How it works:
 - Inside Aztek an adjustment's value is kept as text with its type (`f 0.5`, `v 1 0 0`, `b 1`), so `getAttr
   layer.adjs[0].val` gives that text; files hold it as the reference does.
 
+A render per layer (since 16/12/2026, Lighting 6.1d4a):
+
+- A batch render renders once for each layer whose `renderable` is on, the default layer first and the others by
+  number, making each current in turn so that only its members render and its values hold. The layer current before
+  is current again at the end, with its values, also when a layer fails half way. A scene with no layer but the
+  default one renders as before.
+- `aztek -render -rl ballPass,boxPass file.ma` renders the layers named, in that order; `masterLayer` is the default
+  layer, several `-rl` add up, `-rl on` is every renderable layer and `-rl off` the current one alone. A name that is no
+  render layer stops the render before anything is written, with exit code 1.
+- `hrender -batch` (Render > Batch Render) and `render -batch` go through the layers the same way; `hrender
+  -renderLayer names` renders those. A sequence alone (`hrender -seq`) and the Render View render the current layer.
+- Render Sequence (Rendering > Render Sequence) has Render layers once the scene has one besides the default: Every
+  renderable layer, Current layer, or one layer by name. Its output folder is the images folder itself; before, it
+  was the folder of the first image, so a prefix with folders in it (a layer's folder too) was taken twice.
+- Compute's `azRenderOut` has `renderLayers`: empty renders every renderable layer, or the names given; a job's tasks
+  each render their frames in every layer.
+- In a scene with layers, each layer's images go into a folder named after the layer (`images/ballPass/shot.0001.exr`,
+  `masterLayer` for the default layer), unless the prefix names the layer itself with `<RenderLayer>` or `<Layer>`,
+  as the reference does (from memory; not checked against the reference here). A layer a render setup drives goes by
+  the setup layer's name (`beauty/`, not `rs_beauty/`), and `-rl` takes either name. `renderSettings -firstImageName`
+  gives the same names, for the current layer or `-layer`.
+- No layer renderable is an error (`no render layer is renderable`) and nothing is written.
+- Checked by `crates/aztek_scene/tests/render_layers.rs`, `crates/aztek_host/tests/pipeline.rs` and, under Xvfb,
+  `tools/ui_checks/render_sequence_layers.py` on the unit scene `layers_rendered_one_by_one`.
+
 In the Lighting context (since 16/12/2026):
 
 - Each render layer is a node of its own, once the scene has one besides the default layer; the default layer then
@@ -1088,7 +1113,7 @@ In the Lighting context (since 16/12/2026):
 - Each is one command, echoed in the Script Editor and one undo. A layer and its overrides are drawn in blue, apart
   from the lights.
 
-Not yet: making and editing a render setup (6.1d3b), a render per layer (6.1d4), the Render Layer
+Not yet: making and editing a render setup beyond scripts (6.1d3b2 to b4), a layer chosen in the Render View (6.1d4b), the Render Layer
 Editor, editing an override's value from its node (it is set by making its layer current and setting the plug, as in
 the reference), and adjusting a connection or a material assignment.
 
@@ -1131,6 +1156,50 @@ lighting setup published on GitHub, not kept here). Where a file gives only a sh
 their short one; typeFilter 1 and 3 are by their order in the reference's menu. None of it was checked against the
 reference itself here.
 
+### A render setup made by scripts
+
+Since 17/12/2026 scripts make and edit a render setup through the reference's Python model (Lighting 6.1d3b1,
+`crates/aztek_host/python/render_setup_api.py`), the modules scripts import: `maya.app.renderSetup.model.renderSetup`,
+`renderLayer`, `collection`, `selector`, `override` and `typeIDs`. They make and link the nodes above as the reference's
+files link them, so what a script makes is saved, opened and applied as a file's setup is.
+
+- `renderSetup.instance()` is the scene's `renderSetup`, made when there is none; `hasInstance()` says whether there is
+  one. On it: `createRenderLayer(name)` (a setup layer at the end of the list and its render layer `rs_` and the name),
+  `getRenderLayers()`, `getRenderLayer(name)` (an error for a name not there), `getDefaultRenderLayer()`,
+  `getVisibleRenderLayer()`, `switchToLayer(layer)` (None or the default layer for the scene outside the setup),
+  `switchToLayerUsingLegacyName("rs_name")`, `detachRenderLayer(layer)` and `clearAll()`.
+- A layer: `createCollection(name)`, `getCollections()`, `getCollectionByName(name, nested=False)`,
+  `renderSettingsCollectionInstance()` (made the first time, picking `defaultRenderGlobals` and `defaultResolution`),
+  `detachCollection`, `isVisible`, `isRenderable` and `setRenderable` (its render layer's), `setName` (the render layer
+  follows), `setSelfEnabled`. `renderLayer.create(name)` and `renderLayer.delete(layer)` (with its collections, overrides
+  and render layer; the visible one first goes back to the default layer).
+- A collection: `getSelector()`, `createCollection(name)` (picking among what this one picks, its selector fed by this
+  one's), `createOverride(name, typeIDs.absOverride or typeIDs.absUniqueOverride)`, `createAbsoluteOverride(node, attr)`
+  (an `absOverride` of the attribute holding that node's value now; on the render settings collection an
+  `absUniqueOverride` naming the node), `getCollections`, `getOverrides`, `getChildren`, `setSelfEnabled`,
+  `isSelfEnabled`, `isEnabled` (off when a list above it is off). `collection.delete(c)` deletes it, what is under it and
+  its selector.
+- A selector (`SimpleSelector`): `setPattern`, `getPattern`, `setFilterType` and `getFilterType` with `Filters.kAll`,
+  `kTransforms`, `kShapes`, `kShaders` and `kLights`, `setStaticSelection` and `getStaticSelection` (one name a line), and
+  `staticSelection.set`, `.add`, `.remove` and `.asList`.
+- An override: `finalize("node.attr")` takes the attribute's long name and gives the override an `attrValue` of the
+  plug's type (bool, whole number, number, text, or three numbers such as a colour) holding the plug's value; then
+  `setAttrValue`, `getAttrValue`, `attributeName`, `targetNodeName` (unique overrides), `setSelfEnabled`, `isEnabled`.
+  `override.delete(o)`.
+- The handles hold a node by its UUID, so a rename keeps them; a handle on a deleted node says so.
+
+Each call that changes the setup is one undo step. When it changes the visible layer, its render layer takes what the
+setup now says at once: values on, values back when an override is turned off, deleted or its collection picks
+otherwise. Underneath, `editRenderLayerGlobals -currentRenderLayer` naming the layer already current brings a layer the
+setup drives in line with the setup (any other layer is left as it is, as before).
+
+Not done: a relative override (`typeIDs.relOverride`) is refused with an error saying it cannot be made yet (6.1d3c);
+an attribute of another type (a matrix, a mesh) cannot be finalized and says so; the model's JSON export and import
+(`encode`, `decode`), the selector's `names()`, observers and the other kinds of collection are not there. The names and
+behaviour are from the reference's documented interface as remembered here, not checked against the reference itself.
+The unit scene `a_render_setup_made_by_a_script` is a still life whose setup a script made: `warm` (everything, the key
+orange and brighter, the apples casting no shadow) and `rimOnly` (all but the key, the picture 480 wide).
+
 ### The render setup in the Lighting context
 
 Since 17/12/2026 the Lighting context shows a render setup as its own nodes (Lighting 6.1d3b4):
@@ -1157,8 +1226,8 @@ override with no attribute or value, one naming a node not in the scene (no wire
 a type filter not known. Tests in `crates/aztek_host/tests/context_graph.rs`; checked under Xvfb by
 `tools/ui_checks/context_render_setup.py`; picture `docs/mantis-lighting-render-setup.png`.
 
-Not yet: making and editing a render setup (the reference's `renderSetup` commands and Python API, its window:
-6.1d3b1 to 6.1d3b3), a wire dragged to a collection to add an object to it, relative overrides and the light and AOV collections, which are
+Not yet: the reference's `renderSetup` command and the other commands scripts call on a setup (6.1d3b2), its window
+(6.1d3b3), a wire dragged to a collection to add an object to it, relative overrides and the light and AOV collections, which are
 kept but not applied (6.1d3c), and a setup layer that follows changes to the scene while it is current (it is worked
 out when made current). The unit scene `a_render_setup_of_two_layers` holds the case the tests are built on.
 

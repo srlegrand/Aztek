@@ -233,10 +233,14 @@ layer's button makes it current, a wire dragged between an object and a layer pu
 layers and overrides of the selected lights. A file holding the reference's render setup opens with it working: its
 layers, collections (picking by name, pattern, path and kind) and overrides are kept and saved back as the reference
 writes them, and each setup layer drives its render layer, so making `rs_beauty` current shows and renders what the
-setup says. In this context the setup shows as its own nodes: each setup layer, with its Make Current button, over its
-collections, each collection over the collections and overrides under it and wired to what it picks, with a line that
-says what it picks by and how many, and each override with what it sets to what. Making and editing a render setup
-inside Aztek comes next.
+setup says. Scripts make and edit a render setup through the reference's Python model
+(`maya.app.renderSetup.model.renderSetup` and the modules beside it): layers, collections, selectors and overrides,
+each call one undo step, the visible layer changing at once. In this context the setup shows as its own nodes: each
+setup layer, with its Make Current button, over its collections, each collection over the collections and overrides
+under it and wired to what it picks, with a line that says what it picks by and how many, and each override with what
+it sets to what. Its commands and its window come next. A batch render (`aztek -render`,
+`hrender -batch`, Render Sequence, Compute's render node) renders once for each renderable layer, each into a folder
+named after it, or the layers `-rl` names.
 
 ![The Lighting context: a sun, a sky dome lit by an HDRI through a file node, and Harold's settings, beside the courtyard in the view](docs/mantis-context-lighting.png)
 *`a_courtyard_at_noon`: the sun, the sky dome with the HDRI that lights it, and the settings Harold renders with.*
@@ -274,6 +278,12 @@ inside Aztek comes next.
 ![The night market rendered by Harold in three render layers: as it is at dusk, at midnight with the sky all but gone and the moon bluer, and the stalls alone](docs/mantis-render-layers.png)
 *`the_night_market` in its three render layers: `defaultRenderLayer`; `midnight`, a global layer whose own values dim the sky and brighten the lantern glow and the moon; `stallsOnly`, the stalls with their lamps and nothing else.*
 
+![Three renders of one scene written by one batch render, one per render layer, each in a folder named after it: masterLayer with the ball, the crate and the cone on a checked floor; ballAlone with the ball alone under a warmer, stronger key; crateAlone with the crate alone](docs/mantis-render-per-layer.png)
+*`aztek -render` on `layers_rendered_one_by_one`: one image per renderable layer, each in its own folder. `ballAlone` turns the key up and warmer, `crateAlone` renders with more samples, and `markerOnly`, which is not renderable, is passed over.*
+
+![The Render Sequence window with Render layers set to Every renderable layer, and its log naming the three images it wrote, one in each layer's folder](docs/mantis-render-sequence-layers.png)
+*Render Sequence offers every renderable layer, the current layer, or one layer by name.*
+
 ![Aztek with the night market open at frame 60 in the stallsOnly render layer: the view draws the stalls and their lamps, and the lane, the walls, the lanterns and the cart are gone from it](docs/mantis-render-layers-view.png)
 *The same scene in the view with `stallsOnly` current: only what the layer holds is drawn.*
 
@@ -285,6 +295,12 @@ inside Aztek comes next.
 
 ![Two screens: a ball and a box in the view, the beauty layer of a render setup current, and in the Lighting context the setup layers beauty and shadow over their collections and overrides, each collection wired to what it picks](docs/mantis-lighting-render-setup.png)
 *`a_render_setup_of_two_layers` (a unit scene) in the Lighting context: `beauty`, current, lists `props` (the ball and box by name, with `propShapes` under it turning their shadows off) and `keys` (the key light by pattern and kind, set to 400 instead of 120); `shadow` holds the floor by path, sets the picture's width to 320, and has a collection turned off.*
+
+![Three Harold renders of a still life of a vase, a bowl and two apples: outside the render setup, in its warm layer with the key light orange and the apples casting no shadow, and in its rimOnly layer lit by the cool rim light alone](docs/mantis-lighting-render-setup-script.png)
+*`a_render_setup_made_by_a_script` (a unit scene) whose setup a Python script made with the reference's model, rendered by Harold outside the setup, in `warm` and in `rimOnly`.*
+
+![Aztek with the Script Editor over the view: a Python script that takes the render setup's instance, switches to its warm layer and prints the layers, the visible one, the key light's orange colour and the apples casting no shadow](docs/mantis-lighting-render-setup-script-editor.png)
+*The same scene in the interface: a script switches to `warm` through the model, and the Script Editor shows what the layer set.*
 
 ![The last act in Harold: the king lit by the follow spot alone, the jester by the candle in dappled light cut square by barn doors, a window of moonlight thrown on the backdrop, the moon dimmed by a cloud's shadow, the seats under the house lights](examples/mantis/lighting/the_last_act.thumb.png)
 *`the_last_act` rendered by Harold: each light lights only its own part of the stage; a cloud's shadow crosses the painted moon, a gobo throws an arched window on the backdrop, and the jester's corner is dappled as if through leaves, cut square by barn doors.*
@@ -733,8 +749,8 @@ stage's.*
 ## What comes next
 
 From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: compositing networks in Aztek's own scene format once
-there are any; making and editing a render setup, and a render per layer; the rest of a USD lighting context; the
-selection over
+there are any; the render setup's commands, window and nodes, and a layer chosen in the Render View; the rest of a
+USD lighting context; the selection over
 Harold in the view and its render in a worker process; a Compositing context; a small compiled language for writing
 nodes; models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh
 colliders and joint limits in the ragdoll pass; and a design for an assistant inside Aztek that works through
