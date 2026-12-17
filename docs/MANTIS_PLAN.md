@@ -282,6 +282,12 @@ How an item is worked:
          (`layer.ri` into `object.rlio[k]`): done 16/12/2026 (see Done).
        - d3b. Making and editing a render setup: the reference's `renderSetup` commands and Python API, the basics of
          its window, the setup's nodes in the Lighting context.
+         Slices of d3b:
+         - d3b1. The Python API scripts use (`maya.app.renderSetup.model.renderSetup`: the instance, layers,
+           collections, selectors, absolute overrides, switching layers), over the nodes of d3a, with undo. (in progress, 17/12/2026 00:45 UTC)
+         - d3b2. The `renderSetup` MEL command and the other commands scripts call on a setup.
+         - d3b3. The basics of the Render Setup window.
+         - d3b4. The setup's nodes in the Lighting context.
        - d3c. Relative overrides, the light and AOV collections, and a setup layer that follows the scene while
          current.
      - d4. A render per layer: `aztek -render -rl`, the Render View and Compute's render node. (in progress, 16/12/2026 23:45 UTC)
