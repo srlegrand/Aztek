@@ -324,6 +324,9 @@ named after it, or the layers `-rl` names.
 ![Six Harold renders of the desk: outside the setup, in lampOnly and in moonOnly, and below each its diffuse AOV, with none for moonOnly](docs/mantis-lighting-render-setup-lights-aovs-harold.png)
 *The same scene with `aztek -render -rl masterLayer,lampOnly,moonOnly`: `lampOnly` is lit by the lamp alone, `moonOnly` by a bluer moon alone, and `moonOnly` writes the beauty and the specular AOV but no diffuse.*
 
+![The Render Setup window with the desk scene: moonOnly visible, over its props, its lights collection with a collection for the lamp and one for the moon, and its AOV collection with the diffuse collection selected, whose property editor names the AOV node aiAOV_diffuse](docs/mantis-lighting-render-setup-window-lights-aovs.png)
+*The same setup in the Render Setup window: the AOV collection's `diffuse` names its AOV node, which can be changed in place.*
+
 ![Two screens: a ball and a box in the view, the Script Editor answering renderSetup -query -renderLayers, renderSetupLegacyLayer, renderSetupFind and renderLayerMembers, and in the Lighting context the setup layer beauty and its collection props drawn selected by renderSetupSelect](docs/mantis-lighting-render-setup-commands.png)
 *`a_render_setup_of_two_layers` asked about from MEL: the setup's layers, the render layer `beauty` drives, the collections that pick the ball's shape and the floor, which objects `beauty` holds, and `renderSetupSelect beauty props` selecting a layer and a collection in the Lighting context.*
 

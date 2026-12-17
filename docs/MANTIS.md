@@ -1322,7 +1322,9 @@ Opened again, it is the same window.
   is its render layer's Renderable; a collection or override has an On tick (`selfEnabled`). An item off, or under one
   off, is grey and says which in its tip. The last column says what a collection picks (`picks 2`, `no selector`) and
   what an override sets to what (`intensity = 3.5`, `defaultResolution.width = 320`). A node the file holds but Aztek
-  does not apply (a light collection) is listed as kept.
+  does not apply (a connection or shader override) is listed as kept. The light and AOV collections (6.1d3c2) are
+  collections here: a lights collection, a collection of one light, an AOV collection and a collection of one AOV, whose
+  property editor has an AOV field (the AOV node its selector names, `setAOVNodeName`) in place of the filters.
 - On the right, what the selected item holds, to change in place. A layer: its name, render layer, Renderable,
   Enabled, how many collections, Make Visible and Create Collection. A collection: its name, Enabled, Collection
   Filters (All, Transforms, Shapes, Shaders, Lights), Include (the selector's pattern), the objects named in it with Add

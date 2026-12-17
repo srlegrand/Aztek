@@ -663,7 +663,8 @@ How an item is worked:
   `tools/ui_checks/context_render_setup_lights_aovs.py`; pictures `docs/mantis-lighting-render-setup-lights-aovs.png`
   and `-lights-aovs-harold.png`. Checked: `aztek_scene` `render_setup*`, `render_layers`, `ma_file`, `examples_open`,
   `harold`; `aztek_host` `render_setup_api`, `context_graph`, `mantis_examples`, `scene_format`, `batch`, `pipeline`;
-  `tools/compat/run.py`. Left: d3c3; the Render Setup window's light and AOV editors with d3b3.
+  `tools/compat/run.py`. The Render Setup window (6.1d3b3, landed beside it) lists them as collections, an AOV's
+  with an AOV field (`docs/mantis-lighting-render-setup-window-lights-aovs.png`). Left: d3c3.
 - 17/12/2026: Stability pass, Compute, the example `the_mill_overnight` only (`AZTEK_STABILITY_SCENES='the_mill*'
   context_stability.py compute compute` under Xvfb on a machine of two cores): stopped by its own 15 minute limit
   while still pressing (the last was Run on `setToUsd`), since each Run renders, draws or exports in turn. Aztek had not
