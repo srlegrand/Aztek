@@ -284,7 +284,8 @@ How an item is worked:
          its window, the setup's nodes in the Lighting context.
          Slices of d3b:
          - d3b1. The Python API scripts use (`maya.app.renderSetup.model.renderSetup`: the instance, layers,
-           collections, selectors, absolute overrides, switching layers), over the nodes of d3a, with undo. (in progress, 17/12/2026 00:45 UTC)
+           collections, selectors, absolute overrides, switching layers), over the nodes of d3a, with undo: done 17/12/2026
+           (see Done).
          - d3b2. The `renderSetup` MEL command and the other commands scripts call on a setup.
          - d3b3. The basics of the Render Setup window.
          - d3b4. The setup's nodes in the Lighting context.
@@ -350,6 +351,12 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- Lighting 6.1d3b1 (17/12/2026): the render setup's Python model is written from the reference's documented interface
+  as remembered, not checked against the reference: a new collection's selector picks nothing until given a pattern or
+  names (`*` must be set, as scripts for the reference do), a pattern of `*` also picks the default cameras, a type
+  filter is one of five numbers, and `createAbsoluteOverride` on an ordinary collection makes an `absOverride` (on the
+  render settings collection an `absUniqueOverride`). Could a script for the reference that builds a setup, with the file
+  it saves, be put in the ignored folder to check against?
 - Lighting 6.1d1 (16/12/2026): the reference's legacy render layers are written from memory of its files (`rlio` into
   `dsm`, `adjs[k].plg` and `.val`, the manager's `rlmi` and `crl`, the default layer's adjustments holding the values
   outside the current layer), and the viewport drawing only the current layer's members and new objects joining the
@@ -595,6 +602,17 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Lighting 6.1d3b1, the render setup's Python model for scripts
+  (`crates/aztek_host/python/render_setup_api.py`): `maya.app.renderSetup.model.renderSetup`, `renderLayer`,
+  `collection`, `selector`, `override` and `typeIDs` make, link, edit, rename, delete and switch layers, collections,
+  selectors and absolute overrides over the nodes of d3a, one undo step a call, the visible layer brought in line at once
+  (`editRenderLayerGlobals -currentRenderLayer` on the current layer now does that for a layer the setup drives). Tests
+  `aztek_host/tests/render_setup_api.rs` (made, switched, edited while visible, undo, saved and opened, deleted while
+  visible, 40 layers, empty and repeated names, a missing plug, a relative override refused, a deleted handle, a new
+  scene); unit scene `a_render_setup_made_by_a_script`, written by the model from `make_mantis_unit_scenes.mel`; its three
+  layers rendered by Harold (`docs/mantis-lighting-render-setup-script.png`). Checked: `render_layers`, `render_setup`,
+  `examples_open`, `ma_file`, `mantis_examples`, `scene_format`, `context_graph`, `python`, `batch`,
+  `tools/compat/run.py` (7 of 9, as before). Left: d3b2 to d3b4; `encode` and `decode`, `names()`, relative overrides.
 - 16/12/2026: Lighting 6.1d3a, the reference's render setup in files (`crates/aztek_scene/src/render_setup.rs`).
   `renderSetup`, `renderSetupLayer`, `collection`, `renderSettingsCollection`, `simpleSelector`, `absOverride` and
   `absUniqueOverride` are node types of the built-in plug-in `aztekRenderSetup` (found as `renderSetup.py`), read and
