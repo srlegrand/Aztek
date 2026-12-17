@@ -835,6 +835,18 @@ public:
         camera_->addItem("Renderable camera", QString());
         for (const QJsonValue& c : ask("listCameras").toArray()) camera_->addItem(c.toString().section('|', -1), c.toString().section('|', -1));
         form->addRow("Camera", camera_);
+        // Render layers, once the scene has one besides the default: every renderable one (each into a folder of its
+        // own), the current one alone, or one of them.
+        layers_ = new QComboBox(this);
+        layers_->addItem("Every renderable layer", QString());
+        layers_->addItem("Current layer", QString("off"));
+        QJsonArray found = ask("ls", QJsonObject{{"type", "renderLayer"}}).toArray();
+        for (const QJsonValue& l : found) {
+            QString n = l.toString();
+            layers_->addItem(n == "defaultRenderLayer" ? QString("masterLayer") : n, n == "defaultRenderLayer" ? QString("masterLayer") : n);
+        }
+        if (found.size() > 1) form->addRow("Render layers", layers_);
+        else layers_->hide();
         width_ = new QSpinBox(this);
         height_ = new QSpinBox(this);
         for (QSpinBox* s : {width_, height_}) s->setRange(1, 32768);
@@ -851,8 +863,13 @@ public:
         if (format_->findText(fmt) >= 0) format_->setCurrentText(fmt);
         form->addRow("Format", format_);
         dir_ = new QLineEdit(this);
+        // The images folder itself: the full name of the first image less the part the prefix gives (its folders, and
+        // a layer's folder in a scene with layers), which the render adds again under the folder.
         QString first = ask("renderSettings", QJsonObject{{"firstImageName", true}, {"fullPath", true}}).toArray().at(0).toString();
-        dir_->setText(first.isEmpty() ? QDir::homePath() + "/images" : QFileInfo(first).absolutePath());
+        QString part = ask("renderSettings", QJsonObject{{"firstImageName", true}}).toArray().at(0).toString();
+        QString folder = QFileInfo(first).absolutePath();
+        if (!part.isEmpty() && !QDir::isAbsolutePath(part) && first.endsWith("/" + part)) folder = first.left(first.size() - part.size() - 1);
+        dir_->setText(first.isEmpty() ? QDir::homePath() + "/images" : folder);
         auto* browse = new QToolButton(this);
         browse->setIcon(icon("open", 16));
         connect(browse, &QToolButton::clicked, this, [this] {
@@ -941,6 +958,8 @@ private:
         QStringList a{"-render", "-s", QString::number(f), "-e", QString::number(f), "-x", QString::number(width_->value()), "-y", QString::number(height_->value()), "-rd", dir_->text(), "-of", format_->currentText()};
         QString cam = camera_->currentData().toString();
         if (!cam.isEmpty()) a << "-cam" << cam;
+        QString rl = layers_->currentData().toString();
+        if (!rl.isEmpty()) a << "-rl" << rl;
         a << file_;
         proc_ = new QProcess(this);
         connect(proc_, &QProcess::readyReadStandardOutput, this, [this, p = proc_] {
@@ -981,7 +1000,7 @@ private:
     }
 
     QDoubleSpinBox *start_, *end_, *by_;
-    QComboBox *camera_, *format_;
+    QComboBox *camera_, *format_, *layers_ = nullptr;
     QSpinBox *width_, *height_;
     QLineEdit* dir_;
     QProgressBar* progress_;
