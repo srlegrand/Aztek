@@ -323,7 +323,7 @@ How an item is worked:
        - e4a. A stage's variant sets as rows under it in the Lighting context: the square steps to the next variant,
          the menu chooses any, with undo; Harold renders what the choice composes: done 17/12/2026 (see Done).
        - e4b. Per-shot overrides on a shared sequence as layers: a sequence layer the shots share, each shot's
-         overrides a layer over it, the shot chosen from the Lighting context. (in progress, 17/12/2026 16:45 UTC)
+         overrides a layer over it, the shot chosen from the Lighting context: done 17/12/2026 (see Done).
    - f. A live Harold preview in the context: done 17/12/2026 (see Done).
 
 ## 7. Harold in the viewport
@@ -382,6 +382,14 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- Lighting 6.1e4b (17/12/2026): a stage's shots are built under working names kept in
+  `crates/aztek_usd/src/shots.rs`: the command `usdShot`, and the `customLayerData` keys `sequence` (on the sequence's
+  layer) and `shot` (on each shot's layer) that say which layer is which. Pipelines mark such layers in many ways; are
+  these the names you want, and should a layer also count as a shot by its file name alone (now only a shot layer whose
+  file is missing is recognised that way, `sh` and digits, or `shot` in the name)? Also: a proxy's relative `filePath`
+  is now read from the scene's folder when it is not found from where Aztek runs, and the stage's muted layers and edit
+  target are kept with the scene relative to the root layer's folder; both read as the reference reads a path kept
+  relative to the scene, but say if either should be left as it was.
 - Lighting 6.1d3c2 (17/12/2026): the light and AOV collections are built from the reference's documented interface as
   remembered, not checked against it: the lights collection's selector picks every light (`*`, lights) so lights are
   in every layer that has one; a light's child collection names it in its static selection; the AOV child
@@ -665,6 +673,28 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Lighting 6.1e4b, per-shot overrides on a shared sequence as layers (`crates/aztek_usd/src/shots.rs`, rows
+  in `aztek_host/src/context_graph.rs`). A sublayer whose `customLayerData` has `sequence` is the sequence's and one with
+  `shot` a shot's (working names, see Questions); their time codes are their frames. `usdShot -choose` mutes every other
+  shot's layer, unmutes the one chosen and makes it the edit target, one undo step; `-choose ""` is the sequence alone,
+  `-next` steps round, `-add` makes a shot's layer beside the sequence's (authored relative in the parent's
+  `subLayers`) and chooses it, `-query` and `-list` read. Rows in the Lighting context for the sequence and each shot
+  (frames, overrides, `edits go here`): a shot's square chooses it, the chosen one's goes back to the sequence alone,
+  menus for Next, Set Frame Range and New Shot over the Sequence, three Tab entries, the stage's line says which shot is
+  chosen. Harold renders what the choice composes. Also: a proxy's relative `filePath` is read from the scene's
+  folder when not found from where Aztek runs (`stages::resolve_file`; the open scene's folder is now recorded on open,
+  save and rename), and a proxy's muted layers, locked layers and edit target are kept relative to the root layer's
+  folder, so a scene and its stage moved together keep their state. Example `a_terrace_in_three_shots` (a café terrace,
+  its stage in `examples/mantis/usd/a_terrace_in_three_shots/`, afternoon, dusk and night as three shot layers); unit
+  scenes `a_stage_shot_chosen_over_the_sequence`, `a_stage_sequence_alone`, `a_stage_shot_whose_layer_is_missing` (stage
+  in `tests/unit_scenes/usd/two_shots/`). Tests `aztek_usd/tests/stage_shots.rs` (nine, among them the wrong ways: an
+  unknown shot, no stage, two stages, no sequence, a missing shot file, a file that is another shot's, twenty steps and
+  undos, sixty shots, the scene and stage moved elsewhere together, the stage's folder gone) and
+  `aztek_host/tests/context_graph.rs`; Xvfb check `tools/ui_checks/context_stage_shots.py`. Found on the way: adding a
+  sublayer whose layer the stage still held from an undone add failed (`insert_layer` refuses a layer the registry has);
+  the add now authors the parent's `subLayers`, which takes it. Left: choosing a shot does not set the frame range by
+  itself (Set Frame Range does); shots inside a layer's own sublayers are found, but a shot's own sublayers are not
+  walked.
 - 17/12/2026: Stability pass, Lighting, the two render settings scenes (`AZTEK_STABILITY_SCENES='*render_settings*'
   context_stability.py lighting lighting` under Xvfb, after 6.1e3b and the merge of 6.1e2 and 6.1e4a). Aztek was there
   at the end, no dialog came up and no error line was written; 0 and 1 row menus opened, the Tab menu and the node

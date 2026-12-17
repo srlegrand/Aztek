@@ -261,6 +261,10 @@ With prims of the stage selected, a light's row menu lights them or stops lighti
 nothing, and the Tab menu does the same for the stage lights and prims selected (`usdPrim -lightLink`), one undo each.
 The stage's variant sets stand there too, so a lighting rig held as variants (day or night, after hours or opening
 night) is chosen with a click on its row and Harold renders the rig chosen.
+A stage can hold the lighting of a whole sequence as layers: one the shots share and a layer per shot over it, each
+with its own frames. The shots stand as rows under the stage; a click on a shot's square chooses it (the other shots'
+layers muted, edits going to its layer), another goes back to the sequence alone, and the menu steps to the next shot,
+sets the frame range to the shot's or makes a new shot's layer over the sequence (`usdShot`), each one step of undo.
 The renderer's settings node shows Harold's live picture of the scene through the render camera under its name, refined pass by pass and started again at every change, so a light moved,
 recoloured or linked is seen in the context at once; its menu pauses it for a heavy scene, and its buttons render in
 full and open the settings. A stage's
@@ -300,6 +304,12 @@ takes one out or makes the settings the stage's default, each one step of undo.
 
 ![Harold's render of the gallery on opening night: the same statue, vase, head, paintings, rope and guard, now in a warm fill and two warm track spots](docs/mantis-lighting-opening-night-harold.png)
 *`a_gallery_after_hours` with `openingNight` chosen, at frame 60, by `aztek -render`.*
+
+![Three renders of a café terrace side by side: late afternoon in a low warm sun, dusk with the street lamp on and a cold sky, night with the lamp, the café's window and a candle on the table](docs/mantis-lighting-shots-harold.png)
+*`a_terrace_in_three_shots` at frame 1030 by `aztek -render`, once per shot: sh010, sh020 and sh030, each a layer of light over the same sequence layer.*
+
+![Two screens: the terrace at dusk in the view, and in the Lighting context the stage's node listing its lights, then the sequence and its three shots with sh020 chosen, and Harold's live preview under the settings node](docs/mantis-lighting-stage-shots.png)
+*The stage's sequence and shots as its last rows: sh020 chosen, its frames and its overrides beside it, edits going to its layer.*
 
 ![Two screens: the last act at frame 60, the king walking to his throne under the follow spot, and the Lighting context with each light wired to the objects it alone lights](docs/mantis-lighting-links.png)
 *`the_last_act` at frame 60: the follow spot is wired to the king's three parts, the moon to the backdrop and the painted moon, the candle to the jester and his table; the footlights and the house lights light too many to wire, and their lines say how many. Over the moon and the footlights stand their filters: the cloud drawn in orange over the painted moon, and the footlights' fade.*
