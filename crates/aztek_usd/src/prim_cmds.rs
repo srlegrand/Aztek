@@ -314,7 +314,114 @@ fn remove_prim(stage: &Stage, path: &sdf::Path) -> Result<(), String> {
     Ok(())
 }
 
+/// A prim named for a light's links: `/path`, or `proxy,/path` on the light's own proxy.
+fn link_path(g: &mut aztek_scene::graph::Graph, light: &Target, name: &str) -> Result<String, String> {
+    let path = match split_name(name) {
+        Some(_) => {
+            let t = resolve(g, name)?;
+            if !std::rc::Rc::ptr_eq(&t.entry, &light.entry) {
+                return Err(format!("{name} is not on the stage of {}", light.path));
+            }
+            t.path.as_str().to_string()
+        }
+        None if name.starts_with('/') => name.trim_end_matches('/').to_string(),
+        None => return Err(format!("'{name}' is not a prim path")),
+    };
+    let path = if path.is_empty() { "/".to_string() } else { path };
+    if path != "/" && !light.entry.stage.prim(path.as_str()).ok().is_some_and(|p| p.is_valid().unwrap_or(false)) {
+        return Err(format!("no prim {path}"));
+    }
+    Ok(path)
+}
+
+/// Makes or breaks light links on lights: each light with the prims given. Lights whose links do not change are
+/// left as they are.
+fn edit_links(s: &mut Session, edits: Vec<(Target, Vec<(String, bool)>)>) -> Result<usize, String> {
+    let mut changed = 0;
+    for (t, prims) in edits {
+        let prim = t.entry.stage.prim(t.path.clone()).map_err(|e| e.to_string())?;
+        if !prim.is_valid().unwrap_or(false) || !crate::lights::is_light(&prim) {
+            return Err(format!("{} is not a light", t.path));
+        }
+        let before = crate::lights::links_of(&prim);
+        let mut links = before.clone();
+        links.apply(&prims);
+        if links == before {
+            continue;
+        }
+        t.entry.check_target()?;
+        let path = t.path.clone();
+        t.entry.clone().edit(s, "lightLink", |st| crate::lights::author_links(st, &path, &links))?;
+        changed += 1;
+    }
+    Ok(changed)
+}
+
+/// `-lightLink`, `-breakLightLink`, `-linkSelection`, `-breakSelection` and `-q -lightLinks`.
+fn run_light_links(s: &mut Session, a: &Args) -> CmdResult {
+    if a.bool("linkSelection") || a.bool("breakSelection") {
+        let on = a.bool("linkSelection");
+        let mut lights: Vec<Target> = Vec::new();
+        let mut objects: Vec<Target> = Vec::new();
+        for name in crate::prims::selected() {
+            let Ok(t) = resolve(&mut s.graph, &name) else { continue };
+            let is_light = t.entry.stage.prim(t.path.clone()).ok().is_some_and(|p| crate::lights::is_light(&p));
+            if is_light { lights.push(t) } else { objects.push(t) }
+        }
+        let flag = if on { "linkSelection" } else { "breakSelection" };
+        // A light named: that light alone, with every other selected prim of its stage.
+        if let Some(name) = a.pos_str(0) {
+            let t = resolve(&mut s.graph, name).map_err(err)?;
+            objects.extend(lights.drain(..).filter(|l| l.path != t.path || !std::rc::Rc::ptr_eq(&l.entry, &t.entry)));
+            objects.retain(|o| o.path != t.path || !std::rc::Rc::ptr_eq(&o.entry, &t.entry));
+            lights.push(t);
+        }
+        if lights.is_empty() {
+            return Err(err(format!("usdPrim -{flag}: select a stage's lights and the prims they are to light")));
+        }
+        if objects.is_empty() {
+            return Err(err(format!("usdPrim -{flag}: select the prims as well as the lights")));
+        }
+        let mut edits = Vec::new();
+        for l in lights {
+            let prims: Vec<(String, bool)> = objects.iter().filter(|o| std::rc::Rc::ptr_eq(&o.entry, &l.entry)).map(|o| (o.path.as_str().to_string(), on)).collect();
+            if !prims.is_empty() {
+                edits.push((l, prims));
+            }
+        }
+        if edits.is_empty() {
+            return Err(err(format!("usdPrim -{flag}: the prims selected are not on the lights' stages")));
+        }
+        return edit_links(s, edits).map(|n| json!(n)).map_err(err);
+    }
+    let name = a.pos_str(0).map(str::to_string).or_else(|| crate::prims::selected().last().cloned()).ok_or_else(|| err("usdPrim: name a light, or select one"))?;
+    let t: Target = resolve(&mut s.graph, &name).map_err(err)?;
+    let prim = t.entry.stage.prim(t.path.clone()).map_err(err)?;
+    if !prim.is_valid().unwrap_or(false) || !crate::lights::is_light(&prim) {
+        return Err(err(format!("usdPrim: {} is not a light", t.path)));
+    }
+    if a.bool("query") {
+        let l = crate::lights::links_of(&prim);
+        return Ok(json!({"includeRoot": l.include_root, "includes": l.includes, "excludes": l.excludes, "text": crate::lights::links_text(&l)}));
+    }
+    let mut prims = Vec::new();
+    for (flag, on) in [("lightLink", true), ("breakLightLink", false)] {
+        let given: Vec<String> = match a.get(flag) {
+            Some(J::Array(l)) => l.iter().filter_map(|x| x.as_str().map(str::to_string)).collect(),
+            Some(J::String(v)) => vec![v.clone()],
+            _ => Vec::new(),
+        };
+        for v in given {
+            prims.push((link_path(&mut s.graph, &t, &v).map_err(|e| err(format!("usdPrim -{flag}: {e}")))?, on));
+        }
+    }
+    edit_links(s, vec![(t, prims)]).map(|n| json!(n)).map_err(err)
+}
+
 fn run_prim(s: &mut Session, a: &Args) -> CmdResult {
+    if ["lightLink", "breakLightLink", "linkSelection", "breakSelection", "lightLinks"].iter().any(|f| a.get(f).is_some_and(|v| !v.is_null() && v != &J::Bool(false))) {
+        return run_light_links(s, a);
+    }
     let name = a.pos_str(0).map(str::to_string).or_else(|| crate::prims::selected().last().cloned()).ok_or_else(|| err("usdPrim: name a prim, or select one"))?;
     let t: Target = resolve(&mut s.graph, &name).map_err(err)?;
     let entry = t.entry.clone();
@@ -567,7 +674,12 @@ pub fn register(c: &mut Commands<Session>) {
             .flag(f("addPayload", "ap", ArgType::String, "A file to add as a payload."))
             .flag(f("targetPrim", "tp", ArgType::String, "The prim in that file; empty for its default prim."))
             .flag(f("setVariant", "sv", ArgType::Any, "A variant set and its selection.").multi(2))
-            .flag(f("assignMaterial", "am", ArgType::String, "The path of a Material prim to bind.")),
+            .flag(f("assignMaterial", "am", ArgType::String, "The path of a Material prim to bind."))
+            .flag(f("lightLink", "llk", ArgType::Any, "On a light: light this prim (/path or proxy,/path) and what is under it; / lights everything.").multi(1))
+            .flag(f("breakLightLink", "blk", ArgType::Any, "On a light: stop lighting this prim and what is under it; / lights nothing.").multi(1))
+            .flag(f("linkSelection", "lks", ArgType::Bool, "The selected lights, or the light named, light the other selected prims of their stage."))
+            .flag(f("breakSelection", "bks", ArgType::Bool, "The selected lights, or the light named, stop lighting the other selected prims of their stage."))
+            .flag(f("lightLinks", "lls", ArgType::Bool, "With -q, on a light: what it lights, as includeRoot, includes and excludes.")),
     );
     c.register(
         CommandDef::new("usdAttr", "Read or author an attribute named proxy,/path.attr. A sampled attribute takes a sample at the current time; -key makes one. -q reads at the current time, or -time; -timeSamples lists the times.", run_attr)
