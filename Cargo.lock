@@ -443,6 +443,7 @@ dependencies = [
  "aztek_render",
  "aztek_scene",
  "aztek_undo",
+ "exr",
  "glam 0.29.3",
  "log",
  "moho",

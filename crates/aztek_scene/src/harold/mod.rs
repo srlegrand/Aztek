@@ -56,6 +56,11 @@ pub struct Request {
     /// setup's layer by its own name), without leaving it current: the render view's layer field. None renders the
     /// current layer.
     pub render_layer: Option<String>,
+    /// A camera given whole, in place of a scene camera: a USD stage's Camera prim, read where it stands. It is not
+    /// moved over the shutter.
+    pub camera_shot: Option<aztek_render::camera::Camera>,
+    /// Motion blur off whatever the settings say: a stage's render settings asking for it with `disableMotionBlur`.
+    pub no_motion: bool,
 }
 
 /// One mesh as translated: the evaluated mesh it came from, and its subdivision, so the next translation can tell
@@ -334,7 +339,7 @@ pub fn translate(s: &mut Session, tr: &mut Translator, req: &Request) -> Result<
             opts.aovs.push(a.clone());
         }
     }
-    if req.interactive {
+    if req.interactive || req.no_motion {
         motion.enabled = false;
     }
     let scene_path = s.scene_path.clone();
@@ -357,7 +362,10 @@ pub fn translate(s: &mut Session, tr: &mut Translator, req: &Request) -> Result<
     let outside = external::gather(s);
     let outside_lights = external::gather_lights(s);
     let g = &mut s.graph;
-    let cam_shape = find_camera(g, req.camera.as_deref()).ok_or("no camera to render through")?;
+    let cam_shape = match &req.camera_shot {
+        Some(_) => None,
+        None => Some(find_camera(g, req.camera.as_deref()).ok_or("no camera to render through")?),
+    };
     let fps = crate::anim::fps();
     let frame = g.time() * fps;
     let times = motion_times(frame, &motion);
@@ -373,14 +381,19 @@ pub fn translate(s: &mut Session, tr: &mut Translator, req: &Request) -> Result<
             g.evaluate();
         }
         states.push(shapes.iter().filter_map(|&id| shape_state(g, id).map(|st| (id, st))).collect());
-        cams.push(camera_at(g, cam_shape).xforms[0]);
+        if let Some(c) = cam_shape {
+            cams.push(camera_at(g, c).xforms[0]);
+        }
     }
     if times.len() > 1 {
         g.set_time(original);
         g.evaluate();
     }
-    scene.camera = camera_at(g, cam_shape);
-    if motion.enabled && motion.camera {
+    scene.camera = match cam_shape {
+        Some(c) => camera_at(g, c),
+        None => req.camera_shot.clone().unwrap_or_default(),
+    };
+    if motion.enabled && motion.camera && cams.len() == times.len() {
         scene.camera.xforms = cams;
     }
 

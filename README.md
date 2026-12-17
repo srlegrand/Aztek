@@ -261,7 +261,10 @@ stage's variant sets stand there too, so a lighting rig held as variants (day or
 chosen with a click on its row and Harold renders the rig chosen. The renderer's settings node shows Harold's live picture of the scene
 through the render camera under its name, refined pass by pass and started again at every change, so a light moved,
 recoloured or linked is seen in the context at once; its menu pauses it for a heavy scene, and its buttons render in
-full and open the settings.
+full and open the settings. A stage's
+own render settings, products and render vars are read as a renderer reads them: `usdRenderSettings -render` (or Render
+on their row under the stage) renders through the stage's camera at its resolution and writes each product to its file
+with the layers its vars name (beauty, albedo, normals, depth, the diffuse part).
 
 ![Two screens: a fruit bowl on a wooden table in the view, and in the Lighting context the key and fill lights wired into Harold's settings, which show Harold's picture of the bowl through shotCam](docs/mantis-lighting-live-preview-two-screens.png)
 *`a_live_preview_through_the_shot_camera` (a unit scene): the settings node's live preview through `shotCam`, done in 3 s on two cores with no GPU.*
@@ -271,6 +274,12 @@ full and open the settings.
 
 ![Harold's render of a gallery at night: a marble statue in a warm spot, a blue vase in a cool one, a bronze head, paintings on a brick wall under a wall wash, a bench, a rope barrier and a night guard whose torch lights the floor](docs/mantis-lighting-stage-lights-harold.png)
 *`a_gallery_after_hours` at frame 60: every light is a USD stage's, and each spot lights its own sculpture alone by its light links.*
+
+![Harold's render of the marble statue close up through the stage's own camera, the paintings behind it out of focus](docs/mantis-lighting-render-settings-preview.png)
+*The gallery stage's render settings `statueShot`, rendered by them: the statue through the stage's `closeUp` camera with its depth of field, the preview product at its own 480 x 270.*
+
+![Two screens: the gallery in the view with a render product's attributes in the Attribute Editor, and in the Lighting context the stage's node listing its lights, then its render settings and two products](docs/mantis-lighting-render-settings.png)
+*A stage's render settings and products as rows under its lights; right click renders by them or selects the prim.*
 
 ![Two screens: the gallery in the view with the vase's spot selected and its UsdLux attributes in the Attribute Editor, and in the Lighting context the stage's node listing its eight lights, the cleaners' light off](docs/mantis-lighting-stage-lights.png)
 *The stage's lights as rows in the Lighting context: kind, intensity and what each lights; a square turns one off.*

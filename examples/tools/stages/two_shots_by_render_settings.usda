@@ -1,0 +1,87 @@
+#usda 1.0
+(
+    defaultPrim = "Set"
+    renderSettingsPrimPath = "/Render/front"
+)
+
+def Xform "Set"
+{
+    def Cylinder "post"
+    {
+        double radius = 0.4
+        double height = 3
+        uniform token axis = "Y"
+        double3 xformOp:translate = (-1.5, 1.5, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+    def Sphere "ball"
+    {
+        double radius = 0.8
+        double3 xformOp:translate = (1.5, 0.8, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+    def DomeLight "sky"
+    {
+        float inputs:intensity = 0.8
+        color3f inputs:color = (0.8, 0.85, 1)
+    }
+    def Camera "frontCam"
+    {
+        float focalLength = 35
+        float horizontalAperture = 36
+        float verticalAperture = 24
+        double3 xformOp:translate = (0, 1.5, 8)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+    def Camera "topCam"
+    {
+        token projection = "orthographic"
+        float horizontalAperture = 80
+        float verticalAperture = 80
+        double3 xformOp:translate = (0, 10, 0)
+        float xformOp:rotateX = -90
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateX"]
+    }
+}
+
+def Scope "Render"
+{
+    def RenderSettings "front"
+    {
+        uniform int2 resolution = (320, 180)
+        rel camera = </Set/frontCam>
+        rel products = [</Render/frontBeauty>, </Render/topPlan>]
+    }
+    def RenderSettings "draft"
+    {
+        uniform int2 resolution = (160, 90)
+        uniform token aspectRatioConformPolicy = "cropAperture"
+        uniform bool disableMotionBlur = 1
+        rel camera = </Set/frontCam>
+    }
+    def RenderProduct "frontBeauty"
+    {
+        token productName = "two_shots_front.$F4.exr"
+        rel orderedVars = [</Render/color>, </Render/albedo>, </Render/depth>]
+    }
+    def RenderProduct "topPlan"
+    {
+        token productName = "two_shots_top.png"
+        uniform int2 resolution = (128, 128)
+        rel camera = </Set/topCam>
+        rel orderedVars = </Render/color>
+    }
+    def RenderVar "color"
+    {
+        uniform string sourceName = "color"
+    }
+    def RenderVar "albedo"
+    {
+        uniform string sourceName = "albedo"
+    }
+    def RenderVar "depth"
+    {
+        uniform string sourceName = "depth"
+        uniform token dataType = "float"
+    }
+}
