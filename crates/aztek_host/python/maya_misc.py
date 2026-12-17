@@ -57,8 +57,28 @@ elif _name == "maya.internal.nodes.proximitywrap.node_interface":
         def __init__(self, *args, **kwargs):
             raise RuntimeError("The proximity wrap deformer is not in Aztek")
 
-elif _name.startswith("maya.app.renderSetup.model"):
-    def __getattr__(attr):
-        if attr.startswith("__"):
-            raise AttributeError(attr)
-        raise RuntimeError("Render Setup's Python model is not in Aztek (%s.%s)" % (_name, attr))
+elif _name.startswith("maya.app.renderSetup.model."):
+    # The render setup model is one module (render_setup_api.py, run as ...model.renderSetup); the others the
+    # reference splits it into show their part of it.
+    import maya.app.renderSetup.model.renderSetup as _core
+
+    _part = _name.rsplit(".", 1)[1]
+    if _part == "typeIDs":
+        for _k, _v in vars(_core.typeIDs).items():
+            if not _k.startswith("_"):
+                globals()[_k] = _v
+    else:
+        _names = {
+            "renderLayer": {"RenderLayer": "RenderLayer", "DefaultRenderLayer": "DefaultRenderLayer", "create": "create", "delete": "delete"},
+            "collection": {"Collection": "Collection", "RenderSettingsCollection": "RenderSettingsCollection", "delete": "deleteCollection"},
+            "renderSettingsCollection": {"RenderSettingsCollection": "RenderSettingsCollection"},
+            "selector": {"SimpleSelector": "SimpleSelector", "Filters": "Filters"},
+            "override": {"AbsOverride": "AbsOverride", "AbsUniqueOverride": "AbsUniqueOverride", "delete": "deleteOverride"},
+        }.get(_part, {})
+        for _k, _v in _names.items():
+            globals()[_k] = getattr(_core, _v)
+
+        def __getattr__(attr):
+            if attr.startswith("__"):
+                raise AttributeError(attr)
+            raise AttributeError("%s.%s is not in Aztek's render setup model" % (_name, attr))

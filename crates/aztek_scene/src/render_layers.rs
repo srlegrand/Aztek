@@ -321,6 +321,11 @@ pub fn set_current(g: &mut Graph, target: NodeId) -> CmdResult<Vec<String>> {
     let mut warnings = Vec::new();
     let cur = current(g).unwrap_or(def);
     if cur == target && current_number(g) == identification(g, target) {
+        // Made current again: a layer the render setup drives takes what the setup says now (its scripts edit the
+        // setup and then do this), any other is left as it is.
+        if target != def {
+            warnings.extend(crate::render_setup::sync(g, target));
+        }
         return Ok(warnings);
     }
     // A layer the render setup drives holds what the setup says now.
