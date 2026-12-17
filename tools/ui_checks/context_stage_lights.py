@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check a USD stage's own lights in the Lighting context under Xvfb, in the example `a_gallery_after_hours`: the
-stage's node lists its eight lights as rows, seven on (their squares lit) and the cleaners' light off; a click on the
+stage's node lists its eight lights as rows, seven on (their squares lit) and the cleaners' light off, and its
+`evening` variant set as a row of its own (its square lit, a variant chosen); a click on the
 moon's square turns it off (its visibility) and another turns it on; a row's right-click menu has Turn Off and
 Select, and Select selects the prim; undo takes back the last turn. Then the wrong way: the scene opened twice more,
 the stage pointed at a file that is not there and back while the context is up, and a new scene.
@@ -212,7 +213,7 @@ QApplication.instance().quit()
     assert "failed" not in got, got["failed"]
     print(json.dumps(got, indent=1))
     assert got["on"] == [True, True, True, True, True, True, True, False], "seven lights on and the cleaners' off: %r" % got
-    assert got["lit"] == 7, "a lit square for each light on: %r" % got
+    assert got["lit"] == 8, "a lit square for each light on, and one for the evening variant set: %r" % got
     assert got["moon_off"] is False and got["lit_after_off"] == got["lit"] - 1, "the moon's square turns it off: %r" % got
     assert got["moon_on"] is True and got["lit_after_on"] == got["lit"], "and on again: %r" % got
     assert got["undone"] is False and got["redone"] is True, "undo and redo: %r" % got

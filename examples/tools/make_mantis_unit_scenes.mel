@@ -755,6 +755,24 @@ mantisStage("set", "examples/tools/stages/a_light_turned_off.usda");
 camera -n "shotCam"; move 0 4 11 shotCam; rotate -16 0 0 shotCam;
 mantisSave("lighting", "a_stage_light_turned_off");
 
+// A stage's lighting rig chosen by a variant set (Lighting 6.1e4): `time` holds a day rig (sun and sky) and a night one
+// (a dim sky and a lamp); the scene keeps night chosen.
+file -f -new;
+polyPlane -n "floor" -w 16 -h 16;
+string $rigStage = mantisStage("set", "examples/tools/stages/a_lighting_rig_by_variant.usda");
+usdPrim -setVariant "time" "night" ($rigStage + ",/Set/Lights");
+camera -n "shotCam"; move 0 4 11 shotCam; rotate -16 0 0 shotCam;
+mantisSave("lighting", "a_stage_lighting_rig_by_variant");
+
+// The wrong way: a variant chosen that its set does not hold composes none of them, so the stage has no lights of
+// its own and the default light comes on; the Lighting context says so on the row.
+file -f -new;
+polyPlane -n "floor" -w 16 -h 16;
+$rigStage = mantisStage("set", "examples/tools/stages/a_lighting_rig_by_variant.usda");
+usdPrim -setVariant "time" "noSuchTime" ($rigStage + ",/Set/Lights");
+camera -n "shotCam"; move 0 4 11 shotCam; rotate -16 0 0 shotCam;
+mantisSave("lighting", "a_stage_variant_not_in_its_set");
+
 // Collections: a light linked to a collection that gathers by name, so a lamp made later is lit too.
 file -f -new;
 polyPlane -n "floor" -w 30 -h 30;

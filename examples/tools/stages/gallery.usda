@@ -346,5 +346,60 @@ def Xform "Gallery" (
             float xformOp:rotateX = -90
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateX"]
         }
+        # The same room on its opening night, chosen in the Lighting context: warm track spots on the sculptures and
+        # the paintings' wall, and a soft warm fill over the crowd's heads. After hours adds nothing.
+        def Xform "Evening" (
+            variants = {
+                string evening = "afterHours"
+            }
+            prepend variantSets = "evening"
+        )
+        {
+            variantSet "evening" = {
+                "afterHours" {
+                }
+                "openingNight" {
+                    def RectLight "fill"
+                    {
+                        float inputs:width = 14
+                        float inputs:height = 8
+                        float inputs:intensity = 2.2
+                        bool inputs:enableColorTemperature = 1
+                        float inputs:colorTemperature = 3200
+                        double3 xformOp:translate = (0, 6.2, 1)
+                        float xformOp:rotateX = -90
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateX"]
+                    }
+                    def SphereLight "trackLeft" (
+                        prepend apiSchemas = ["ShapingAPI"]
+                    )
+                    {
+                        float inputs:radius = 0.08
+                        float inputs:intensity = 1400
+                        float inputs:shaping:cone:angle = 30
+                        float inputs:shaping:cone:softness = 0.5
+                        bool inputs:enableColorTemperature = 1
+                        float inputs:colorTemperature = 2900
+                        double3 xformOp:translate = (-4, 6.4, 3)
+                        float3 xformOp:rotateXYZ = (-60, 0, 0)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+                    }
+                    def SphereLight "trackRight" (
+                        prepend apiSchemas = ["ShapingAPI"]
+                    )
+                    {
+                        float inputs:radius = 0.08
+                        float inputs:intensity = 1400
+                        float inputs:shaping:cone:angle = 30
+                        float inputs:shaping:cone:softness = 0.5
+                        bool inputs:enableColorTemperature = 1
+                        float inputs:colorTemperature = 2900
+                        double3 xformOp:translate = (4, 6.4, 3)
+                        float3 xformOp:rotateXYZ = (-60, 0, 0)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+                    }
+                }
+            }
+        }
     }
 }
