@@ -612,6 +612,9 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Stability pass, Lighting, the two render setup scenes (`AZTEK_STABILITY_SCENES='*render_setup*'
+  context_stability.py lighting lighting` under Xvfb, `a_render_setup_made_by_a_script` among them): every button,
+  menu entry, Tab entry and drag pressed; Aztek still there at the end, no error lines.
 - 17/12/2026: Lighting 6.1d3b1, the render setup's Python model for scripts
   (`crates/aztek_host/python/render_setup_api.py`): `maya.app.renderSetup.model.renderSetup`, `renderLayer`,
   `collection`, `selector`, `override` and `typeIDs` make, link, edit, rename, delete and switch layers, collections,
