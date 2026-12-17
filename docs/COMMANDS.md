@@ -2316,7 +2316,7 @@ Arguments: camera
 | `region` | `reg` | x0 y0 x1 y1, pixels from the top left. |
 | `seq` | `seq` | Frames: "1 10", "1 10 2" or one frame. |
 | `batch` | `b` | Render the frames the render settings name and write them, once for each renderable render layer. |
-| `renderLayer` | `rl` | The render layers to render, comma between names (masterLayer is the default layer); every renderable one without it. |
+| `renderLayer` | `rl` | The render layers to render, comma between names (masterLayer is the default layer, on every renderable one); every renderable one without it in a batch render. The current frame (with or without -async) renders in the layers named without leaving them current, one after the other, each image kept in the render view's list under its layer's name when there are several; -ipr follows the one layer named. |
 | `ipr` | `ipr` | start, stop, refresh or pause interactive rendering. |
 | `async` | `as` | Start the current frame and return at once; the render view shows it as it refines. |
 
@@ -12318,7 +12318,7 @@ Arguments: camera
 | `region` | `reg` | x0 y0 x1 y1, pixels from the top left. |
 | `seq` | `seq` | Frames: "1 10", "1 10 2" or one frame. |
 | `batch` | `b` | Render the frames the render settings name and write them, once for each renderable render layer. |
-| `renderLayer` | `rl` | The render layers to render, comma between names (masterLayer is the default layer); every renderable one without it. |
+| `renderLayer` | `rl` | The render layers to render, comma between names (masterLayer is the default layer, on every renderable one); every renderable one without it in a batch render. The current frame (with or without -async) renders in the layers named without leaving them current, one after the other, each image kept in the render view's list under its layer's name when there are several; -ipr follows the one layer named. |
 | `ipr` | `ipr` | start, stop, refresh or pause interactive rendering. |
 | `async` | `as` | Start the current frame and return at once; the render view shows it as it refines. |
 

@@ -16,7 +16,8 @@ pub extern "C" fn aztek_render_status() -> *mut c_char {
         let t = std::time::Instant::now();
         let restarted = commands::tick(&mut h.core.s);
         let mut v = commands::status(&h.core.s);
-        if restarted {
+        // A run of layers starting its next layer is not an interactive restart.
+        if restarted && h.core.s.extras.harold.ipr {
             v["restartSeconds"] = json!(t.elapsed().as_secs_f64());
         }
         out_json(v)

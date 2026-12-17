@@ -379,6 +379,8 @@ public:
         render->addAction("Refresh", [this] { refresh_render(); });
         render->addAction("Stop", [this] { stop(); });
         render->addSeparator();
+        render->addAction("Render All Layers", [this] { render_now("on"); })->setStatusTip("Render All Layers: every renderable render layer in turn, each image kept under its layer's name");
+        render->addSeparator();
         render->addAction("Render Settings...", [this] { show_render_settings(parentWidget()); });
         QMenu* view = bar->addMenu("View");
         view->addAction("Frame Image\tF", [this] { view_->set_fit(); });
@@ -442,6 +444,15 @@ public:
         camera_->setMinimumWidth(110);
         camera_->setToolTip("The camera to render through");
         tb->addWidget(camera_);
+        // The render layer to render, without making it current in the scene; shown once the scene has layers.
+        layer_label_ = tb->addWidget(new QLabel(" Layer ", tb));
+        layer_ = new QComboBox(tb);
+        layer_->setObjectName("renderViewLayer");
+        layer_->setMinimumWidth(120);
+        layer_->setToolTip("The render layer to render, without making it current in the scene. Every renderable layer renders each in turn and keeps each image under its layer's name");
+        layer_act_ = tb->addWidget(layer_);
+        layer_label_->setVisible(false);
+        layer_act_->setVisible(false);
         tb->addWidget(new QLabel(" AOV ", tb));
         aov_ = new QComboBox(tb);
         aov_->setMinimumWidth(110);
@@ -526,34 +537,40 @@ public:
         timer_.setInterval(150);
         connect(&timer_, &QTimer::timeout, this, [this] { poll(); });
         connect(Host::get(), &Host::sceneChanged, this, [this] {
-            if (isVisible()) fill_cameras();
+            if (isVisible()) {
+                fill_cameras();
+                fill_layers();
+            }
         });
         resize(980, 700);
     }
 
-    // What the toolbar adds to a render call: the camera and the region.
-    QJsonObject call() const {
+    // What the toolbar adds to a render call: the camera, the render layer and the region. Interactive rendering
+    // follows one layer, so every renderable layer is left out of it.
+    QJsonObject call(const QString& layer_override = QString(), bool ipr = false) const {
         QJsonObject c;
         QString cam = camera_->currentData().toString();
         if (!cam.isEmpty()) c["camera"] = cam;
+        QString layer = layer_override.isEmpty() ? layer_->currentData().toString() : layer_override;
+        if (!layer.isEmpty() && !(ipr && layer == "on")) c["renderLayer"] = layer;
         QRect r = view_->region;
         if (region_on_->isChecked() && !r.isEmpty()) c["region"] = QJsonArray{r.left(), r.top(), r.right() + 1, r.bottom() + 1};
         return c;
     }
 
-    void render_now() {
+    void render_now(const QString& layer = QString()) {
         if (ipr_->isChecked()) {
             QSignalBlocker b(ipr_);
             ipr_->setChecked(false);
         }
-        QJsonObject c = call();
+        QJsonObject c = call(layer);
         last_render() = LastRender{c, false, true};
         c["async"] = true;
         exec("hrender", c);
         fetch_now();
     }
     void set_ipr(bool on) {
-        QJsonObject c = on ? call() : QJsonObject();
+        QJsonObject c = on ? call(QString(), true) : QJsonObject();
         if (on) last_render() = LastRender{c, true, true};
         c["ipr"] = on ? "start" : "stop";
         exec("hrender", c);
@@ -568,7 +585,7 @@ public:
             render_now();
             return;
         }
-        QJsonObject c = call();
+        QJsonObject c = call(QString(), true);
         c["ipr"] = "refresh";
         exec("hrender", c);
         fetch_now();
@@ -622,6 +639,7 @@ protected:
     void showEvent(QShowEvent* e) override {
         QWidget::showEvent(e);
         fill_cameras();
+        fill_layers();
         timer_.start();
         poll();
     }
@@ -642,6 +660,33 @@ private:
         for (const QString& c : cams) camera_->addItem(c.section('|', -1), c);
         int k = camera_->findData(keep);
         camera_->setCurrentIndex(k < 0 ? 0 : k);
+    }
+
+    // The render layers, by the names images go by: the default layer is masterLayer, a render setup's layer its own
+    // name. Shown once the scene has a layer besides the default one.
+    void fill_layers() {
+        QStringList setup;
+        for (const QJsonValue& n : ask("ls", QJsonObject{{"type", "renderSetupLayer"}}).toArray()) setup << n.toString();
+        QStringList names;
+        for (const QJsonValue& n : ask("ls", QJsonObject{{"type", "renderLayer"}}).toArray()) {
+            QString x = n.toString();
+            if (x == "defaultRenderLayer") names.prepend("masterLayer");
+            else if (x.startsWith("rs_") && setup.contains(x.mid(3))) names << x.mid(3);
+            else names << x;
+        }
+        if (names == layers_) return;
+        layers_ = names;
+        QSignalBlocker b(layer_);
+        QString keep = layer_->currentData().toString();
+        layer_->clear();
+        layer_->addItem("Current layer", QString());
+        for (const QString& n : names) layer_->addItem(n, n);
+        layer_->addItem("Every renderable layer", QString("on"));
+        int k = layer_->findData(keep);
+        layer_->setCurrentIndex(k < 0 ? 0 : k);
+        bool show = names.size() > 1;
+        layer_label_->setVisible(show);
+        layer_act_->setVisible(show);
     }
 
     void fetch_now() { force_ = true; }
@@ -685,7 +730,7 @@ private:
             restart_ = st["restartSeconds"].toDouble();
             force_ = true;
         }
-        QString key = QString("%1/%2/%3/%4/%5x%6/%7/%8").arg(st["pass"].toInt()).arg(st["passes"].toInt()).arg(st["preview"].toVariant().toString()).arg(st["done"].toBool()).arg(st["width"].toInt()).arg(st["height"].toInt()).arg(st["running"].toBool()).arg(st["camera"].toString());
+        QString key = QString("%1/%2/%3/%4/%5x%6/%7/%8/%9").arg(st["pass"].toInt()).arg(st["passes"].toInt()).arg(st["preview"].toVariant().toString()).arg(st["done"].toBool()).arg(st["width"].toInt()).arg(st["height"].toInt()).arg(st["running"].toBool()).arg(st["camera"].toString()).arg(st["layer"].toString() + QString::number(st["layersLeft"].toArray().size()));
         QString aov = aov_->currentText();
         bool denoised = aov == "denoised";
         if (key != key_ || force_) {
@@ -747,6 +792,10 @@ private:
         else parts << "Idle";
         if (st["width"].toInt()) parts << QString("%1 x %2").arg(st["width"].toInt()).arg(st["height"].toInt());
         if (!st["camera"].toString().isEmpty()) parts << st["camera"].toString().section('|', -1);
+        if (layers_.size() > 1 && !st["layer"].toString().isEmpty()) {
+            int left = st["layersLeft"].toArray().size();
+            parts << st["layer"].toString() + (left ? QString(", %1 layer%2 to go").arg(left).arg(left == 1 ? "" : "s") : QString());
+        }
         if (st["seconds"].toDouble() > 0) parts << clock(st["seconds"].toDouble());
         if (st["raysPerSecond"].toDouble() > 0) parts << rate(st["raysPerSecond"].toDouble()) + "rays/s";
         if (st["memoryMB"].toDouble() > 0) parts << QString("%1 MB").arg(st["memoryMB"].toDouble(), 0, 'f', 0);
@@ -761,6 +810,8 @@ private:
     QAction* region_on_ = nullptr;
     QAction* wipe_ = nullptr;
     QComboBox* camera_ = nullptr;
+    QComboBox* layer_ = nullptr;
+    QAction *layer_label_ = nullptr, *layer_act_ = nullptr;
     QComboBox* aov_ = nullptr;
     QDoubleSpinBox* exposure_ = nullptr;
     QDoubleSpinBox* gamma_ = nullptr;
@@ -772,7 +823,7 @@ private:
     int snap_count_ = -1;
     double restart_ = -1;
     QSet<QString> warned_;
-    QStringList aov_names_, cameras_;
+    QStringList aov_names_, cameras_, layers_;
     QElapsedTimer denoise_clock_;
     QString saved_;
 };

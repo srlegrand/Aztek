@@ -65,6 +65,8 @@ pub struct Snapshot {
     pub height: u32,
     pub pixels: Vec<Vec4>,
     pub info: String,
+    /// The render layer it was rendered in, as file names name it (`masterLayer` for the default layer).
+    pub layer: String,
 }
 
 #[derive(Default)]
@@ -88,6 +90,12 @@ pub struct State {
     pub gamma: f32,
     /// Seconds the last translation took, and the restart latency of the last interactive change.
     pub translate_seconds: f64,
+    /// The render layer the running render renders, as file names name it.
+    pub layer: String,
+    /// A render of several layers in the render view: the layers still to render, by the names `-renderLayer` takes.
+    pub layer_queue: Vec<String>,
+    /// The running render is one of several layers: when it ends its image is kept, named after its layer.
+    pub keep_by_layer: bool,
 }
 
 fn f(name: &str, short: &str, ty: ArgType, doc: &str) -> FlagDef {
@@ -122,12 +130,16 @@ pub fn start(s: &mut Session, req: Request, interactive: bool) -> Result<(), Str
         b.cancel();
     }
     let t = std::time::Instant::now();
-    let mut tr = std::mem::take(&mut s.extras.harold.translator);
-    let r = super::translate(s, &mut tr, &Request { interactive, ..req.clone() });
-    s.extras.harold.translator = tr;
+    let (r, layer) = in_layer(s, req.render_layer.as_deref(), |s| {
+        let mut tr = std::mem::take(&mut s.extras.harold.translator);
+        let r = super::translate(s, &mut tr, &Request { interactive, ..req.clone() });
+        s.extras.harold.translator = tr;
+        r
+    })?;
     let (scene, _) = r?;
     let made_from = (s.graph.version(), time_key(s));
     let st = &mut s.extras.harold;
+    st.layer = layer;
     st.translate_seconds = t.elapsed().as_secs_f64();
     st.log.extend(scene.warnings.iter().cloned());
     st.request = req;
@@ -137,10 +149,105 @@ pub fn start(s: &mut Session, req: Request, interactive: bool) -> Result<(), Str
     Ok(())
 }
 
-/// For the render view's poll: restarts an interactive render when the scene or the frame changed. True if it did.
+/// One render layer by the name `-renderLayer` takes, None when the name is no layer or names more than one.
+fn one_layer(g: &crate::Graph, name: &str) -> Result<NodeId, String> {
+    let found = batch_layers(g, Some(name))?;
+    match found.as_slice() {
+        [one] => Ok(*one),
+        [] => Err(format!("{name} is not a render layer")),
+        _ => Err(format!("{name} names more than one render layer; one at a time here")),
+    }
+}
+
+/// Runs `f` with the named render layer current (its members alone render, its adjusted values and overrides hold),
+/// then makes the layer that was current before current again, also when `f` fails: the render view renders a layer
+/// without leaving it current. The switch there and back is kept off the undo stack, so it leaves nothing to undo and
+/// the scene not modified. With no name, `f` runs in the current layer. Gives back what `f` gave and the layer's
+/// name in file names. An error when the name is no render layer or the switch fails; the scene is as it was then.
+pub fn in_layer<T>(s: &mut Session, name: Option<&str>, f: impl FnOnce(&mut Session) -> T) -> Result<(T, String), String> {
+    use crate::render_layers as rl;
+    let Some(name) = name.map(str::trim).filter(|n| !n.is_empty()) else {
+        let layer = current_layer_file_name(&s.graph);
+        return Ok((f(s), layer));
+    };
+    let target = one_layer(&s.graph, name)?;
+    let label = layer_file_name(&s.graph, target);
+    let before = rl::current(&s.graph);
+    if before == Some(target) || (before.is_none() && Some(target) == rl::default_layer(&s.graph)) {
+        return Ok((f(s), label));
+    }
+    if let Err(e) = s.graph.without_undo(|g| rl::set_current(g, target)) {
+        // Half switched: put the layer that was current back before saying so.
+        if let Some(b) = before {
+            let _ = s.graph.without_undo(|g| rl::set_current(g, b));
+        }
+        s.graph.evaluate();
+        return Err(format!("{label}: {e}"));
+    }
+    s.graph.evaluate();
+    let out = f(s);
+    if let Some(b) = before {
+        if let Err(e) = s.graph.without_undo(|g| rl::set_current(g, b)) {
+            log::warn!("Harold: the layer current before the render could not be made current again: {e}");
+        }
+    }
+    s.graph.evaluate();
+    Ok((out, label))
+}
+
+/// The running render of a run of layers ended: its image is kept, named after its layer, and the next layer starts.
+/// True when a render started.
+fn next_layer(s: &mut Session) -> bool {
+    let st = &s.extras.harold;
+    if !st.keep_by_layer || !st.job.as_ref().is_some_and(Render::is_done) {
+        return false;
+    }
+    // A render stopped part way is not kept, and ends the run.
+    if st.job.as_ref().is_some_and(|j| j.status().cancelled) {
+        clear_layer_run(s);
+        return false;
+    }
+    keep_layer_image(s);
+    let st = &mut s.extras.harold;
+    if st.layer_queue.is_empty() {
+        st.keep_by_layer = false;
+        return false;
+    }
+    let next = st.layer_queue.remove(0);
+    let req = Request { render_layer: Some(next.clone()), ..st.request.clone() };
+    match start(s, req, false) {
+        Ok(()) => true,
+        Err(e) => {
+            // One layer failing ends the run; what was rendered stays kept.
+            let st = &mut s.extras.harold;
+            st.log.push(format!("{next}: {e}"));
+            st.layer_queue.clear();
+            st.keep_by_layer = false;
+            false
+        }
+    }
+}
+
+/// Keeps the running render's image in the render view's list, named after its layer.
+fn keep_layer_image(s: &mut Session) {
+    if let Some(k) = snapshot(s) {
+        let st = &mut s.extras.harold;
+        let sn = &mut st.snapshots[k];
+        sn.name = sn.layer.clone();
+    }
+}
+
+/// Ends a run of layers: none is started after the running one, and its image is not kept.
+fn clear_layer_run(s: &mut Session) {
+    s.extras.harold.layer_queue.clear();
+    s.extras.harold.keep_by_layer = false;
+}
+
+/// For the render view's poll: restarts an interactive render when the scene or the frame changed, or starts the next
+/// layer of a run of layers when the last one ended. True if a render started.
 pub fn tick(s: &mut Session) -> bool {
     if !s.extras.harold.ipr {
-        return false;
+        return next_layer(s);
     }
     let now = (s.graph.version(), time_key(s));
     if now == s.extras.harold.made_from {
@@ -172,8 +279,10 @@ pub fn status(s: &Session) -> Value {
         "width": w,
         "height": h,
         "aovs": st.job.as_ref().map(Render::aov_names).unwrap_or_default(),
-        "snapshots": st.snapshots.iter().map(|x| json!({"name": x.name, "info": x.info, "width": x.width, "height": x.height})).collect::<Vec<_>>(),
+        "snapshots": st.snapshots.iter().map(|x| json!({"name": x.name, "info": x.info, "width": x.width, "height": x.height, "layer": x.layer})).collect::<Vec<_>>(),
         "camera": st.job.as_ref().map(|j| j.scene().camera.name.clone()).unwrap_or_default(),
+        "layer": if st.job.is_some() { st.layer.clone() } else { String::new() },
+        "layersLeft": st.layer_queue.clone(),
         "warnings": st.log.iter().rev().take(50).cloned().collect::<Vec<_>>(),
         "exposure": st.exposure,
         "gamma": if st.gamma > 0.0 { st.gamma } else { 1.0 },
@@ -206,7 +315,9 @@ pub fn snapshot(s: &mut Session) -> Option<usize> {
     let status = st.job.as_ref().map(Render::status).unwrap_or_default();
     let cam = st.job.as_ref().map(|j| j.scene().camera.name.clone()).unwrap_or_default();
     let n = st.snapshots.len() + 1;
-    st.snapshots.push(Snapshot { name: format!("Snapshot {n}"), width: w, height: h, pixels: px, info: format!("{cam}, {:.1}s", status.elapsed.as_secs_f64()) });
+    let layer = st.layer.clone();
+    let info = format!("{cam}, {}, {:.1}s", if layer.is_empty() { "masterLayer" } else { &layer }, status.elapsed.as_secs_f64());
+    st.snapshots.push(Snapshot { name: format!("Snapshot {n}"), width: w, height: h, pixels: px, info, layer });
     Some(st.snapshots.len() - 1)
 }
 
@@ -306,7 +417,8 @@ pub fn batch_layers(g: &crate::Graph, names: Option<&str>) -> Result<Vec<NodeId>
 }
 
 /// Renders the frames once for each layer, making each current in turn (its members alone render, its adjusted
-/// values hold) and the layer current before current again at the end, also when a layer fails. A scene with layers
+/// values hold) and the layer current before current again at the end, also when a layer fails; the switches are
+/// kept off the undo stack. A scene with layers
 /// writes each layer's images into a folder of its own unless the prefix names the layer. Returns the files written.
 pub fn render_layers(s: &mut Session, req: &Request, frames: &[f64], layers: &[NodeId]) -> Result<Vec<String>, String> {
     use crate::render_layers as rl;
@@ -316,7 +428,7 @@ pub fn render_layers(s: &mut Session, req: &Request, frames: &[f64], layers: &[N
     let mut failed = None;
     for &layer in layers {
         let name = layer_file_name(&s.graph, layer);
-        match rl::set_current(&mut s.graph, layer) {
+        match s.graph.without_undo(|g| rl::set_current(g, layer)) {
             Ok(warnings) => {
                 for w in warnings {
                     log::warn!("Harold: {name}: {w}");
@@ -336,7 +448,7 @@ pub fn render_layers(s: &mut Session, req: &Request, frames: &[f64], layers: &[N
         }
     }
     if let Some(b) = before {
-        if let Err(e) = rl::set_current(&mut s.graph, b) {
+        if let Err(e) = s.graph.without_undo(|g| rl::set_current(g, b)) {
             log::warn!("Harold: the layer current before the render could not be made current again: {e}");
         }
         s.graph.evaluate();
@@ -462,6 +574,7 @@ fn request_from(a: &Args) -> Request {
         aovs: Vec::new(),
         uv_sets: HashMap::new(),
         numbered: false,
+        render_layer: None,
     }
 }
 
@@ -489,15 +602,23 @@ fn frames(a: f64, b: f64, step: f64) -> Vec<f64> {
 }
 
 fn hrender(s: &mut Session, a: &Args) -> CmdResult {
+    let layer_names = a.get("renderLayer").and_then(Value::as_str).map(str::trim).filter(|n| !n.is_empty()).map(str::to_string);
     if let Some(mode) = a.get("ipr").and_then(Value::as_str) {
         match mode {
             "start" | "refresh" => {
                 let mut req = request_from(a);
                 req.interactive = true;
+                // Interactive rendering follows one layer: the one named, or the current one.
+                if let Some(n) = &layer_names {
+                    one_layer(&s.graph, n).map_err(|e| aztek_ops::CommandError::new(format!("hrender: {e}")))?;
+                    req.render_layer = Some(n.clone());
+                }
+                clear_layer_run(s);
                 s.extras.harold.ipr = true;
                 start(s, req, true).map_err(aztek_ops::CommandError::new)?;
             }
             "stop" => {
+                clear_layer_run(s);
                 s.extras.harold.ipr = false;
                 if let Some(mut j) = s.extras.harold.job.take() {
                     j.cancel();
@@ -524,26 +645,59 @@ fn hrender(s: &mut Session, a: &Args) -> CmdResult {
         }
         None => Vec::new(),
     };
-    if frames.is_empty() && a.bool("async") {
-        // The render view's Render Current Frame: start and come back at once; the view polls.
+    // The current frame in the render view, in the layers named: each rendered without being left current. Several
+    // layers render one after the other, each image kept in the view's list under its layer's name.
+    let view_layers: Vec<String> = match (&layer_names, frames.is_empty() && !batch) {
+        (Some(n), true) => {
+            let ids = batch_layers(&s.graph, Some(n)).map_err(|e| aztek_ops::CommandError::new(format!("hrender: {e}")))?;
+            ids.into_iter().map(|id| layer_file_name(&s.graph, id)).collect()
+        }
+        _ => Vec::new(),
+    };
+    if frames.is_empty() && !batch {
+        clear_layer_run(s);
         s.extras.harold.ipr = false;
-        start(s, req, false).map_err(aztek_ops::CommandError::new)?;
+    }
+    if frames.is_empty() && a.bool("async") {
+        // The render view's Render Current Frame: start and come back at once; the view polls, and its poll starts
+        // the next layer when one ends.
+        let mut queue = view_layers;
+        let first = (!queue.is_empty()).then(|| queue.remove(0));
+        let several = !queue.is_empty();
+        start(s, Request { render_layer: first, ..req }, false).map_err(aztek_ops::CommandError::new)?;
+        let st = &mut s.extras.harold;
+        st.layer_queue = queue;
+        st.keep_by_layer = several;
         return Ok(json!(true));
     }
     if frames.is_empty() {
         // The current frame into the render view: wait for it, as `render` does.
-        start(s, req, false).map_err(aztek_ops::CommandError::new)?;
-        if let Some(j) = s.extras.harold.job.as_mut() {
-            j.wait();
+        let several = view_layers.len() > 1;
+        let runs: Vec<Option<String>> = if view_layers.is_empty() { vec![None] } else { view_layers.into_iter().map(Some).collect() };
+        let mut all = Vec::new();
+        for layer in runs {
+            start(s, Request { render_layer: layer, ..req.clone() }, false).map_err(aztek_ops::CommandError::new)?;
+            if let Some(j) = s.extras.harold.job.as_mut() {
+                j.wait();
+            }
+            if several {
+                keep_layer_image(s);
+            }
+            let dir = images_dir(s);
+            let (_, mut common, _) = settings::read(&mut s.graph, &mut Vec::new());
+            // As a batch render names them: each layer's image in a folder of its own in a scene with layers.
+            if layered(&s.graph) {
+                common.prefix = with_layer_folder(&common.prefix);
+            }
+            let cam = s.extras.harold.job.as_ref().map(|j| j.scene().camera.name.clone()).unwrap_or_default();
+            let name = scene_name(s);
+            let layer = s.extras.harold.layer.clone();
+            let path = settings::output_path(&common, &name, &cam, &layer, None, None, &dir.join("tmp").display().to_string());
+            let files = write_current(s, &path).map_err(aztek_ops::CommandError::new)?;
+            all.push(files.first().cloned().unwrap_or_default());
+            s.extras.harold.last_paths = files;
         }
-        let dir = images_dir(s);
-        let (_, common, _) = settings::read(&mut s.graph, &mut Vec::new());
-        let cam = s.extras.harold.job.as_ref().map(|j| j.scene().camera.name.clone()).unwrap_or_default();
-        let name = scene_name(s);
-        let path = settings::output_path(&common, &name, &cam, &current_layer_file_name(&s.graph), None, None, &dir.join("tmp").display().to_string());
-        let files = write_current(s, &path).map_err(aztek_ops::CommandError::new)?;
-        s.extras.harold.last_paths = files.clone();
-        return Ok(json!(files.first().cloned().unwrap_or_default()));
+        return Ok(if several { json!(all) } else { json!(all.into_iter().next().unwrap_or_default()) });
     }
     // A batch render goes through every renderable layer, or the ones -renderLayer names, as the reference's batch
     // render does; a sequence alone (-seq without -batch) renders the current layer.
@@ -1111,7 +1265,7 @@ pub fn register(c: &mut Commands<Session>) {
             common(Cmd::new(name, doc, hrender).positional("camera"))
                 .flag(f("seq", "seq", ArgType::Any, "Frames: \"1 10\", \"1 10 2\" or one frame."))
                 .flag(f("batch", "b", ArgType::Bool, "Render the frames the render settings name and write them, once for each renderable render layer."))
-                .flag(f("renderLayer", "rl", ArgType::String, "The render layers to render, comma between names (masterLayer is the default layer); every renderable one without it."))
+                .flag(f("renderLayer", "rl", ArgType::String, "The render layers to render, comma between names (masterLayer is the default layer, on every renderable one); every renderable one without it in a batch render. The current frame (with or without -async) renders in the layers named without leaving them current, one after the other, each image kept in the render view's list under its layer's name when there are several; -ipr follows the one layer named."))
                 .flag(f("ipr", "ipr", ArgType::String, "start, stop, refresh or pause interactive rendering."))
                 .flag(f("async", "as", ArgType::Bool, "Start the current frame and return at once; the render view shows it as it refines."))
                 .undoable(false),

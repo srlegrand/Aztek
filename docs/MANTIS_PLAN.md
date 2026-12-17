@@ -295,14 +295,14 @@ How an item is worked:
          - d3c1. Relative overrides (`relOverride`, `relUniqueOverride`: a value times `multiply` plus `offset`) read,
            written, applied and made from the Python API: done 17/12/2026 (see Done).
          - d3c2. The light and AOV collections: done 17/12/2026 (see Done).
-         - d3c3. A setup layer that follows the scene while current. (in progress, 17/12/2026 06:40 UTC)
+         - d3c3. A setup layer that follows the scene while current: done 17/12/2026 (see Done).
      - d4. A render per layer: `aztek -render -rl`, the Render View and Compute's render node.
        Slices of d4:
        - d4a. Batch renders by layer: `aztek -render -rl`, `hrender -batch` and `-renderLayer`, Render Sequence's
          Render layers, Compute's `azRenderOut.renderLayers`, a folder per layer, `renderSettings -layer`: done
          17/12/2026 (see Done).
        - d4b. The Render View: a layer chosen in its toolbar rendered without making it current in the scene, and its
-         images kept by layer. (in progress, 17/12/2026 07:45 UTC)
+         images kept by layer: done 17/12/2026 (see Done).
    - e. A stage's lighting: its lights, their links (USD's collections), render settings and products as prims,
      variants, and per-shot overrides on a shared sequence as layers.
      Slices of e:
@@ -322,7 +322,7 @@ How an item is worked:
      size, started again when the scene, the frame, the camera or the size changes; the manipulators and guides drawn
      over it and clicking still selects. A translation that fails is a line in the Script Editor and the view goes on:
      done 16/12/2026 (see Done).
-   - b. The selection drawn over the picture (outlines, components), and the grid hidden where Harold's surfaces are.
+   - b. The selection drawn over the picture (outlines, components), and the grid hidden where Harold's surfaces are. (in progress, 17/12/2026 09:39 UTC)
    - c. The render done by a worker process, as other heavy work is, so its failure cannot end Aztek.
    - d. The OpenGL viewport.
 
@@ -661,6 +661,44 @@ How an item is worked:
   other formats, filters on stage lights, the viewport's own lighting taking stage lights, editing links from the
   context (e2). Example `a_gallery_after_hours`, unit scenes `a_stage_light_kept_from_one_prim` and
   `a_stage_light_turned_off`, UI check `tools/ui_checks/context_stage_lights.py`.
+- 17/12/2026: Stability pass, Geometry, the scenes the pass of 16/12/2026 did not reach (`the_same_edits_in_the_other_order`,
+  `two_branches_into_one`) and the example `a_lighthouse_on_the_rocks` (`AZTEK_STABILITY_SCENES='t[hw]*'` and
+  `'a_lighthouse*'` with `context_stability.py geometry geometry` under Xvfb, about 8 and 19 minutes on two cores):
+  every button, node menu entry, Tab entry and drag pressed; Aztek still there at the end, no dialogs. All 83 error
+  lines were the memory check refusing an edit pressed again and again (`polySmooth: the result would have about 1.6
+  million faces ...`), which is right. Seen, not fixed: after many edits pressed on one mesh, the new nodes stack on top
+  of each other at the head of the chain in the Context View until it is laid out again.
+- 17/12/2026: Lighting 6.1d4b, the Render View by layer (`crates/aztek_scene/src/harold/commands.rs`,
+  `app/src/renderview.cpp`). The view's toolbar has a Layer field once the scene has layers (Current layer, each layer
+  by the name its images go by, Every renderable layer), and Render > Render All Layers. A layer chosen renders without
+  being left current: it is made current while the scene is read for Harold and the layer before is current again
+  before the render starts, off the undo stack, so nothing is left to undo, the scene is not modified and IPR does not
+  restart on the switch. A run of layers renders one after the other from the view's poll, each image kept as a
+  snapshot under its layer's name; Stop or a new render ends the run, a stopped render is not kept, a layer deleted
+  while waiting ends the run with a line. `hrender -async -renderLayer`, `-ipr start -renderLayer` (one layer only)
+  and a waited `hrender -renderLayer a,b` (a file each, in each layer's folder). Found and fixed: a batch render's layer
+  switches went on the undo stack, leaving the scene modified. Checked: `aztek_scene` `render_view_layers` (six new
+  tests, the wrong ways among them), `render_layers`, `harold`, `harold_view`, `render_setup*`, `aztek_host`
+  `pipeline`, `mantis_examples`, `batch`, `tools/compat/run.py`, and under Xvfb `tools/ui_checks/render_view_layers.py`
+  on `layers_rendered_one_by_one` (one layer, every layer, Stop half way, twice in a row). Left: the Render Layer
+  Editor.
+- 17/12/2026: Stability pass, Lighting, the four render setup scenes made before 6.1d3c2 landed here, the new
+  `a_render_setup_layer_that_follows_the_scene` among them (`AZTEK_STABILITY_SCENES='*render_setup*'
+  context_stability.py lighting lighting` under Xvfb, about 19 minutes on two cores, with the setup layers following
+  the scene after every press): every button, menu entry, Tab entry and drag pressed; Aztek still there at the end, no
+  error lines, no dialogs. Found while testing, fixed: two sessions made at once on two threads could panic
+  registering `azCollection` (and `azPolyEdits` the same way).
+- 17/12/2026: Lighting 6.1d3c3, a setup layer that follows the scene while current (`render_setup::follow`, run after
+  each command inside its undo step): objects made, renamed, reparented or deleted join and leave it as its collections
+  pick, overrides, selectors and collections changed by any command take effect at once, a value set by hand on a plug
+  whose override did not change is kept, each warning said once. Worked out again only when the setup's nodes, the
+  scene's names or its connections changed. On the way: a colour attribute a file adds with children of its own names
+  (`attrValueR`, `multiplyG -dv 1`) keeps them and their defaults when read and written, and the Python model names an
+  override's colour children after the plug's. Tests `render_setup_follow.rs`, `ma_file.rs`; unit scene
+  `a_render_setup_layer_that_follows_the_scene`; Xvfb check `tools/ui_checks/render_setup_follow.py`. Left: an
+  animated value driving an override's `attrValue` is taken only when the layer is made current again; a script that
+  makes thousands of objects in a setup layer is about four times slower than outside one (1000 lights: 2.04 s against
+  0.52 s, release, two cores).
 - 17/12/2026: Stability pass, Lighting, the four render setup scenes (`AZTEK_STABILITY_SCENES='*render_setup*'
   context_stability.py lighting lighting` under Xvfb, about 16 minutes, the new
   `a_render_setup_with_light_and_aov_collections` among them): every button, menu entry, Tab entry and drag pressed;

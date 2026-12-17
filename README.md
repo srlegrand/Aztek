@@ -243,14 +243,18 @@ it sets to what. Relative overrides scale and shift a number or a colour from it
 time the layer is made current, so they never apply twice. A layer's lights collection takes every light in, with a
 collection under it for each light the layer puts out, dims or tints, and its AOV collection turns the renderer's AOVs
 on or off for that layer alone, so a layer's render writes only the AOVs it wants; both come from files and from the
-model's `lightsCollectionInstance` and `aovCollectionInstance`. The commands the reference's scripts call on a setup answer here (`renderSetup -query -renderLayers`,
+model's `lightsCollectionInstance` and `aovCollectionInstance`. While a setup layer is current it follows the scene: a
+light hung, an object renamed into or out of a pattern, or an override, selector or collection changed by any command
+takes effect at once, inside that command's undo step. The commands the reference's scripts call on a setup answer here (`renderSetup -query -renderLayers`,
 `renderSetupFind`, `renderSetupSelect`, `renderSetupLegacyLayer`, `renderLayerMembers`). The Render Setup window (Windows >
 Rendering Editors > Render Setup) shows the scene and each setup layer over its collections and overrides, with ticks
 for the visible layer, renderable and on; beside it the selected item's selector or value, to change in place; its
 menus and toolbar make, rename and delete layers, collections and overrides, each one undo step, and the Outliner's
 Find in Render Layers selects and marks there the collections that pick an object. A batch render (`aztek -render`,
 `hrender -batch`, Render Sequence, Compute's render node) renders once for each renderable layer, each into a folder
-named after it, or the layers `-rl` names. A USD stage's own lights light Harold's render without being imported:
+named after it, or the layers `-rl` names. The Render View renders the layer chosen in its toolbar without making it
+current in the scene, and Every renderable layer renders them one after the other, keeping each image under its
+layer's name. A USD stage's own lights light Harold's render without being imported:
 sphere and spot, distant, rect, disk, cylinder and dome lights, keyed ones moving, each lighting only the prims its
 light links take in, and they stand as rows under the stage in this context, each turned off and on with one click.
 
@@ -302,6 +306,9 @@ light links take in, and they stand as rows under the stage in this context, eac
 ![The Render Sequence window with Render layers set to Every renderable layer, and its log naming the three images it wrote, one in each layer's folder](docs/mantis-render-sequence-layers.png)
 *Render Sequence offers every renderable layer, the current layer, or one layer by name.*
 
+![The Render View with its Layer field set to Every renderable layer, the crate scene rendered, and beside it three kept images named masterLayer, ballAlone and crateAlone](docs/mantis-render-view-layers.png)
+*The Render View's Layer field: each renderable layer rendered in turn and kept under its name, while `crateAlone` stays the scene's current layer.*
+
 ![Aztek with the night market open at frame 60 in the stallsOnly render layer: the view draws the stalls and their lamps, and the lane, the walls, the lanterns and the cart are gone from it](docs/mantis-render-layers-view.png)
 *The same scene in the view with `stallsOnly` current: only what the layer holds is drawn.*
 
@@ -337,6 +344,9 @@ light links take in, and they stand as rows under the stage in this context, eac
 
 ![Two screens: a ball and a box in the view, the Script Editor answering renderSetup -query -renderLayers, renderSetupLegacyLayer, renderSetupFind and renderLayerMembers, and in the Lighting context the setup layer beauty and its collection props drawn selected by renderSetupSelect](docs/mantis-lighting-render-setup-commands.png)
 *`a_render_setup_of_two_layers` asked about from MEL: the setup's layers, the render layer `beauty` drives, the collections that pick the ball's shape and the floor, which objects `beauty` holds, and `renderSetupSelect beauty props` selecting a layer and a collection in the Lighting context.*
+
+![Two screens: a market stall at night under red-orange lanterns in the view, the Render Setup window over it counting five lanterns in festival's collection, and in the Lighting context the setup layer festival over its collections stall and lanterns, lanterns wired to the five lanterns and to its colour and intensity overrides](docs/mantis-lighting-render-setup-follow.png)
+*`a_render_setup_layer_that_follows_the_scene` (a unit scene) in `festival`: `lanternE`, hung from MEL while the layer is current, is red-orange and doubled at once, the window counts it and the context wires it to `lanterns`; the bulb, outside the pattern, keeps its own blue-white.*
 
 ![The Render Setup window over Aztek: on the left the scene in bold as the visible one, the layer beauty over its collections props, propShapes, keys and extras and their overrides, and the layer shadow over the render settings collection, catcher and a collection turned off in grey; on the right the collection propShapes with its filter Shapes, its pattern and what it picks, and props marked in gold](docs/mantis-lighting-render-setup-window.png)
 *The Render Setup window on `a_render_setup_of_two_layers` after the check's clicks (a collection `extras`, an override of `visibility` and a layer `layer1` made from the window): `propShapes` selected with its selector (shapes, among what `props` picks) beside the tree, and `props` marked by Find in Render Layers for the ball.*

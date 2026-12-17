@@ -79,6 +79,11 @@ pub struct Session {
     pub extras: crate::system_cmds::Extras,
     /// The first node id the running top-level command could have made, while new meshes are to join the default shading group.
     pub(crate) new_nodes_from: Option<NodeId>,
+    /// What the render setup and the scene looked like when the current setup layer last followed them
+    /// (render_setup::follow); 0 when it has not yet.
+    pub(crate) setup_seen: u64,
+    /// The warnings the current setup layer gave when it last followed, so each is said once.
+    pub(crate) setup_warned: Vec<String>,
 }
 
 impl Default for Session {
@@ -117,6 +122,8 @@ impl Session {
             scene_type: None,
             extras: Default::default(),
             new_nodes_from: None,
+            setup_seen: 0,
+            setup_warned: Vec::new(),
         };
         crate::commands::register(&mut s.commands);
         crate::components::register(&mut s.commands);
@@ -269,6 +276,8 @@ impl Session {
             option_vars: BTreeMap::new(),
             snap_modes: BTreeMap::new(),
             new_nodes_from: None,
+            setup_seen: 0,
+            setup_warned: Vec::new(),
         }
     }
 
@@ -335,6 +344,7 @@ impl CommandHost for Session {
         if self.commands.depth() == 1 {
             crate::display_layers::adopt_new_nodes(self);
             crate::render_layers::adopt_new_nodes(self);
+            crate::render_setup::follow(self);
             crate::shading::adopt_new_meshes(self);
         }
         self.graph.close_chunk();
