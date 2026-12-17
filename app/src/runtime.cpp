@@ -275,6 +275,7 @@ void MainWindow::build_runtime() {
     window("ShapeEditor", "shapeEditor", "Shape Editor");
     window("HumanIK", "humanIK", "Humanoid IK");
     window("SkinToolsWindow", "skinTools", "Skin Tools");
+    window("RenderSetupWindow", "renderSetup", "Render Setup");
     window("HIKCharacterControlsTool", "humanIK", "Humanoid IK");
     window("ModelingToolkitWindow", "modelingToolkit", "Modeling Toolkit");
     window("GridOptions", "gridOptions", "Grid Options");
