@@ -983,6 +983,51 @@ setAttr -type "string" offSelector.pattern "box"; setAttr off.selfEnabled 0;
 connectAttr offSelector.c off.sel; connectAttr shadow.lit off.pls; connectAttr catcher.nxt off.prv;
 mantisSave("lighting", "a_render_setup_of_two_layers");
 }
+// A render setup made by a script through the reference's Python model (Lighting 6.1d3b1): a still life of a vase, a
+// bowl and two apples under a key and a cool rim. "warm" holds everything, turns the key orange and brighter, and the
+// apples cast no shadow; "rimOnly" keeps the key from everything by a pattern that leaves it out, and halves the picture's width.
+{
+file -f -new;
+polyPlane -n "table" -w 12 -h 8;
+mantisImage("table", "planks.jpg", 3, 0.6);
+polyCylinder -n "vase" -r 0.7 -h 2.4 -sx 24; move -2 1.2 -1 vase;
+float $glazeA[] = {0.15, 0.35, 0.6};
+float $glazeB[] = {0.9, 0.9, 0.85};
+mantisPattern("vase", "grid", $glazeA, $glazeB, 6, 0.25);
+polyTorus -n "bowl" -r 1.2 -sr 0.35; move 1.5 0.35 0.5 bowl;
+mantisColor("bowl", 0.85, 0.8, 0.7, 0.4, 0);
+polySphere -n "appleA" -r 0.45; move 1.2 0.9 0.6 appleA;
+mantisColor("appleA", 0.8, 0.1, 0.08, 0.35, 0);
+polySphere -n "appleB" -r 0.4; move 1.9 0.85 0.3 appleB;
+mantisColor("appleB", 0.55, 0.75, 0.15, 0.35, 0);
+spotLight -n "key" -intensity 1.4 -coneAngle 55 -rgb 1 0.95 0.85; move 3 6 5 key; rotate -45 30 0 key;
+pointLight -n "rim" -intensity 0.6 -rgb 0.55 0.7 1; move -4 3 -4 rim;
+camera -n "shotCam"; move 0 4 10 shotCam; rotate -18 0 0 shotCam;
+python("import maya.app.renderSetup.model.renderSetup as renderSetup\n"
+    + "import maya.app.renderSetup.model.selector as selector\n"
+    + "import maya.app.renderSetup.model.typeIDs as typeIDs\n"
+    + "rs = renderSetup.instance()\n"
+    + "warm = rs.createRenderLayer('warm')\n"
+    + "still = warm.createCollection('stillLife')\n"
+    + "still.getSelector().setPattern('*')\n"
+    + "fruitShapes = still.createCollection('fruitShapes')\n"
+    + "fruitShapes.getSelector().setPattern('apple*')\n"
+    + "fruitShapes.getSelector().setFilterType(selector.Filters.kShapes)\n"
+    + "shadows = fruitShapes.createOverride('noShadows', typeIDs.absOverride)\n"
+    + "shadows.finalize('appleAShape.castsShadows')\n"
+    + "shadows.setAttrValue(False)\n"
+    + "lights = warm.createCollection('warmKey')\n"
+    + "lights.getSelector().staticSelection.set(['keyShape'])\n"
+    + "lights.getSelector().setFilterType(selector.Filters.kLights)\n"
+    + "lights.createAbsoluteOverride('keyShape', 'color').setAttrValue((1.0, 0.55, 0.2))\n"
+    + "lights.createAbsoluteOverride('keyShape', 'intensity').setAttrValue(2.6)\n"
+    + "rimOnly = rs.createRenderLayer('rimOnly')\n"
+    + "everything = rimOnly.createCollection('allButTheKey')\n"
+    + "everything.getSelector().setPattern('*, -key*')\n"
+    + "rimOnly.renderSettingsCollectionInstance().createAbsoluteOverride('defaultResolution', 'width').setAttrValue(480)\n"
+    + "rs.switchToLayer(None)\n");
+mantisSave("lighting", "a_render_setup_made_by_a_script");
+}
 // Gobos: a spot throws the picture of an arched window (an image) on a wall, a faint fill on the rest.
 {
 file -f -new;
