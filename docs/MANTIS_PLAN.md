@@ -645,6 +645,10 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Stability pass, Lighting, the four render setup scenes (`AZTEK_STABILITY_SCENES='*render_setup*'
+  context_stability.py lighting lighting` under Xvfb, about 16 minutes, the new
+  `a_render_setup_with_light_and_aov_collections` among them): every button, menu entry, Tab entry and drag pressed;
+  Aztek still there at the end, no error lines, no dialogs.
 - 17/12/2026: Lighting 6.1d3c2, the light and AOV collections (`crates/aztek_scene/src/render_setup.rs`). A layer's
   `lightsCollection` picks every light, so each is in the layer; a `lightsChildCollection` under it picks one light (its
   transform named stands for its light) and holds the overrides on it. A layer's `aovCollection` holds an
