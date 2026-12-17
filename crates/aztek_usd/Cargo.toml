@@ -11,6 +11,8 @@ aztek_core = { path = "../aztek_core" }
 aztek_geo = { path = "../aztek_geo" }
 aztek_ops = { path = "../aztek_ops" }
 aztek_scene = { path = "../aztek_scene" }
+# Rendering a stage by its own render settings and products (`usdRenderSettings -render`).
+aztek_render = { path = "../aztek_render" }
 aztek_undo = { path = "../aztek_undo" }
 glam.workspace = true
 serde_json.workspace = true
@@ -24,6 +26,7 @@ openusd-mtlx = { git = "https://github.com/mxpv/openusd", rev = "9ba06114fdb6a43
 moho = { git = "https://github.com/doubleailes/Moho", rev = "2559589ddbe0a049e0964a7e316073c6116cc73a", features = ["skel"] }
 
 [dev-dependencies]
-aztek_render = { path = "../aztek_render" }
+# Reading back the EXRs a stage's render products write.
+exr = "1.72"
 openusd = { git = "https://github.com/mxpv/openusd", rev = "9ba06114fdb6a43e33f534cc0f8fa4aa1292ee2c" }
 openusd-schemas = { git = "https://github.com/mxpv/openusd", rev = "9ba06114fdb6a43e33f534cc0f8fa4aa1292ee2c", features = ["geom"] }
