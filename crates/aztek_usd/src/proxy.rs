@@ -142,7 +142,7 @@ fn from_file(s: &mut Session, a: &Args) -> CmdResult {
     if file.is_empty() {
         fail!("mayaUsd_createStageFromFile: a file is required");
     }
-    if !std::path::Path::new(&file).exists() {
+    if !std::path::Path::new(&crate::stages::resolve_file(&file)).exists() {
         fail!("mayaUsd_createStageFromFile: no file {file}");
     }
     let name = stem(&file);
