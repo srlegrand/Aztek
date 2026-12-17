@@ -3,7 +3,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use aztek_scene::graph::Graph;
@@ -203,12 +203,34 @@ fn key_of(g: &Graph, shape: NodeId) -> String {
 }
 
 /// The stage a proxy shows, opened on first use and again when its file changes.
+/// A proxy's `filePath` as a file to open: as written when it is there (or absolute, or empty), else relative to the
+/// open scene's folder, as the reference reads a path kept relative to the scene (`filePathRelative`).
+pub fn resolve_file(written: &str) -> String {
+    let p = Path::new(written);
+    if written.is_empty() || p.is_absolute() || p.exists() || written.contains("://") {
+        return written.to_string();
+    }
+    let dir = aztek_core::paths::current_scene_dir();
+    if dir.as_os_str().is_empty() {
+        return written.to_string();
+    }
+    let beside = dir.join(p);
+    match std::fs::canonicalize(&beside) {
+        Ok(f) if f.is_file() => f.to_string_lossy().into_owned(),
+        _ => written.to_string(),
+    }
+}
+
 pub fn entry_of(g: &mut Graph, shape: NodeId) -> Result<Rc<Entry>, String> {
     let key = key_of(g, shape);
-    let file = get_str(g, shape, "filePath").unwrap_or_default();
+    let written = get_str(g, shape, "filePath").unwrap_or_default();
+    let file = resolve_file(&written);
     let existing = BY_NODE.with(|m| m.borrow().get(&key).cloned());
     if let Some(e) = &existing {
-        if e.file == file {
+        // A relative path found beside the scene stays that stage when the scene is saved elsewhere and the path no
+        // longer resolves there.
+        let kept = file == written && Path::new(&written).is_relative() && !Path::new(&written).exists() && !e.file.is_empty() && e.file.replace('\\', "/").ends_with(written.trim_start_matches("./").trim_start_matches("../"));
+        if e.file == file || kept {
             return Ok(e.clone());
         }
     }

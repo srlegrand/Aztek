@@ -1,0 +1,20 @@
+#usda 1.0
+(
+    doc = "Shot 10: the key turned red."
+    customLayerData = {
+        string shot = "sh010"
+    }
+    startTimeCode = 1
+    endTimeCode = 24
+)
+
+over "Set"
+{
+    over "Lights"
+    {
+        over "key"
+        {
+            color3f inputs:color = (1, 0.25, 0.1)
+        }
+    }
+}

@@ -7056,6 +7056,9 @@ fn binary_bytes(s: &mut Session, path: &str, only: Option<&[NodeId]>) -> (Vec<u8
 pub fn save_scene(s: &mut Session, path: &str, format: Format) -> Result<Vec<String>, String> {
     let w = write_file(s, path, format, None)?;
     s.scene_path = Some(path.to_string());
+    if let Some(dir) = std::path::Path::new(path).parent() {
+        aztek_core::paths::set_current_scene_dir(dir);
+    }
     s.scene_type = Some(format);
     s.mark_saved();
     Ok(w)
@@ -7068,6 +7071,10 @@ pub fn open_scene(s: &mut Session, path: &str) -> Result<Vec<String>, String> {
     // Here and not at the next command: a script can use a camera straight after opening a file.
     crate::cameras::make_defaults(&mut s.graph);
     crate::references::note_scene_folder(s, path);
+    // Paths kept relative to the scene (a USD stage's) are read from its folder.
+    if let Some(dir) = std::path::Path::new(path).parent() {
+        aztek_core::paths::set_current_scene_dir(dir);
+    }
     let g = &mut s.graph;
     g.begin_batch();
     g.undo_stack_mut().set_enabled(false);
@@ -7241,6 +7248,9 @@ fn file_command(s: &mut Session, a: &Args) -> CmdResult {
     }
     if let Some(name) = a.get("rename").and_then(Value::as_str) {
         s.scene_path = Some(name.to_string());
+        if let Some(dir) = std::path::Path::new(name).parent() {
+            aztek_core::paths::set_current_scene_dir(dir);
+        }
         return Ok(json!(name));
     }
     if a.bool("open") {

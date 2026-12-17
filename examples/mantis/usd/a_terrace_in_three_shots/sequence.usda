@@ -1,0 +1,978 @@
+#usda 1.0
+(
+    doc = "The sequence's layer: the terrace's props and the lights every shot shares, in daylight. Each shot's layer is over this one."
+    customLayerData = {
+        string sequence = "sq010"
+    }
+    defaultPrim = "Terrace"
+    startTimeCode = 1001
+    endTimeCode = 1072
+    upAxis = "Y"
+)
+
+def Xform "Terrace" (
+    kind = "assembly"
+)
+{
+    def Scope "Looks"
+    {
+        def Material "wood"
+        {
+            token outputs:surface.connect = </Terrace/Looks/wood/s.outputs:surface>
+            def Shader "s"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor.connect = </Terrace/Looks/wood/tex.outputs:rgb>
+                float inputs:roughness = 0.55
+                float inputs:metallic = 0
+                token outputs:surface
+            }
+            def Shader "tex"
+            {
+                uniform token info:id = "UsdUVTexture"
+                asset inputs:file = @../../sourceimages/wood.jpg@
+                float3 outputs:rgb
+            }
+        }
+        def Material "iron"
+        {
+            token outputs:surface.connect = </Terrace/Looks/iron/s.outputs:surface>
+            def Shader "s"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.06, 0.06, 0.07)
+                float inputs:roughness = 0.35
+                float inputs:metallic = 1
+                token outputs:surface
+            }
+        }
+        def Material "linen"
+        {
+            token outputs:surface.connect = </Terrace/Looks/linen/s.outputs:surface>
+            def Shader "s"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.92, 0.9, 0.84)
+                float inputs:roughness = 0.8
+                float inputs:metallic = 0
+                token outputs:surface
+            }
+        }
+        def Material "awning"
+        {
+            token outputs:surface.connect = </Terrace/Looks/awning/s.outputs:surface>
+            def Shader "s"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.7, 0.08, 0.06)
+                float inputs:roughness = 0.7
+                float inputs:metallic = 0
+                token outputs:surface
+            }
+        }
+        def Material "glassGreen"
+        {
+            token outputs:surface.connect = </Terrace/Looks/glassGreen/s.outputs:surface>
+            def Shader "s"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.08, 0.35, 0.12)
+                float inputs:roughness = 0.08
+                float inputs:metallic = 0
+                token outputs:surface
+            }
+        }
+        def Material "wine"
+        {
+            token outputs:surface.connect = </Terrace/Looks/wine/s.outputs:surface>
+            def Shader "s"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.35, 0.02, 0.06)
+                float inputs:roughness = 0.1
+                float inputs:metallic = 0
+                token outputs:surface
+            }
+        }
+        def Material "wax"
+        {
+            token outputs:surface.connect = </Terrace/Looks/wax/s.outputs:surface>
+            def Shader "s"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.95, 0.92, 0.8)
+                float inputs:roughness = 0.6
+                float inputs:metallic = 0
+                token outputs:surface
+            }
+        }
+        def Material "brass"
+        {
+            token outputs:surface.connect = </Terrace/Looks/brass/s.outputs:surface>
+            def Shader "s"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.8, 0.6, 0.25)
+                float inputs:roughness = 0.25
+                float inputs:metallic = 1
+                token outputs:surface
+            }
+        }
+        def Material "lampGlass"
+        {
+            token outputs:surface.connect = </Terrace/Looks/lampGlass/s.outputs:surface>
+            def Shader "s"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (1.0, 0.92, 0.7)
+                float inputs:roughness = 0.1
+                float inputs:metallic = 0
+                color3f inputs:emissiveColor = (1, 0.8, 0.45)
+                token outputs:surface
+            }
+        }
+        def Material "terracotta"
+        {
+            token outputs:surface.connect = </Terrace/Looks/terracotta/s.outputs:surface>
+            def Shader "s"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.72, 0.33, 0.18)
+                float inputs:roughness = 0.85
+                float inputs:metallic = 0
+                token outputs:surface
+            }
+        }
+        def Material "leaf"
+        {
+            token outputs:surface.connect = </Terrace/Looks/leaf/s.outputs:surface>
+            def Shader "s"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.12, 0.38, 0.1)
+                float inputs:roughness = 0.7
+                float inputs:metallic = 0
+                token outputs:surface
+            }
+        }
+    }
+    def Xform "Props"
+    {
+        def Xform "tableA"
+        {
+            double3 xformOp:translate = (-2.2, 0, 1.2)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+                def Cylinder "top" (
+                    prepend apiSchemas = ["MaterialBindingAPI"]
+                )
+                {
+                    double radius = 0.55
+                    double height = 0.05
+                    uniform token axis = "Y"
+                    double3 xformOp:translate = (0, 0.75, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate"]
+                    rel material:binding = </Terrace/Looks/wood>
+                }
+                def Cylinder "cloth" (
+                    prepend apiSchemas = ["MaterialBindingAPI"]
+                )
+                {
+                    double radius = 0.4
+                    double height = 0.01
+                    uniform token axis = "Y"
+                    double3 xformOp:translate = (0, 0.78, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate"]
+                    rel material:binding = </Terrace/Looks/linen>
+                }
+                def Cylinder "leg" (
+                    prepend apiSchemas = ["MaterialBindingAPI"]
+                )
+                {
+                    double radius = 0.04
+                    double height = 0.72
+                    uniform token axis = "Y"
+                    double3 xformOp:translate = (0, 0.37, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate"]
+                    rel material:binding = </Terrace/Looks/iron>
+                }
+                def Cylinder "foot" (
+                    prepend apiSchemas = ["MaterialBindingAPI"]
+                )
+                {
+                    double radius = 0.28
+                    double height = 0.03
+                    uniform token axis = "Y"
+                    double3 xformOp:translate = (0, 0.015, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate"]
+                    rel material:binding = </Terrace/Looks/iron>
+                }
+                def Cylinder "candle" (
+                    prepend apiSchemas = ["MaterialBindingAPI"]
+                )
+                {
+                    double radius = 0.035
+                    double height = 0.14
+                    uniform token axis = "Y"
+                    double3 xformOp:translate = (0, 0.86, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate"]
+                    rel material:binding = </Terrace/Looks/wax>
+                }
+                def Sphere "candleFlame" (
+                    prepend apiSchemas = ["MaterialBindingAPI"]
+                )
+                {
+                    double radius = 0.025
+                    token visibility = "invisible"
+                    double3 xformOp:translate = (0, 0.96, 0)
+                    float3 xformOp:scale = (0.7, 1.6, 0.7)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+                    rel material:binding = </Terrace/Looks/lampGlass>
+                }
+                def Cylinder "bottle" (
+                    prepend apiSchemas = ["MaterialBindingAPI"]
+                )
+                {
+                    double radius = 0.045
+                    double height = 0.26
+                    uniform token axis = "Y"
+                    double3 xformOp:translate = (0.22, 0.91, -0.1)
+                    uniform token[] xformOpOrder = ["xformOp:translate"]
+                    rel material:binding = </Terrace/Looks/glassGreen>
+                }
+                def Cylinder "bottleNeck" (
+                    prepend apiSchemas = ["MaterialBindingAPI"]
+                )
+                {
+                    double radius = 0.016
+                    double height = 0.1
+                    uniform token axis = "Y"
+                    double3 xformOp:translate = (0.22, 1.09, -0.1)
+                    uniform token[] xformOpOrder = ["xformOp:translate"]
+                    rel material:binding = </Terrace/Looks/glassGreen>
+                }
+                def Cylinder "glass0" (
+                    prepend apiSchemas = ["MaterialBindingAPI"]
+                )
+                {
+                    double radius = 0.035
+                    double height = 0.1
+                    uniform token axis = "Y"
+                    double3 xformOp:translate = (-0.2, 0.83, 0.15)
+                    uniform token[] xformOpOrder = ["xformOp:translate"]
+                    rel material:binding = </Terrace/Looks/wine>
+                }
+                def Cylinder "glass1" (
+                    prepend apiSchemas = ["MaterialBindingAPI"]
+                )
+                {
+                    double radius = 0.035
+                    double height = 0.1
+                    uniform token axis = "Y"
+                    double3 xformOp:translate = (0.05, 0.83, 0.25)
+                    uniform token[] xformOpOrder = ["xformOp:translate"]
+                    rel material:binding = </Terrace/Looks/wine>
+                }
+                def Xform "chair0"
+                {
+                    double3 xformOp:translate = (0.000, 0, 0.850)
+                    float3 xformOp:rotateXYZ = (0, 0, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+                    def Cube "seat" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double size = 1
+                        double3 xformOp:translate = (0, 0.45, 0)
+                        float3 xformOp:scale = (0.45, 0.04, 0.45)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+                        rel material:binding = </Terrace/Looks/wood>
+                    }
+                    def Cube "back" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double size = 1
+                        double3 xformOp:translate = (0, 0.75, 0.21)
+                        float3 xformOp:scale = (0.45, 0.5, 0.03)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+                        rel material:binding = </Terrace/Looks/wood>
+                    }
+                    def Cylinder "leg0" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double radius = 0.018
+                        double height = 0.45
+                        uniform token axis = "Y"
+                        double3 xformOp:translate = (-0.2, 0.225, -0.2)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                        rel material:binding = </Terrace/Looks/iron>
+                    }
+                    def Cylinder "leg1" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double radius = 0.018
+                        double height = 0.45
+                        uniform token axis = "Y"
+                        double3 xformOp:translate = (0.2, 0.225, -0.2)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                        rel material:binding = </Terrace/Looks/iron>
+                    }
+                    def Cylinder "leg2" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double radius = 0.018
+                        double height = 0.45
+                        uniform token axis = "Y"
+                        double3 xformOp:translate = (-0.2, 0.225, 0.2)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                        rel material:binding = </Terrace/Looks/iron>
+                    }
+                    def Cylinder "leg3" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double radius = 0.018
+                        double height = 0.45
+                        uniform token axis = "Y"
+                        double3 xformOp:translate = (0.2, 0.225, 0.2)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                        rel material:binding = </Terrace/Looks/iron>
+                    }
+                }
+                def Xform "chair1"
+                {
+                    double3 xformOp:translate = (0.000, 0, -0.850)
+                    float3 xformOp:rotateXYZ = (0, 180, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+                    def Cube "seat" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double size = 1
+                        double3 xformOp:translate = (0, 0.45, 0)
+                        float3 xformOp:scale = (0.45, 0.04, 0.45)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+                        rel material:binding = </Terrace/Looks/wood>
+                    }
+                    def Cube "back" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double size = 1
+                        double3 xformOp:translate = (0, 0.75, 0.21)
+                        float3 xformOp:scale = (0.45, 0.5, 0.03)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+                        rel material:binding = </Terrace/Looks/wood>
+                    }
+                    def Cylinder "leg0" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double radius = 0.018
+                        double height = 0.45
+                        uniform token axis = "Y"
+                        double3 xformOp:translate = (-0.2, 0.225, -0.2)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                        rel material:binding = </Terrace/Looks/iron>
+                    }
+                    def Cylinder "leg1" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double radius = 0.018
+                        double height = 0.45
+                        uniform token axis = "Y"
+                        double3 xformOp:translate = (0.2, 0.225, -0.2)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                        rel material:binding = </Terrace/Looks/iron>
+                    }
+                    def Cylinder "leg2" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double radius = 0.018
+                        double height = 0.45
+                        uniform token axis = "Y"
+                        double3 xformOp:translate = (-0.2, 0.225, 0.2)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                        rel material:binding = </Terrace/Looks/iron>
+                    }
+                    def Cylinder "leg3" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double radius = 0.018
+                        double height = 0.45
+                        uniform token axis = "Y"
+                        double3 xformOp:translate = (0.2, 0.225, 0.2)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                        rel material:binding = </Terrace/Looks/iron>
+                    }
+                }
+        }
+        def Xform "tableB"
+        {
+            double3 xformOp:translate = (1.6, 0, 0.4)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+                def Cylinder "top" (
+                    prepend apiSchemas = ["MaterialBindingAPI"]
+                )
+                {
+                    double radius = 0.55
+                    double height = 0.05
+                    uniform token axis = "Y"
+                    double3 xformOp:translate = (0, 0.75, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate"]
+                    rel material:binding = </Terrace/Looks/wood>
+                }
+                def Cylinder "cloth" (
+                    prepend apiSchemas = ["MaterialBindingAPI"]
+                )
+                {
+                    double radius = 0.4
+                    double height = 0.01
+                    uniform token axis = "Y"
+                    double3 xformOp:translate = (0, 0.78, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate"]
+                    rel material:binding = </Terrace/Looks/linen>
+                }
+                def Cylinder "leg" (
+                    prepend apiSchemas = ["MaterialBindingAPI"]
+                )
+                {
+                    double radius = 0.04
+                    double height = 0.72
+                    uniform token axis = "Y"
+                    double3 xformOp:translate = (0, 0.37, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate"]
+                    rel material:binding = </Terrace/Looks/iron>
+                }
+                def Cylinder "foot" (
+                    prepend apiSchemas = ["MaterialBindingAPI"]
+                )
+                {
+                    double radius = 0.28
+                    double height = 0.03
+                    uniform token axis = "Y"
+                    double3 xformOp:translate = (0, 0.015, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate"]
+                    rel material:binding = </Terrace/Looks/iron>
+                }
+                def Cylinder "pot" (
+                    prepend apiSchemas = ["MaterialBindingAPI"]
+                )
+                {
+                    double radius = 0.1
+                    double height = 0.14
+                    uniform token axis = "Y"
+                    double3 xformOp:translate = (0, 0.85, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate"]
+                    rel material:binding = </Terrace/Looks/terracotta>
+                }
+                def Sphere "plant" (
+                    prepend apiSchemas = ["MaterialBindingAPI"]
+                )
+                {
+                    double radius = 0.16
+                    double3 xformOp:translate = (0, 1.0, 0)
+                    float3 xformOp:scale = (1, 0.8, 1)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+                    rel material:binding = </Terrace/Looks/leaf>
+                }
+                def Xform "chair0"
+                {
+                    double3 xformOp:translate = (0.000, 0, 0.850)
+                    float3 xformOp:rotateXYZ = (0, 0, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+                    def Cube "seat" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double size = 1
+                        double3 xformOp:translate = (0, 0.45, 0)
+                        float3 xformOp:scale = (0.45, 0.04, 0.45)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+                        rel material:binding = </Terrace/Looks/wood>
+                    }
+                    def Cube "back" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double size = 1
+                        double3 xformOp:translate = (0, 0.75, 0.21)
+                        float3 xformOp:scale = (0.45, 0.5, 0.03)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+                        rel material:binding = </Terrace/Looks/wood>
+                    }
+                    def Cylinder "leg0" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double radius = 0.018
+                        double height = 0.45
+                        uniform token axis = "Y"
+                        double3 xformOp:translate = (-0.2, 0.225, -0.2)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                        rel material:binding = </Terrace/Looks/iron>
+                    }
+                    def Cylinder "leg1" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double radius = 0.018
+                        double height = 0.45
+                        uniform token axis = "Y"
+                        double3 xformOp:translate = (0.2, 0.225, -0.2)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                        rel material:binding = </Terrace/Looks/iron>
+                    }
+                    def Cylinder "leg2" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double radius = 0.018
+                        double height = 0.45
+                        uniform token axis = "Y"
+                        double3 xformOp:translate = (-0.2, 0.225, 0.2)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                        rel material:binding = </Terrace/Looks/iron>
+                    }
+                    def Cylinder "leg3" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double radius = 0.018
+                        double height = 0.45
+                        uniform token axis = "Y"
+                        double3 xformOp:translate = (0.2, 0.225, 0.2)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                        rel material:binding = </Terrace/Looks/iron>
+                    }
+                }
+                def Xform "chair1"
+                {
+                    double3 xformOp:translate = (0.000, 0, -0.850)
+                    float3 xformOp:rotateXYZ = (0, 180, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+                    def Cube "seat" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double size = 1
+                        double3 xformOp:translate = (0, 0.45, 0)
+                        float3 xformOp:scale = (0.45, 0.04, 0.45)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+                        rel material:binding = </Terrace/Looks/wood>
+                    }
+                    def Cube "back" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double size = 1
+                        double3 xformOp:translate = (0, 0.75, 0.21)
+                        float3 xformOp:scale = (0.45, 0.5, 0.03)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+                        rel material:binding = </Terrace/Looks/wood>
+                    }
+                    def Cylinder "leg0" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double radius = 0.018
+                        double height = 0.45
+                        uniform token axis = "Y"
+                        double3 xformOp:translate = (-0.2, 0.225, -0.2)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                        rel material:binding = </Terrace/Looks/iron>
+                    }
+                    def Cylinder "leg1" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double radius = 0.018
+                        double height = 0.45
+                        uniform token axis = "Y"
+                        double3 xformOp:translate = (0.2, 0.225, -0.2)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                        rel material:binding = </Terrace/Looks/iron>
+                    }
+                    def Cylinder "leg2" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double radius = 0.018
+                        double height = 0.45
+                        uniform token axis = "Y"
+                        double3 xformOp:translate = (-0.2, 0.225, 0.2)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                        rel material:binding = </Terrace/Looks/iron>
+                    }
+                    def Cylinder "leg3" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double radius = 0.018
+                        double height = 0.45
+                        uniform token axis = "Y"
+                        double3 xformOp:translate = (0.2, 0.225, 0.2)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                        rel material:binding = </Terrace/Looks/iron>
+                    }
+                }
+        }
+        def Xform "tableC"
+        {
+            double3 xformOp:translate = (4.6, 0, 2.4)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+                def Cylinder "top" (
+                    prepend apiSchemas = ["MaterialBindingAPI"]
+                )
+                {
+                    double radius = 0.55
+                    double height = 0.05
+                    uniform token axis = "Y"
+                    double3 xformOp:translate = (0, 0.75, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate"]
+                    rel material:binding = </Terrace/Looks/wood>
+                }
+                def Cylinder "cloth" (
+                    prepend apiSchemas = ["MaterialBindingAPI"]
+                )
+                {
+                    double radius = 0.4
+                    double height = 0.01
+                    uniform token axis = "Y"
+                    double3 xformOp:translate = (0, 0.78, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate"]
+                    rel material:binding = </Terrace/Looks/linen>
+                }
+                def Cylinder "leg" (
+                    prepend apiSchemas = ["MaterialBindingAPI"]
+                )
+                {
+                    double radius = 0.04
+                    double height = 0.72
+                    uniform token axis = "Y"
+                    double3 xformOp:translate = (0, 0.37, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate"]
+                    rel material:binding = </Terrace/Looks/iron>
+                }
+                def Cylinder "foot" (
+                    prepend apiSchemas = ["MaterialBindingAPI"]
+                )
+                {
+                    double radius = 0.28
+                    double height = 0.03
+                    uniform token axis = "Y"
+                    double3 xformOp:translate = (0, 0.015, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate"]
+                    rel material:binding = </Terrace/Looks/iron>
+                }
+                def Xform "chair0"
+                {
+                    double3 xformOp:translate = (0.850, 0, 0.000)
+                    float3 xformOp:rotateXYZ = (0, 90, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+                    def Cube "seat" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double size = 1
+                        double3 xformOp:translate = (0, 0.45, 0)
+                        float3 xformOp:scale = (0.45, 0.04, 0.45)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+                        rel material:binding = </Terrace/Looks/wood>
+                    }
+                    def Cube "back" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double size = 1
+                        double3 xformOp:translate = (0, 0.75, 0.21)
+                        float3 xformOp:scale = (0.45, 0.5, 0.03)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+                        rel material:binding = </Terrace/Looks/wood>
+                    }
+                    def Cylinder "leg0" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double radius = 0.018
+                        double height = 0.45
+                        uniform token axis = "Y"
+                        double3 xformOp:translate = (-0.2, 0.225, -0.2)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                        rel material:binding = </Terrace/Looks/iron>
+                    }
+                    def Cylinder "leg1" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double radius = 0.018
+                        double height = 0.45
+                        uniform token axis = "Y"
+                        double3 xformOp:translate = (0.2, 0.225, -0.2)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                        rel material:binding = </Terrace/Looks/iron>
+                    }
+                    def Cylinder "leg2" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double radius = 0.018
+                        double height = 0.45
+                        uniform token axis = "Y"
+                        double3 xformOp:translate = (-0.2, 0.225, 0.2)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                        rel material:binding = </Terrace/Looks/iron>
+                    }
+                    def Cylinder "leg3" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double radius = 0.018
+                        double height = 0.45
+                        uniform token axis = "Y"
+                        double3 xformOp:translate = (0.2, 0.225, 0.2)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                        rel material:binding = </Terrace/Looks/iron>
+                    }
+                }
+                def Xform "chair1"
+                {
+                    double3 xformOp:translate = (-0.850, 0, -0.000)
+                    float3 xformOp:rotateXYZ = (0, 270, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+                    def Cube "seat" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double size = 1
+                        double3 xformOp:translate = (0, 0.45, 0)
+                        float3 xformOp:scale = (0.45, 0.04, 0.45)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+                        rel material:binding = </Terrace/Looks/wood>
+                    }
+                    def Cube "back" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double size = 1
+                        double3 xformOp:translate = (0, 0.75, 0.21)
+                        float3 xformOp:scale = (0.45, 0.5, 0.03)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+                        rel material:binding = </Terrace/Looks/wood>
+                    }
+                    def Cylinder "leg0" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double radius = 0.018
+                        double height = 0.45
+                        uniform token axis = "Y"
+                        double3 xformOp:translate = (-0.2, 0.225, -0.2)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                        rel material:binding = </Terrace/Looks/iron>
+                    }
+                    def Cylinder "leg1" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double radius = 0.018
+                        double height = 0.45
+                        uniform token axis = "Y"
+                        double3 xformOp:translate = (0.2, 0.225, -0.2)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                        rel material:binding = </Terrace/Looks/iron>
+                    }
+                    def Cylinder "leg2" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double radius = 0.018
+                        double height = 0.45
+                        uniform token axis = "Y"
+                        double3 xformOp:translate = (-0.2, 0.225, 0.2)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                        rel material:binding = </Terrace/Looks/iron>
+                    }
+                    def Cylinder "leg3" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        double radius = 0.018
+                        double height = 0.45
+                        uniform token axis = "Y"
+                        double3 xformOp:translate = (0.2, 0.225, 0.2)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                        rel material:binding = </Terrace/Looks/iron>
+                    }
+                }
+        }
+        def Cone "umbrella" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            double radius = 1.5
+            double height = 0.6
+            uniform token axis = "Y"
+            double3 xformOp:translate = (1.6, 2.45, 0.4)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+            rel material:binding = </Terrace/Looks/awning>
+        }
+        def Cylinder "umbrellaPole" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            double radius = 0.025
+            double height = 1.5
+            uniform token axis = "Y"
+            double3 xformOp:translate = (1.6, 1.5, 0.4)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+            rel material:binding = </Terrace/Looks/brass>
+        }
+        def Cylinder "lampPost" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            double radius = 0.07
+            double height = 3.6
+            uniform token axis = "Y"
+            double3 xformOp:translate = (-3.8, 1.8, 2.8)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+            rel material:binding = </Terrace/Looks/iron>
+        }
+        def Sphere "lampGlobe" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            double radius = 0.22
+            double3 xformOp:translate = (-3.8, 3.75, 2.8)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+            rel material:binding = </Terrace/Looks/lampGlass>
+        }
+        def Cylinder "lampCap" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            double radius = 0.25
+            double height = 0.06
+            uniform token axis = "Y"
+            double3 xformOp:translate = (-3.8, 4.0, 2.8)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+            rel material:binding = </Terrace/Looks/iron>
+        }
+        def Cube "awningCloth" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            double size = 1
+            double3 xformOp:translate = (0.4, 3.3, -1.6)
+            float3 xformOp:rotateXYZ = (25, 0, 0)
+            float3 xformOp:scale = (9, 0.05, 1.6)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+            rel material:binding = </Terrace/Looks/awning>
+        }
+        def Cylinder "planter0" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            double radius = 0.32
+            double height = 0.55
+            uniform token axis = "Y"
+            double3 xformOp:translate = (-3.4, 0.275, -1.9)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+            rel material:binding = </Terrace/Looks/terracotta>
+        }
+        def Sphere "shrub0" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            double radius = 0.5
+            double3 xformOp:translate = (-3.4, 0.85, -1.9)
+            float3 xformOp:scale = (1, 1.2, 1)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            rel material:binding = </Terrace/Looks/leaf>
+        }
+        def Cylinder "planter1" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            double radius = 0.32
+            double height = 0.55
+            uniform token axis = "Y"
+            double3 xformOp:translate = (4.2, 0.275, -1.9)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+            rel material:binding = </Terrace/Looks/terracotta>
+        }
+        def Sphere "shrub1" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            double radius = 0.5
+            double3 xformOp:translate = (4.2, 0.85, -1.9)
+            float3 xformOp:scale = (1, 1.2, 1)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            rel material:binding = </Terrace/Looks/leaf>
+        }
+    }
+    def Scope "Lights"
+    {
+        def DistantLight "sun"
+        {
+            float inputs:intensity = 2.4
+            float inputs:angle = 1
+            bool inputs:enableColorTemperature = 1
+            float inputs:colorTemperature = 5600
+            float xformOp:rotateY = 35
+            float xformOp:rotateX = -48
+            uniform token[] xformOpOrder = ["xformOp:rotateY", "xformOp:rotateX"]
+        }
+        def DomeLight "sky"
+        {
+            float inputs:intensity = 0.45
+            asset inputs:texture:file = @../../sourceimages/sky_clear.hdr@
+            token inputs:texture:format = "latlong"
+        }
+        def RectLight "skyFill"
+        {
+            float inputs:width = 14
+            float inputs:height = 8
+            float inputs:intensity = 0
+            double3 xformOp:translate = (0, 7, 8)
+            float xformOp:rotateX = -35
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateX"]
+        }
+        def SphereLight "streetLamp"
+        {
+            float inputs:radius = 0.2
+            float inputs:intensity = 40
+            bool inputs:enableColorTemperature = 1
+            float inputs:colorTemperature = 2700
+            double3 xformOp:translate = (-3.8, 3.4, 2.8)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+        def RectLight "window"
+        {
+            float inputs:width = 3
+            float inputs:height = 1.6
+            float inputs:intensity = 5
+            bool inputs:enableColorTemperature = 1
+            float inputs:colorTemperature = 3000
+            double3 xformOp:translate = (-0.5, 1.9, -2.35)
+            float xformOp:rotateY = 180
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateY"]
+        }
+        def SphereLight "candle"
+        {
+            float inputs:radius = 0.03
+            float inputs:intensity = 60
+            color3f inputs:color = (1, 0.7, 0.35)
+            double3 xformOp:translate = (-2.2, 1.0, 1.2)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+    }
+}

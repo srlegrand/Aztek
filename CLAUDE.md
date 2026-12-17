@@ -95,7 +95,8 @@ The helper supplies the quotes. Keep the original `Path` for filesystem calls. C
   `prim_cmds.rs` (prims named `proxy,/path`, `usdPrim`, `usdAttr`, wrapping `select`, `move` and the like), `layers.rs`,
   `translate.rs` (pull, merge), `draw.rs` (what a stage draws, no GPU), `render.rs` and `lights.rs` (a stage's surfaces and
   UsdLux lights for Harold), `render_settings.rs` (its render settings and products, `usdRenderSettings`) and
-  `render_settings_edit.rs` (making and editing them), `variants.rs` (its variant sets for the Lighting context),
+  `render_settings_edit.rs` (making and editing them), `variants.rs` (its variant sets for the Lighting context), `shots.rs` (a sequence layer and the
+  shots' layers over it, `usdShot`),
   `scene_cache.rs` (one reading of each
   proxy's stage, shared by the viewport and the proxy's bounds), `panels.rs`, `py_api.rs` (`usdPy`), `extras.rs`.
   Tests write their own `.usda`; `tests/production_scenes.rs` also reads the open scenes `tools/mantis_usd_scenes.py`

@@ -1031,7 +1031,51 @@ night, after hours and opening night) is chosen where the lights are seen (Light
 `openingNight` adds a warm fill over the room and two warm track spots. The unit scenes
 `a_stage_lighting_rig_by_variant` (a day and a night rig, night chosen) and `a_stage_variant_not_in_its_set` (the wrong
 way: a choice the set does not hold) hold one case each. Tests: `stage_lights.rs` and `context_graph.rs` as above.
-Per-shot overrides on a shared sequence as layers are 6.1e4b.
+
+### A stage's shots over a shared sequence
+
+Since 17/12/2026 a USD stage can hold the lighting of a sequence of shots as layers, and the shot is chosen where the
+lights are seen (Lighting 6.1e4b; `crates/aztek_usd/src/shots.rs`, rows in `aztek_host/src/context_graph.rs`):
+
+- The sequence's layer is a sublayer whose `customLayerData` has `sequence` (its name); a shot's layer is one whose
+  `customLayerData` has `shot`, usually over the sequence's in the root's sublayers. Their `startTimeCode` and
+  `endTimeCode` are the frames they cover. These keys are working names (see Questions for srlegrand in the plan).
+- `usdShot -choose sh020 proxy` mutes every other shot's layer, unmutes sh020's and makes it the edit target, as one undo
+  step: the stage composes the sequence with sh020's overrides alone and edits go to sh020. `-choose ""` leaves the
+  sequence alone (every shot muted, edits to the sequence's layer); `-next` steps to the next shot, round to the first.
+  A locked shot layer is chosen but edits stay where they were. `-query` gives the sequence, the shots (frames, how
+  many values each overrides, muted, missing, edit target) and the one chosen as JSON; `-list` their names.
+- `usdShot -add` makes a shot's layer as a file beside the sequence's (`sh030.usda`, the next free `shNNN` when no name
+  is given, or `-file`), with the sequence's frames unless `-start` and `-end` say otherwise, puts it over the sequence
+  and chooses it, one undo step. A file left by an undone add is taken again; a file that is another shot's, a name
+  the stage has, a name that is not letters, digits, `_` and `-`, and a stage with no sequence layer are errors.
+- In the Lighting context, after the stage's variant sets: a row for the sequence (its frames, how many shots share it,
+  `edits go here` when it is the edit target) and a row for each shot (its frames, its overrides). A shot's square
+  chooses it, and the chosen shot's square goes back to the sequence alone. Right click has `Choose`, `Sequence Alone`,
+  `Next: <shot>`, `Set Frame Range` (`playbackOptions` to the shot's frames) and, on the sequence, `New Shot over the
+  Sequence`. The Tab menu has the same under USD Shots for the selected stage. The stage's line says how many shots and
+  which is chosen (`1 light, 3 shots (sh020 chosen)`, `(several compose)` when the file leaves more than one unmuted,
+  `(sequence alone)`).
+- A shot whose layer file is not there is a row that says so, struck out, with no square or menu, and cannot be chosen;
+  `-next` passes over it. The stage still opens with the rest.
+- Harold renders what the choice composes, in the application, `aztek -render` and Compute's render node alike. The
+  choice is the stage's muted layers and edit target, which the proxy keeps with the scene; they are now kept relative
+  to the root layer's folder, so a scene and its stage moved together or opened on another machine keep the shot.
+
+Two things came with it. A proxy's `filePath` that is relative and not found from where Aztek runs is read from the
+scene's folder, as the reference reads a path kept relative to the scene, so an example's stage is found wherever the
+examples are (`stages::resolve_file`); the open scene's folder is now recorded when a scene is opened or saved. And
+`mayaUsd_createStageFromFile` takes such a path.
+
+`a_terrace_in_three_shots` (Lighting) is the example: a café terrace whose street (cobbles), front (brick), door
+(wood), window, sign (a checker) and waiter (keyed from the door to the first table and back) are the scene's own,
+and whose tables, chairs (wood and iron), cloths, candle, bottle and glasses, umbrella, planters, street lamp and every
+light are a stage in `examples/mantis/usd/a_terrace_in_three_shots/`: `sequence.usda` (the props and the lights in
+daylight, a sky HDRI) and `sh010` (late afternoon: a low warm sun, the lamps off), `sh020` (dusk: an orange glow, the
+street lamp on, a cold fill from the sky) and `sh030` (night: no sun, the lamp, the café's window and the candle lit)
+over it; it is saved with sh020 chosen. The unit scenes `a_stage_shot_chosen_over_the_sequence`,
+`a_stage_sequence_alone` and `a_stage_shot_whose_layer_is_missing` (the wrong way) use the small stage in
+`tests/unit_scenes/usd/two_shots/`. Tests: `crates/aztek_usd/tests/stage_shots.rs` and `context_graph.rs`.
 
 Found on the way and fixed: `aztek -render` (and so Render Sequence and Compute's render node, which start it) began
 with none of the built-in plug-ins loaded, so a scene's USD stages were left out of a batch render: no prims, no stage

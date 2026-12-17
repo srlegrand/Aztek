@@ -169,13 +169,45 @@ fn entry_with_layer(s: &mut Session, layer: &str, proxy: Option<&str>) -> Result
     entry_for(s, None)
 }
 
-fn remember_state(g: &mut Graph, shape: NodeId, e: &Entry) {
+/// The root layer's folder, where it has a file.
+fn root_dir(e: &Entry) -> Option<std::path::PathBuf> {
+    let r = e.stage.root_layer().resolved_path()?.to_string();
+    std::path::Path::new(&r).parent().map(std::path::Path::to_path_buf)
+}
+
+/// A layer's identifier as the scene keeps it: relative to the root layer's folder where it is in it, so a scene and
+/// its stage moved together (or opened on another machine) still find the layers.
+fn portable(id: &str, dir: Option<&std::path::Path>) -> String {
+    match dir.and_then(|d| std::path::Path::new(id).strip_prefix(d).ok()) {
+        Some(rel) if std::path::Path::new(id).is_absolute() => rel.to_string_lossy().replace('\\', "/"),
+        _ => id.to_string(),
+    }
+}
+
+/// A kept identifier as the stage knows it: one relative to the root layer's folder made whole again.
+fn local(id: &str, dir: Option<&std::path::Path>) -> String {
+    let p = std::path::Path::new(id);
+    if p.is_absolute() || id.contains(':') && !cfg!(windows) || id.starts_with("anon") {
+        return id.to_string();
+    }
+    match dir {
+        Some(d) => {
+            let joined = d.join(p);
+            std::fs::canonicalize(&joined).unwrap_or(joined).to_string_lossy().into_owned()
+        }
+        None => id.to_string(),
+    }
+}
+
+pub(crate) fn remember_state(g: &mut Graph, shape: NodeId, e: &Entry) {
+    let dir = root_dir(e);
     let target = e.stage.edit_target().layer_identifier().to_string();
     let root = e.stage.root_layer().identifier().to_string();
-    let muted = e.stage.muted_layers().join(",");
-    let locked = e.locked.borrow().join(",");
+    let muted = e.stage.muted_layers().iter().map(|m| portable(m, dir.as_deref())).collect::<Vec<_>>().join(",");
+    let locked = e.locked.borrow().iter().map(|m| portable(m, dir.as_deref())).collect::<Vec<_>>().join(",");
+    let target = if target == root { String::new() } else { portable(&target, dir.as_deref()) };
     g.without_undo(|g| {
-        set_attr(g, shape, "editTargetLayer", PlugValue::String(if target == root { String::new() } else { target }));
+        set_attr(g, shape, "editTargetLayer", PlugValue::String(target));
         set_attr(g, shape, "mutedLayers", PlugValue::String(muted));
         set_attr(g, shape, "lockedLayers", PlugValue::String(locked));
     });
@@ -183,11 +215,16 @@ fn remember_state(g: &mut Graph, shape: NodeId, e: &Entry) {
 
 /// Applies the edit target, mutes and locks a proxy kept in its attributes.
 pub fn restore_state(g: &mut Graph, shape: NodeId, e: &Rc<Entry>) {
+    let dir = root_dir(e);
     for m in get_str(g, shape, "mutedLayers").unwrap_or_default().split(',').filter(|x| !x.is_empty()) {
-        e.stage.mute_layer(m);
+        let id = local(m, dir.as_deref());
+        if !e.stage.is_layer_muted(&id) {
+            e.stage.mute_layer(id);
+        }
     }
-    *e.locked.borrow_mut() = get_str(g, shape, "lockedLayers").unwrap_or_default().split(',').filter(|x| !x.is_empty()).map(str::to_string).collect();
+    *e.locked.borrow_mut() = get_str(g, shape, "lockedLayers").unwrap_or_default().split(',').filter(|x| !x.is_empty()).map(|x| local(x, dir.as_deref())).collect();
     let t = get_str(g, shape, "editTargetLayer").unwrap_or_default();
+    let t = if t.is_empty() { t } else { local(&t, dir.as_deref()) };
     if !t.is_empty() && crate::util::layer_of(&e.stage, &t).is_some() {
         let _ = e.stage.set_edit_target(EditTarget::for_layer(t));
     }

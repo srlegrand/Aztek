@@ -3,7 +3,7 @@
 Generated from the command registry by `cargo run -p aztek_host --example gen_commands`; do not edit by hand.
 Commands take the reference's flags, long or short, in MEL and in Python (`aztek.cmds` or `maya.cmds`).
 
-1620 commands.
+1621 commands.
 
 ## AL_usdmaya_LayerCreateLayer
 
@@ -31909,6 +31909,23 @@ How assets resolve for stages opened from now on: -addSearchPath, -map logical r
 | `addSearchPath` | `asp` | A directory to search. |
 | `clearSearchPaths` | `csp` | Forget them. |
 | `map` | `m` | A logical asset path and the file it stands for. |
+
+## usdShot
+
+A stage's shots: a sequence layer the shots share (a sublayer whose customLayerData has sequence) and each shot's overrides as a layer over it (customLayerData shot). Name the proxy, or select the stage. -query (the default) gives the sequence, the shots and the one chosen as JSON; -list the shots' names. -choose a shot mutes the other shots' layers, unmutes its own and makes it the edit target; -choose "" leaves the sequence alone with edits going to its layer; -next chooses the shot after the chosen one. -add makes a shot's layer as a file beside the sequence's, over it, and chooses it. Each is one undo step; the choice is kept with the scene.
+
+Arguments: proxy
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `query` | `q` | The sequence and shots as JSON. |
+| `list` | `ls` | The shots' names, strongest layer first. |
+| `choose` | `ch` | The shot to choose, or empty for the sequence alone. |
+| `next` | `nx` | Choose the shot after the chosen one. |
+| `add` | `a` | Make a shot's layer by this name (empty: sh010, sh020 and on) and choose it. Returns its name. |
+| `file` | `f` | With -add: the layer's file (default: NAME.usda beside the sequence's layer). |
+| `start` | `s` | With -add: the shot's startTimeCode (default: the sequence's). |
+| `end` | `e` | With -add: the shot's endTimeCode (default: the sequence's). |
 
 ## usdStats
 

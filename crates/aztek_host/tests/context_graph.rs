@@ -336,6 +336,17 @@ fn every_tool_of_every_context_runs() {
                 let src = format!("mayaUsd_createStageWithNewLayer; usdPrim -define \"SphereLight\" \"stageShape1,/key\"; usdPrim -define \"Cube\" \"stageShape1,/box\"; select -r \"stageShape1,/key\" \"stageShape1,/box\"; {mel};");
                 return Core::new().mel_checked(&src).err().map(|e| format!("{context} / {group} / {label}: `{src}`: {e}"));
             }
+            // A stage's shots want a stage with a sequence layer and a shot over it, selected.
+            if *group == "USD Shots" {
+                let d = std::env::temp_dir().join(format!("aztek_ctx_tab_shots_{}_{}", std::process::id(), label.len()));
+                let _ = std::fs::remove_dir_all(&d);
+                std::fs::create_dir_all(&d).unwrap();
+                std::fs::write(d.join("sq.usda"), "#usda 1.0\n(\n    customLayerData = {\n        string sequence = \"sq\"\n    }\n)\n").unwrap();
+                std::fs::write(d.join("sh010.usda"), "#usda 1.0\n(\n    customLayerData = {\n        string shot = \"sh010\"\n    }\n)\n").unwrap();
+                std::fs::write(d.join("root.usda"), "#usda 1.0\n(\n    subLayers = [@./sh010.usda@, @./sq.usda@]\n)\n").unwrap();
+                let src = format!("loadPlugin -quiet mayaUsdPlugin; select -r `mayaUsd_createStageFromFile {}`; {mel};", support::mel_path(&d.join("root.usda")));
+                return Core::new().mel_checked(&src).err().map(|e| format!("{context} / {group} / {label}: `{src}`: {e}"));
+            }
             let mut c = Core::new();
             c.mel_checked("polyPlane -n cloth1 -sx 6 -sy 6; polyCube -n box; select -cl; joint -n j1 -p 0 0 0; joint -n j2 -p 0 2 0; joint -n j3 -p 0 4 0; setKeyframe -t 1 -v 0 j2.rx; setKeyframe -t 5 -v 30 j2.rx; setKeyframe -t 9 -v 0 j2.rx;").unwrap();
             let select = match (*context, *group, *label) {
@@ -2177,6 +2188,85 @@ def Xform "Set"
     let v = net(&c, "lighting", "");
     assert!(v["nodes"].as_array().unwrap().iter().all(|n| n["rows"].as_array().is_none_or(|r| r.is_empty())), "{v}");
     assert!(v["nodes"].as_array().unwrap().iter().any(|n| n["info"] == "no lights"), "{v}");
+}
+
+#[test]
+fn a_stages_shots_are_rows_whose_square_chooses_and_menu_steps_with_undo() {
+    let dir = std::env::temp_dir().join(format!("aztek_ctx_stage_shots_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("sq.usda"),
+        "#usda 1.0\n(\n    customLayerData = {\n        string sequence = \"sq010\"\n    }\n    startTimeCode = 1001\n    endTimeCode = 1100\n)\ndef Xform \"Set\"\n{\n    def DistantLight \"sun\" { float inputs:intensity = 3 }\n}\n",
+    )
+    .unwrap();
+    let shot = |n: &str, a: i32, b: i32, i: f32| {
+        format!("#usda 1.0\n(\n    customLayerData = {{\n        string shot = \"{n}\"\n    }}\n    startTimeCode = {a}\n    endTimeCode = {b}\n)\nover \"Set\"\n{{\n    over \"sun\" {{ float inputs:intensity = {i} }}\n}}\n")
+    };
+    std::fs::write(dir.join("sh010.usda"), shot("sh010", 1001, 1048, 5.0)).unwrap();
+    std::fs::write(dir.join("sh020.usda"), shot("sh020", 1049, 1100, 7.0)).unwrap();
+    let f = dir.join("shots.usda");
+    std::fs::write(&f, "#usda 1.0\n(\n    subLayers = [@./sh010.usda@, @./sh020.usda@, @./sq.usda@]\n)\n").unwrap();
+    let mut c = Core::new();
+    c.mel_checked(&format!("mayaUsd_createStageFromFile {};", support::mel_path(&f))).unwrap();
+    let stage_node = |c: &mut Core| {
+        aztek_host::context_graph::refresh_stage_lights(&mut c.s.graph);
+        let v = net(c, "lighting", "");
+        v["nodes"].as_array().unwrap().iter().find(|n| !n["rows"].as_array().unwrap().is_empty()).cloned().unwrap()
+    };
+    let texts = |n: &Value| n["rows"].as_array().unwrap().iter().map(|r| r["text"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    let menu = |r: &Value| r["actions"].as_array().unwrap().iter().map(|a| a[0].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    let n = stage_node(&mut c);
+    assert_eq!(
+        texts(&n),
+        ["sun  distant  5  all", "sequence sq010  frames 1001-1100  shared by 2 shots", "    shot sh010  frames 1001-1048  1 override", "    shot sh020  frames 1049-1100  1 override"]
+    );
+    assert_eq!(n["info"], "1 light, 2 shots (several compose)");
+    assert_eq!(menu(&n["rows"][1]), ["Sequence Alone", "Set Frame Range", "New Shot over the Sequence"]);
+    assert_eq!(menu(&n["rows"][3]), ["Choose sh020", "Set Frame Range"]);
+    // The square chooses: the light takes sh020's value, and edits go to its layer.
+    let choose = n["rows"][3]["actions"][0][1].as_str().unwrap().to_string();
+    c.mel_checked(&format!("{choose};")).unwrap();
+    let n = stage_node(&mut c);
+    assert_eq!(texts(&n)[0], "sun  distant  7  all");
+    assert_eq!(texts(&n)[3], "    shot sh020  frames 1049-1100  1 override  edits go here");
+    assert_eq!(n["info"], "1 light, 2 shots (sh020 chosen)");
+    assert_eq!((n["rows"][2]["on"].clone(), n["rows"][3]["on"].clone()), (Value::Bool(false), Value::Bool(true)));
+    assert_eq!(menu(&n["rows"][3]), ["Sequence Alone", "Next: sh010", "Set Frame Range"]);
+    // Its frame range.
+    let range = n["rows"][3]["actions"][2][1].as_str().unwrap().to_string();
+    c.mel_checked(&format!("{range};")).unwrap();
+    assert_eq!(c.mel_checked("playbackOptions -q -min;").unwrap().as_f64(), Some(1049.0));
+    // The chosen one's square goes back to the sequence alone.
+    let alone = n["rows"][3]["actions"][0][1].as_str().unwrap().to_string();
+    c.mel_checked(&format!("{alone};")).unwrap();
+    let n = stage_node(&mut c);
+    assert_eq!(texts(&n)[0], "sun  distant  3  all");
+    assert_eq!(texts(&n)[1], "sequence sq010  frames 1001-1100  shared by 2 shots  edits go here");
+    assert_eq!(n["info"], "1 light, 2 shots (sequence alone)");
+    // A new shot over the sequence, from the sequence's menu.
+    let add = n["rows"][1]["actions"][2][1].as_str().unwrap().to_string();
+    c.mel_checked(&format!("{add};")).unwrap();
+    let n = stage_node(&mut c);
+    assert_eq!(n["info"], "1 light, 3 shots (sh030 chosen)");
+    assert!(dir.join("sh030.usda").is_file());
+    // Undo takes each step back in turn: the add, the sequence alone, the choice (the frame range is not undone, as
+    // in the reference).
+    for _ in 0..3 {
+        c.mel_checked("undo;").unwrap();
+    }
+    let n = stage_node(&mut c);
+    assert_eq!(n["info"], "1 light, 2 shots (several compose)");
+    assert_eq!(texts(&n)[0], "sun  distant  5  all");
+    // A shot's file gone: its row says so and has no square or menu; the scene opened again is no failure.
+    c.mel_checked("file -f -new;").unwrap();
+    std::fs::remove_file(dir.join("sh020.usda")).unwrap();
+    c.mel_checked(&format!("mayaUsd_createStageFromFile {};", support::mel_path(&f))).unwrap();
+    let n = stage_node(&mut c);
+    let last = n["rows"].as_array().unwrap().last().unwrap().clone();
+    assert!(last["text"].as_str().unwrap().starts_with("    shot sh020  layer missing: "), "{last}");
+    assert_eq!((last["on"].clone(), last["index"].clone(), last["actions"].clone()), (Value::Bool(false), Value::Null, serde_json::json!([])));
+    assert_eq!(n["info"], "1 light, 2 shots (sh010 chosen)");
 }
 
 #[test]

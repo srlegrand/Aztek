@@ -559,6 +559,9 @@ fn save(s: &mut Session, a: &Args) -> Option<CmdResult> {
         }
         std::fs::rename(&temp, &path).map_err(|e| CommandError::new(format!("{path}: {e}")))?;
         s.scene_path = Some(path.clone());
+        if let Some(dir) = std::path::Path::new(&path).parent() {
+            aztek_core::paths::set_current_scene_dir(dir);
+        }
         s.scene_type = Some(format);
         s.mark_saved();
         Ok(json!(path))
