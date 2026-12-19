@@ -1027,6 +1027,8 @@ struct MaMesh {
     holes: usize,
     uv_sets: BTreeMap<i64, UvSet>,
     current_uv: String,
+    /// Corner pin weights (uvPin), in face/corner order.
+    pin: Vec<f32>,
 }
 
 impl MaMesh {
@@ -1075,6 +1077,14 @@ impl MaMesh {
                     }
                 }
                 ("cuvs" | "currentUVSet", None) => m.current_uv = s.values.first().and_then(Tok::text).unwrap_or("").to_string(),
+                ("uvPin", None) => {
+                    let at = first.range.map_or(0, |r| r.0.max(0) as usize);
+                    for (k, c) in s.values.iter().enumerate() {
+                        if let Some(v) = c.num() {
+                            put(&mut m.pin, at + k, v as f32);
+                        }
+                    }
+                }
                 _ => {}
             }
         }
@@ -1281,6 +1291,22 @@ impl MaMesh {
                     seams[e as usize] = true;
                 }
                 crate::uv_sets::set_seams(&mut m, &set_names[at], &seams);
+            }
+        }
+        if !self.pin.is_empty() && self.pin.iter().any(|&w| w != 0.0) {
+            let mut offsets = Vec::with_capacity(self.faces.len() + 1);
+            let mut n = 0usize;
+            for f in &self.faces {
+                offsets.push(n);
+                n += f.edges.len();
+            }
+            let assigns: Vec<(Index, f32)> = kept.iter().enumerate().flat_map(|(built, &fi)| {
+                let base = offsets.get(fi).copied().unwrap_or(0);
+                m.face_corners(built as Index).into_iter().enumerate().filter_map(move |(k, c)| self.pin.get(base + k).map(|&w| (c, w)))
+            }).collect();
+            let layer = m.corner_attrs_mut().get_or_add::<f32>(crate::uv_ops::PIN);
+            for (c, w) in assigns {
+                layer[c as usize] = w;
             }
         }
         m
@@ -4216,6 +4242,8 @@ struct Stored {
     uv_current: String,
     /// The geometry's component tags: (name, components as written).
     tags: Vec<(String, Vec<String>)>,
+    /// Pin weights (`uvPin`) per face corner, matching the faces' corner order.
+    pin: Vec<f32>,
 }
 
 /// A mesh node's componentTags as the file sets them: `.gtag[0].gtagnm` and `.gtag[0].gtagcmp`, into the geometry.
@@ -4320,6 +4348,8 @@ fn stored_mesh(m: &Mesh) -> Stored {
         corner_uv.push(map);
     }
     let mut faces = Vec::with_capacity(m.num_faces() as usize);
+    let mut pin = Vec::new();
+    let pins = m.corner_attrs().get::<f32>(crate::uv_ops::PIN);
     let mut corners = 0;
     for f in 0..m.face_capacity() {
         if !m.face_valid(f) {
@@ -4327,6 +4357,7 @@ fn stored_mesh(m: &Mesh) -> Stored {
         }
         let cs = m.face_corners(f);
         corners += cs.len();
+        pin.extend(cs.iter().map(|&c| pins.get(c as usize).copied().unwrap_or(0.0)));
         let signed: Vec<i64> = cs
             .iter()
             .map(|&c| {
@@ -4368,7 +4399,7 @@ fn stored_mesh(m: &Mesh) -> Stored {
             Some((name, crate::component_tags::text(&crate::component_tags::Sel { cat: sel.cat, on })))
         })
         .collect();
-    Stored { points, point_of, edges, faces, corners, uv_sets, uv_names, uv_current, tags }
+    Stored { points, point_of, edges, faces, corners, uv_sets, uv_names, uv_current, tags, pin }
 }
 
 fn write_stored(out: &mut String, m: &Stored) {
@@ -4438,6 +4469,17 @@ fn write_stored(out: &mut String, m: &Stored) {
             }
         }
         let _ = writeln!(out, " ;");
+    }
+    if !m.pin.is_empty() && m.pin.iter().any(|&w| w != 0.0) {
+        let _ = writeln!(out, "\tsetAttr -s {} \".uvPin\";", m.pin.len());
+        for (c, chunk) in m.pin.chunks(UV_CHUNK).enumerate() {
+            let a = c * UV_CHUNK;
+            let _ = write!(out, "\tsetAttr \".uvPin[{}]\" -type \"float\"", range_text(a, a + chunk.len() - 1));
+            for w in chunk {
+                let _ = write!(out, " {}", fmt_num(*w as f64));
+            }
+            let _ = writeln!(out, ";");
+        }
     }
 }
 
