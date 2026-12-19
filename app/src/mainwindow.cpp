@@ -2706,6 +2706,26 @@ bool MainWindow::eventFilter(QObject* o, QEvent* e) {
         // A number field has no use for a plain letter: it goes to the hotkeys.
         bool letter_in_number = qobject_cast<QAbstractSpinBox*>(focus) && k->key() >= Qt::Key_A && k->key() <= Qt::Key_Z && !(k->modifiers() & (Qt::ControlModifier | Qt::AltModifier));
         if (typing_widget(focus) && !letter_in_number) return QMainWindow::eventFilter(o, e);
+        // B in the UV Editor belongs to its canvas: it toggles UV Soft Selection or sizes the UV falloff radius, and
+        // must not trigger the viewport's 3D Soft Select hotkey. The canvas handles it in its own key events.
+        {
+            QWidget* uv = nullptr;
+            for (QWidget* p = focus; p; p = p->parentWidget())
+                if (p->objectName() == "uvEditor" || p->objectName() == "uvCanvas") {
+                    uv = p;
+                    break;
+                }
+            const bool plain_b = k->key() == Qt::Key_B && !(k->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier | Qt::ShiftModifier));
+            if (plain_b && uv) {
+                QWidget* canvas = uv->objectName() == "uvCanvas" ? uv : uv->findChild<QWidget*>("uvCanvas");
+                if (canvas && o != canvas && focus) {
+                    QKeyEvent copy(e->type(), k->key(), k->modifiers(), k->text(), k->isAutoRepeat(), k->count());
+                    QApplication::sendEvent(canvas, &copy);
+                    return true;
+                }
+                if (canvas && o == canvas) return QMainWindow::eventFilter(o, e);
+            }
+        }
         if (w->window() != this) {
             if ((!focus || o == focus) && w->window()->windowType() != Qt::Popup
                 && hotkey(k, e->type() == QEvent::KeyPress, true)) return true;

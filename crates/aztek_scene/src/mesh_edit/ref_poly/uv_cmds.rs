@@ -209,7 +209,8 @@ pub(super) fn register(c: &mut Commands<Session>) {
                 let angle = a.float("rotationAngle", 0.0);
                 uv_ops::each(s, a, "polyMoveUV", "Move UVs", "polyMoveUV", |m, target, tp| {
                     let corners = corners_of(m, target, tp);
-                    uv_ops::transform(m, &corners, t, sc, angle, pv);
+                    let (affected, weights) = uv_ops::soft_corner_weights(m, tp, &corners, &[]);
+                    uv_ops::transform_weighted(m, &affected, Some(&weights), t, sc, angle, pv);
                 })
             },
         )

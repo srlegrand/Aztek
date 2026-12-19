@@ -661,10 +661,12 @@ fn noise(seed: u64) -> f64 {
 fn move_uv(a: &Args, m: &mut Mesh, t: &Target, tp: &UvTopo) {
     let faces = if t.whole { uv_ops::all_faces(m) } else { t.faces.clone() };
     let corners = uv_ops::corners_of(m, tp, &faces, &t.maps);
+    let (affected, weights) = uv_ops::soft_corner_weights(m, tp, &corners, &[]);
     let tr = DVec2::new(a.float("translateU", 0.0), a.float("translateV", 0.0));
     let sc = DVec2::new(a.float("scaleU", 1.0), a.float("scaleV", 1.0));
     let pv = DVec2::new(a.float("pivotU", 0.5), a.float("pivotV", 0.5));
-    uv_ops::transform(m, &corners, tr, sc, a.float("rotationAngle", 0.0), pv);
+    uv_ops::transform_weighted(m, &affected, Some(&weights), tr, sc, a.float("rotationAngle", 0.0), pv);
+    let corners = affected;
     let r = a.float("random", 0.0);
     if r != 0.0 {
         // The same offset for every corner of a UV, so UVs stay joined.
