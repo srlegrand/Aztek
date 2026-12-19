@@ -278,6 +278,54 @@ fn unfold_optimize_axis_moves_single_free_uv() {
     }
 }
 
+/// #2049 review follow-up: pins anchor the chart's frame, so -optimizeAxis keeps the solver's allowed-axis
+/// coordinates for multiple free UVs instead of mapping their span back to the displaced one. A 3x2 grid with
+/// -pinUvBorder has two free interior UVs, displaced along U to 0.4 and 0.7; both must move toward 1/3 and 2/3.
+#[test]
+fn unfold_optimize_axis_moves_two_free_centers_with_pinned_border() {
+    let setup = || {
+        let mut s = Session::new();
+        run(&mut s, "polyPlane", json!({"name": "q", "width": 3.0, "height": 2.0, "subdivisionsX": 3, "subdivisionsY": 2}));
+        let base = uvs(&mut s, "q.map[*]");
+        let interior = |u: f64| base.chunks(2).position(|p| (p[0] - u).abs() < 1e-4 && (p[1] - 0.5).abs() < 1e-4).expect("interior UV");
+        let left = interior(1.0 / 3.0);
+        let right = interior(2.0 / 3.0);
+        // Displace the two interior U values to 0.4 and 0.7; their V stays on the middle row.
+        run(&mut s, "polyEditUV", json!({"args": [format!("q.map[{left}]")], "u": 0.4 - 1.0 / 3.0}));
+        run(&mut s, "polyEditUV", json!({"args": [format!("q.map[{right}]")], "u": 0.7 - 2.0 / 3.0}));
+        (s, left, right)
+    };
+    let map_uv = |s: &mut Session, i: usize| {
+        let v = uvs(s, &format!("q.map[{i}]"));
+        (v[0], v[1])
+    };
+    // A solve with both axes free gives the target solved U for each interior UV.
+    let (mut refs, left, right) = setup();
+    run(&mut refs, "unfold", json!({"args": ["q"], "pinUvBorder": true}));
+    let solved = [map_uv(&mut refs, left), map_uv(&mut refs, right)];
+    let targets = [(left, 0.4, 1.0 / 3.0), (right, 0.7, 2.0 / 3.0)];
+    let (mut s, _, _) = setup();
+    let before_all = uvs(&mut s, "q.map[*]");
+    run(&mut s, "unfold", json!({"args": ["q"], "pinUvBorder": true, "optimizeAxis": 1}));
+    let after_all = uvs(&mut s, "q.map[*]");
+    assert_eq!(uv_shells(&mut s, "q"), 1);
+    for (i, (index, displaced, grid_u)) in targets.into_iter().enumerate() {
+        let before = (before_all[index * 2], before_all[index * 2 + 1]);
+        let after = (after_all[index * 2], after_all[index * 2 + 1]);
+        assert!((before.0 - displaced).abs() < 1e-4, "interior UV {i} did not start at {displaced}: {}", before.0);
+        assert!((after.0 - solved[i].0).abs() < 1e-5, "interior UV {i} did not keep the solved U: {} vs {}", after.0, solved[i].0);
+        assert!((after.0 - grid_u).abs() < (before.0 - grid_u).abs() - 1e-3, "interior UV {i} U did not move toward {grid_u}: {} -> {}", before.0, after.0);
+        // The locked V stays where it was, and the other UVs stay pinned.
+        assert!((after.1 - before.1).abs() < 1e-5, "interior UV {i} locked V moved: {} -> {}", before.1, after.1);
+    }
+    for (i, (b, a)) in before_all.chunks(2).zip(after_all.chunks(2)).enumerate() {
+        if i == left || i == right {
+            continue;
+        }
+        assert!((a[0] - b[0]).abs() < 1e-5 && (a[1] - b[1]).abs() < 1e-5, "pinned UV {i} moved: {b:?} -> {a:?}");
+    }
+}
+
 /// Multi-shell meshes: unfolding part of one shell leaves the other shells alone, including with -pack.
 #[test]
 fn unfold_selection_leaves_other_shells_alone() {

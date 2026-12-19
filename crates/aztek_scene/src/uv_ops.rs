@@ -361,6 +361,7 @@ pub fn unfold_with(m: &mut Mesh, faces: &[Index], o: &UnfoldOpts) {
         }
     }
     let before: Vec<(DVec2, f64, bool)> = charts.iter().map(|c| (c.uv_centroid(), c.area_uv().abs(), c.pinned.iter().filter(|&&p| p).count() >= 2)).collect();
+    let anchored: Vec<bool> = before.iter().map(|&(_, _, held)| held).collect();
     unwrap_charts(&mut charts, &UnwrapOptions { method: o.method, iterations: o.iterations.max(1), use_pins: true });
     for (ch, (c, a, held)) in charts.iter_mut().zip(before) {
         if held {
@@ -372,6 +373,7 @@ pub fn unfold_with(m: &mut Mesh, faces: &[Index], o: &UnfoldOpts) {
     if let Some(k) = o.axis {
         let k = k.min(1);
         for (ci, ch) in charts.iter_mut().enumerate() {
+            let anchored = anchored[ci];
             let was = &original[ci];
             let mut orig_v = vec![DVec2::ZERO; ch.vertex_count() as usize];
             let mut seen = vec![false; ch.vertex_count() as usize];
@@ -399,12 +401,13 @@ pub fn unfold_with(m: &mut Mesh, faces: &[Index], o: &UnfoldOpts) {
             if !any {
                 continue;
             }
-            // Rescaling the free span only makes sense when both the original and the solved free UVs
-            // span the axis. With a single free UV (for example one selected center with the rest pinned
-            // or a pinned border) the span is zero, and collapsing it to lo0 would undo the solve:
-            // keep the solved coordinate in the pinned frame instead.
+            // Two or more pins already anchor the chart's scale and placement, so the solved free
+            // coordinates are in the pinned frame: keep them on the allowed axis instead of rescaling
+            // the free span back to the original one. Without anchors, keep the original free span when
+            // both ranges are positive; a zero span (a single free UV) also keeps the solved coordinate
+            // instead of collapsing to lo0.
             let (span0, span1) = (hi0 - lo0, hi1 - lo1);
-            let rescale = span0 > 1e-12 && span1 > 1e-12;
+            let rescale = !anchored && span0 > 1e-12 && span1 > 1e-12;
             let sc = if rescale { span0 / span1 } else { 1.0 };
             for v in 0..ch.vertex_count() as usize {
                 if ch.pinned[v] || !seen[v] {
