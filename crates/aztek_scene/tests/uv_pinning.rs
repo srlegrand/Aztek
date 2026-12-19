@@ -249,3 +249,37 @@ fn pins_survive_construction_history_toggle_and_save_load() {
     assert_eq!(pin_nodes(&mut s).len(), 1);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn pin_weights_follow_their_uv_set_before_and_after_save_load() {
+    let dir = std::env::temp_dir().join(format!("aztek-uv-pin-sets-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("pin_sets.ma").to_string_lossy().replace('\\', "/");
+    for history in [true, false] {
+        let mut s = Session::new();
+        run(&mut s, "polyPlane", json!({"name": "p", "subdivisionsX": 2, "subdivisionsY": 2}));
+        if !history {
+            run(&mut s, "constructionHistory", json!({"state": false}));
+        }
+        // Copy map1 to map2 before pinning, pin while map2 is current, then switch back to map1.
+        run(&mut s, "polyUVSet", json!({"args": ["p"], "copy": true, "uvSet": "map1", "newUVSet": "map2"}));
+        run(&mut s, "polyUVSet", json!({"args": ["p"], "currentUVSet": true, "uvSet": "map2"}));
+        run(&mut s, "polyPinUV", json!({"args": ["p.map[0]"], "value": 1.0}));
+        assert_eq!(pin_values(&mut s, "p.map[0]"), vec![1.0], "map2 is pinned");
+        run(&mut s, "polyUVSet", json!({"args": ["p"], "currentUVSet": true, "uvSet": "map1"}));
+        assert_eq!(run(&mut s, "polyUVSet", json!({"args": ["p"], "query": true, "queried": ["currentUVSet"]})), json!(["map1"]));
+        assert_eq!(pin_values(&mut s, "p.map[0]"), vec![0.0], "map1 must not inherit map2's pin");
+        run(&mut s, "polyUVSet", json!({"args": ["p"], "currentUVSet": true, "uvSet": "map2"}));
+        assert_eq!(pin_values(&mut s, "p.map[0]"), vec![1.0], "map2 keeps its pin");
+        run(&mut s, "polyUVSet", json!({"args": ["p"], "currentUVSet": true, "uvSet": "map1"}));
+
+        run(&mut s, "file", json!({"args": [path.clone()], "save": true, "type": "mayaAscii", "force": true}));
+        let mut loaded = Session::new();
+        loaded.run("file", json!({"args": [path.clone()], "open": true, "force": true})).unwrap();
+        assert_eq!(run(&mut loaded, "polyUVSet", json!({"args": ["p"], "query": true, "queried": ["currentUVSet"]})), json!(["map1"]));
+        assert_eq!(pin_values(&mut loaded, "p.map[0]"), vec![0.0], "loaded map1 stays unpinned (history={history})");
+        run(&mut loaded, "polyUVSet", json!({"args": ["p"], "currentUVSet": true, "uvSet": "map2"}));
+        assert_eq!(pin_values(&mut loaded, "p.map[0]"), vec![1.0], "loaded map2 keeps its pin (history={history})");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

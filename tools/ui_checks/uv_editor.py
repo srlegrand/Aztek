@@ -1446,10 +1446,14 @@ def main():
         check("B tap toggles UV Soft Selection and syncs the toolkit",
               cmds.softSelect(q=True, softSelectEnabled=True) != 0 and soft_chk.isChecked() and soft_rad.isEnabled())
         # B pressed while a UV Toolkit field has focus still routes to the canvas, without recursing in the key filter.
+        win.activateWindow(); canvas.setFocus(); QTest.qWait(80)
         soft_rad.setFocus(); QTest.qWait(60)
         QTest.keyClick(soft_rad, QtCore.Qt.Key_B); QTest.qWait(180)
         check("B from a UV toolkit field toggles UV Soft Selection and syncs the toolkit",
-              cmds.softSelect(q=True, softSelectEnabled=True) == 0 and not soft_chk.isChecked())
+              cmds.softSelect(q=True, softSelectEnabled=True) == 0 and not soft_chk.isChecked(),
+              (cmds.softSelect(q=True, softSelectEnabled=True), soft_chk.isChecked(), soft_rad.isVisible(),
+               soft_rad.hasFocus(), app.focusWidget().objectName() if app.focusWidget() else None,
+               app.activeWindow().windowTitle() if app.activeWindow() else None))
         canvas.setFocus(); QTest.keyClick(canvas, QtCore.Qt.Key_B); QTest.qWait(180)
         cmds.select("softProbe.map[%d]" % soft_sel, replace=True); QTest.qWait(250)
         soft_manips = [manip_diff_pixels(key) for key in (QtCore.Qt.Key_W, QtCore.Qt.Key_E, QtCore.Qt.Key_R)]
