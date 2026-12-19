@@ -2083,7 +2083,7 @@ QWidget* UvEditor::build_toolkit() {
         // U/V fields show the selection bounding-box center; editing one axis moves only that axis to the value.
         auto commit_uv_field = [this, mu, mvField, retain](bool is_u) {
             const QRectF b = canvas_->selection_bounds();
-            if (b.isNull()) return;
+            if (!canvas_->has_selection()) return;
             const double current = is_u ? b.center().x() : b.center().y();
             const double target = is_u ? mu->value() : mvField->value();
             const double delta = target - current;
@@ -2125,7 +2125,7 @@ QWidget* UvEditor::build_toolkit() {
             const QJsonArray t = canvas_->targets();
             if (t.isEmpty()) return;
             const QRectF b = canvas_->selection_bounds();
-            const bool valid = !b.isNull();
+            const bool valid = canvas_->has_selection();
             const QPointF center = valid ? b.center() : QPointF();
             const bool keep = retain->isChecked();
             QJsonObject call{{"args", t}};

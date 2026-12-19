@@ -282,8 +282,9 @@ QPointF UvCanvas::pivot() const {
     if (pivot_use_uv_area_) {
         b = pivot_area_;
     } else {
+        // A single selected UV gives a zero-size bounds rect, which is null in Qt but is still a valid pivot.
+        if (!has_selection()) return QPointF(-1e9, -1e9);
         b = selection_bounds();
-        if (b.isNull()) return QPointF(-1e9, -1e9);
     }
     const int k = qBound(0, pivot_preset_, 8);
     const double x = b.left() + b.width() * (k % 3) * 0.5;
@@ -446,7 +447,7 @@ void UvCanvas::set_tool(const QString& t) {
 void UvCanvas::lattice_reset() {
     lat_pts_.clear();
     QRectF b = selection_bounds();
-    if (b.isNull()) {
+    if (!has_selection()) {
         lat_box_ = QRectF();
         return;
     }
@@ -720,7 +721,7 @@ QPointF UvCanvas::selection_center() const {
 
 QPointF UvCanvas::display_center() const {
     const QRectF b = selection_bounds();
-    if (!b.isNull()) return b.center();
+    if (has_selection()) return b.center();
     double lx = 1e18, ly = 1e18, hx = -1e18, hy = -1e18;
     for (const UvMesh& m : meshes_)
         for (const QPointF& p : m.maps) {
@@ -741,6 +742,10 @@ QRectF UvCanvas::selection_bounds() const {
         }
     if (lx > hx) return QRectF();
     return QRectF(QPointF(lx, ly), QPointF(hx, hy));
+}
+
+bool UvCanvas::has_selection() const {
+    return !active_maps().isEmpty();
 }
 
 void UvCanvas::remember_view() {

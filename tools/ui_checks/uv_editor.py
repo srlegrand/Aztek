@@ -59,6 +59,14 @@ def main():
         step = find("uvTkMoveStep"); stepmode = find("uvTkMoveSnapMode"); steptoggle = find("uvTkMoveSnapToggle")
         cnt = find("uvTkSelectionCount")
 
+        def manip_diff_pixels(tool_key=QtCore.Qt.Key_W):
+            canvas.setFocus(); QTest.keyClick(canvas, tool_key); QTest.qWait(90)
+            a = canvas.grab().toImage()
+            QTest.keyClick(canvas, QtCore.Qt.Key_Q); QTest.qWait(90)
+            b = canvas.grab().toImage()
+            QTest.keyClick(canvas, QtCore.Qt.Key_W); QTest.qWait(90)
+            return sum(1 for y in range(0, a.height(), 2) for x in range(0, a.width(), 2) if a.pixel(x, y) != b.pixel(x, y))
+
         # Hierarchy and default state.
         heads = {b.text(): b for b in win.findChildren(QtWidgets.QToolButton) if b.property("uvFold")}
         check("Selection expanded by default", heads.get("Selection") and heads["Selection"].isChecked())
@@ -836,6 +844,9 @@ def main():
         def uv_of(mesh, map_id):
             return tuple(cmds.polyEditUV("%s.map[%d]" % (mesh, map_id), query=True))
         cmds.polyCube(name="objManip")
+        cmds.select("objManip.map[0]", replace=True); QTest.qWait(250)
+        single_manip = manip_diff_pixels()
+        check("UV mode draws the canvas manipulator for a single selected UV", single_manip > 0, single_manip)
         cmds.select("objManip.map[0:3]", replace=True); QTest.qWait(250)
         canvas.setFocus()
         check("UV mode draws the canvas manipulator", yellow_manip_pixels() > 0, yellow_manip_pixels())
@@ -1298,6 +1309,10 @@ def main():
         check("B from a UV toolkit field toggles UV Soft Selection and syncs the toolkit",
               cmds.softSelect(q=True, softSelectEnabled=True) == 0 and not soft_chk.isChecked())
         canvas.setFocus(); QTest.keyClick(canvas, QtCore.Qt.Key_B); QTest.qWait(180)
+        cmds.select("softProbe.map[%d]" % soft_sel, replace=True); QTest.qWait(250)
+        soft_manips = [manip_diff_pixels(key) for key in (QtCore.Qt.Key_W, QtCore.Qt.Key_E, QtCore.Qt.Key_R)]
+        check("Move/Rotate/Scale manipulators show for a single UV with soft selection enabled",
+              all(c > 0 for c in soft_manips), soft_manips)
 
         # Heat map: selected UV is yellow, a falloff neighbour red at the default ramp.
         cmds.select("softProbe.map[%d]" % soft_sel, replace=True); QTest.qWait(300)

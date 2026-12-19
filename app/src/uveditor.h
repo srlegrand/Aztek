@@ -70,6 +70,8 @@ public:
     QPointF selection_center() const;
     // The selected UVs' bounds (empty when none).
     QRectF selection_bounds() const;
+    // Whether any UV is selected; a one-point selection has null bounds but is still a valid selection.
+    bool has_selection() const;
     // The active selection's center, or all shown UVs' center in object mode.
     QPointF display_center() const;
     // Edit Pivot: a click in the editor puts the pivot the Transform section turns and scales about.
