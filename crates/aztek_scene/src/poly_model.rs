@@ -1056,8 +1056,7 @@ fn pin_uv(c: &mut Commands<Session>) {
                 let Some(m) = crate::modifiers::cage(&mut s.graph, mesh) else { continue };
                 let tp = uv_ops::topo(&m);
                 let maps: Vec<Index> = if t.maps.is_empty() {
-                    let faces = uv_ops::target_faces(&m, &t, &tp);
-                    let mut v: Vec<Index> = uv_ops::corners_of(&m, &tp, &faces, &[]).iter().map(|&c| tp.corner_map[c as usize]).collect();
+                    let mut v: Vec<Index> = uv_ops::target_corners(&m, &t, &tp).into_iter().map(|c| tp.corner_map[c as usize]).collect();
                     v.sort_unstable();
                     v.dedup();
                     v
