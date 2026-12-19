@@ -1292,6 +1292,12 @@ def main():
         canvas.setFocus(); QTest.keyClick(canvas, QtCore.Qt.Key_B); QTest.qWait(180)
         check("B tap toggles UV Soft Selection and syncs the toolkit",
               cmds.softSelect(q=True, softSelectEnabled=True) != 0 and soft_chk.isChecked() and soft_rad.isEnabled())
+        # B pressed while a UV Toolkit field has focus still routes to the canvas, without recursing in the key filter.
+        soft_rad.setFocus(); QTest.qWait(60)
+        QTest.keyClick(soft_rad, QtCore.Qt.Key_B); QTest.qWait(180)
+        check("B from a UV toolkit field toggles UV Soft Selection and syncs the toolkit",
+              cmds.softSelect(q=True, softSelectEnabled=True) == 0 and not soft_chk.isChecked())
+        canvas.setFocus(); QTest.keyClick(canvas, QtCore.Qt.Key_B); QTest.qWait(180)
 
         # Heat map: selected UV is yellow, a falloff neighbour red at the default ramp.
         cmds.select("softProbe.map[%d]" % soft_sel, replace=True); QTest.qWait(300)

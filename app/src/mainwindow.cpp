@@ -5,6 +5,7 @@
 #include <QDoubleSpinBox>
 #include <QInputDialog>
 #include <QSignalBlocker>
+#include <QScopedValueRollback>
 #include <QFormLayout>
 #include <QCheckBox>
 #include <QDialogButtonBox>
@@ -2696,6 +2697,8 @@ bool MainWindow::eventFilter(QObject* o, QEvent* e) {
         QWidget* w = qobject_cast<QWidget*>(o);
         if (!w) return QMainWindow::eventFilter(o, e);
         auto* k = static_cast<QKeyEvent*>(e);
+        // A key we route to another widget is synthetic: deliver it there instead of re-entering global key routing.
+        if (routing_key_) return QMainWindow::eventFilter(o, e);
         QWidget* focus = QApplication::focusWidget();
         // A key held down lets go wherever the focus has gone since.
         if (e->type() == QEvent::KeyRelease && held_.contains(k->key()) && !k->isAutoRepeat() && (o == focus || !focus)) {
@@ -2720,6 +2723,7 @@ bool MainWindow::eventFilter(QObject* o, QEvent* e) {
                 QWidget* canvas = uv->objectName() == "uvCanvas" ? uv : uv->findChild<QWidget*>("uvCanvas");
                 if (canvas && o != canvas && focus) {
                     QKeyEvent copy(e->type(), k->key(), k->modifiers(), k->text(), k->isAutoRepeat(), k->count());
+                    QScopedValueRollback<bool> routing(routing_key_, true);
                     QApplication::sendEvent(canvas, &copy);
                     return true;
                 }
@@ -2745,6 +2749,7 @@ bool MainWindow::eventFilter(QObject* o, QEvent* e) {
             if (panel && panel != focus && !panel->isAncestorOf(focus) && panel->window() == focus->window()) {
                 panel->setFocus(Qt::MouseFocusReason);
                 QKeyEvent copy(QEvent::KeyPress, k->key(), k->modifiers(), k->text(), k->isAutoRepeat(), k->count());
+                QScopedValueRollback<bool> routing(routing_key_, true);
                 QApplication::sendEvent(QApplication::focusWidget() ? QApplication::focusWidget() : panel, &copy);
                 return true;
             }
@@ -2758,6 +2763,7 @@ bool MainWindow::eventFilter(QObject* o, QEvent* e) {
             for (QWidget* under = QApplication::widgetAt(QCursor::pos()); under; under = under->parentWidget())
                 if (under->objectName() == "outliner" || under->objectName() == "renderImage") {
                     QKeyEvent copy(QEvent::KeyPress, k->key(), k->modifiers(), k->text());
+                    QScopedValueRollback<bool> routing(routing_key_, true);
                     QApplication::sendEvent(under, &copy);
                     return true;
                 }
