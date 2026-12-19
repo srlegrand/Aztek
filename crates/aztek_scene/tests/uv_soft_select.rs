@@ -210,3 +210,32 @@ fn poly_move_uv_also_uses_uv_soft_selection() {
     s.undo();
     assert_eq!(all_uvs(&mut s, "p"), before, "polyMoveUV soft edit did not undo as one step");
 }
+
+#[test]
+fn global_falloff_seeds_join_meshes_for_poly_edit_and_poly_move_uv() {
+    let _l = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    reset_prefs();
+    prefs().set("general", FALLOFF_MODE, json!("global"), PrefScope::User);
+    for command in ["polyEditUV", "polyMoveUV"] {
+        let mut s = Session::new();
+        run(&mut s, "polyPlane", json!({"name": "p", "width": 4.0, "height": 4.0, "subdivisionsX": 4, "subdivisionsY": 4}));
+        run(&mut s, "polyPlane", json!({"name": "q", "width": 4.0, "height": 4.0, "subdivisionsX": 4, "subdivisionsY": 4}));
+        let p_zero = find_map(&mut s, "p", 25, 0.0, 0.0);
+        let q_zero = find_map(&mut s, "q", 25, 0.0, 0.0);
+        let q_one = find_map(&mut s, "q", 25, 1.0, 1.0);
+        close(map_uv(&mut s, "p", p_zero).0, 0.0, "p (0,0)");
+        close(map_uv(&mut s, "q", q_zero).0, 0.0, "q (0,0)");
+        close(map_uv(&mut s, "q", q_one).0, 1.0, "q (1,1)");
+        let args = json!([format!("p.map[{p_zero}]"), format!("q.map[{q_one}]")]);
+        let call = if command == "polyEditUV" {
+            json!({"args": args, "u": 0.2, "v": 0.0})
+        } else {
+            json!({"args": args, "translateU": 0.2, "translateV": 0.0, "pivotU": 0.0, "pivotV": 0.0})
+        };
+        run(&mut s, command, call);
+        // Global falloff includes p's selected (0,0) seed when weighting q, so q's coincident (0,0) UV moves too.
+        close(map_uv(&mut s, "p", p_zero).0, 0.2, &format!("{command} p selected"));
+        close(map_uv(&mut s, "q", q_one).0, 1.2, &format!("{command} q selected"));
+        close(map_uv(&mut s, "q", q_zero).0, 0.2, &format!("{command} q coincident global seed"));
+    }
+}

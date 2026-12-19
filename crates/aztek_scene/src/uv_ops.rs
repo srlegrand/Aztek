@@ -685,6 +685,37 @@ pub fn transform_weighted(
     }
 }
 
+/// The selected UVs of every target mesh, as global-falloff seeds. Collected before any mesh is mutated so each
+/// target measures from all the selections, including coincident UVs on other meshes.
+pub(crate) fn global_soft_seeds(g: &mut Graph, targets: &BTreeMap<NodeId, Target>) -> Vec<DVec2> {
+    if !crate::uv_soft::enabled() || crate::soft_select::falloff_name() != "global" {
+        return Vec::new();
+    }
+    let mut seeds = Vec::new();
+    for (&mesh, t) in targets {
+        let Some(m) = crate::modifiers::cage(g, mesh) else { continue };
+        let tp = topo(&m);
+        let uv = m.corner_attrs().get::<[f32; 2]>(UV);
+        let faces = if t.whole { all_faces(&m) } else { t.faces.clone() };
+        let corners = corners_of(&m, &tp, &faces, &t.maps);
+        let mut maps: Vec<Index> = corners
+            .iter()
+            .filter_map(|&c| {
+                let mp = tp.corner_map.get(c as usize).copied().unwrap_or(INVALID);
+                (mp != INVALID).then_some(mp)
+            })
+            .collect();
+        maps.sort_unstable();
+        maps.dedup();
+        for mp in maps {
+            if let Some(p) = crate::uv_soft::map_position(&tp, uv, mp) {
+                seeds.push(p);
+            }
+        }
+    }
+    seeds
+}
+
 /// The corners a soft-selected UV edit should move and their weights: the selected corners and the nearby UVs the
 /// falloff curve reaches, looked up per corner by map.
 pub(crate) fn soft_corner_weights(
@@ -1710,6 +1741,37 @@ pub(crate) fn each(s: &mut Session, a: &Args, cmd: &str, label: &str, node_type:
     Ok(Value::Array(made))
 }
 
+/// Like [`each`], with the global soft-selection seeds gathered across every target before any of them is edited.
+pub(crate) fn each_with_soft_seeds(
+    s: &mut Session,
+    a: &Args,
+    cmd: &str,
+    label: &str,
+    node_type: &str,
+    mut run: impl FnMut(&mut Mesh, &Target, &UvTopo, &[DVec2]),
+) -> CmdResult {
+    let targets = targets(s, a, cmd)?;
+    let seeds = global_soft_seeds(&mut s.graph, &targets);
+    let g = &mut s.graph;
+    g.open_chunk(label);
+    let mut made = Vec::new();
+    let r = (|| -> CmdResult<()> {
+        for (mesh, t) in targets {
+            let r = edit_mesh(g, mesh, node_type, |m| {
+                let tp = topo(m);
+                run(m, &t, &tp, &seeds);
+            })?;
+            if let Some(h) = r {
+                made.push(json!(g.path(h)));
+            }
+        }
+        Ok(())
+    })();
+    g.close_chunk();
+    r?;
+    Ok(Value::Array(made))
+}
+
 /// The meshes polyProjection works on: those named (by their faces or whole), else the selection's.
 fn projection_meshes(s: &mut Session, a: &Args) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
@@ -2278,30 +2340,7 @@ pub fn register(c: &mut Commands<Session>) {
                 let pivot = DVec2::new(a.float("pivotU", 0.0), a.float("pivotV", 0.0));
                 let targets = targets(s, a, "polyEditUV")?;
                 // Global falloff measures from every selected UV in the targets, across meshes.
-                let global_seeds: Vec<DVec2> = if crate::uv_soft::enabled() && crate::soft_select::falloff_name() == "global" {
-                    let mut seeds = Vec::new();
-                    for (&mesh, t) in &targets {
-                        let Some(m) = crate::modifiers::cage(&mut s.graph, mesh) else { continue };
-                        let tp = topo(&m);
-                        let uv = m.corner_attrs().get::<[f32; 2]>(UV);
-                        let faces = if t.whole { all_faces(&m) } else { t.faces.clone() };
-                        let corners = corners_of(&m, &tp, &faces, &t.maps);
-                        let mut maps: Vec<Index> = corners.iter().filter_map(|&c| {
-                            let mp = tp.corner_map[c as usize];
-                            (mp != INVALID).then_some(mp)
-                        }).collect();
-                        maps.sort_unstable();
-                        maps.dedup();
-                        for mp in maps {
-                            if let Some(p) = crate::uv_soft::map_position(&tp, uv, mp) {
-                                seeds.push(p);
-                            }
-                        }
-                    }
-                    seeds
-                } else {
-                    Vec::new()
-                };
+                let global_seeds = global_soft_seeds(&mut s.graph, &targets);
                 // Edit every target as one undo chunk; soft selection weights extend the affected corners around the
                 // UV selection by the falloff curve and keep the whole weighted edit in one history node.
                 let g = &mut s.graph;
