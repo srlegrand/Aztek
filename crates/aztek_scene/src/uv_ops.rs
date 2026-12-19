@@ -399,14 +399,20 @@ pub fn unfold_with(m: &mut Mesh, faces: &[Index], o: &UnfoldOpts) {
             if !any {
                 continue;
             }
-            let sc = if hi1 - lo1 > 1e-12 { (hi0 - lo0) / (hi1 - lo1) } else { 1.0 };
+            // Rescaling the free span only makes sense when both the original and the solved free UVs
+            // span the axis. With a single free UV (for example one selected center with the rest pinned
+            // or a pinned border) the span is zero, and collapsing it to lo0 would undo the solve:
+            // keep the solved coordinate in the pinned frame instead.
+            let (span0, span1) = (hi0 - lo0, hi1 - lo1);
+            let rescale = span0 > 1e-12 && span1 > 1e-12;
+            let sc = if rescale { span0 / span1 } else { 1.0 };
             for v in 0..ch.vertex_count() as usize {
                 if ch.pinned[v] || !seen[v] {
                     continue;
                 }
                 let now = ch.uv[v][k];
                 let mut out = orig_v[v];
-                out[k] = lo0 + (now - lo1) * sc;
+                out[k] = if rescale { lo0 + (now - lo1) * sc } else { now };
                 ch.uv[v] = out;
             }
         }

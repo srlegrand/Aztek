@@ -221,6 +221,63 @@ fn unfold_legacy_flags_and_apply_to_shell() {
     assert_eq!(uv_shells(&mut s, "p"), 1);
 }
 
+/// #2049 review: with one free UV and the rest pinned, -optimizeAxis keeps the solved coordinate on the allowed
+/// axis in the pinned frame instead of rescaling its zero span back to the original UV, and restores only the
+/// locked axis. Covers both a selected interior UV with the rest of the shell pinned and -pinUvBorder.
+#[test]
+fn unfold_optimize_axis_moves_single_free_uv() {
+    let setup = || {
+        let mut s = Session::new();
+        run(&mut s, "polyPlane", json!({"name": "q", "width": 2.0, "height": 2.0, "subdivisionsX": 2, "subdivisionsY": 2}));
+        let base = uvs(&mut s, "q.map[*]");
+        let center = base.chunks(2).position(|p| (p[0] - 0.5).abs() < 1e-4 && (p[1] - 0.5).abs() < 1e-4).expect("center UV");
+        // Displace the center on both axes: U alone is allowed to move, V must stay where it is.
+        run(&mut s, "polyEditUV", json!({"args": [format!("q.map[{center}]")], "u": 0.15, "v": -0.12}));
+        (s, center)
+    };
+    let map_uv = |s: &mut Session, i: usize| {
+        let v = uvs(s, &format!("q.map[{i}]"));
+        (v[0], v[1])
+    };
+    for border_pin in [false, true] {
+        let label = if border_pin { "pinUvBorder" } else { "selected UV" };
+        // A solve with both axes free gives the solved U of the single free center.
+        let (mut refs, center) = setup();
+        let solve = if border_pin {
+            json!({"args": ["q"], "pinUvBorder": true})
+        } else {
+            json!({"args": [format!("q.map[{center}]")]})
+        };
+        run(&mut refs, "unfold", solve);
+        let solved = map_uv(&mut refs, center);
+        let (mut s, center) = setup();
+        let before_all = uvs(&mut s, "q.map[*]");
+        let before = map_uv(&mut s, center);
+        let call = if border_pin {
+            json!({"args": ["q"], "pinUvBorder": true, "optimizeAxis": 1})
+        } else {
+            json!({"args": [format!("q.map[{center}]")], "optimizeAxis": 1})
+        };
+        run(&mut s, "unfold", call);
+        let after_all = uvs(&mut s, "q.map[*]");
+        let after = map_uv(&mut s, center);
+        assert_eq!(uv_shells(&mut s, "q"), 1, "{label}: shell split");
+        // The allowed U keeps the solver's coordinate in the pinned frame and moves toward the clean grid.
+        assert!((after.0 - solved.0).abs() < 1e-5, "{label}: U did not keep the solved coordinate: {} vs {}", after.0, solved.0);
+        assert!((after.0 - before.0).abs() > 1e-2, "{label}: allowed U did not move: {} -> {}", before.0, after.0);
+        assert!((after.0 - 0.5).abs() < (before.0 - 0.5).abs() - 1e-3, "{label}: U did not move toward the clean position: {} -> {}", before.0, after.0);
+        // The locked V is restored wherever it was, including the displaced center.
+        assert!((after.1 - before.1).abs() < 1e-5, "{label}: locked V moved: {} -> {}", before.1, after.1);
+        // Pinned UVs stay exactly where they were.
+        for (i, (b, a)) in before_all.chunks(2).zip(after_all.chunks(2)).enumerate() {
+            if i == center {
+                continue;
+            }
+            assert!((a[0] - b[0]).abs() < 1e-5 && (a[1] - b[1]).abs() < 1e-5, "{label}: pinned UV {i} moved: {b:?} -> {a:?}");
+        }
+    }
+}
+
 /// Multi-shell meshes: unfolding part of one shell leaves the other shells alone, including with -pack.
 #[test]
 fn unfold_selection_leaves_other_shells_alone() {
