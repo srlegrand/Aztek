@@ -855,12 +855,15 @@ def main():
         cmds.select("objManip.map[0:3]", replace=True); QTest.qWait(250)
         check("UV/component mode re-enables the canvas manipulator", yellow_manip_pixels() > 0, yellow_manip_pixels())
         split = canvas.parentWidget()
-        handle_ok = all(h.cursor().shape() == QtCore.Qt.CursorShape.ArrowCursor
-                        for h in split.findChildren(QtWidgets.QSplitterHandle) if h.isVisible() and h.parentWidget() == split)
+        handles = [h for h in split.findChildren(QtWidgets.QSplitterHandle)
+                   if h.isVisible() and h.parentWidget() == split]
+        check("canvas/toolkit divider shows the resize pointer",
+              len(handles) == 1 and handles[0].cursor().shape() == QtCore.Qt.CursorShape.SplitHCursor,
+              [h.cursor().shape() for h in handles])
         check("returning to edit-mode selection keeps the regular arrow pointer",
-              canvas.cursor().shape() == QtCore.Qt.CursorShape.ArrowCursor and handle_ok and
+              canvas.cursor().shape() == QtCore.Qt.CursorShape.ArrowCursor and
               QtWidgets.QApplication.overrideCursor() is None,
-              (canvas.cursor().shape(), handle_ok, QtWidgets.QApplication.overrideCursor()))
+              (canvas.cursor().shape(), QtWidgets.QApplication.overrideCursor()))
         cmds.selectMode(object=True); cmds.select("objManip", replace=True); QTest.qWait(250)
         check("Object Mode hides the manipulator again for toolkit transforms", yellow_manip_pixels() == 0, yellow_manip_pixels())
 

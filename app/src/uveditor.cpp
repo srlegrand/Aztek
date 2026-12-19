@@ -78,18 +78,6 @@ static int run_count(const QString& text, QString* kind = nullptr) {
 // ---------------------------------------------------------------------------------------------------------------------
 // Canvas
 
-// The canvas / toolkit divider still resizes the panels, but keeps the regular pointer with the rest of the editor.
-class UvEditorSplitter : public QSplitter {
-public:
-    explicit UvEditorSplitter(QWidget* parent = nullptr) : QSplitter(Qt::Horizontal, parent) {}
-protected:
-    QSplitterHandle* createHandle() override {
-        QSplitterHandle* handle = QSplitter::createHandle();
-        handle->setCursor(Qt::ArrowCursor);
-        return handle;
-    }
-};
-
 UvCanvas::UvCanvas(QWidget* parent) : QWidget(parent) {
     setObjectName("uvCanvas");
     setFocusPolicy(Qt::StrongFocus);
@@ -2498,7 +2486,7 @@ UvEditor::UvEditor(QWidget* parent) : QWidget(parent) {
 
     toolkit_ = build_toolkit();
     // The canvas, and the UV Toolkit beside it (#108).
-    auto* split = new UvEditorSplitter(this);
+    auto* split = new QSplitter(Qt::Horizontal, this);
     split->addWidget(canvas_);
     split->addWidget(toolkit_);
     split->setStretchFactor(0, 1);
