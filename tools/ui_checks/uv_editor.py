@@ -143,6 +143,9 @@ def main():
         check("Insert exits Edit Pivot", not edit.isChecked())
         QTest.keyClick(canvas, QtCore.Qt.Key_Insert); QTest.qWait(80)
         check("Insert enters Edit Pivot", edit.isChecked())
+        check("Edit Pivot keeps the regular arrow cursor",
+              canvas.cursor().shape() == QtCore.Qt.CursorShape.ArrowCursor,
+              canvas.cursor().shape())
         QTest.keyClick(canvas, QtCore.Qt.Key_D); QTest.qWait(80)
 
         w, h = canvas.width(), canvas.height(); sc = min(w, h) * 0.85

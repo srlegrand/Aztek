@@ -250,7 +250,6 @@ void UvCanvas::set_editing_pivot(bool on) {
     if (editing_pivot == on) return;
     editing_pivot = on;
     pivot_drag_ = false;
-    setCursor(on ? Qt::CrossCursor : Qt::ArrowCursor);
     update();
     emit editingPivotChanged(on);
 }
