@@ -850,6 +850,13 @@ def main():
         check("Object Mode leaves object selection intact", "objManip" in (cmds.ls(sl=True) or []), cmds.ls(sl=True))
         cmds.select("objManip.map[0:3]", replace=True); QTest.qWait(250)
         check("UV/component mode re-enables the canvas manipulator", yellow_manip_pixels() > 0, yellow_manip_pixels())
+        split = canvas.parentWidget()
+        handle_ok = all(h.cursor().shape() == QtCore.Qt.CursorShape.ArrowCursor
+                        for h in split.findChildren(QtWidgets.QSplitterHandle) if h.isVisible() and h.parentWidget() == split)
+        check("returning to edit-mode selection keeps the regular arrow pointer",
+              canvas.cursor().shape() == QtCore.Qt.CursorShape.ArrowCursor and handle_ok and
+              QtWidgets.QApplication.overrideCursor() is None,
+              (canvas.cursor().shape(), handle_ok, QtWidgets.QApplication.overrideCursor()))
         cmds.selectMode(object=True); cmds.select("objManip", replace=True); QTest.qWait(250)
         check("Object Mode hides the manipulator again for toolkit transforms", yellow_manip_pixels() == 0, yellow_manip_pixels())
 
@@ -898,6 +905,32 @@ def main():
               (b0, a0, b10, a10))
         check("Object Mode transforms leave the object selection intact",
               cmds.ls(sl=True, flatten=True) == ["objManip"], cmds.ls(sl=True, flatten=True))
+
+        # Object Mode draws the UVs of the selected objects only: clearing the object selection empties the canvas
+        # even though the previous UV component selection is still remembered, and a newly created object replaces the
+        # old UVs instead of overlapping them.
+        def white_uv_pixels():
+            im = canvas.grab().toImage(); n = 0
+            for y in range(20, max(21, im.height() - 36), 2):
+                for x in range(0, im.width(), 2):
+                    c = im.pixelColor(x, y)
+                    if c.red() > 225 and c.green() > 225 and c.blue() > 225: n += 1
+            return n
+        cmds.polyCube(name="objVisA")
+        cmds.select("objVisA.map[0:3]", replace=True); QTest.qWait(250)
+        check("edit mode shows the selected object's UV borders", white_uv_pixels() > 0, white_uv_pixels())
+        cmds.selectMode(object=True); cmds.select("objVisA", replace=True); QTest.qWait(250)
+        check("Object Mode shows the selected object's UV borders", white_uv_pixels() > 0, white_uv_pixels())
+        objList = find("uvTkObjectList")
+        cmds.select(clear=True); QTest.qWait(250)
+        check("Object Mode with no selection empties the UV canvas",
+              white_uv_pixels() == 0 and objList.count() == 0,
+              (white_uv_pixels(), [objList.item(i).text() for i in range(objList.count())]))
+        cmds.polyCube(name="objVisB"); QTest.qWait(300)
+        obj_names = [objList.item(i).text() for i in range(objList.count())]
+        check("creating an object shows only the new object's UVs",
+              cmds.ls(sl=True, flatten=True) == ["objVisB"] and obj_names == ["objVisBShape"] and white_uv_pixels() > 0,
+              (cmds.ls(sl=True, flatten=True), obj_names, white_uv_pixels()))
 
         # Measure: U/V distance from selection bbox, angle from exactly two UVs.
         cmds.polyCube(name="measProbe")

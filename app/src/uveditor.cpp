@@ -78,11 +78,25 @@ static int run_count(const QString& text, QString* kind = nullptr) {
 // ---------------------------------------------------------------------------------------------------------------------
 // Canvas
 
+// The canvas / toolkit divider still resizes the panels, but keeps the regular pointer with the rest of the editor.
+class UvEditorSplitter : public QSplitter {
+public:
+    explicit UvEditorSplitter(QWidget* parent = nullptr) : QSplitter(Qt::Horizontal, parent) {}
+protected:
+    QSplitterHandle* createHandle() override {
+        QSplitterHandle* handle = QSplitter::createHandle();
+        handle->setCursor(Qt::ArrowCursor);
+        return handle;
+    }
+};
+
 UvCanvas::UvCanvas(QWidget* parent) : QWidget(parent) {
     setObjectName("uvCanvas");
     setFocusPolicy(Qt::StrongFocus);
     setMouseTracking(true);
     setMinimumSize(240, 240);
+    // Pointer picking and edit modes keep the regular pointer on the UV canvas.
+    setCursor(Qt::ArrowCursor);
 }
 
 QPointF UvCanvas::to_screen(QPointF uv) const {
@@ -155,6 +169,7 @@ void UvCanvas::set_data(const QJsonObject& d) {
 
 void UvCanvas::set_mode(const QString& m) {
     mode_ = m;
+    setCursor(Qt::ArrowCursor);
     if (m == "object") cancel_canvas_manipulator();
     // The selection type is the scene's, shared with the views. Object mode shows the shells alone, no UV points (#99).
     if (m == "face" || m == "edge" || m == "uv" || m == "object" || m == "vertex") exec("selectMode", QJsonObject{{"args", QJsonArray{m}}});
@@ -346,6 +361,7 @@ QPointF UvCanvas::snap_pivot(QPointF pos) const {
 
 void UvCanvas::follow_mode(const QString& m) {
     mode_ = m;
+    setCursor(Qt::ArrowCursor);
     if (m == "object") cancel_canvas_manipulator();
     update();
 }
@@ -2481,7 +2497,7 @@ UvEditor::UvEditor(QWidget* parent) : QWidget(parent) {
 
     toolkit_ = build_toolkit();
     // The canvas, and the UV Toolkit beside it (#108).
-    auto* split = new QSplitter(Qt::Horizontal, this);
+    auto* split = new UvEditorSplitter(this);
     split->addWidget(canvas_);
     split->addWidget(toolkit_);
     split->setStretchFactor(0, 1);
