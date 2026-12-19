@@ -2222,6 +2222,7 @@ void UvEditor::apply_flags(const QJsonObject& p) {
 }
 
 UvEditor::UvEditor(QWidget* parent) : QWidget(parent) {
+    setCursor(Qt::ArrowCursor);
     uv_editors().append(this);
     connect(this, &QObject::destroyed, [this] { uv_editors().removeOne(this); });
     // Made after a context chose a tool: on that tool.

@@ -146,6 +146,10 @@ def main():
         check("Edit Pivot keeps the regular arrow cursor",
               canvas.cursor().shape() == QtCore.Qt.CursorShape.ArrowCursor,
               canvas.cursor().shape())
+        win.setCursor(QtCore.Qt.CursorShape.SizeHorCursor); QTest.qWait(60)
+        check("UV Editor dock rejects the horizontal resize pointer",
+              win.cursor().shape() == QtCore.Qt.CursorShape.ArrowCursor,
+              win.cursor().shape())
         QTest.keyClick(canvas, QtCore.Qt.Key_D); QTest.qWait(80)
 
         w, h = canvas.width(), canvas.height(); sc = min(w, h) * 0.85
