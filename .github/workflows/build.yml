@@ -899,6 +899,7 @@ jobs:
           keep() { # file pattern, its mark (or none), the name in the notes
             local f found=0
             for f in $1; do
+              [ -f "$f" ] || continue
               if [ -n "$2" ] && [ ! -e "$2" ]; then rm -f "$f"; else found=1; fi
             done
             [ $found = 1 ] || missing+=("$3")
