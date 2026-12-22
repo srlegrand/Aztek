@@ -2,6 +2,7 @@
 // enabled states, sliders and buttons, wired to the actual UV commands.
 #include "uvoptions.h"
 #include "host.h"
+#include "themes.h"
 
 #include <QAbstractButton>
 #include <QApplication>
@@ -11,6 +12,7 @@
 #include <QDialog>
 #include <QDoubleSpinBox>
 #include <QFrame>
+#include <QFontMetrics>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -34,6 +36,10 @@ namespace {
 
 constexpr int kLabelColumn = 140;
 
+// Aztek Classic is the reference's one fixed look; every other Aztek theme draws its own widgets through the
+// application style sheet and palette.
+bool classic_look() { return current_theme() == QStringLiteral("classic"); }
+
 QString optName(const QString& kind, const QString& name) {
     return QStringLiteral("uvOpt_%1_%2").arg(kind, name);
 }
@@ -51,7 +57,11 @@ public:
     QSize minimumSizeHint() const override { return sizeHint(); }
 protected:
     bool hitButton(const QPoint& p) const override { return rect().contains(p); }
-    void paintEvent(QPaintEvent*) override {
+    void paintEvent(QPaintEvent* e) override {
+        if (!classic_look()) {
+            QCheckBox::paintEvent(e);
+            return;
+        }
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, false);
         const int top = (height() - 13) / 2;
@@ -84,7 +94,11 @@ public:
     QSize minimumSizeHint() const override { return sizeHint(); }
 protected:
     bool hitButton(const QPoint& p) const override { return rect().contains(p); }
-    void paintEvent(QPaintEvent*) override {
+    void paintEvent(QPaintEvent* e) override {
+        if (!classic_look()) {
+            QRadioButton::paintEvent(e);
+            return;
+        }
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, true);
         const QRectF disc(0.5, (height() - 10) / 2.0 + 0.5, 9.0, 9.0);
@@ -109,8 +123,13 @@ class OptionCombo : public QComboBox {
 public:
     explicit OptionCombo(QWidget* parent = nullptr) : QComboBox(parent) { setFixedHeight(20); }
     QSize sizeHint() const override { return QSize(70, 20); }
+    QSize styledSizeHint() const { return QComboBox::sizeHint() + QSize(4, 0); }
 protected:
-    void paintEvent(QPaintEvent*) override {
+    void paintEvent(QPaintEvent* e) override {
+        if (!classic_look()) {
+            QComboBox::paintEvent(e);
+            return;
+        }
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, false);
         const QRect r = rect().adjusted(0, 0, -1, -1);
@@ -130,6 +149,16 @@ protected:
     }
 };
 
+// The Classic look draws its own narrow combo; other themes use their own font and padding, so widen to fit.
+void fitOptionCombo(OptionCombo* combo, int classicWidth) {
+    if (classic_look()) {
+        combo->setFixedWidth(classicWidth);
+        return;
+    }
+    combo->ensurePolished();
+    combo->setFixedWidth(qMax(classicWidth, combo->styledSizeHint().width()));
+}
+
 // A section: the reference's light grey title bar over a darker body, with a two-pixel inset.
 class OptionSection : public QWidget {
 public:
@@ -141,13 +170,11 @@ public:
         auto* header = new QLabel(title, this);
         header->setObjectName(QStringLiteral("uvOptionSectionHeader"));
         header->setFixedHeight(22);
-        header->setStyleSheet(QStringLiteral("QLabel { background: #5d5d5d; color: #c8c8c8; font-weight: bold; padding-left: 6px; border: none; }"));
         outer->addWidget(header);
         auto* bodyRow = new QHBoxLayout();
         bodyRow->setContentsMargins(2, 0, 2, 0);
         body_ = new QWidget(this);
         body_->setObjectName(QStringLiteral("uvOptionSectionBody"));
-        body_->setStyleSheet(QStringLiteral("QWidget#uvOptionSectionBody { background: #494949; }"));
         bodyRow->addWidget(body_);
         outer->addLayout(bodyRow);
         grid_ = new QGridLayout(body_);
@@ -250,29 +277,6 @@ public:
         setProperty("uvMappingOptionKind", kind);
         setWindowTitle(title);
         setAttribute(Qt::WA_DeleteOnClose);
-        setStyleSheet(QStringLiteral(
-            "QDialog { background: #444444; }"
-            "QLabel { color: #c8c8c8; font-size: 12px; }"
-            "QLabel:disabled { color: #858585; }"
-            "QMenuBar { background: #444444; color: #c8c8c8; border: none; font-size: 12px; }"
-            "QMenuBar::item { background: transparent; padding: 2px 8px; }"
-            "QMenuBar::item:selected { background: #5285a6; }"
-            "QMenu { background: #3c3c3c; color: #d0d0d0; border: 1px solid #2b2b2b; }"
-            "QMenu::item:selected { background: #5285a6; }"
-            "QLineEdit, QDoubleSpinBox { background: #222222; color: #e0e0e0; border: 1px solid #343434;"
-            " border-radius: 1px; padding: 1px 4px; selection-background-color: #5285a6; font-size: 12px; }"
-            "QLineEdit:focus, QDoubleSpinBox:focus { border: 1px solid #5d92b8; }"
-            "QLineEdit:disabled, QDoubleSpinBox:disabled { background: #3f3f3f; color: #8a8a8a; border: 1px solid #444444; }"
-            "QPushButton { background: #5d5d5d; color: #d8d8d8; border: 1px solid #626262; border-radius: 2px;"
-            " font-size: 12px; padding: 1px 6px; min-height: 22px; }"
-            "QPushButton:hover { background: #666666; }"
-            "QPushButton:pressed { background: #4f4f4f; }"
-            "QPushButton:disabled { background: #4b4b4b; color: #7a7a7a; border-color: #555555; }"
-            "QSlider { background: transparent; }"
-            "QSlider::groove:horizontal { height: 4px; background: #1f1f1f; border: none; border-radius: 2px; }"
-            "QSlider::sub-page:horizontal { background: #1f1f1f; }"
-            "QSlider::add-page:horizontal { background: #1f1f1f; }"
-            "QSlider::handle:horizontal { background: #d6d6d6; width: 6px; margin: -5px 0; border-radius: 2px; border: none; }"));
 
         auto* outer = new QVBoxLayout(this);
         outer->setContentsMargins(0, 0, 0, 0);
@@ -304,7 +308,6 @@ public:
         desc->setObjectName(optName(kind_, QStringLiteral("description")));
         desc->setAlignment(Qt::AlignCenter);
         desc->setFixedHeight(60);
-        desc->setStyleSheet(QStringLiteral("QLabel { color: #c8c8c8; background: #444444; }"));
         auto* holder = new QHBoxLayout();
         holder->setContentsMargins(9, 0, 5, 0);
         holder->addWidget(desc);
@@ -407,7 +410,7 @@ bool open_uv_mapping_options(QWidget* parent, const QString& kind, const QPoint&
         auto* planes = new OptionCombo(d);
         planes->setObjectName(optName(kind, "planes"));
         for (int n : {3, 4, 5, 6, 8, 12}) planes->addItem(QString::number(n), n);
-        planes->setFixedWidth(60);
+        fitOptionCombo(planes, 60);
         addRow(grid, d, "Planes:", planes);
 
         auto* optimizeGroup = new QButtonGroup(d);
@@ -443,7 +446,7 @@ bool open_uv_mapping_options(QWidget* parent, const QString& kind, const QPoint&
         shellLayout->setObjectName(optName(kind, "shellLayout"));
         for (auto [label, value] : {std::pair{"Overlap", 0}, {"Along U", 1}, {"Into square", 2}, {"Tile", 3}})
             shellLayout->addItem(label, value);
-        shellLayout->setFixedWidth(100);
+        fitOptionCombo(shellLayout, 100);
         addRow(grid, d, "Shell layout:", shellLayout);
         auto* scaleGroup = new QButtonGroup(d);
         auto* scaleNone = makeRadio("None", optName(kind, "scaleNone"), d, scaleGroup);
@@ -464,7 +467,7 @@ bool open_uv_mapping_options(QWidget* parent, const QString& kind, const QPoint&
         for (auto [label, value] : {std::pair{"32 Map", 3.2}, {"64 Map", 1.6}, {"128 Map", 0.8}, {"256 Map", 0.4},
                                     {"512 Map", 0.2}, {"1024 Map", 0.1}})
             spacingPreset->addItem(label, value);
-        spacingPreset->setFixedWidth(88);
+        fitOptionCombo(spacingPreset, 88);
         addRow(grid, d, "Spacing presets:", spacingPreset);
         auto* spaceField = makeField(optName(kind, "percentageSpace"), d, 0.2, 0.0, 5.0, 62);
         auto* spaceSlider = makeSlider(optName(kind, "percentageSlider"), d, 0, 500, 20);
@@ -842,9 +845,9 @@ bool open_uv_mapping_options(QWidget* parent, const QString& kind, const QPoint&
         addRow(grid, d, "Fit projection to:", fitBest);
         addRow(grid, d, QString(), fitBox);
         auto* sep1 = new QFrame(d);
+        sep1->setObjectName(QStringLiteral("uvOptionSeparator"));
         sep1->setFrameShape(QFrame::HLine);
         sep1->setFixedHeight(1);
-        sep1->setStyleSheet("background: #3d3d3d; border: none;");
         addRow(grid, d, QString(), sep1, true);
         auto* dirGroup = new QButtonGroup(d);
         auto* dirX = makeRadio("X axis", optName(kind, "dirX"), d, dirGroup);
@@ -857,9 +860,9 @@ bool open_uv_mapping_options(QWidget* parent, const QString& kind, const QPoint&
         addRow(grid, d, QString(), dirZ);
         addRow(grid, d, QString(), dirCam);
         auto* sep2 = new QFrame(d);
+        sep2->setObjectName(QStringLiteral("uvOptionSeparator"));
         sep2->setFrameShape(QFrame::HLine);
         sep2->setFixedHeight(1);
-        sep2->setStyleSheet("background: #3d3d3d; border: none;");
         addRow(grid, d, QString(), sep2, true);
         auto* keepRatio = makeCheck("Keep image width/height ratio", optName(kind, "keepRatio"), d, false);
         addRow(grid, d, QString(), keepRatio);
