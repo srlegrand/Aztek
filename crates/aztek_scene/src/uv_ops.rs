@@ -2121,20 +2121,33 @@ pub(crate) fn enter_named_uv_set(s: &mut Session, a: &Args, cmd: &str, names: &[
         return Ok(Vec::new());
     };
     let create = a.bool("createNewMap");
-    let mut restore = Vec::new();
+    // Check every target before switching any of them, so a missing set cannot leave earlier meshes on a new set.
+    let mut states = Vec::with_capacity(names.len());
     for name in names {
         let have = s.run("polyUVSet", json!({"args": [name], "query": true, "queried": ["allUVSets"]})).ok().and_then(|v| v.as_array().cloned()).unwrap_or_default();
-        if !have.iter().any(|h| h.as_str() == Some(set.as_str())) {
-            if !create {
-                fail!("{cmd}: {name} has no UV set {set}");
-            }
-            s.run("polyUVSet", json!({"args": [name], "create": true, "uvSet": set}))?;
+        let has_set = have.iter().any(|h| h.as_str() == Some(set.as_str()));
+        if !has_set && !create {
+            fail!("{cmd}: {name} has no UV set {set}");
         }
         let cur = s.run("polyUVSet", json!({"args": [name], "query": true, "queried": ["currentUVSet"]})).ok().and_then(|v| v.as_array().and_then(|x| x.first().cloned())).and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
-        if cur != set {
-            s.run("polyUVSet", json!({"args": [name], "currentUVSet": true, "uvSet": set}))?;
-            restore.push((name.clone(), cur));
+        states.push((name.clone(), has_set, cur));
+    }
+    let mut restore = Vec::new();
+    let result = (|| -> CmdResult<()> {
+        for (name, has_set, cur) in states {
+            if !has_set {
+                s.run("polyUVSet", json!({"args": [name], "create": true, "uvSet": set}))?;
+            }
+            if cur != set {
+                s.run("polyUVSet", json!({"args": [name], "currentUVSet": true, "uvSet": set}))?;
+                restore.push((name, cur));
+            }
         }
+        Ok(())
+    })();
+    if let Err(e) = result {
+        leave_named_uv_set(s, restore);
+        return Err(e);
     }
     Ok(restore)
 }
@@ -2310,28 +2323,10 @@ pub fn register(c: &mut Commands<Session>) {
                 };
                 // -uvSetName: the projection goes into that set, made first with -createNewMap when the mesh lacks it;
                 // the current set is put back afterwards.
-                let uv_set = a.get("uvSetName").and_then(Value::as_str).filter(|n| !n.is_empty()).map(str::to_string);
-                let mut restore: Vec<(String, String)> = Vec::new();
-                if let Some(set) = &uv_set {
-                    for name in projection_meshes(s, a) {
-                        let have = s.run("polyUVSet", json!({"args": [name], "query": true, "queried": ["allUVSets"]})).ok().and_then(|v| v.as_array().cloned()).unwrap_or_default();
-                        let cur = s.run("polyUVSet", json!({"args": [name], "query": true, "queried": ["currentUVSet"]})).ok().and_then(|v| v.as_array().and_then(|x| x.first().cloned())).and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
-                        if !have.iter().any(|h| h.as_str() == Some(set)) {
-                            if !a.bool("createNewMap") {
-                                fail!("polyProjection: {name} has no UV set {set}");
-                            }
-                            s.run("polyUVSet", json!({"args": [name], "create": true, "uvSet": set}))?;
-                        }
-                        if cur != *set {
-                            s.run("polyUVSet", json!({"args": [name], "currentUVSet": true, "uvSet": set}))?;
-                            restore.push((name.clone(), cur));
-                        }
-                    }
-                }
+                let names = projection_meshes(s, a);
+                let restore = enter_named_uv_set(s, a, "polyProjection", &names)?;
                 let result = polyprojection_run(s, a, ty);
-                for (name, cur) in restore {
-                    let _ = s.run("polyUVSet", json!({"args": [name], "currentUVSet": true, "uvSet": cur}));
-                }
+                leave_named_uv_set(s, restore);
                 let made = result?;
                 // The manipulator's place and the UVs' placement, on each node made.
                 for node in made.as_array().into_iter().flatten().filter_map(|v| v.as_str()) {

@@ -25,6 +25,24 @@ fn automatic_and_contour_projections_make_the_chosen_uv_set() {
 }
 
 #[test]
+fn projection_uv_set_failure_leaves_current_sets_alone() {
+    let mut c = Core::new();
+    ok(
+        &mut c,
+        "polyCube -n a; polyCube -n b; polyUVSet -create -uvSet \"detail\" a; polyUVSet -currentUVSet -uvSet \"map1\" a b;",
+    );
+    for cmd in [
+        "polyAutoProjection -uvSetName \"detail\" a b;",
+        "polyProjection -uvSetName \"detail\" a b;",
+        "polyContourProjection -uvSetName \"detail\" a b;",
+    ] {
+        assert!(c.mel_checked(cmd).is_err(), "{cmd}");
+        assert_eq!(ok(&mut c, "polyUVSet -q -currentUVSet a;"), json!(["map1"]));
+        assert_eq!(ok(&mut c, "polyUVSet -q -currentUVSet b;"), json!(["map1"]));
+    }
+}
+
+#[test]
 fn auto_seams_accepts_the_option_window_flags() {
     let mut c = Core::new();
     ok(&mut c, "polyCube -n box; select -r box.f[*];");
