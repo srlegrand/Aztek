@@ -755,7 +755,15 @@ pub fn register(c: &mut Commands<Session>) {
             .flag(f("preserveLength", "pl", Fl, "1 keeps spacing, 0 evens it."))
             .flag(f("gapTolerance", "gt", I, "Fill gaps of up to this many UVs between the UVs picked (0).")),
     );
-    c.register(poly_flag(Cmd::new("u3dAutoSeam", "Cut seams where faces meet sharply: -s 0 to 1 how readily (90 to 30 degrees). Returns the node.", auto_seam)).flag(f("splitShells", "s", Fl, "How readily.")).flag(f("cutPipes", "p", I, "Accepted for existing scripts.")));
+    c.register(
+        poly_flag(Cmd::new("u3dAutoSeam", "Cut seams where faces meet sharply: -s 0 to 1 how readily (90 to 30 degrees). Returns the node.", auto_seam))
+            .flag(f("splitShells", "s", Fl, "How readily."))
+            .flag(f("cutPipes", "p", I, "Accepted for existing scripts."))
+            .flag(f("fixNonManifold", "fnm", B, "Fix non-manifold geometry before the cut."))
+            .flag(f("seams", "sms", S, "cut (the default) or select."))
+            .flag(f("method", "mth", S, "automatic (the default) or hardEdges."))
+            .flag(f("connectHoles", "cnh", B, "Connect holes.")),
+    );
     c.register(
         poly_flag(Cmd::new("u3dOptimize", "Relax UVs, reducing distortion: each shell flattened again, keeping its place and size. Returns the node.", |s, a| optimize(s, a, "u3dOptimize", "Optimize UVs", "Unfold3DUnfold")))
             .flag(f("iterations", "ite", I, "Accepted: the solver decides."))
