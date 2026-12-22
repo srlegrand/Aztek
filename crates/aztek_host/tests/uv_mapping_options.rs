@@ -34,3 +34,28 @@ fn auto_seams_accepts_the_option_window_flags() {
     );
     assert_eq!(ok(&mut c, "size(`ls -type polyMapCut`);"), json!(1));
 }
+
+#[test]
+fn auto_seams_select_only_selects_edges_without_changing_uvs() {
+    let mut c = Core::new();
+    ok(&mut c, "polyCube -n box; polyAutoProjection box.f[*];");
+    let uvs = ok(&mut c, "polyEditUV -q box.map[*];");
+    let shells = ok(&mut c, "polyEvaluate -uvShell box;");
+    let edges = ok(&mut c, "u3dAutoSeam -seams \"select\" -method \"automatic\" -splitShells 0 box.f[*];");
+    assert_eq!(ok(&mut c, "size(`ls -type polyMapCut`);"), json!(0));
+    assert_eq!(ok(&mut c, "polyEditUV -q box.map[*];"), uvs);
+    assert_eq!(ok(&mut c, "polyEvaluate -uvShell box;"), shells);
+    assert_eq!(ok(&mut c, "selectMode -q;"), json!("edge"));
+    let picked = ok(&mut c, "getEdges;");
+    assert_eq!(picked.as_array().map(Vec::len), Some(12));
+    assert!(!edges.as_array().unwrap().is_empty());
+}
+
+#[test]
+fn auto_seams_hard_edges_method_selects_only_hard_edges() {
+    let mut c = Core::new();
+    ok(&mut c, "polyCube -n box; polySoftEdge -a 180; select -r box.e[0]; polySoftEdge -a 0;");
+    ok(&mut c, "u3dAutoSeam -seams \"select\" -method \"hardEdges\" -splitShells 0 box.f[*];");
+    assert_eq!(ok(&mut c, "getEdges;"), json!(["box.e[0]"]));
+    assert_eq!(ok(&mut c, "selectMode -q;"), json!("edge"));
+}
