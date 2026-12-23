@@ -3327,11 +3327,17 @@ impl Viewport {
     }
 
     /// A hull segment under a pixel: the row or column of CVs connected by that hull. Hulls run along U at a fixed
-    /// V and along V at a fixed U, wrapping on a periodic direction as the drawn hull does.
+    /// V and along V at a fixed U, wrapping on a periodic direction as the drawn hull does. Only the nearest segment
+    /// is kept; its row or column names are built once.
     fn pick_surface_hull(&self, g: &Graph, px: DVec2) -> Option<Vec<String>> {
+        #[derive(Clone, Copy)]
+        enum Axis {
+            U,
+            V,
+        }
         let screen = self.screen();
         let sel = g.selection();
-        let mut best: Option<(f64, Vec<String>)> = None;
+        let mut best: Option<(f64, NodeId, Axis, usize, usize, usize)> = None;
         for (shape, xf, cvs, stride) in curve_cvs(g) {
             let Some(nv) = stride.filter(|&n| n > 0) else { continue };
             if (!sel.contains(&xf) && !sel.contains(&shape)) || components::is_whole(g, xf) {
@@ -3343,12 +3349,11 @@ impl Viewport {
             }
             let Some(n) = g.node(shape) else { continue };
             let Some(surf) = surfaces::drawn_surface(n) else { continue };
-            let path = components::display_path(g, shape);
-            let consider = |a: DVec3, b: DVec3, names: Vec<String>, best: &mut Option<(f64, Vec<String>)>| {
+            let mut consider = |a: DVec3, b: DVec3, axis: Axis, index: usize| {
                 let Some((pa, pb)) = screen.project_segment(a, b) else { return };
                 let d = seg_distance(px, pa, pb);
                 if d < 10.0 && best.as_ref().is_none_or(|b| d < b.0) {
-                    *best = Some((d, names));
+                    best = Some((d, shape, axis, index, nu, nv));
                 }
             };
             for u in 0..nu {
@@ -3356,8 +3361,7 @@ impl Viewport {
                 for v in 0..ends {
                     let a = cvs[u * nv + v];
                     let b = cvs[u * nv + (v + 1) % nv];
-                    let names: Vec<String> = (0..nv).map(|vv| cv_name(&path, u * nv + vv, Some(nv))).collect();
-                    consider(a, b, names, &mut best);
+                    consider(a, b, Axis::V, u);
                 }
             }
             for v in 0..nv {
@@ -3365,12 +3369,16 @@ impl Viewport {
                 for u in 0..ends {
                     let a = cvs[u * nv + v];
                     let b = cvs[((u + 1) % nu) * nv + v];
-                    let names: Vec<String> = (0..nu).map(|uu| cv_name(&path, uu * nv + v, Some(nv))).collect();
-                    consider(a, b, names, &mut best);
+                    consider(a, b, Axis::U, v);
                 }
             }
         }
-        best.map(|b| b.1)
+        let (_, shape, axis, index, nu, nv) = best?;
+        let path = components::display_path(g, shape);
+        Some(match axis {
+            Axis::U => (0..nu).map(|u| cv_name(&path, u * nv + index, Some(nv))).collect(),
+            Axis::V => (0..nv).map(|v| cv_name(&path, index * nv + v, Some(nv))).collect(),
+        })
     }
 
     /// The surface component under a pixel, in the surface mode picked by selectType.

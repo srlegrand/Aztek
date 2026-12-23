@@ -212,7 +212,35 @@ fn hull_segments_pick_their_cv_rows_and_columns() {
     // Control Vertex still picks the nearest single CV at an endpoint.
     let picked = vp.pick(&c.s, &items, at(&vp, u11));
     assert!(picked.len() == 4 && picked.iter().any(|s| s == "surf.cv[1][1]"), "hull endpoint still picks its hull: {picked:?}");
+    let (a, b) = (at(&vp, u11), at(&vp, u21));
+    let dir = (b - a).normalize();
+    let off = at(&vp, (u11 + u21) * 0.5) + DVec2::new(-dir.y, dir.x) * 15.0;
+    assert!(vp.pick(&c.s, &items, off).is_empty(), "a point 15 px off the hull misses");
     mel(&mut c, "selectType -controlVertex true;");
     let picked = vp.pick(&c.s, &items, at(&vp, u11));
     assert_eq!(picked, vec!["surf.cv[1][1]".to_string()], "Control Vertex picks one CV");
+}
+
+#[test]
+fn periodic_hull_edge_picks_the_wrapped_column() {
+    let mut c = Core::new();
+    mel(&mut c, "sphere -n ball -r 1 -d 3 -s 8 -nsp 4 -ssw 0 -esw 360 -ut 0 -tol 0.01; select -r ball;");
+    assert_eq!(mel(&mut c, "getAttr ball.formV;"), json!(2));
+    let mut vp = Viewport::new(CamKind::Persp);
+    vp.rect = [0.0, 0.0, 800.0, 800.0];
+    vp.cam.coi = DVec3::ZERO;
+    vp.cam.yaw = 0.0;
+    vp.cam.pitch = 89.9;
+    vp.cam.distance = 12.0;
+    let items = gather(&mut c.s.graph);
+    let at = |vp: &Viewport, p: DVec3| -> DVec2 { vp.screen().project(p).unwrap() };
+    let cv = |c: &mut Core, u: usize, v: usize| -> DVec3 {
+        let p = mel(c, &format!("xform -q -ws -t ball.cv[{u}][{v}];"));
+        DVec3::new(p[0].as_f64().unwrap(), p[1].as_f64().unwrap(), p[2].as_f64().unwrap())
+    };
+    let mid = (cv(&mut c, 3, 7) + cv(&mut c, 3, 0)) * 0.5;
+    mel(&mut c, "selectType -allComponents false; selectType -hull true;");
+    let picked = vp.pick(&c.s, &items, at(&vp, mid));
+    let expected: Vec<String> = (0..8).map(|v| format!("ball.cv[3][{v}]")).collect();
+    assert_eq!(picked, expected, "periodic V hull wrap picks its fixed-U column");
 }
