@@ -3211,12 +3211,12 @@ impl Viewport {
         best.map(|b| b.1)
     }
 
-    /// The CV of a hilited curve or surface nearest a pixel. Surfaces only pick CVs in Control Vertex and Hull mode.
+    /// The CV of a hilited curve or surface nearest a pixel. Surfaces only pick CVs in Control Vertex mode.
     fn pick_cv(&self, g: &Graph, px: DVec2) -> Option<(NodeId, usize)> {
         let screen = self.screen();
         let sel = g.selection();
         let surface_kind = components::surface_kind(g);
-        let surface_cvs = matches!(surface_kind, SurfaceKind::ControlVertex | SurfaceKind::Hull);
+        let surface_cvs = surface_kind == SurfaceKind::ControlVertex;
         let mut best: Option<(f64, NodeId, usize)> = None;
         for (shape, xf, cvs, stride) in curve_cvs(g) {
             if (!sel.contains(&xf) && !sel.contains(&shape)) || components::is_whole(g, xf) {
@@ -3326,12 +3326,60 @@ impl Viewport {
         }
     }
 
+    /// A hull segment under a pixel: the row or column of CVs connected by that hull. Hulls run along U at a fixed
+    /// V and along V at a fixed U, wrapping on a periodic direction as the drawn hull does.
+    fn pick_surface_hull(&self, g: &Graph, px: DVec2) -> Option<Vec<String>> {
+        let screen = self.screen();
+        let sel = g.selection();
+        let mut best: Option<(f64, Vec<String>)> = None;
+        for (shape, xf, cvs, stride) in curve_cvs(g) {
+            let Some(nv) = stride.filter(|&n| n > 0) else { continue };
+            if (!sel.contains(&xf) && !sel.contains(&shape)) || components::is_whole(g, xf) {
+                continue;
+            }
+            let nu = cvs.len() / nv;
+            if nu == 0 {
+                continue;
+            }
+            let Some(n) = g.node(shape) else { continue };
+            let Some(surf) = surfaces::drawn_surface(n) else { continue };
+            let path = components::display_path(g, shape);
+            let consider = |a: DVec3, b: DVec3, names: Vec<String>, best: &mut Option<(f64, Vec<String>)>| {
+                let Some((pa, pb)) = screen.project_segment(a, b) else { return };
+                let d = seg_distance(px, pa, pb);
+                if d < 10.0 && best.as_ref().is_none_or(|b| d < b.0) {
+                    *best = Some((d, names));
+                }
+            };
+            for u in 0..nu {
+                let ends = if surf.form_v != aztek_geo::nurbs::Form::Open { nv } else { nv.saturating_sub(1) };
+                for v in 0..ends {
+                    let a = cvs[u * nv + v];
+                    let b = cvs[u * nv + (v + 1) % nv];
+                    let names: Vec<String> = (0..nv).map(|vv| cv_name(&path, u * nv + vv, Some(nv))).collect();
+                    consider(a, b, names, &mut best);
+                }
+            }
+            for v in 0..nv {
+                let ends = if surf.form_u != aztek_geo::nurbs::Form::Open { nu } else { nu.saturating_sub(1) };
+                for u in 0..ends {
+                    let a = cvs[u * nv + v];
+                    let b = cvs[((u + 1) % nu) * nv + v];
+                    let names: Vec<String> = (0..nu).map(|uu| cv_name(&path, uu * nv + v, Some(nv))).collect();
+                    consider(a, b, names, &mut best);
+                }
+            }
+        }
+        best.map(|b| b.1)
+    }
+
     /// The surface component under a pixel, in the surface mode picked by selectType.
-    fn pick_surface_component(&mut self, s: &Session, items: &[DrawItem], px: DVec2, kind: SurfaceKind) -> Option<String> {
+    fn pick_surface_component(&mut self, s: &Session, items: &[DrawItem], px: DVec2, kind: SurfaceKind) -> Option<Vec<String>> {
         match kind {
-            SurfaceKind::Isoparm => self.pick_surface_isoparm(s, items, px),
-            SurfaceKind::SurfacePatch | SurfaceKind::SurfacePoint | SurfaceKind::SurfaceUv => self.pick_surface_at(s, items, px, kind),
-            SurfaceKind::ControlVertex | SurfaceKind::Hull => None,
+            SurfaceKind::Isoparm => self.pick_surface_isoparm(s, items, px).map(|s| vec![s]),
+            SurfaceKind::Hull => self.pick_surface_hull(&s.graph, px),
+            SurfaceKind::SurfacePatch | SurfaceKind::SurfacePoint | SurfaceKind::SurfaceUv => self.pick_surface_at(s, items, px, kind).map(|s| vec![s]),
+            SurfaceKind::ControlVertex => None,
         }
     }
 
@@ -3366,7 +3414,7 @@ impl Viewport {
             let surface_kind = components::surface_kind(g);
             if surface_kind != SurfaceKind::ControlVertex {
                 if let Some(hit) = self.pick_surface_component(s, items, px, surface_kind) {
-                    return vec![hit];
+                    return hit;
                 }
             }
             if let Some((shape, i)) = self.pick_cv(g, px) {

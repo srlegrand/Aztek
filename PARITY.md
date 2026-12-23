@@ -927,7 +927,8 @@ are unchanged.
 
 The compass items enter Vertex component mode with the surface pick mask set: Control Vertex, Hull, Isoparm, Surface
 Patch, Surface Point and Surface UV are distinct modes over the NURBS surface's CVs and components, and Object Mode
-returns to objects. Views pick surface CVs and hulls, isoparms, patches and surface points in those modes. `selectSimilar`
+returns to objects. Views pick surface CVs, hull segments as their whole row or column of CVs, isoparms, patches and
+surface points in those modes. `selectSimilar`
 selects other objects of the selected object's type, or the last object's unless `-allSelected` is off, and has an
 Options window with All selected. `makeLive` accepts a NURBS surface as well as a mesh.
 

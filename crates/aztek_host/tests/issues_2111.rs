@@ -51,7 +51,7 @@ fn surface_components_switch_and_pick_in_a_view() {
     assert!(picked.len() == 1 && picked[0].starts_with("surf.cv["), "{picked:?}");
     mel(&mut c, "selectType -allComponents false; selectType -hull true;");
     let picked = vp.pick(&c.s, &items, at(&vp, cv));
-    assert!(picked.len() == 1 && picked[0].starts_with("surf.cv["), "{picked:?}");
+    assert!(picked.len() == 4 && picked.iter().any(|s| s == "surf.cv[1][1]"), "{picked:?}");
 
     // Object Mode returns to object selection cleanly.
     mel(&mut c, "selectMode -object;");
@@ -168,4 +168,51 @@ fn surface_point_ids_keep_the_domain_and_picks_keep_the_mask() {
     mel(&mut c, "curve -n crv -d 3 -ep 0 0 0 -ep 2 0 0 -ep 4 0 0 -ep 6 0 0; select -r crv; selectType -editPoint true; select -r crv.ep[1];");
     assert_eq!(mel(&mut c, "selectType -q -editPoint;"), json!(true));
     assert_eq!(mel(&mut c, "selectType -q -controlVertex;"), json!(false));
+}
+
+#[test]
+fn hull_segments_pick_their_cv_rows_and_columns() {
+    let mut c = Core::new();
+    mel(&mut c, "nurbsPlane -n surf -p 0 0 0 -ax 0 1 0 -w 4 -lr 1 -d 3 -u 1 -v 1; select -r surf;");
+    let mut vp = Viewport::new(CamKind::Persp);
+    vp.rect = [0.0, 0.0, 800.0, 800.0];
+    vp.cam.coi = DVec3::ZERO;
+    vp.cam.yaw = 0.0;
+    vp.cam.pitch = 89.9;
+    vp.cam.distance = 12.0;
+    let items = gather(&mut c.s.graph);
+    let at = |vp: &Viewport, p: DVec3| -> DVec2 { vp.screen().project(p).unwrap() };
+    let cv = |c: &mut Core, u: usize, v: usize| -> DVec3 {
+        let p = mel(c, &format!("xform -q -ws -t surf.cv[{u}][{v}];"));
+        DVec3::new(p[0].as_f64().unwrap(), p[1].as_f64().unwrap(), p[2].as_f64().unwrap())
+    };
+    let (u11, u21, u12) = (cv(&mut c, 1, 1), cv(&mut c, 2, 1), cv(&mut c, 1, 2));
+    let mid_u = (u11 + u21) * 0.5;
+    let mid_v = (u11 + u12) * 0.5;
+
+    mel(&mut c, "selectType -allComponents false; selectType -hull true;");
+    let row = vp.pick(&c.s, &items, at(&vp, mid_u));
+    let expected_u = vec![
+        "surf.cv[0][1]".to_string(),
+        "surf.cv[1][1]".to_string(),
+        "surf.cv[2][1]".to_string(),
+        "surf.cv[3][1]".to_string(),
+    ];
+    assert_eq!(row, expected_u, "U hull midpoint picks its fixed-V row");
+
+    let column = vp.pick(&c.s, &items, at(&vp, mid_v));
+    let expected_v = vec![
+        "surf.cv[1][0]".to_string(),
+        "surf.cv[1][1]".to_string(),
+        "surf.cv[1][2]".to_string(),
+        "surf.cv[1][3]".to_string(),
+    ];
+    assert_eq!(column, expected_v, "V hull midpoint picks its fixed-U column");
+
+    // Control Vertex still picks the nearest single CV at an endpoint.
+    let picked = vp.pick(&c.s, &items, at(&vp, u11));
+    assert!(picked.len() == 4 && picked.iter().any(|s| s == "surf.cv[1][1]"), "hull endpoint still picks its hull: {picked:?}");
+    mel(&mut c, "selectType -controlVertex true;");
+    let picked = vp.pick(&c.s, &items, at(&vp, u11));
+    assert_eq!(picked, vec!["surf.cv[1][1]".to_string()], "Control Vertex picks one CV");
 }
