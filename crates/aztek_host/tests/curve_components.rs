@@ -109,3 +109,88 @@ fn leaving_curve_edit_points_for_object_mode_clears_them() {
     assert_eq!(mel(&mut c, "selectType -q -cv;"), json!(false));
     assert_eq!(mel(&mut c, "ls -sl;"), json!(["crv"]));
 }
+
+#[test]
+fn undo_and_redo_restore_curve_kind_with_selection() {
+    // Edit Point -> Control Vertex: undo brings the edit point back with its type, redo clears it in CV mode.
+    let mut c = Core::new();
+    mel(&mut c, "curve -n crv -d 3 -ep 0 0 0 -ep 2 0 0 -ep 4 0 0 -ep 6 0 0; select crv;");
+    mel(&mut c, "selectMode vertex; selectType -ep true; select -r crv.ep[1];");
+    mel(&mut c, "selectType -cv true;");
+    assert_eq!(mel(&mut c, "selectType -q -cv;"), json!(true));
+    assert_eq!(mel(&mut c, "ls -sl;"), json!(["crv"]));
+    mel(&mut c, "undo;");
+    assert_eq!(mel(&mut c, "selectType -q -ep;"), json!(true));
+    assert_eq!(mel(&mut c, "selectType -q -cv;"), json!(false));
+    assert_eq!(mel(&mut c, "ls -sl;"), json!(["crv.ep[1]"]));
+    mel(&mut c, "redo;");
+    assert_eq!(mel(&mut c, "selectType -q -cv;"), json!(true));
+    assert_eq!(mel(&mut c, "selectType -q -ep;"), json!(false));
+    assert_eq!(mel(&mut c, "ls -sl;"), json!(["crv"]));
+
+    // Control Vertex -> Edit Point: undo brings the CV back with Control Vertex, redo clears it in EP mode.
+    let mut c = Core::new();
+    mel(&mut c, "curve -n crv -d 3 -ep 0 0 0 -ep 2 0 0 -ep 4 0 0 -ep 6 0 0; select crv;");
+    mel(&mut c, "selectMode vertex; selectType -cv true; select -r crv.cv[1];");
+    mel(&mut c, "selectType -ep true;");
+    assert_eq!(mel(&mut c, "selectType -q -ep;"), json!(true));
+    assert_eq!(mel(&mut c, "selectType -q -cv;"), json!(false));
+    assert_eq!(mel(&mut c, "ls -sl;"), json!(["crv"]));
+    mel(&mut c, "undo;");
+    assert_eq!(mel(&mut c, "selectType -q -cv;"), json!(true));
+    assert_eq!(mel(&mut c, "selectType -q -ep;"), json!(false));
+    assert_eq!(mel(&mut c, "ls -sl;"), json!(["crv.cv[1]"]));
+    mel(&mut c, "redo;");
+    assert_eq!(mel(&mut c, "selectType -q -ep;"), json!(true));
+    assert_eq!(mel(&mut c, "selectType -q -cv;"), json!(false));
+    assert_eq!(mel(&mut c, "ls -sl;"), json!(["crv"]));
+}
+
+#[test]
+fn undo_restores_curve_point_and_object_transitions() {
+    let mut c = Core::new();
+    mel(&mut c, "curve -n crv -d 3 -ep 0 0 0 -ep 2 0 0 -ep 4 0 0 -ep 6 0 0; select crv;");
+    // Edit Point -> Curve Point keeps the old edit point in undo, with EP kind and selection together.
+    mel(&mut c, "selectMode vertex; selectType -ep true; select -r crv.ep[1];");
+    mel(&mut c, "selectType -cpp true;");
+    assert_eq!(mel(&mut c, "selectType -q -cpp;"), json!(true));
+    assert_eq!(mel(&mut c, "selectType -q -ep;"), json!(false));
+    assert_eq!(mel(&mut c, "ls -sl;"), json!(["crv"]));
+    mel(&mut c, "undo;");
+    assert_eq!(mel(&mut c, "selectType -q -ep;"), json!(true));
+    assert_eq!(mel(&mut c, "selectType -q -cpp;"), json!(false));
+    assert_eq!(mel(&mut c, "ls -sl;"), json!(["crv.ep[1]"]));
+    mel(&mut c, "redo;");
+    assert_eq!(mel(&mut c, "selectType -q -cpp;"), json!(true));
+    assert_eq!(mel(&mut c, "selectType -q -ep;"), json!(false));
+    assert_eq!(mel(&mut c, "ls -sl;"), json!(["crv"]));
+
+    // Curve Point -> Control Vertex undo restores the curve point selection and kind.
+    mel(&mut c, "select -r crv.u[0.5];");
+    assert_eq!(mel(&mut c, "ls -sl;"), json!(["crv.u[0.5]"]));
+    mel(&mut c, "selectType -cv true;");
+    assert_eq!(mel(&mut c, "selectType -q -cv;"), json!(true));
+    assert_eq!(mel(&mut c, "ls -sl;"), json!(["crv"]));
+    mel(&mut c, "undo;");
+    assert_eq!(mel(&mut c, "selectType -q -cpp;"), json!(true));
+    assert_eq!(mel(&mut c, "selectType -q -cv;"), json!(false));
+    assert_eq!(mel(&mut c, "ls -sl;"), json!(["crv.u[0.5]"]));
+    mel(&mut c, "redo;");
+    assert_eq!(mel(&mut c, "selectType -q -cv;"), json!(true));
+    assert_eq!(mel(&mut c, "ls -sl;"), json!(["crv"]));
+
+    // Curve Point -> Object Mode undo restores Vertex mode, Curve Point kind and the picked point.
+    mel(&mut c, "selectType -cpp true; select -r crv.u[0.5];");
+    mel(&mut c, "selectMode object;");
+    assert_eq!(mel(&mut c, "selectMode;"), json!("object"));
+    assert_eq!(mel(&mut c, "selectType -q -cpp;"), json!(false));
+    mel(&mut c, "undo;");
+    assert_eq!(mel(&mut c, "selectMode;"), json!("vertex"));
+    assert_eq!(mel(&mut c, "selectType -q -cpp;"), json!(true));
+    assert_eq!(mel(&mut c, "selectType -q -cv;"), json!(false));
+    assert_eq!(mel(&mut c, "ls -sl;"), json!(["crv.u[0.5]"]));
+    mel(&mut c, "redo;");
+    assert_eq!(mel(&mut c, "selectMode;"), json!("object"));
+    assert_eq!(mel(&mut c, "selectType -q -cpp;"), json!(false));
+    assert_eq!(mel(&mut c, "ls -sl;"), json!(["crv"]));
+}
