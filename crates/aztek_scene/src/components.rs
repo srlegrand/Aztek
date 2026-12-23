@@ -49,6 +49,19 @@ pub enum CurveKind {
     CurvePoint,
 }
 
+/// What a NURBS surface's component pick takes in Vertex mode: the reference's Control Vertex, Hull, Isoparm,
+/// Surface Patch, Surface Point and Surface UV modes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SurfaceKind {
+    #[default]
+    ControlVertex,
+    Hull,
+    Isoparm,
+    SurfacePatch,
+    SurfacePoint,
+    SurfaceUv,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Op {
     Replace,
@@ -69,6 +82,8 @@ pub struct ComponentState {
     uv_shell: bool,
     /// On curves in Vertex mode: what a pick takes, CVs, edit points or curve points.
     curve_kind: CurveKind,
+    /// On surfaces in Vertex mode: what a pick takes, CVs, hulls, isoparms, patches, points or UVs.
+    surface_kind: SurfaceKind,
     /// Vertex, edge, face, UV, vertex face.
     sets: [BTreeMap<NodeId, Ids>; KINDS],
     /// Picks per kind, newest last; entries may since be deselected or repeated, `ordered` sorts that out.
@@ -208,13 +223,19 @@ pub fn set_mode(g: &mut Graph, m: ComponentMode) {
 
 /// The mode as asked, Multi and UV Shell off, curves back to CVs: selectMode and selectType.
 pub fn set_mode_exact(g: &mut Graph, m: ComponentMode) {
-    if g.components.mode == m && !g.components.multi && !g.components.uv_shell && g.components.curve_kind == CurveKind::Cv {
+    if g.components.mode == m
+        && !g.components.multi
+        && !g.components.uv_shell
+        && g.components.curve_kind == CurveKind::Cv
+        && g.components.surface_kind == SurfaceKind::ControlVertex
+    {
         return;
     }
     g.components.mode = m;
     g.components.multi = false;
     g.components.uv_shell = false;
     g.components.curve_kind = CurveKind::Cv;
+    g.components.surface_kind = SurfaceKind::ControlVertex;
     // Back in object mode every selected object is just selected.
     if m == ComponentMode::Object {
         g.components.whole.clear();
@@ -233,13 +254,46 @@ pub fn curve_kind(g: &Graph) -> CurveKind {
 
 /// Vertex mode with curves picking CVs, edit points or curve points: selectType -cv, -ep, -cpp.
 pub fn set_curve_kind(g: &mut Graph, k: CurveKind) {
-    if g.components.mode == ComponentMode::Vertex && !g.components.multi && !g.components.uv_shell && g.components.curve_kind == k {
+    if g.components.mode == ComponentMode::Vertex
+        && !g.components.multi
+        && !g.components.uv_shell
+        && g.components.curve_kind == k
+        && g.components.surface_kind == SurfaceKind::ControlVertex
+    {
         return;
     }
     g.components.mode = ComponentMode::Vertex;
     g.components.multi = false;
     g.components.uv_shell = false;
     g.components.curve_kind = k;
+    g.components.surface_kind = SurfaceKind::ControlVertex;
+    g.components.notify();
+}
+
+/// What a surface pick takes; CVs outside Vertex mode.
+pub fn surface_kind(g: &Graph) -> SurfaceKind {
+    if g.components.mode == ComponentMode::Vertex && !g.components.multi && !g.components.uv_shell && g.components.curve_kind == CurveKind::Cv {
+        g.components.surface_kind
+    } else {
+        SurfaceKind::ControlVertex
+    }
+}
+
+/// Vertex mode with surfaces picking CVs, hulls, isoparms, patches, points or UVs: selectType's surface masks.
+pub fn set_surface_kind(g: &mut Graph, k: SurfaceKind) {
+    if g.components.mode == ComponentMode::Vertex
+        && !g.components.multi
+        && !g.components.uv_shell
+        && g.components.curve_kind == CurveKind::Cv
+        && g.components.surface_kind == k
+    {
+        return;
+    }
+    g.components.mode = ComponentMode::Vertex;
+    g.components.multi = false;
+    g.components.uv_shell = false;
+    g.components.curve_kind = CurveKind::Cv;
+    g.components.surface_kind = k;
     g.components.notify();
 }
 
@@ -251,6 +305,7 @@ pub fn set_multi(g: &mut Graph) {
     g.components.mode = ComponentMode::Vertex;
     g.components.multi = true;
     g.components.uv_shell = false;
+    g.components.surface_kind = SurfaceKind::ControlVertex;
     g.components.notify();
 }
 
@@ -262,6 +317,7 @@ pub fn set_uv_shell(g: &mut Graph) {
     g.components.mode = ComponentMode::Uv;
     g.components.multi = false;
     g.components.uv_shell = true;
+    g.components.surface_kind = SurfaceKind::ControlVertex;
     g.components.notify();
 }
 

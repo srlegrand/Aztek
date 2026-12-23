@@ -20,6 +20,8 @@ const CURVE_U: u32 = 1 << 25;
 const ISO_V: u32 = 1 << 26;
 /// Patch: PATCH | u << 12 | v.
 const PATCH: u32 = 1 << 27;
+/// A surface point or UV, in parameter space to a thousandth: SURFACE_POINT | u << 14 | v.
+pub const SURFACE_POINT: u32 = 1 << 28;
 
 pub fn is_encoded(id: u32) -> bool {
     id >= EP
@@ -54,8 +56,18 @@ fn param_of(id: u32) -> f64 {
     (id & 0x00FF_FFFF) as f64 / 1000.0
 }
 
+/// A surface point at parameters (u, v) as a component id, to a thousandth.
+pub fn surface_point_id(u: f64, v: f64) -> u32 {
+    let enc = |x: f64| ((x * 1000.0).round().max(0.0) as u32) & 0x3FFF;
+    SURFACE_POINT | enc(u) << 14 | enc(v)
+}
+
+fn surface_point_params(id: u32) -> (f64, f64) {
+    ((id >> 14 & 0x3FFF) as f64 / 1000.0, (id & 0x3FFF) as f64 / 1000.0)
+}
+
 /// Trims a parameter's text to what was typed: 0.5, 1.
-fn param_text(x: f64) -> String {
+pub fn param_text(x: f64) -> String {
     let t = format!("{x:.3}");
     t.trim_end_matches('0').trim_end_matches('.').to_string()
 }
@@ -149,6 +161,10 @@ pub fn parse_surface(g: &Graph, shape: NodeId, suffix: &str, inner: &str) -> Opt
         "sf" => two(s.spans_u() as u32, s.spans_v() as u32, PATCH),
         "u" => Some(vec![param_id(CURVE_U, inner.parse().ok()?)]),
         "v" => Some(vec![param_id(ISO_V, inner.parse().ok()?)]),
+        "uv" => {
+            let (u, v) = inner.split_once("][")?;
+            Some(vec![surface_point_id(u.parse().ok()?, v.parse().ok()?)])
+        }
         _ => None,
     }
 }
@@ -156,7 +172,10 @@ pub fn parse_surface(g: &Graph, shape: NodeId, suffix: &str, inner: &str) -> Opt
 /// A component id as its text after the object: ep[2], u[0.5], sf[0][1].
 pub fn format_id(g: &Graph, node: NodeId, id: u32) -> Option<String> {
     let curve = g.node(node)?.ty().is_a("nurbsCurve");
-    Some(if id & PATCH != 0 {
+    Some(if id & SURFACE_POINT != 0 {
+        let (u, v) = surface_point_params(id);
+        format!("uv[{}][{}]", param_text(u), param_text(v))
+    } else if id & PATCH != 0 {
         format!("sf[{}][{}]", (id & !PATCH) >> 12, id & 0xFFF)
     } else if id & ISO_V != 0 {
         format!("v[{}]", param_text(param_of(id)))
