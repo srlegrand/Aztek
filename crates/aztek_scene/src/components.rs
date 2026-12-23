@@ -203,6 +203,11 @@ pub fn set_mode(g: &mut Graph, m: ComponentMode) {
     if (st.multi && matches!(m, ComponentMode::Vertex | ComponentMode::Edge | ComponentMode::Face)) || (st.uv_shell && st.mode == ComponentMode::Uv && m == ComponentMode::Uv) {
         return;
     }
+    // Internal mode restores and component selections reach this with the mode already Vertex; they keep the
+    // curve component type chosen for the view. Explicit selectMode and Control Vertex use set_mode_exact.
+    if m == ComponentMode::Vertex && st.mode == ComponentMode::Vertex && !st.multi && !st.uv_shell {
+        return;
+    }
     set_mode_exact(g, m);
 }
 
@@ -211,10 +216,18 @@ pub fn set_mode_exact(g: &mut Graph, m: ComponentMode) {
     if g.components.mode == m && !g.components.multi && !g.components.uv_shell && g.components.curve_kind == CurveKind::Cv {
         return;
     }
+    let old_kind = if g.components.mode == ComponentMode::Vertex && !g.components.multi && !g.components.uv_shell {
+        g.components.curve_kind
+    } else {
+        CurveKind::Cv
+    };
     g.components.mode = m;
     g.components.multi = false;
     g.components.uv_shell = false;
     g.components.curve_kind = CurveKind::Cv;
+    if old_kind != CurveKind::Cv {
+        clear_curve_selection(g);
+    }
     // Back in object mode every selected object is just selected.
     if m == ComponentMode::Object {
         g.components.whole.clear();
@@ -236,11 +249,41 @@ pub fn set_curve_kind(g: &mut Graph, k: CurveKind) {
     if g.components.mode == ComponentMode::Vertex && !g.components.multi && !g.components.uv_shell && g.components.curve_kind == k {
         return;
     }
+    let old_kind = if g.components.mode == ComponentMode::Vertex && !g.components.multi && !g.components.uv_shell {
+        g.components.curve_kind
+    } else {
+        CurveKind::Cv
+    };
     g.components.mode = ComponentMode::Vertex;
     g.components.multi = false;
     g.components.uv_shell = false;
     g.components.curve_kind = k;
+    if old_kind != k {
+        clear_curve_selection(g);
+    }
     g.components.notify();
+}
+
+/// Drops the selected components of NURBS curves when their component type changes: CVs, edit points and curve points
+/// do not carry over from one kind to another.
+fn clear_curve_selection(g: &mut Graph) {
+    let k = slot(ComponentMode::Vertex);
+    let curves: BTreeSet<NodeId> = g
+        .components
+        .sets[k]
+        .keys()
+        .copied()
+        .filter(|&n| g.node(n).is_some_and(|node| node.ty().is_a(crate::curves::SHAPE_TYPE)))
+        .collect();
+    if curves.is_empty() {
+        return;
+    }
+    let before = snapshot(g);
+    for n in &curves {
+        g.components.sets[k].remove(n);
+    }
+    g.components.picks[k].retain(|(n, _)| !curves.contains(n));
+    record(g, before);
 }
 
 /// Multi: vertices, edges and faces at once, as the reference's selectType -pv -pe -pf together.
