@@ -2113,14 +2113,24 @@ void MainWindow::object_marking_items(const QString& hit, QPoint, QList<MarkItem
         }));
         items.append(leaf("Invert Selection", [] { exec("invertSelection"); }));
 
-        // Select Similar: the objects of the object's type, with its option box at the right.
-        auto select_similar = [hit] {
-            exec("select", args(QJsonArray{hit}));
+        // Select Similar: the objects of the object's type, with its option box at the right. The hit stays part of a
+        // multiple selection, so both paths keep the selection and run on it; an unselected hit is selected first.
+        auto hit_selected = [hit] {
+            for (const QJsonValue& s : state()["selection"].toArray())
+                if (s.toString().section('.', 0, 0) == hit) return true;
+            return false;
+        };
+        auto select_hit_if_needed = [hit, hit_selected] {
+            if (!hit_selected()) exec("select", args(QJsonArray{hit}));
+        };
+        auto select_similar = [select_hit_if_needed] {
+            select_hit_if_needed();
             exec("selectSimilar", OptionsDialog::saved("selectSimilar"));
         };
         MarkItem similar = leaf("Select Similar", select_similar);
-        similar.option = [hit] {
-            OptionsDialog::open("selectSimilar", "Select Similar", QJsonObject{{"args", QJsonArray{hit}}});
+        similar.option = [select_hit_if_needed] {
+            select_hit_if_needed();
+            OptionsDialog::open("selectSimilar", "Select Similar");
         };
         items.append(similar);
 

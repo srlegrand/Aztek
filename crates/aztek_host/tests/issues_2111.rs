@@ -80,6 +80,15 @@ fn select_similar_and_make_live_cover_the_menus_lower_list() {
 }
 
 #[test]
+fn select_similar_uses_every_selected_object_type() {
+    let mut c = Core::new();
+    mel(&mut c, "nurbsPlane -n p1; nurbsPlane -n p2; polyCube -n c1; polyCube -n c2; select -r c1 p1;");
+    assert_eq!(mel(&mut c, "selectSimilar -allSelected 1;"), json!(["c1", "c2", "p1", "p2"]));
+    mel(&mut c, "select -r c1 p2;");
+    assert_eq!(mel(&mut c, "selectSimilar -allSelected 0;"), json!(["p1", "p2"]));
+}
+
+#[test]
 fn surface_modes_report_the_same_flag_as_the_reference() {
     let mut c = Core::new();
     c.mel("nurbsPlane -n surf; select -r surf;");

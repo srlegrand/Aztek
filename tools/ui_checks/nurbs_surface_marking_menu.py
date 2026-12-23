@@ -11,7 +11,7 @@ from maya import cmds, mel
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, Qt
 from PySide6.QtGui import QFontMetrics, QMouseEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QDialog, QWidget
+from PySide6.QtWidgets import QApplication, QCheckBox, QDialog, QLabel, QPushButton, QWidget
 
 app = QApplication.instance()
 main = next(w for w in app.topLevelWidgets() if w.objectName() == "MayaWindow")
@@ -115,10 +115,11 @@ def menu_geometry(m):
     return QPoint(-bound.left(), -bound.top()), bound, rects, spec, labels
 
 
-def open_surface_menu(view):
+def open_surface_menu(view, reset_selection=True):
     close_menus()
     cmds.selectMode(object=True)
-    cmds.select("nurbsSphere1", replace=True)
+    if reset_selection:
+        cmds.select("nurbsSphere1", replace=True)
     cmds.refresh(force=True)
     QTest.qWait(200)
     view.raise_()
@@ -129,6 +130,52 @@ def open_surface_menu(view):
     ms = visible_menus()
     assert ms, "right-click on the NURBS surface opened no marking menu"
     return ms[-1]
+
+
+def open_select_similar_options(view):
+    m = open_surface_menu(view, reset_selection=False)
+    cursor, _, rects, spec, _ = menu_geometry(m)
+    r = rects[row_index("Select Similar")]
+    option = cursor + QPoint(r.right() - 10, r.top() + 9)
+    send_move(m, option)
+    QTest.qWait(20)
+    g = m.mapToGlobal(option)
+    ev = QMouseEvent(QEvent.MouseButtonRelease, QPointF(option), QPointF(g), Qt.LeftButton, Qt.NoButton, Qt.NoModifier)
+    QApplication.sendEvent(m, ev)
+    QTest.qWait(300)
+    dialogs = [w for w in app.topLevelWidgets() if w.isVisible() and w.windowTitle() == "Select Similar Options"]
+    check(dialogs, "Select Similar option box opens its options window",
+          [w.windowTitle() for w in app.topLevelWidgets() if w.isVisible()])
+    return dialogs[0]
+
+
+def apply_select_similar_options(dialog, all_selected):
+    labels = [w.text() for w in dialog.findChildren(QLabel)]
+    check(any("All selected" in t for t in labels), "Select Similar options names All selected", labels)
+    boxes = dialog.findChildren(QCheckBox)
+    check(len(boxes) == 1, "Select Similar options has one All selected check box", [b.text() for b in boxes])
+    if boxes[0].isChecked() != all_selected:
+        boxes[0].setChecked(all_selected)
+        QTest.qWait(40)
+    check(boxes[0].isChecked() == all_selected, "All selected check box follows the requested state")
+    buttons = {b.text(): b for b in dialog.findChildren(QPushButton)}
+    action = buttons.get("Select Similar") or buttons.get("Apply")
+    check(action is not None, "Select Similar options has an apply button", list(buttons))
+    action.click()
+    QTest.qWait(250)
+    try:
+        still_open = dialog.isVisible()
+    except RuntimeError:
+        still_open = False
+    if still_open:
+        dialog.close()
+        QTest.qWait(100)
+
+
+def run_direct_select_similar(view):
+    m = open_surface_menu(view, reset_selection=False)
+    cursor, _, rects, spec, _ = menu_geometry(m)
+    pick(m, cursor + rects[row_index("Select Similar")].center())
 
 
 def send_move(m, local, buttons=Qt.NoButton):
@@ -158,7 +205,7 @@ def check(cond, what, detail=""):
 
 
 try:
-    mel.eval("sphere -n nurbsSphere1; sphere -n otherSurf; polyCube -n box; select -r nurbsSphere1; viewFit -all;")
+    mel.eval("sphere -n nurbsSphere1; sphere -n otherSurf; polyCube -n box; polyCube -n box2; select -r nurbsSphere1; viewFit -all;")
     QTest.qWait(400)
     view = next(w for w in main.findChildren(QWidget) if w.isVisible() and w.metaObject().className() == "az::ViewportWidget")
 
@@ -217,22 +264,38 @@ try:
     check({"nurbsSphere1", "otherSurf"} <= selected and "box" not in selected,
           "Select Similar picks the other NURBS surface, not the cube", selected)
 
-    # Its option box opens the Select Similar options window.
-    m = open_surface_menu(view)
-    cursor, _, rects, spec, _ = menu_geometry(m)
-    r = rects[row_index("Select Similar")]
-    option = cursor + QPoint(r.right() - 10, r.top() + 9)
-    send_move(m, option)
-    QTest.qWait(20)
-    g = m.mapToGlobal(option)
-    ev = QMouseEvent(QEvent.MouseButtonRelease, QPointF(option), QPointF(g), Qt.LeftButton, Qt.NoButton, Qt.NoModifier)
-    QApplication.sendEvent(m, ev)
-    QTest.qWait(300)
-    dialogs = [w for w in app.topLevelWidgets() if w.isVisible() and w.windowTitle() == "Select Similar Options"]
-    check(dialogs, "Select Similar option box opens its options window",
-          [w.windowTitle() for w in app.topLevelWidgets() if w.isVisible()])
-    dialogs[0].close()
-    QTest.qWait(100)
+    # Multi-selection: both Select Similar paths preserve box + surface and respect All selected on and off.
+    all_objects = {"nurbsSphere1", "otherSurf", "box", "box2"}
+    surfaces = {"nurbsSphere1", "otherSurf"}
+
+    mel.eval("select -r box nurbsSphere1;")
+    run_direct_select_similar(view)
+    check(set(cmds.ls(selection=True, flatten=True)) == all_objects,
+          "direct Select Similar All selected on uses the full selection", cmds.ls(selection=True, flatten=True))
+
+    mel.eval("select -r box nurbsSphere1;")
+    dialog = open_select_similar_options(view)
+    check(dialog.findChildren(QCheckBox)[0].isChecked(), "All selected defaults on")
+    apply_select_similar_options(dialog, False)
+    check(set(cmds.ls(selection=True, flatten=True)) == surfaces,
+          "option box All selected off uses only the last selected object's type", cmds.ls(selection=True, flatten=True))
+
+    mel.eval("select -r box nurbsSphere1;")
+    run_direct_select_similar(view)
+    check(set(cmds.ls(selection=True, flatten=True)) == surfaces,
+          "direct Select Similar respects saved All selected off", cmds.ls(selection=True, flatten=True))
+
+    mel.eval("select -r box nurbsSphere1;")
+    dialog = open_select_similar_options(view)
+    check(not dialog.findChildren(QCheckBox)[0].isChecked(), "option box shows saved All selected off")
+    apply_select_similar_options(dialog, True)
+    check(set(cmds.ls(selection=True, flatten=True)) == all_objects,
+          "option box All selected on uses the full multi-selection", cmds.ls(selection=True, flatten=True))
+
+    mel.eval("select -r box nurbsSphere1;")
+    run_direct_select_similar(view)
+    check(set(cmds.ls(selection=True, flatten=True)) == all_objects,
+          "direct Select Similar respects saved All selected on", cmds.ls(selection=True, flatten=True))
 
     # Select All and Make Live run the lower-list actions.
     m = open_surface_menu(view)
