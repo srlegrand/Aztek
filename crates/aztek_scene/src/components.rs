@@ -218,6 +218,11 @@ pub fn set_mode(g: &mut Graph, m: ComponentMode) {
     if (st.multi && matches!(m, ComponentMode::Vertex | ComponentMode::Edge | ComponentMode::Face)) || (st.uv_shell && st.mode == ComponentMode::Uv && m == ComponentMode::Uv) {
         return;
     }
+    // Internal Vertex-mode restores (selecting a component string, selection edits) keep the active curve or surface
+    // pick kind. Explicit selectMode calls set_mode_exact and resets them to CVs.
+    if st.mode == ComponentMode::Vertex && m == ComponentMode::Vertex && !st.multi && !st.uv_shell {
+        return;
+    }
     set_mode_exact(g, m);
 }
 

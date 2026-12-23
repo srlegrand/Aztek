@@ -92,3 +92,80 @@ fn surface_modes_report_the_same_flag_as_the_reference() {
     c.mel("selectType -allComponents false; selectType -controlVertex true;");
     assert_eq!(c.mel("selectType -q -controlVertex;"), json!(true));
 }
+
+#[test]
+fn surface_point_ids_keep_the_domain_and_picks_keep_the_mask() {
+    let mut c = Core::new();
+    mel(&mut c, "nurbsPlane -n surf -p 0 0 0 -ax 0 1 0 -w 4 -u 24 -v 2;");
+    assert_eq!(mel(&mut c, "getAttr surf.maxValueU;"), json!(24.0));
+
+    // Parameters beyond the old 14-bit thousandths range do not wrap or collide.
+    mel(&mut c, "select -r surf; selectType -surfaceParameterPoint true;");
+    let direct = (
+        aztek_scene::nurbs_components::surface_point_id(0.0, 0.5),
+        aztek_scene::nurbs_components::surface_point_id(16.384, 0.5),
+    );
+    assert_ne!(direct.0, direct.1, "absolute surface point ids stay apart across 16.384");
+    mel(&mut c, "select -r surf.uv[17][0.5];");
+    assert_eq!(mel(&mut c, "ls -sl;"), json!(["surf.uv[17][0.5]"]));
+    assert_eq!(mel(&mut c, "selectType -q -surfaceParameterPoint;"), json!(true));
+    assert_eq!(mel(&mut c, "selectType -q -controlVertex;"), json!(false));
+
+    mel(&mut c, "select -r surf.uv[0][0.5];");
+    let low = mel(&mut c, "ls -sl;");
+    mel(&mut c, "select -r surf.uv[16.384][0.5];");
+    let high = mel(&mut c, "ls -sl;");
+    assert_ne!(low, high, "points 16.384 apart keep distinct ids: {low} {high}");
+    assert_eq!(high, json!(["surf.uv[16.384][0.5]"]));
+    assert_eq!(mel(&mut c, "selectType -q -surfaceParameterPoint;"), json!(true));
+    assert_eq!(mel(&mut c, "selectType -q -controlVertex;"), json!(false));
+
+    let mut vp = Viewport::new(CamKind::Persp);
+    vp.rect = [0.0, 0.0, 800.0, 800.0];
+    vp.cam.coi = DVec3::ZERO;
+    vp.cam.yaw = 0.0;
+    vp.cam.pitch = 89.9;
+    vp.cam.distance = 12.0;
+    let items = gather(&mut c.s.graph);
+    let at = |vp: &Viewport, p: DVec3| -> DVec2 { vp.screen().project(p).unwrap() };
+    let point = mel(&mut c, "pointOnSurface -u 0.5 -v 0.5 -p surf;");
+    let point = DVec3::new(point[0].as_f64().unwrap(), point[1].as_f64().unwrap(), point[2].as_f64().unwrap());
+    let picked = vp.pick(&c.s, &items, at(&vp, point));
+    assert!(picked.len() == 1 && picked[0].starts_with("surf.uv["), "{picked:?}");
+    mel(&mut c, &format!("select -r {};", picked[0]));
+    assert_eq!(mel(&mut c, "selectType -q -surfaceParameterPoint;"), json!(true));
+    assert_eq!(mel(&mut c, "selectType -q -controlVertex;"), json!(false));
+    mel(&mut c, "select -clear;");
+    assert_eq!(mel(&mut c, "selectType -q -surfaceParameterPoint;"), json!(true));
+    assert_eq!(mel(&mut c, "selectType -q -controlVertex;"), json!(false));
+    mel(&mut c, "select -r surf;");
+
+    // Surface UV keeps its mode through a pick and a second pick.
+    mel(&mut c, "selectType -surfaceUV true;");
+    mel(&mut c, "select -r surf.uv[17][0.5];");
+    assert_eq!(mel(&mut c, "ls -sl;"), json!(["surf.uv[17][0.5]"]));
+    assert_eq!(mel(&mut c, "selectType -q -surfaceUV;"), json!(true));
+    assert_eq!(mel(&mut c, "selectType -q -controlVertex;"), json!(false));
+    let picked = vp.pick(&c.s, &items, at(&vp, point));
+    assert!(picked.len() == 1 && picked[0].starts_with("surf.uv["), "{picked:?}");
+    mel(&mut c, &format!("select -r {};", picked[0]));
+    assert_eq!(mel(&mut c, "selectType -q -surfaceUV;"), json!(true));
+    assert_eq!(mel(&mut c, "selectType -q -controlVertex;"), json!(false));
+
+    // Surface Patch keeps its mode through a pick and a second pick.
+    mel(&mut c, "selectType -surfaceFace true;");
+    mel(&mut c, "select -r surf.sf[0][0];");
+    assert_eq!(mel(&mut c, "ls -sl;"), json!(["surf.sf[0][0]"]));
+    assert_eq!(mel(&mut c, "selectType -q -surfaceFace;"), json!(true));
+    assert_eq!(mel(&mut c, "selectType -q -controlVertex;"), json!(false));
+    let picked = vp.pick(&c.s, &items, at(&vp, point));
+    assert!(picked.len() == 1 && picked[0].starts_with("surf.sf["), "{picked:?}");
+    mel(&mut c, &format!("select -r {};", picked[0]));
+    assert_eq!(mel(&mut c, "selectType -q -surfaceFace;"), json!(true));
+    assert_eq!(mel(&mut c, "selectType -q -controlVertex;"), json!(false));
+
+    // Curve edit-point mode still survives selecting an edit point.
+    mel(&mut c, "curve -n crv -d 3 -ep 0 0 0 -ep 2 0 0 -ep 4 0 0 -ep 6 0 0; select -r crv; selectType -editPoint true; select -r crv.ep[1];");
+    assert_eq!(mel(&mut c, "selectType -q -editPoint;"), json!(true));
+    assert_eq!(mel(&mut c, "selectType -q -controlVertex;"), json!(false));
+}

@@ -3318,7 +3318,7 @@ impl Viewport {
                 Some(format!("{path}.sf[{iu}][{iv}]"))
             }
             SurfaceKind::SurfacePoint | SurfaceKind::SurfaceUv => {
-                let id = aztek_scene::nurbs_components::surface_point_id(u, v);
+                let id = aztek_scene::nurbs_components::surface_point_id_on(surf, u, v);
                 let name = aztek_scene::nurbs_components::format_id(g, shape, id)?;
                 Some(format!("{path}.{name}"))
             }

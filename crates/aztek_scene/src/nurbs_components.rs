@@ -20,8 +20,11 @@ const CURVE_U: u32 = 1 << 25;
 const ISO_V: u32 = 1 << 26;
 /// Patch: PATCH | u << 12 | v.
 const PATCH: u32 = 1 << 27;
-/// A surface point or UV, in parameter space to a thousandth: SURFACE_POINT | u << 14 | v.
-pub const SURFACE_POINT: u32 = 1 << 28;
+/// A surface point or UV: SURFACE_POINT | u << 15 | v. With SURFACE_POINT_RELATIVE the two 15-bit fields are normalized
+/// over the surface's domains; without it they are absolute thousandths for the two-argument form.
+pub const SURFACE_POINT: u32 = 1 << 31;
+const SURFACE_POINT_RELATIVE: u32 = 1 << 30;
+const SURFACE_PARAM_MAX: u32 = 0x7FFF;
 
 pub fn is_encoded(id: u32) -> bool {
     id >= EP
@@ -56,14 +59,29 @@ fn param_of(id: u32) -> f64 {
     (id & 0x00FF_FFFF) as f64 / 1000.0
 }
 
-/// A surface point at parameters (u, v) as a component id, to a thousandth.
+/// A surface point at absolute parameters (u, v) as a component id, in thousandths up to 32.767.
 pub fn surface_point_id(u: f64, v: f64) -> u32 {
-    let enc = |x: f64| ((x * 1000.0).round().max(0.0) as u32) & 0x3FFF;
-    SURFACE_POINT | enc(u) << 14 | enc(v)
+    let enc = |x: f64| ((x * 1000.0).round().clamp(0.0, SURFACE_PARAM_MAX as f64) as u32) & SURFACE_PARAM_MAX;
+    SURFACE_POINT | enc(u) << 15 | enc(v)
 }
 
-fn surface_point_params(id: u32) -> (f64, f64) {
-    ((id >> 14 & 0x3FFF) as f64 / 1000.0, (id & 0x3FFF) as f64 / 1000.0)
+/// A surface point at parameters (u, v) on a surface, normalized over its domains so any domain fits without wrapping.
+pub fn surface_point_id_on(s: &NurbsSurface, u: f64, v: f64) -> u32 {
+    let enc = |x: f64, (lo, hi): (f64, f64)| -> u32 {
+        let span = hi - lo;
+        let t = if span.abs() < 1e-12 { 0.0 } else { (x - lo) / span };
+        (t.clamp(0.0, 1.0) * SURFACE_PARAM_MAX as f64).round() as u32
+    };
+    SURFACE_POINT | SURFACE_POINT_RELATIVE | enc(u, s.domain_u()) << 15 | enc(v, s.domain_v())
+}
+
+fn surface_point_absolute(id: u32) -> (f64, f64) {
+    (((id >> 15) & SURFACE_PARAM_MAX) as f64 / 1000.0, (id & SURFACE_PARAM_MAX) as f64 / 1000.0)
+}
+
+fn surface_point_relative(id: u32, s: &NurbsSurface) -> (f64, f64) {
+    let dec = |q: u32, (lo, hi): (f64, f64)| lo + (q & SURFACE_PARAM_MAX) as f64 / SURFACE_PARAM_MAX as f64 * (hi - lo);
+    (dec(id >> 15, s.domain_u()), dec(id, s.domain_v()))
 }
 
 /// Trims a parameter's text to what was typed: 0.5, 1.
@@ -163,7 +181,7 @@ pub fn parse_surface(g: &Graph, shape: NodeId, suffix: &str, inner: &str) -> Opt
         "v" => Some(vec![param_id(ISO_V, inner.parse().ok()?)]),
         "uv" => {
             let (u, v) = inner.split_once("][")?;
-            Some(vec![surface_point_id(u.parse().ok()?, v.parse().ok()?)])
+            Some(vec![surface_point_id_on(s, u.parse().ok()?, v.parse().ok()?)])
         }
         _ => None,
     }
@@ -171,11 +189,17 @@ pub fn parse_surface(g: &Graph, shape: NodeId, suffix: &str, inner: &str) -> Opt
 
 /// A component id as its text after the object: ep[2], u[0.5], sf[0][1].
 pub fn format_id(g: &Graph, node: NodeId, id: u32) -> Option<String> {
-    let curve = g.node(node)?.ty().is_a("nurbsCurve");
-    Some(if id & SURFACE_POINT != 0 {
-        let (u, v) = surface_point_params(id);
-        format!("uv[{}][{}]", param_text(u), param_text(v))
-    } else if id & PATCH != 0 {
+    let n = g.node(node)?;
+    if id & SURFACE_POINT != 0 {
+        let (u, v) = if id & SURFACE_POINT_RELATIVE == 0 {
+            surface_point_absolute(id)
+        } else {
+            surface_point_relative(id, crate::surfaces::drawn_surface(n)?)
+        };
+        return Some(format!("uv[{}][{}]", param_text(u), param_text(v)));
+    }
+    let curve = n.ty().is_a("nurbsCurve");
+    Some(if id & PATCH != 0 {
         format!("sf[{}][{}]", (id & !PATCH) >> 12, id & 0xFFF)
     } else if id & ISO_V != 0 {
         format!("v[{}]", param_text(param_of(id)))
