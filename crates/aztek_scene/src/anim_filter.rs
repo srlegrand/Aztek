@@ -590,10 +590,11 @@ fn filter_curve(s: &mut Session, a: &Args) -> CmdResult {
             }
         }
         for (_, _, cs) in groups {
+            let use_selection = selected && s.key_selection.iter().any(|(curve, _)| cs.contains(curve));
             let mut times = Vec::new();
             for &c in &cs {
                 for key in anim::keys_of(&s.graph, c).keys {
-                    let include = if selected {
+                    let include = if use_selection {
                         s.key_selection.iter().any(|&(curve, t)| curve == c && (t - key.t).abs() < 1e-6)
                     } else {
                         anim::in_range(window, key.t)

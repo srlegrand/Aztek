@@ -1295,3 +1295,29 @@ fn reducer_sync_selected_keys_override_time_range() {
     assert_eq!(floats(&q(&mut s, "keyframe", "pCube1.tx", "timeChange")), vec![1.0, 5.0, 12.0]);
     assert_eq!(floats(&q(&mut s, "keyframe", "pCube1.ty", "timeChange")), vec![1.0, 5.0, 7.0, 12.0]);
 }
+
+#[test]
+fn reducer_sync_falls_back_when_target_curves_have_no_selection() {
+    for unrelated in [false, true] {
+        let mut s = Session::new();
+        cube(&mut s);
+        for t in 0..=10 {
+            key(&mut s, "pCube1.tx", t as f64, t as f64);
+        }
+        for t in [1.0, 5.0, 9.0] {
+            key(&mut s, "pCube1.ty", t, t);
+        }
+        if unrelated {
+            key(&mut s, "pCube1.tz", 2.0, 0.0);
+            run(&mut s, "selectKey", json!({"args": ["pCube1.tz"], "time": 2}));
+        }
+        run(&mut s, "filterCurve", json!({
+            "args": ["pCube1_translateX", "pCube1_translateY"],
+            "filter": "keyReducer", "keySync": true, "selectedKeys": true
+        }));
+        let x = floats(&q(&mut s, "keyframe", "pCube1.tx", "timeChange"));
+        let y = floats(&q(&mut s, "keyframe", "pCube1.ty", "timeChange"));
+        assert_eq!(x, y);
+        assert!(x.contains(&1.0) && x.contains(&10.0));
+    }
+}
