@@ -320,8 +320,7 @@ fn history_shared_by_two_meshes_is_written_once() {
 
 #[test]
 fn merge_history_keeps_both_intermediate_unite_inputs() {
-    let mut s = Session::new();
-    let warnings = read_text(&mut s, r#"
+    let scene = r#"
 createNode transform -n "left";
 createNode mesh -n "leftShape" -p "left";
     setAttr ".io" yes;
@@ -345,10 +344,15 @@ connectAttr "leftShape.wm" "combine.im[0]";
 connectAttr "rightShape.wm" "combine.im[1]";
 connectAttr "combine.out" "weld.ip";
 connectAttr "weld.out" "pieceShape.i";
-"#, false);
-    let (counts, points) = shape(&mut s, "piece");
-    assert_eq!(counts, json!([16, 24, 12]), "{warnings:?}");
-    assert_eq!(points.iter().filter(|p| p[0].as_f64().unwrap() > 4.0).count(), 8);
-    run(&mut s, "setAttr", json!({"args": ["right.tx", 0.0]}));
-    assert_eq!(shape(&mut s, "piece").0[0], 8);
+"#;
+    for (source, dest) in [("rightShape.wm", "im"), ("right.wm", "im"), ("right.worldMatrix[0]", "inputMatrix")] {
+        let mut s = Session::new();
+        let text = scene.replace("rightShape.wm", source).replace("combine.im[1]", &format!("combine.{dest}[1]"));
+        let warnings = read_text(&mut s, &text, false);
+        let (counts, points) = shape(&mut s, "piece");
+        assert_eq!(counts, json!([16, 24, 12]), "{warnings:?}");
+        assert_eq!(points.iter().filter(|p| p[0].as_f64().unwrap() > 4.0).count(), 8);
+        run(&mut s, "setAttr", json!({"args": ["right.tx", 0.0]}));
+        assert_eq!(shape(&mut s, "piece").0[0], 8);
+    }
 }

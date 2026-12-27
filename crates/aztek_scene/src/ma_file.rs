@@ -1866,7 +1866,7 @@ fn unite_input(c: &Conn) -> Option<(&'static str, i32)> {
     let index = first_index(&c.dst_attr)? as i32;
     match (plain_attr(&c.src_attr).as_str(), plain_attr(&c.dst_attr).as_str()) {
         ("o" | "outMesh", "ip" | "ipo" | "inputPoly") => Some(("inputPoly", index)),
-        ("wm" | "worldMatrix", "im" | "inputMat") => Some(("inputMat", index)),
+        ("wm" | "worldMatrix", "im" | "inputMat" | "inputMatrix") => Some(("inputMat", index)),
         _ => None,
     }
 }
@@ -3352,8 +3352,10 @@ impl Build<'_> {
             // Into a setting of a history node or creator, by the reference's names; the mesh and the world matrix
             // went in with the chain.
             if history_io::history_type(&dt.name).is_some() || history_io::creator_type(&dt.name) {
-                if dt.name == "polyUnite" && st.name == "mesh" {
-                    if let Some((input, index)) = unite_input(c) {
+                if dt.name == "polyUnite" {
+                    if let Some((input, index)) = unite_input(c).filter(|(input, _)| {
+                        st.name == "mesh" || (st.name == "transform" && *input == "inputMat")
+                    }) {
                         let g = &mut self.s.graph;
                         let from = if input == "inputPoly" {
                             PlugRef::new(src, MeshNode::OUT_MESH as i32)
