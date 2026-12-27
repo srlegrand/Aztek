@@ -3478,7 +3478,7 @@ void GraphEditor::build_menus(QVBoxLayout* v) {
     right.sub = {item(mark_spline, 0), item(mark_fixed, 1), item(mark_flat, 2), item(mark_plateau, 3),
                  item(mark_linear, 4), item(mark_stepped_next, 5), item(mark_clamped, 6), item(mark_stepped, 7)};
     connect(canvas_, &CurveCanvas::markingMenuRequested, this, [this, left, right](QPoint global) {
-        MarkingMenu::show_at(global, {left, right}, window());
+        MarkingMenu::show_at(global, {left, right}, window(), false, false, canvas_);
     });
 
     tangents->addSeparator();

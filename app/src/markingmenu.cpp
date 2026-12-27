@@ -70,17 +70,18 @@ QImage paint_menu_overlays(QWidget* view, QPoint& offset) {
     return image;
 }
 
-void MarkingMenu::show_at(QPoint global, const QList<MarkItem>& items, QWidget* owner, bool hotbox_zone, bool center_list) {
+void MarkingMenu::show_at(QPoint global, const QList<MarkItem>& items, QWidget* owner, bool hotbox_zone, bool center_list, QWidget* return_focus) {
     parents().clear();
     if (!owner) {
         if (auto* at = QApplication::widgetAt(global)) owner = at->window();
         else owner = QApplication::activeWindow();
     }
-    if (owner && !items.isEmpty()) open(global, items, owner, hotbox_zone, center_list);
+    if (owner && !items.isEmpty()) open(global, items, owner, hotbox_zone, center_list, return_focus);
 }
 
-void MarkingMenu::open(QPoint global, const QList<MarkItem>& items, QWidget* owner, bool hotbox_zone, bool center_list) {
+void MarkingMenu::open(QPoint global, const QList<MarkItem>& items, QWidget* owner, bool hotbox_zone, bool center_list, QWidget* return_focus) {
     auto* m = new MarkingMenu(global, items, owner, hotbox_zone, center_list);
+    m->return_focus_ = return_focus;
     m->setAttribute(Qt::WA_DeleteOnClose);
     m->show();
     m->raise();
@@ -245,7 +246,7 @@ void MarkingMenu::open_sub(int i) {
     parents().append({mapToGlobal(center_), items_});
     releaseMouse();
     close();
-    open(at, sub, parentWidget(), hotbox_zone_, center_list_);
+    open(at, sub, parentWidget(), hotbox_zone_, center_list_, return_focus_);
 }
 
 // Back over the dot: the menu this one came from opens again where it was.
@@ -254,7 +255,7 @@ void MarkingMenu::back_to_parent() {
     const auto up = parents().takeLast();
     releaseMouse();
     close();
-    open(up.first, up.second, parentWidget(), hotbox_zone_, center_list_);
+    open(up.first, up.second, parentWidget(), hotbox_zone_, center_list_, return_focus_);
 }
 
 QRect MarkingMenu::option_box(int i) const {
@@ -270,6 +271,7 @@ void MarkingMenu::pick(int i, bool option) {
     releaseMouse();
     close();
     parents().clear();
+    if (return_focus_) return_focus_->setFocus();
     if (i < 0) return;
     if (option && (items_[i].option || items_[i].optionBox)) {
         if (items_[i].optionEnabled && items_[i].option) items_[i].option();

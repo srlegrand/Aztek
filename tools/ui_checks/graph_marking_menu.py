@@ -18,8 +18,8 @@ def visible_menu():
 
 
 def section(direction, labels):
-    canvas.setFocus()
-    QTest.keyPress(canvas, Qt.Key_S, shift)
+    assert app.focusWidget() == canvas, "canvas lost keyboard focus"
+    QTest.keyPress(app.focusWidget(), Qt.Key_S, shift)
     QTest.mousePress(canvas, left, shift, canvas.rect().center())
     QTest.qWait(80)
     menus = visible_menu()
@@ -47,6 +47,8 @@ try:
     panel = graph.findChild(QWidget, "graphChannelList")
     QTest.mouseClick(panel, left, pos=QPoint(100, 27))
     QTest.qWait(150)
+    graph.activateWindow()
+    QTest.qWait(100)
     canvas.setFocus()
     QTest.keyClick(canvas, Qt.Key_S, shift)
     QTest.mouseClick(canvas, left, shift, canvas.rect().center())
@@ -62,6 +64,10 @@ try:
     assert types == ["linear", "linear"], types
     keys = ["Delete Keys", "Convert to Key", "Paste Keys", "Add Inbetween",
             "Copy Keys", "Remove Inbetween", "Cut Keys", "Convert to Breakdown"]
+    menu = section(-1, keys)
+    QTest.keyClick(menu, Qt.Key_Escape)
+    QTest.qWait(100)
+    assert not visible_menu()
     menu = section(-1, keys)
     # Paste is the rightmost item. Its option box must open without changing the curve.
     QTest.mouseClick(menu, left, pos=QPoint(menu.width() - 15, menu.height() // 2))
