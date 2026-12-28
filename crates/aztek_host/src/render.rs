@@ -5,6 +5,13 @@ use bytemuck::{Pod, Zeroable};
 
 use crate::gpu::{Buffer, Gpu};
 
+// Camera::proj maps Y down. With a positive viewport height, front faces wind counter-clockwise on screen.
+const VIEW_FRONT_FACE: vk::FrontFace = vk::FrontFace::COUNTER_CLOCKWISE;
+
+#[cfg(test)]
+#[path = "../tests/viewport/winding.rs"]
+mod winding;
+
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub struct ShadedVertex {
@@ -1220,7 +1227,7 @@ impl VkRenderer {
                 let rs = vk::PipelineRasterizationStateCreateInfo::default()
                     .polygon_mode(vk::PolygonMode::FILL)
                     .cull_mode(if kind == Kind::ShadedCull { vk::CullModeFlags::BACK } else { vk::CullModeFlags::NONE })
-                    .front_face(vk::FrontFace::CLOCKWISE)
+                    .front_face(VIEW_FRONT_FACE)
                     .line_width(1.0);
                 // With anti-aliasing on, lines are smoothed too: wireframes, curves, the grid and the manipulators.
                 // Rectangles the samples cover in part where the device has them: the pieces of a line (the grid's run
@@ -1304,7 +1311,7 @@ impl VkRenderer {
                     let rs = vk::PipelineRasterizationStateCreateInfo::default()
                         .polygon_mode(vk::PolygonMode::FILL)
                         .cull_mode(if cull { vk::CullModeFlags::BACK } else { vk::CullModeFlags::NONE })
-                        .front_face(vk::FrontFace::CLOCKWISE)
+                        .front_face(VIEW_FRONT_FACE)
                         .line_width(1.0);
                     let ms = vk::PipelineMultisampleStateCreateInfo::default().rasterization_samples(gpu.samples);
                     let ds = vk::PipelineDepthStencilStateCreateInfo::default()
@@ -1376,7 +1383,7 @@ impl VkRenderer {
                     let rs = vk::PipelineRasterizationStateCreateInfo::default()
                         .polygon_mode(vk::PolygonMode::FILL)
                         .cull_mode(if cull { vk::CullModeFlags::BACK } else { vk::CullModeFlags::NONE })
-                        .front_face(vk::FrontFace::CLOCKWISE)
+                        .front_face(VIEW_FRONT_FACE)
                         .line_width(1.0);
                     let ms = vk::PipelineMultisampleStateCreateInfo::default().rasterization_samples(gpu.samples);
                     let ds = vk::PipelineDepthStencilStateCreateInfo::default()
