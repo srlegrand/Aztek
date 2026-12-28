@@ -52,6 +52,12 @@ elif _name == "maya.app.flux.core":
             px = px.scaled(pix(width or px.width()), pix(height or px.height()))
         return px
 
+elif _name == "maya.app.quickRig.quickRigUI":
+    def OpenQuickRigUI(*args):
+        import aztek.mel
+
+        aztek.mel.eval("openQuickRigUI")
+
 elif _name == "maya.internal.nodes.proximitywrap.node_interface":
     class NodeInterface(object):
         def __init__(self, *args, **kwargs):

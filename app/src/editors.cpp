@@ -1248,6 +1248,7 @@ QWidget* groom_editor(QWidget* parent) {
 }
 
 QWidget* skin_tools_window(QWidget* parent);
+QWidget* quick_rig_window(QWidget* parent);
 
 QWidget* make_editor_window(const QString& id, QWidget* parent) {
     if (id == "skinTools") return skin_tools_window(parent);
@@ -1260,6 +1261,7 @@ QWidget* make_editor_window(const QString& id, QWidget* parent) {
     if (id == "namespaceEditor") return namespace_editor(parent);
     if (id == "channelControl") return channel_control(parent);
     if (id == "shapeEditor") return shape_editor(parent);
+    if (id == "quickRig") return quick_rig_window(parent);
     if (id == "poseEditor") return pose_editor(parent);
     if (id == "humanIK") return human_ik(parent);
     if (id == "expressionEditor") return expression_editor(parent);

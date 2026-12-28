@@ -803,6 +803,7 @@ QMenu* MainWindow::skeleton_menu() {
     cmd(m, "Assume Preferred Angle", "joint", QJsonObject{{"edit", true}, {"assumePreferredAngles", true}, {"children", true}});
     m->addSeparator();
     m->addAction("Humanoid IK", [this] { show_named_window("humanIK"); });
+    m->addAction("Quick Rig", [this] { show_named_window("quickRig"); });
     QMenu* hik = m->addMenu("Humanoid IK Tools");
     cmd(hik, "Create Skeleton", "hikCreateSkeleton", QJsonObject{{"character", true}}, QString(), true);
     cmd(hik, "Define Character from Selection", "hikCreateCharacter");

@@ -331,6 +331,8 @@ class _ApiImporter:
         "maya.app.general.mayaMixin": "maya_mixin",
         "maya.app.flux": None,
         "maya.app.flux.core": "maya_misc",
+        "maya.app.quickRig": None,
+        "maya.app.quickRig.quickRigUI": "maya_misc",
         "maya.app.renderSetup": None,
         "maya.app.renderSetup.model": None,
         "maya.app.renderSetup.model.renderSetup": "maya_misc",

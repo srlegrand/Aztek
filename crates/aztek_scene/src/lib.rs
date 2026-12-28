@@ -161,6 +161,7 @@ pub mod texel;
 pub mod pins;
 pub mod pose_interpolator;
 pub mod pose_shapes;
+pub mod quick_rig;
 pub mod optimize;
 pub mod external_files;
 pub mod texture_nodes;

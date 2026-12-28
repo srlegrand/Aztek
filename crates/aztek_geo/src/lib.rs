@@ -18,6 +18,7 @@ pub mod mix;
 pub mod multibox;
 mod voxel_grid;
 pub mod voxel_bind;
+pub mod embed;
 pub mod normals;
 pub mod nurbs;
 mod nurbs_reshape;

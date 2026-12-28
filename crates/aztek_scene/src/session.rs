@@ -151,6 +151,7 @@ impl Session {
         crate::texel::register(&mut s.commands);
         crate::pins::register(&mut s.commands);
         crate::pose_interpolator::register(&mut s.commands);
+        crate::quick_rig::register(&mut s.commands);
         crate::optimize::register(&mut s.commands);
         crate::transfer_shading::register(&mut s.commands);
         crate::rig::register(&mut s.commands);

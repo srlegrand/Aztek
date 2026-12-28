@@ -128,6 +128,7 @@ add_executable(aztek WIN32
   app/src/traxeditor.cpp
   app/src/nodeeditor.cpp
   app/src/poseeditor.cpp
+  app/src/quickrig.cpp
   app/src/shapeeditor.cpp
   app/src/relationship.cpp
   app/src/welcome.cpp
