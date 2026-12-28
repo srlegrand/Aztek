@@ -1,4 +1,5 @@
 #include "editors.h"
+#include "poseeditor.h"
 #include "shapeeditor.h"
 #include "shelftools.h"
 #include "host.h"
@@ -479,6 +480,13 @@ QWidget* shape_editor(QWidget* parent) {
     return win;
 }
 
+QWidget* pose_editor(QWidget* parent) {
+    auto* win = window_shell(parent, "Pose Editor", 620, 560);
+    auto* v = new QVBoxLayout(win);
+    v->setContentsMargins(0, 0, 0, 0);
+    v->addWidget(new PoseEditor(win), 1);
+    return win;
+}
 
 QWidget* human_ik(QWidget* parent) {
     auto* win = window_shell(parent, "Humanoid IK", 640, 720);
@@ -1252,6 +1260,7 @@ QWidget* make_editor_window(const QString& id, QWidget* parent) {
     if (id == "namespaceEditor") return namespace_editor(parent);
     if (id == "channelControl") return channel_control(parent);
     if (id == "shapeEditor") return shape_editor(parent);
+    if (id == "poseEditor") return pose_editor(parent);
     if (id == "humanIK") return human_ik(parent);
     if (id == "expressionEditor") return expression_editor(parent);
     if (id == "polySelectConstraint") return select_constraint(parent);

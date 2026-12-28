@@ -30,6 +30,7 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QSet>
 #include <QSettings>
 #include <QTabBar>
 #include <QTabWidget>
@@ -194,6 +195,7 @@ QJsonObject rendering_shelf() {
     for (const QJsonObject& o : {item("Render Current Frame", "renderFrame", "RenderIntoNewWindow;"), item("IPR Render", "renderIpr", "IPRRenderIntoNewWindow;"), item("Render Settings", "renderSettings", "RenderGlobalsWindow;"),
                                  item("Render Diagnostics", "renderDiagnostics", "RenderDiagnostics;"), item("Batch Render", "batchRender", "BatchRender;"), item("Cancel Batch Render", "batchCancel", "CancelBatchRender;"),
                                  item("Show Batch Render", "batchShow", "ShowBatchRender;"), item("Render Sequence", "renderSequence", "RenderSequence;"),
+                                 item("3D Paint Tool", "paint3d", "Art3dPaintTool;"),
                                  item("Render View", "renderView", "RenderViewWindow;"), item("Render to Texture", "renderToTexture", "RenderToTextureWindow;"),
                                  item("Sky Dome Light", "skyDome", "shadingNode -asLight aiSkyDomeLight;"), item("Harold Area Light", "haroldAreaLight", "shadingNode -asLight aiAreaLight;")})
         items.append(o);
@@ -307,6 +309,7 @@ QJsonArray ShelfBar::defaults() {
         item("Pencil Curve Tool", "pencilCurve", "PencilCurveTool;"), item("Three Point Circular Arc", "arcThree", "ThreePointArcTool;"), item("Attach Curves", "attachCurve", "AttachCurve;"),
         item("Detach Curves", "detachCurve", "DetachCurve;"), item("Insert Knot", "insertKnot", "InsertKnot;"), item("Extend Curve", "extendCurve", "ExtendCurve;"),
         item("Offset Curve", "offsetCurve", "OffsetCurve;"), item("Rebuild Curve", "rebuildCurve", "RebuildCurve;"), item("Add Points Tool", "addPoints", "AddPointsTool;"),
+        item("Curve Editing Tool", "curveEdit", "CurveEditTool;"),
         item("Bezier Curve Tool", "bezierCurve", "CreateBezierCurveTool;"),
         item("NURBS Sphere", "nurbsSphere", "CreateNURBSSphere;"), item("NURBS Cube", "nurbsCube", "CreateNURBSCube;"), item("NURBS Cylinder", "nurbsCylinder", "CreateNURBSCylinder;"),
         item("NURBS Cone", "nurbsCone", "CreateNURBSCone;"), item("NURBS Plane", "nurbsPlane", "CreateNURBSPlane;"), item("NURBS Torus", "nurbsTorus", "CreateNURBSTorus;"),
@@ -315,6 +318,7 @@ QJsonArray ShelfBar::defaults() {
         item("Intersect Surfaces", "intersectSurfaces", "IntersectSurfaces;"), item("Trim Tool", "trim", "TrimTool;"), item("Untrim Surfaces", "untrim", "UntrimSurfaces;"),
         item("Attach Surfaces", "attachSurface", "AttachSurfaces;"), item("Detach Surfaces", "detachSurface", "DetachSurfaces;"), item("Open/Close Surfaces", "openCloseSurface", "OpenCloseSurfaces;"),
         item("Insert Isoparms", "insertIsoparm", "InsertIsoparms;"), item("Extend Surfaces", "extendSurface", "ExtendSurfaces;"), item("Rebuild Surfaces", "rebuildSurface", "RebuildSurfaces;"),
+        item("Sculpt Geometry Tool", "sculptGeometry", "SculptGeometryTool;"), item("Surface Editing Tool", "surfaceEdit", "SurfaceEditingTool;"),
         item("CV Curve Tool", "curveCv", "CVCurveTool;"), item("Reverse Curve", "reverseCurve", "reverseCurve;")};
     QJsonArray poly{
         item("Polygon Sphere", "sphere", "CreatePolygonSphere;"), item("Polygon Cube", "cube", "CreatePolygonCube;"), item("Polygon Cylinder", "cylinder", "CreatePolygonCylinder;"),
@@ -333,7 +337,8 @@ QJsonArray ShelfBar::defaults() {
     QJsonArray sculpt;
     for (const char* b : {"Sculpt", "Smooth", "Relax", "Grab", "Pinch", "Flatten", "Foamy", "Spray", "Repeat", "Imprint", "Wax", "Scrape", "Fill", "Knife", "Smear", "Bulge", "Amplify", "Freeze"})
         sculpt.append(QJsonObject{{"label", QString(b) + " Tool"}, {"icon", QString("brush") + b}, {"command", QString("SetMesh%1Tool;").arg(b)}, {"language", "mel"}});
-    for (const QJsonObject& o : {item("Convert to Frozen", "convertFrozen", "ConvertToFrozen;"), item("Shape Editor", "blendShape", "ShapeEditor;"),
+    for (const QJsonObject& o : {item("Convert to Frozen", "convertFrozen", "ConvertToFrozen;"), item("Base Meshes", "baseMeshes", "OpenVisorForMeshes;"),
+                                 item("Shape Editor", "blendShape", "ShapeEditor;"), item("Pose Editor", "poseEditor", "PoseEditor;"),
                                  item("Smooth Target Tool", "smoothTarget", "SetMeshSmoothTargetTool;"), item("Clone Target Tool", "cloneTarget", "SetMeshCloneTargetTool;"),
                                  item("Mask Target Tool", "maskTarget", "SetMeshMaskTool;"), item("Erase Target Tool", "eraseTarget", "SetMeshEraseTool;")})
         sculpt.append(o);
@@ -350,7 +355,7 @@ QJsonArray ShelfBar::defaults() {
         item("Scale Constraint", "scaleCon", "ScaleConstraint;"), item("Aim Constraint", "aimCon", "AimConstraint;"), item("Pole Vector Constraint", "poleVector", "PoleVectorConstraint;")};
     QJsonArray rig{
         item("Locator", "locator", "CreateLocator;"), item("Create Joints", "joint", "JointTool;"), item("Create IK Handle", "ik", "IKHandleTool;"), item("Bind Skin", "skin", "SmoothBindSkin;"),
-        item("Humanoid IK", "humanIK", "HIKCharacterControlsTool;"), item("Paint Skin Weights", "paintSkin", "ArtPaintSkinWeightsTool;"), item("Blend Shape", "blendShape", "CreateBlendShape;"),
+        item("Humanoid IK", "humanIK", "HIKCharacterControlsTool;"), item("Quick Rig", "quickRig", "QuickRigEditor;"), item("Paint Skin Weights", "paintSkin", "ArtPaintSkinWeightsTool;"), item("Blend Shape", "blendShape", "CreateBlendShape;"),
         item("Lattice", "lattice", "CreateLattice;"), item("Cluster", "cluster", "CreateCluster;")};
     for (const QJsonValue& c : std::as_const(constraints)) rig.append(c);
     rig.append(item("Set Key", "key", "SetKey;"));
@@ -370,7 +375,7 @@ QJsonArray ShelfBar::defaults() {
         item("Display Rest Position", "hairRest", "displayHairCurves \"rest\" 1;"), item("Display Current and Rest", "hairCurrentRest", "displayHairCurves \"currentAndRest\" 1;"),
         item("Convert Selection to Hair Systems", "hairSelectSystem", "convertHairSelection \"hairSystems\";"), item("Convert Selection to Follicles", "hairSelect", "convertHairSelection \"follicles\";"),
         item("Convert Selection to Start Curves", "hairSelectStart", "convertHairSelection \"startCurves\";"), item("Convert Selection to Rest Curves", "hairSelectRest", "convertHairSelection \"restCurves\";"),
-        item("Scale Hair Tool", "scaleHair", "scaleHairCtx;"),
+        item("Scale Hair Tool", "scaleHair", "scaleHairCtx;"), item("Paint Hair Follicles", "paintFollicles", "PaintHairFollicles;"),
         item("Convert Selection to Start Curve End CVs", "hairSelectStartEnd", "convertHairSelection \"startCurveEndCvs\";"),
         item("Convert Selection to Rest Curve End CVs", "hairSelectRestEnd", "convertHairSelection \"restCurveEndCvs\";"),
         item("Set Start Position from Current", "hairStartFrom", "setSelectedHairCurves \"current\" \"start\";"), item("Set Rest Position from Current", "hairRestFrom", "setSelectedHairCurves \"current\" \"rest\";"),
@@ -603,6 +608,37 @@ ShelfBar::ShelfBar(std::function<void(const QString&, const QString&)> run, QWid
             save();
         }
         s.setValue("shelves/hasReferenceOrder", true);
+    }
+    // Buttons added to the default shelves later: a saved shelf gets each once, after the button it follows there;
+    // removing it afterwards sticks.
+    if (!s.value("shelves/hasPaintAndPoseTools", false).toBool()) {
+        static const QSet<QString> added{"CurveEditTool;", "SculptGeometryTool;", "SurfaceEditingTool;", "Art3dPaintTool;", "PaintHairFollicles;", "OpenVisorForMeshes;", "PoseEditor;", "QuickRigEditor;"};
+        auto place = [](const QJsonArray& items, const QString& command) {
+            for (int i = 0; i < items.size(); ++i)
+                if (items.at(i).toObject()["command"].toString() == command) return i;
+            return -1;
+        };
+        bool changed = false;
+        for (const QJsonValue& v : defaults()) {
+            const QJsonArray wanted = v["items"].toArray();
+            for (int k = 0; k < shelves_.size(); ++k) {
+                QJsonObject o = shelves_.at(k).toObject();
+                if (o["name"] != v["name"] || o.contains("shared")) continue;
+                QJsonArray items = o["items"].toArray();
+                for (int i = 0; i < wanted.size(); ++i) {
+                    const QString command = wanted.at(i).toObject()["command"].toString();
+                    if (!added.contains(command) || place(items, command) >= 0) continue;
+                    int at = -1;
+                    for (int j = i - 1; j >= 0 && at < 0; --j) at = place(items, wanted.at(j).toObject()["command"].toString());
+                    items.insert(at < 0 ? items.size() : at + 1, wanted.at(i));
+                    changed = true;
+                }
+                o["items"] = items;
+                shelves_[k] = o;
+            }
+        }
+        s.setValue("shelves/hasPaintAndPoseTools", true);
+        if (changed && d.isArray() && !d.array().isEmpty()) save();
     }
     // Shelf files put in the prefs shelves folder by hand, or kept from another machine: the ones not saved here are
     // read in (#117).

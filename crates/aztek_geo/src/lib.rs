@@ -20,6 +20,7 @@ mod voxel_grid;
 pub mod voxel_bind;
 pub mod normals;
 pub mod nurbs;
+mod nurbs_reshape;
 pub mod obj;
 pub mod ops;
 pub mod par;
