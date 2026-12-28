@@ -300,6 +300,22 @@ QJsonArray migrate_shelves(const QJsonArray& saved, const QDir& dir) {
     return updated;
 }
 
+// The shelves with the buttons the defaults gained after hasReferenceOrder, on those still as they were before them.
+QJsonArray add_later_buttons(const QJsonArray& saved) {
+    static const QSet<QString> later{"CurveEditTool;", "SculptGeometryTool;", "SurfaceEditingTool;", "Art3dPaintTool;", "PaintHairFollicles;", "OpenVisorForMeshes;", "PoseEditor;", "QuickRigEditor;"};
+    QJsonArray updated = saved;
+    for (const QJsonValue& v : ShelfBar::defaults()) {
+        QJsonObject before = v.toObject();
+        QJsonArray items;
+        for (const QJsonValue& b : before["items"].toArray())
+            if (!later.contains(b["command"].toString())) items.append(b);
+        before["items"] = items;
+        for (int k = 0; k < updated.size(); ++k)
+            if (updated.at(k) == QJsonValue(before)) updated[k] = v;
+    }
+    return updated;
+}
+
 } // namespace
 
 QJsonArray ShelfBar::defaults() {
@@ -609,34 +625,11 @@ ShelfBar::ShelfBar(std::function<void(const QString&, const QString&)> run, QWid
         }
         s.setValue("shelves/hasReferenceOrder", true);
     }
-    // Buttons added to the default shelves later: a saved shelf gets each once, after the button it follows there;
-    // removing it afterwards sticks.
+    // Buttons the default shelves gained later: a saved shelf nobody changed takes them, once.
     if (!s.value("shelves/hasPaintAndPoseTools", false).toBool()) {
-        static const QSet<QString> added{"CurveEditTool;", "SculptGeometryTool;", "SurfaceEditingTool;", "Art3dPaintTool;", "PaintHairFollicles;", "OpenVisorForMeshes;", "PoseEditor;", "QuickRigEditor;"};
-        auto place = [](const QJsonArray& items, const QString& command) {
-            for (int i = 0; i < items.size(); ++i)
-                if (items.at(i).toObject()["command"].toString() == command) return i;
-            return -1;
-        };
-        bool changed = false;
-        for (const QJsonValue& v : defaults()) {
-            const QJsonArray wanted = v["items"].toArray();
-            for (int k = 0; k < shelves_.size(); ++k) {
-                QJsonObject o = shelves_.at(k).toObject();
-                if (o["name"] != v["name"] || o.contains("shared")) continue;
-                QJsonArray items = o["items"].toArray();
-                for (int i = 0; i < wanted.size(); ++i) {
-                    const QString command = wanted.at(i).toObject()["command"].toString();
-                    if (!added.contains(command) || place(items, command) >= 0) continue;
-                    int at = -1;
-                    for (int j = i - 1; j >= 0 && at < 0; --j) at = place(items, wanted.at(j).toObject()["command"].toString());
-                    items.insert(at < 0 ? items.size() : at + 1, wanted.at(i));
-                    changed = true;
-                }
-                o["items"] = items;
-                shelves_[k] = o;
-            }
-        }
+        const QJsonArray updated = add_later_buttons(shelves_);
+        const bool changed = updated != shelves_;
+        shelves_ = updated;
         s.setValue("shelves/hasPaintAndPoseTools", true);
         if (changed && d.isArray() && !d.array().isEmpty()) save();
     }
