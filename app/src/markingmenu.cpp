@@ -76,11 +76,17 @@ void MarkingMenu::show_at(QPoint global, const QList<MarkItem>& items, QWidget* 
         if (auto* at = QApplication::widgetAt(global)) owner = at->window();
         else owner = QApplication::activeWindow();
     }
-    if (owner && !items.isEmpty()) open(global, items, owner, hotbox_zone, center_list, return_focus);
+    if (owner && !items.isEmpty()) open(global, items, owner, hotbox_zone, center_list, false, return_focus);
 }
 
-void MarkingMenu::open(QPoint global, const QList<MarkItem>& items, QWidget* owner, bool hotbox_zone, bool center_list, QWidget* return_focus) {
+void MarkingMenu::show_held(QPoint global, const QList<MarkItem>& items, QWidget* owner) {
+    parents().clear();
+    open(global, items, owner, false, false, true);
+}
+
+void MarkingMenu::open(QPoint global, const QList<MarkItem>& items, QWidget* owner, bool hotbox_zone, bool center_list, bool held, QWidget* return_focus) {
     auto* m = new MarkingMenu(global, items, owner, hotbox_zone, center_list);
+    m->held_ = held;
     m->return_focus_ = return_focus;
     m->setAttribute(Qt::WA_DeleteOnClose);
     m->show();
@@ -246,7 +252,7 @@ void MarkingMenu::open_sub(int i) {
     parents().append({mapToGlobal(center_), items_});
     releaseMouse();
     close();
-    open(at, sub, parentWidget(), hotbox_zone_, center_list_, return_focus_);
+    open(at, sub, parentWidget(), hotbox_zone_, center_list_, held_, return_focus_);
 }
 
 // Back over the dot: the menu this one came from opens again where it was.
@@ -255,7 +261,7 @@ void MarkingMenu::back_to_parent() {
     const auto up = parents().takeLast();
     releaseMouse();
     close();
-    open(up.first, up.second, parentWidget(), hotbox_zone_, center_list_, return_focus_);
+    open(up.first, up.second, parentWidget(), hotbox_zone_, center_list_, held_, return_focus_);
 }
 
 QRect MarkingMenu::option_box(int i) const {
@@ -279,7 +285,7 @@ void MarkingMenu::pick(int i, bool option) {
     }
     if (items_[i].fn) {
         auto fn = items_[i].fn;
-        if (around()) around()(items_[i].label, fn);
+        if (!held_ && around()) around()(items_[i].label, fn);
         else fn();
     }
 }
@@ -457,7 +463,12 @@ void MarkingMenu::mouseReleaseEvent(QMouseEvent* e) {
     const int i = opening_click ? -1 : (pos == cursor_ ? hover_ : item_at(pos, true));
     qint64 held = QDateTime::currentMSecsSinceEpoch() - opened_ms_;
     // A quick click leaves the menu open for a second click.
-    if (i < 0 && !dragged_ && held < 400) return;
+    if (!held_ && i < 0 && !dragged_ && held < 400) return;
+    if (held_ && e->button() != Qt::RightButton) return;
+    if (held_ && i >= 0 && !items_[i].sub.isEmpty()) {
+        pick(-1);
+        return;
+    }
     pick(i, i >= 0 && (items_[i].option || items_[i].optionBox) && option_box(i).adjusted(-4, -6, 6, 6).contains(pos));
 }
 
