@@ -11,6 +11,8 @@
 
 #include <QApplication>
 #include <QDockWidget>
+#include <QDrag>
+#include <QMimeData>
 #include <QFileSystemModel>
 #include <QInputDialog>
 #include <QJsonArray>
@@ -306,6 +308,35 @@ public:
 
 protected:
     bool eventFilter(QObject* object, QEvent* event) override {
+        auto* materials = lists_.value("Materials");
+        if (materials && object == materials->viewport()) {
+            if (event->type() == QEvent::MouseButtonPress) {
+                auto* mouse = static_cast<QMouseEvent*>(event);
+                drag_material_.clear();
+                if (mouse->button() == Qt::MiddleButton) {
+                    drag_start_ = mouse->position().toPoint();
+                    if (auto* item = materials->itemAt(drag_start_)) {
+                        drag_material_ = item->text();
+                        return true;
+                    }
+                }
+            } else if (event->type() == QEvent::MouseMove && !drag_material_.isEmpty()) {
+                auto* mouse = static_cast<QMouseEvent*>(event);
+                if (!(mouse->buttons() & Qt::MiddleButton)) {
+                    drag_material_.clear();
+                } else if ((mouse->position().toPoint() - drag_start_).manhattanLength() >= QApplication::startDragDistance()) {
+                    auto* drag = new QDrag(materials);
+                    auto* mime = new QMimeData;
+                    mime->setData("application/x-aztek-material", drag_material_.toUtf8());
+                    drag_material_.clear();
+                    drag->setMimeData(mime);
+                    drag->exec(Qt::CopyAction);
+                    return true;
+                }
+            } else if (event->type() == QEvent::MouseButtonRelease) {
+                drag_material_.clear();
+            }
+        }
         if (event->type() == QEvent::MouseButtonPress) {
             auto* mouse = static_cast<QMouseEvent*>(event);
             if (mouse->button() == Qt::RightButton) {
@@ -575,6 +606,8 @@ private:
     QHash<QString, QListWidget*> lists_;
     MaterialViewer* viewer_ = nullptr;
     QDockWidget *browser_dock_ = nullptr, *create_dock_ = nullptr, *viewer_dock_ = nullptr, *property_dock_ = nullptr;
+    QPoint drag_start_;
+    QString drag_material_;
     QTimer* timer_ = nullptr;
     QString project_;
     bool filling_ = false;
