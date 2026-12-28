@@ -127,6 +127,7 @@ pub mod node_bounds;
 pub mod nurbs_components;
 pub mod nurbs_ops;
 pub mod outlines;
+pub mod type_nodes;
 pub mod nurbs_nodes;
 pub mod object_ops;
 pub mod object_sets;

@@ -131,6 +131,25 @@ fn system_of(s: &Session, follicle: NodeId) -> Option<NodeId> {
     source_of(s, follicle, "currentPosition")
 }
 
+/// What the brush paints on: the selected meshes and surfaces, and those the selected hair systems and follicles grow on.
+pub fn targets(s: &Session) -> Vec<NodeId> {
+    let g = &s.graph;
+    let mut out = crate::putty::targets(s);
+    let picked = |ty: &str| -> Vec<NodeId> { g.selection().iter().filter_map(|&i| crate::dag::shape_of_type(g, i, ty)).collect() };
+    let (systems, follicles) = (picked("hairSystem"), picked(FOLLICLE));
+    if systems.is_empty() && follicles.is_empty() {
+        return out;
+    }
+    for id in g.nodes().into_iter().filter(|&id| g.node(id).is_some_and(|n| n.ty().name == FOLLICLE)) {
+        if follicles.contains(&id) || system_of(s, id).is_some_and(|x| systems.contains(&x)) {
+            if let Some(skin) = ["inputMesh", "inputSurface"].iter().find_map(|a| source_of(s, id, a)).filter(|x| !out.contains(x)) {
+                out.push(skin);
+            }
+        }
+    }
+    out
+}
+
 impl Stroke {
     /// Starts a stroke, and the one undo step it is.
     pub fn begin(s: &mut Session, skin: NodeId) -> CmdResult<Stroke> {
@@ -321,7 +340,7 @@ fn command(s: &mut Session, a: &Args) -> CmdResult {
     curves::flat_numbers(at, &mut n);
     let names = a.named();
     let skins = if names.is_empty() {
-        crate::putty::targets(s)
+        targets(s)
     } else {
         let mut out = Vec::new();
         for x in &names {

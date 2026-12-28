@@ -200,6 +200,10 @@ fn follicles_fill_the_grid_under_the_brush_once() {
     let first = made[0].as_str().unwrap().to_string();
     assert_eq!(run(&mut s, "getAttr", json!({"args": [format!("{first}.simulationMethod")]})), json!(1));
     assert_eq!(run(&mut s, "ls", json!({"type": "hairSystem"})).as_array().unwrap().len(), 1);
+    // With the hair system selected, the brush paints on what it grows on.
+    let system = run(&mut s, "ls", json!({"type": "hairSystem"}))[0].clone();
+    run(&mut s, "select", json!({"args": [system], "replace": true}));
+    assert_eq!(hair_paint::targets(&s), [shape]);
     // More of them go on the same hair system.
     run(&mut s, "hairFolliclePaint", json!({"at": [3, 0, 3], "mode": "active"}));
     assert_eq!(run(&mut s, "ls", json!({"type": "hairSystem"})).as_array().unwrap().len(), 1);

@@ -2593,8 +2593,13 @@ impl Viewport {
         let sel = g.selection();
         let any = matches!(self.tool, Tool::Sculpt | Tool::Putty | Tool::Paint3d | Tool::Follicles);
         // Grooming: the meshes the descriptions selected (or any, with none selected) grow on.
-        let groomed: Vec<aztek_scene::plug::NodeId> = if self.tool == Tool::Groom { aztek_scene::xjen::brush_meshes(g) } else { Vec::new() };
-        let picked: Vec<usize> = (0..items.len()).filter(|&i| if self.tool == Tool::Groom { groomed.contains(&items[i].shape) } else { (sel.contains(&items[i].xf) || sel.contains(&items[i].shape)) && (any || if self.tool == Tool::PaintAttr { aztek_scene::deform_paint::current(s, items[i].shape).is_some() } else { aztek_scene::skin::skin_of(g, items[i].shape).is_some() }) }).collect();
+        // Follicles: the surfaces the selected hair systems grow on too.
+        let groomed: Vec<aztek_scene::plug::NodeId> = match self.tool {
+            Tool::Groom => aztek_scene::xjen::brush_meshes(g),
+            Tool::Follicles => aztek_scene::hair_paint::targets(s),
+            _ => Vec::new(),
+        };
+        let picked: Vec<usize> = (0..items.len()).filter(|&i| if matches!(self.tool, Tool::Groom | Tool::Follicles) { groomed.contains(&items[i].shape) } else { (sel.contains(&items[i].xf) || sel.contains(&items[i].shape)) && (any || if self.tool == Tool::PaintAttr { aztek_scene::deform_paint::current(s, items[i].shape).is_some() } else { aztek_scene::skin::skin_of(g, items[i].shape).is_some() }) }).collect();
         let list: Vec<DrawItem> = picked
             .iter()
             .map(|&i| DrawItem { shape: items[i].shape, xf: items[i].xf, world: items[i].world, mesh: items[i].mesh.clone(), smooth: 0 })

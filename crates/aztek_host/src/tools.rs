@@ -745,7 +745,8 @@ impl View {
         match kind {
             0 if button == 1 => {
                 let Some((i, at, n)) = self.vp.brush_hit(&core.s, items, px) else {
-                    if aztek_scene::putty::targets(&core.s).is_empty() {
+                    let on = if self.vp.tool == Tool::Follicles { aztek_scene::hair_paint::targets(&core.s) } else { aztek_scene::putty::targets(&core.s) };
+                    if on.is_empty() {
                         crate::script_jobs::warn("Select a polygon mesh or a NURBS surface to paint on.");
                     }
                     return true;

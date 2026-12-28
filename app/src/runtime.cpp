@@ -652,7 +652,10 @@ void MainWindow::build_runtime() {
         {"OpenContentBrowser", [](MainWindow* w) { w->show_named_window("contentBrowser"); }},
         {"OpenVisorForMeshes", [](MainWindow* w) { w->show_named_window("baseMeshes"); }},
         {"QuickRigEditor", [](MainWindow* w) { w->show_named_window("quickRig"); }},
-        {"CreatePolygonType", [](MainWindow* w) { w->show_named_window("typeMesh"); }},
+        {"CreatePolygonType", [](MainWindow* w) {
+             exec("aztekType");
+             w->show_named_window("typeMesh");
+         }},
         {"CreatePolygonSVG", [](MainWindow* w) { create_svg_mesh(w); }},
         {"ShowShadingGroupAttributeEditor", [](MainWindow* w) {
              exec("hyperShade", QJsonObject{{"shaderNetworksSelectMaterialNodes", true}});
