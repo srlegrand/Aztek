@@ -61,7 +61,37 @@ def check_right_dock():
     settings.setValue(key, 900)
     editor.raise_()
     settle()
-    return editor.width() < 900 and int(settings.value(key)) == 900
+    if editor.width() >= 900 or int(settings.value(key)) != 900:
+        return False
+
+    # Beside the Channel Box the editor can be squeezed until the window grows.
+    window.resize(950, window.height())
+    settle()
+    channel.raise_()
+    settle()
+    settings.setValue(key, 520)
+    window.splitDockWidget(channel, editor, Qt.Horizontal)
+    editor.show()
+    settle()
+    if editor.width() >= 520 or channel.visibleRegion().isEmpty():
+        return False
+    window.resize(1650, window.height() + 40)
+    settle()
+    if editor.width() != 520 or int(settings.value(key)) != 520:
+        return False
+
+    # A deliberate resize still wins.
+    window.resizeDocks([editor], [360], Qt.Horizontal)
+    settle()
+    if editor.width() != 360 or int(settings.value(key)) != 360:
+        return False
+    window.resize(950, window.height())
+    settle()
+    if editor.width() >= 360 or int(settings.value(key)) != 360:
+        return False
+    window.resize(1650, window.height())
+    settle()
+    return editor.width() == 360 and int(settings.value(key)) == 360
 
 
 def run():
