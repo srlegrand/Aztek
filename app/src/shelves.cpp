@@ -261,13 +261,41 @@ QJsonArray former_defaults() {
                       shelf("UV Editing", uv), shelf("Dynamics", dyn), hair_shelf(), former_rendering_shelf(), shelf("General", general), shelf("Custom", QJsonArray())};
 }
 
-// Whether two shelves have the same buttons in the same order.
-bool same_buttons(const QJsonObject& a, const QJsonObject& b) {
-    const QJsonArray x = a["items"].toArray(), y = b["items"].toArray();
-    if (x.size() != y.size()) return false;
-    for (int i = 0; i < x.size(); ++i)
-        if (x[i]["label"] != y[i]["label"] || x[i]["command"] != y[i]["command"]) return false;
-    return true;
+QString shelf_file(QString name) {
+    return "shelf_" + name.replace(QRegularExpression("[^A-Za-z0-9_]"), "_") + ".mel";
+}
+
+QJsonArray migrate_shelves(const QJsonArray& saved, const QDir& dir) {
+    QJsonArray current = ShelfBar::defaults();
+    QStringList occupied = dir.entryList(QDir::Files);
+    if (saved.isEmpty()) {
+        // Leave existing files for the prefs folder importer, including FX_Caching.
+        for (int i = current.size() - 1; i >= 0; --i) {
+            const QString name = current.at(i)["name"].toString();
+            if ((name == "FX" || name == "FX Caching") && occupied.contains(shelf_file(name), Qt::CaseInsensitive)) current.removeAt(i);
+        }
+        return current;
+    }
+    const QJsonArray former = former_defaults();
+    for (const QJsonValue& tab : saved) occupied << shelf_file(tab["name"].toString());
+    // Keep Dynamics if splitting it would shadow a user shelf or overwrite a loose MEL file.
+    const bool split = !occupied.contains(shelf_file("FX"), Qt::CaseInsensitive)
+                    && !occupied.contains(shelf_file("FX Caching"), Qt::CaseInsensitive);
+    if (split && saved == former) return current;
+
+    QHash<QString, QJsonObject> now;
+    for (const QJsonValue& tab : current) now[tab["name"].toString()] = tab.toObject();
+    QJsonArray updated;
+    for (const QJsonValue& tab : saved) {
+        const QString name = tab["name"].toString();
+        if (!former.contains(tab)) updated.append(tab);
+        else if (name != "Dynamics") updated.append(now.value(name, tab.toObject()));
+        else if (split) {
+            updated.append(now["FX"]);
+            updated.append(now["FX Caching"]);
+        } else updated.append(tab);
+    }
+    return updated;
 }
 
 } // namespace
@@ -490,7 +518,7 @@ ShelfBar::ShelfBar(std::function<void(const QString&, const QString&)> run, QWid
     lay->addWidget(tabs_);
     QSettings s;
     QJsonDocument d = QJsonDocument::fromJson(s.value("shelves/json").toByteArray());
-    shelves_ = d.isArray() && !d.array().isEmpty() ? d.array() : defaults();
+    shelves_ = d.isArray() && !d.array().isEmpty() ? d.array() : migrate_shelves({}, QDir(shelves_folder()));
     for (int i = 0; i < shelves_.size(); ++i) {
         QJsonObject tab = shelves_[i].toObject();
         if (tab["name"] != "Rigging" || tab.contains("shared")) continue;
@@ -567,29 +595,11 @@ ShelfBar::ShelfBar(std::function<void(const QString&, const QString&)> run, QWid
     // as FX and FX Caching. With none changed the order is the reference's too; a changed shelf stays as it is.
     if (!s.value("shelves/hasReferenceOrder", false).toBool()) {
         if (d.isArray() && !d.array().isEmpty()) {
-            QHash<QString, QJsonObject> before, now;
-            for (const QJsonValue& v : former_defaults()) before[v["name"].toString()] = v.toObject();
-            for (const QJsonValue& v : defaults()) now[v["name"].toString()] = v.toObject();
-            bool all = shelves_.size() == before.size();
-            QJsonArray updated;
-            for (const QJsonValue& v : std::as_const(shelves_)) {
-                const QJsonObject o = v.toObject();
-                const QString n = o["name"].toString();
-                if (o.contains("shared") || !before.contains(n) || !same_buttons(o, before[n])) {
-                    all = false;
-                    updated.append(o);
-                } else if (n == "Dynamics") {
-                    updated.append(now["FX"]);
-                    updated.append(now["FX Caching"]);
-                } else {
-                    updated.append(now[n]);
-                }
-            }
-            // The tab that was open stays open.
-            const QString open = shelves_.at(s.value("shelves/current", 0).toInt()).toObject()["name"].toString();
-            shelves_ = all ? defaults() : updated;
-            for (int i = 0; i < shelves_.size(); ++i)
-                if (const QString n = shelves_.at(i).toObject()["name"].toString(); n == open || (open == "Dynamics" && n == "FX")) s.setValue("shelves/current", i);
+            QString open = shelves_.at(s.value("shelves/current", 0).toInt()).toObject()["name"].toString();
+            shelves_ = migrate_shelves(shelves_, QDir(shelves_folder()));
+            const QStringList names = shelf_names();
+            if (open == "Dynamics" && !names.contains(open)) open = "FX";
+            if (names.contains(open)) s.setValue("shelves/current", names.indexOf(open));
             save();
         }
         s.setValue("shelves/hasReferenceOrder", true);
@@ -686,7 +696,7 @@ void ShelfBar::save() const {
     QStringList written;
     for (const QJsonValue& v : own) {
         const QJsonObject shelf = v.toObject();
-        const QString file = "shelf_" + shelf["name"].toString().replace(QRegularExpression("[^A-Za-z0-9_]"), "_") + ".mel";
+        const QString file = shelf_file(shelf["name"].toString());
         if (write_mel(QDir(dir).filePath(file), shelf)) written << file;
     }
     for (const QString& old : settings.value("shelves/files").toStringList())
