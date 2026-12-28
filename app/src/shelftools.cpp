@@ -651,11 +651,12 @@ private:
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The Content Browser: the project's files and the examples. Double-click brings one into the scene.
+// The Content Browser: the project's files and the examples. Double-click brings one into the scene. A file with a
+// picture of the same name beside it shows it. Opened for the base meshes, it starts in their folder.
 
-QWidget* content_browser(QWidget* parent) {
+QWidget* content_browser(QWidget* parent, bool base_meshes) {
     auto* win = shell(parent, "Content Browser", 760, 460);
-    win->setObjectName("contentBrowser");
+    win->setObjectName(base_meshes ? "baseMeshes" : "contentBrowser");
     auto* v = new QVBoxLayout(win);
     auto* bar = new QHBoxLayout();
     auto* where = new QComboBox(win);
@@ -674,6 +675,7 @@ QWidget* content_browser(QWidget* parent) {
     auto* tree = new QTreeWidget(split);
     tree->setHeaderHidden(true);
     auto* list = new QListWidget(split);
+    list->setIconSize({128, 128});
     split->setSizes({220, 540});
     static const QStringList kKinds{"*.ma", "*.mb", "*.obj", "*.fbx", "*.gltf", "*.glb", "*.abc", "*.usd", "*.usda", "*.usdc", "*.usdz", "*.ply", "*.stl"};
     // A folder's own folders are read when it is opened.
@@ -692,14 +694,24 @@ QWidget* content_browser(QWidget* parent) {
         // With something to search for, the folders below too.
         const QString words = search->text().trimmed();
         QDirIterator files(tree->currentItem()->data(0, Qt::UserRole).toString(), kKinds, QDir::Files, words.isEmpty() ? QDirIterator::NoIteratorFlags : QDirIterator::Subdirectories);
+        bool pictures = false;
         while (files.hasNext() && list->count() < 2000) {
             const QFileInfo f(files.next());
             if (!f.fileName().contains(words, Qt::CaseInsensitive)) continue;
             auto* it = new QListWidgetItem(f.fileName(), list);
             it->setData(Qt::UserRole, f.absoluteFilePath());
             it->setToolTip(f.absoluteFilePath());
+            const QString picture = f.absolutePath() + "/" + f.completeBaseName() + ".png";
+            if (!QFileInfo::exists(picture)) continue;
+            it->setIcon(QIcon(picture));
+            pictures = true;
         }
         list->sortItems();
+        // Side by side when there are pictures, one below the other when there are only names.
+        list->setViewMode(pictures ? QListView::IconMode : QListView::ListMode);
+        list->setMovement(QListView::Static);
+        list->setResizeMode(QListView::Adjust);
+        list->setGridSize(pictures ? QSize(150, 160) : QSize());
     };
     auto root = [tree, where, read_folders, read_files] {
         QSignalBlocker block(tree);
@@ -712,6 +724,12 @@ QWidget* content_browser(QWidget* parent) {
         read_files();
     };
     root();
+    if (base_meshes && !examples_folder().isEmpty())
+        for (int i = 0; QTreeWidgetItem* it = tree->topLevelItem(0)->child(i); ++i)
+            if (it->text(0) == "base_meshes") {
+                tree->setCurrentItem(it);
+                read_files();
+            }
     auto* wait = new QTimer(win);
     wait->setSingleShot(true);
     wait->setInterval(250);
@@ -758,7 +776,8 @@ QWidget* make_shelf_window(const QString& id, QWidget* parent) {
     if (id == "typeMesh") return type_window(parent);
     if (id == "motionTrailEditor") return motion_trail_editor(parent);
     if (id == "ghostEditor") return ghost_editor(parent);
-    if (id == "contentBrowser") return content_browser(parent);
+    if (id == "contentBrowser") return content_browser(parent, false);
+    if (id == "baseMeshes") return content_browser(parent, true);
     return nullptr;
 }
 

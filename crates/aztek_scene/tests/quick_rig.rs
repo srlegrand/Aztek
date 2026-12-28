@@ -19,7 +19,7 @@ fn figure(s: &mut Session) {
     };
     limb(s, [0.0, 98.0, 0.0], [0.0, 138.0, 0.0], 13.0);
     limb(s, [0.0, 140.0, 0.0], [0.0, 158.0, 0.0], 5.0);
-    limb(s, [0.0, 160.0, 0.0], [0.0, 172.0, 0.0], 9.0);
+    limb(s, [0.0, 160.0, 0.0], [0.0, 172.0, 0.0], 7.0);
     for x in [1.0, -1.0] {
         limb(s, [4.0 * x, 139.0, 0.0], [40.0 * x, 125.0, 0.0], 5.0);
         limb(s, [40.0 * x, 125.0, 0.0], [76.0 * x, 111.0, 0.0], 3.5);
@@ -99,4 +99,28 @@ fn step_by_step_with_a_moved_guide() {
     assert_eq!(run(&mut s, "ls", json!({"type": "joint"})), json!([]));
     assert_eq!(run(&mut s, "ls", json!({"type": "skinCluster"})), json!([]));
     assert!(s.graph.find("body").unwrap().is_some());
+}
+
+#[test]
+fn the_human_base_mesh_gets_its_joints_in_the_right_places() {
+    let mut s = Session::new();
+    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/base_meshes/human_body.ma");
+    run(&mut s, "file", json!({"args": [file], "open": true, "force": true}));
+    run(&mut s, "select", json!({"args": ["human_body"]}));
+    let c = run(&mut s, "aztekQuickRig", json!({"auto": true, "segmentationResolution": 192, "voxelResolution": 64}));
+    let c = c.as_str().unwrap().to_string();
+    for (slot, want, near) in [
+        ("Hips", [0.0, 96.0, 0.0], 7.0),
+        ("LeftUpLeg", [9.6, 91.0, 0.0], 7.0),
+        ("LeftLeg", [12.0, 50.0, 0.6], 5.0),
+        ("LeftFoot", [14.0, 9.5, -2.4], 6.0),
+        ("LeftArm", [18.0, 139.5, -1.0], 7.0),
+        ("LeftForeArm", [39.0, 121.5, -2.5], 7.0),
+        ("LeftHand", [57.5, 105.0, 0.5], 7.0),
+        ("Head", [0.0, 153.0, 0.0], 7.0),
+    ] {
+        let p = at(&mut s, &format!("{c}_{slot}"));
+        let d = (0..3).map(|k| (p[k] - want[k]).powi(2)).sum::<f64>().sqrt();
+        assert!(d < near, "{slot} at {p:?}, {d:.1} from {want:?}");
+    }
 }
