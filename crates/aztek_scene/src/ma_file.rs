@@ -6885,9 +6885,12 @@ fn connect_to_scene(s: &mut Session, text: &str) {
 /// Adds a `.ma` or `.mb` scene file's contents to the scene. One undo step.
 pub fn import_scene(s: &mut Session, path: &str) -> Result<Vec<String>, String> {
     let SceneText { text, binary } = read_scene_text(path)?;
+    let before: HashSet<NodeId> = s.graph.nodes().into_iter().collect();
+    let before_modified: HashSet<NodeId> = s.graph.modified_nodes().into_iter().collect();
     crate::references::note_scene_folder(s, path);
+    let source_dir = std::path::Path::new(path).parent().map(std::path::Path::to_path_buf);
     // An import leaves the scene untitled, so its own folder is where its textures are found by name.
-    if let Some(dir) = std::path::Path::new(path).parent() {
+    if let Some(dir) = &source_dir {
         crate::shading::add_search_folder(dir);
     }
     let mut w = binary_warnings(&binary);
@@ -6899,7 +6902,9 @@ pub fn import_scene(s: &mut Session, path: &str) -> Result<Vec<String>, String> 
     if text.contains("\n//edit ") {
         crate::references::apply_edit_lines(s, &text);
     }
-    crate::shading::rewrite_texture_paths(s);
+    let after_modified: HashSet<NodeId> = s.graph.modified_nodes().into_iter().collect();
+    let touched: HashSet<NodeId> = s.graph.nodes().into_iter().filter(|id| !before.contains(id) || (after_modified.contains(id) && !before_modified.contains(id))).collect();
+    crate::shading::rewrite_texture_paths_for_import(s, source_dir.as_deref(), &touched);
     Ok(w)
 }
 

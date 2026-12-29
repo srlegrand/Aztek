@@ -349,6 +349,81 @@ fn imported_and_opened_scenes_rewrite_resolved_texture_paths() {
     std::fs::remove_dir_all(&base).unwrap();
 }
 
+#[test]
+fn importing_two_rigs_keeps_each_texture_in_its_own_folder() {
+    let base = std::env::temp_dir().join(format!("aztek_tex_rigs_{}", std::process::id()));
+    let rig_a = base.join("rigA");
+    let rig_b = base.join("rigB");
+    for (dir, bytes, node) in [(&rig_a, b"a", "rigATexture"), (&rig_b, b"b", "rigBTexture")] {
+        std::fs::create_dir_all(dir.join("Textures")).unwrap();
+        std::fs::write(dir.join("Textures").join("unique2162.tif"), bytes).unwrap();
+        std::fs::write(
+            dir.join("rig.ma"),
+            format!("createNode file -n \"{node}\";\n\tsetAttr \".ftn\" -type \"string\" \"Textures/unique2162.tif\";\n"),
+        )
+        .unwrap();
+    }
+    let tex_a = rig_a.join("Textures").join("unique2162.tif");
+    let tex_b = rig_b.join("Textures").join("unique2162.tif");
+    let text_a = tex_a.to_string_lossy().replace('\\', "/");
+    let text_b = tex_b.to_string_lossy().replace('\\', "/");
+    let attr = |s: &mut Session, plug: &str| run(s, "getAttr", json!({"args": [plug]}));
+    let mut s = Session::new();
+    let warnings = aztek_scene::ma_file::import_scene(&mut s, rig_a.join("rig.ma").to_str().unwrap()).unwrap();
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert_eq!(attr(&mut s, "rigATexture.fileTextureName"), json!(text_a));
+    let warnings = aztek_scene::ma_file::import_scene(&mut s, rig_b.join("rig.ma").to_str().unwrap()).unwrap();
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert_eq!(attr(&mut s, "rigATexture.fileTextureName"), json!(text_a), "the first rig keeps its own image");
+    assert_eq!(attr(&mut s, "rigBTexture.fileTextureName"), json!(text_b), "the second rig resolves beside its own file");
+    assert_eq!(std::fs::read(&tex_a).unwrap(), b"a");
+    assert_eq!(std::fs::read(&tex_b).unwrap(), b"b");
+
+    let before_names: Vec<String> = run(&mut s, "ls", json!({"type": "file"})).as_array().unwrap().iter().filter_map(|v| v.as_str().map(str::to_string)).collect();
+    let warnings = aztek_scene::ma_file::import_scene(&mut s, rig_b.join("rig.ma").to_str().unwrap()).unwrap();
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let new_name = run(&mut s, "ls", json!({"type": "file"})).as_array().unwrap().iter().filter_map(|v| v.as_str().map(str::to_string)).find(|n| !before_names.contains(n)).unwrap();
+    assert_eq!(attr(&mut s, &format!("{new_name}.fileTextureName")), json!(text_b), "a repeated import still resolves beside itself");
+    assert_eq!(attr(&mut s, "rigATexture.fileTextureName"), json!(text_a));
+    assert_eq!(attr(&mut s, "rigBTexture.fileTextureName"), json!(text_b));
+
+    let saved_path = base.join("saved.ma");
+    let (saved, _) = aztek_scene::ma_file::write_text(&mut s, saved_path.to_str().unwrap(), None);
+    assert!(saved.contains(&text_a) && saved.contains(&text_b), "{saved}");
+    std::fs::write(&saved_path, &saved).unwrap();
+    let mut reopened = Session::new();
+    let warnings = aztek_scene::ma_file::open_scene(&mut reopened, saved_path.to_str().unwrap()).unwrap();
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert_eq!(attr(&mut reopened, "rigATexture.fileTextureName"), json!(text_a));
+    assert_eq!(attr(&mut reopened, "rigBTexture.fileTextureName"), json!(text_b));
+    assert_eq!(attr(&mut reopened, &format!("{new_name}.fileTextureName")), json!(text_b));
+    assert_eq!(shading::resolve_texture_uncached(&text_a, reopened.scene_path.as_deref(), None), Some(tex_a));
+    assert_eq!(shading::resolve_texture_uncached(&text_b, reopened.scene_path.as_deref(), None), Some(tex_b));
+    std::fs::remove_dir_all(&base).unwrap();
+}
+
+#[test]
+fn importing_does_not_rewrite_existing_texture_nodes() {
+    let base = std::env::temp_dir().join(format!("aztek_tex_existing_{}", std::process::id()));
+    let rig = base.join("rig");
+    std::fs::create_dir_all(rig.join("Textures")).unwrap();
+    std::fs::write(rig.join("Textures").join("unique2162.tif"), b"x").unwrap();
+    std::fs::write(rig.join("rig.ma"), "createNode file -n \"importedTex\";\n\tsetAttr \".ftn\" -type \"string\" \"Textures/unique2162.tif\";\n").unwrap();
+    let mut s = Session::new();
+    run(&mut s, "shadingNode", json!({"args": ["file"], "asTexture": true, "name": "existingRel"}));
+    run(&mut s, "setAttr", json!({"args": ["existingRel.fileTextureName", "Textures/unique2162.tif"], "type": "string"}));
+    run(&mut s, "shadingNode", json!({"args": ["file"], "asTexture": true, "name": "existingLegacy"}));
+    run(&mut s, "setAttr", json!({"args": ["existingLegacy.fileTextureName", "C:/OldMachine/Textures/unique2162.tif"], "type": "string"}));
+    let warnings = aztek_scene::ma_file::import_scene(&mut s, rig.join("rig.ma").to_str().unwrap()).unwrap();
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let imported = rig.join("Textures").join("unique2162.tif").to_string_lossy().replace('\\', "/");
+    let attr = |s: &mut Session, plug: &str| run(s, "getAttr", json!({"args": [plug]}));
+    assert_eq!(attr(&mut s, "importedTex.fileTextureName"), json!(imported));
+    assert_eq!(attr(&mut s, "existingRel.fileTextureName"), json!("Textures/unique2162.tif"));
+    assert_eq!(attr(&mut s, "existingLegacy.fileTextureName"), json!("C:/OldMachine/Textures/unique2162.tif"));
+    std::fs::remove_dir_all(&base).unwrap();
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Files
 

@@ -1104,6 +1104,11 @@ pub(crate) fn add_search_folder(dir: &Path) {
 }
 
 pub fn resolve_texture_uncached(written: &str, scene: Option<&str>, project: Option<&str>) -> Option<PathBuf> {
+    resolve_texture_uncached_with(written, scene, project, &[])
+}
+
+/// `resolve_texture_uncached`, trying `priority` folders before the project, scene and global search folders.
+fn resolve_texture_uncached_with(written: &str, scene: Option<&str>, project: Option<&str>, priority: &[PathBuf]) -> Option<PathBuf> {
     let written = expand_env(written.trim()).replace('\\', "/");
     if written.is_empty() {
         return None;
@@ -1116,16 +1121,22 @@ pub fn resolve_texture_uncached(written: &str, scene: Option<&str>, project: Opt
     let project = project.filter(|p| !p.is_empty()).map(PathBuf::from);
     let search = SEARCH_FOLDERS.lock().map(|f| f.clone()).unwrap_or_default();
     if !as_written.is_absolute() {
-        // A relative path is tried against the project, the scene and each imported or referenced file's folder.
-        for dir in project.iter().chain(scene_dir.iter()).chain(search.iter()) {
+        // A relative path is tried against its own source folder first, then the project, scene and known folders.
+        for dir in priority.iter().chain(project.iter()).chain(scene_dir.iter()).chain(search.iter()) {
             let p = dir.join(as_written);
             if p.is_file() {
                 return Some(p);
             }
         }
     }
-    // Where to look by name: next to the scene, then in the sourceimages a project would have.
+    // Where to look by name: the node's own source folder, then next to the scene and in the project's sourceimages.
     let mut folders: Vec<PathBuf> = Vec::new();
+    for d in priority {
+        folders.push(d.clone());
+        folders.push(d.join("sourceimages"));
+        folders.push(d.join("Textures"));
+        folders.push(d.join("textures"));
+    }
     if let Some(d) = &scene_dir {
         folders.push(d.clone());
     }
@@ -1197,8 +1208,27 @@ pub fn rewrite_texture_paths(s: &mut Session) -> usize {
 
 /// `rewrite_texture_paths` with the scene file and project already read.
 pub fn rewrite_texture_paths_in(g: &mut Graph, scene: Option<&str>, project: Option<&str>) -> usize {
+    rewrite_texture_paths_selected(g, scene, project, &[], None)
+}
+
+/// Rewrites only the image paths of the nodes an import introduced or changed, resolving them against its source
+/// folder before anything else.
+pub(crate) fn rewrite_texture_paths_for_import(s: &mut Session, source_dir: Option<&Path>, imported: &HashSet<NodeId>) -> usize {
+    if crate::references::is_loading(s) || imported.is_empty() {
+        return 0;
+    }
+    let scene = s.scene_path.clone();
+    let project = project_dir(s);
+    let priority: Vec<PathBuf> = source_dir.map(Path::to_path_buf).into_iter().collect();
+    rewrite_texture_paths_selected(&mut s.graph, scene.as_deref(), project.as_deref(), &priority, Some(imported))
+}
+
+fn rewrite_texture_paths_selected(g: &mut Graph, scene: Option<&str>, project: Option<&str>, priority: &[PathBuf], only: Option<&HashSet<NodeId>>) -> usize {
     let mut updates = Vec::new();
     for id in g.nodes() {
+        if only.is_some_and(|set| !set.contains(&id)) {
+            continue;
+        }
         let Some(n) = g.node(id) else { continue };
         if n.reference_id() != 0 || n.is_locked() {
             continue;
@@ -1216,7 +1246,7 @@ pub fn rewrite_texture_paths_in(g: &mut Graph, scene: Option<&str>, project: Opt
             if written.trim().is_empty() {
                 continue;
             }
-            let Some(found) = resolve_texture_uncached(&written, scene, project) else { continue };
+            let Some(found) = resolve_texture_uncached_with(&written, scene, project, priority) else { continue };
             let resolved = resolved_local_path(&found);
             if resolved != written {
                 updates.push((p, resolved));
