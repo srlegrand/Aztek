@@ -83,9 +83,7 @@ pub struct Session {
     pub scene_type: Option<crate::ma_file::Format>,
     /// Scene settings and references: see system_cmds.
     pub extras: crate::system_cmds::Extras,
-    /// Depth of a translator running under the non-undoable file command.
-    translator_depth: Option<i32>,
-    /// First node the command could have made, while new meshes are to join the default shading group.
+    /// The first node id the running top-level command could have made, while new meshes are to join the default shading group.
     pub(crate) new_nodes_from: Option<NodeId>,
 }
 
@@ -127,7 +125,6 @@ impl Session {
             saved_state: None,
             scene_type: None,
             extras: Default::default(),
-            translator_depth: None,
             new_nodes_from: None,
         };
         crate::commands::register(&mut s.commands);
@@ -283,7 +280,6 @@ impl Session {
             clip_clipboard: None,
             option_vars: BTreeMap::new(),
             snap_modes: BTreeMap::new(),
-            translator_depth: None,
             new_nodes_from: None,
         }
     }
@@ -298,6 +294,23 @@ impl Session {
         // A plug-in node the command made: its postConstructor, now the scene can be reached.
         crate::scripted::run_post_create(self);
         r
+    }
+
+    /// A file translator can run several commands or create nodes directly. Adopt unassigned
+    /// meshes only after it has finished assigning materials, in the same undo step.
+    pub fn read_translated(&mut self, label: &str, read: impl FnOnce(&mut Self) -> aztek_ops::CmdResult) -> aztek_ops::CmdResult {
+        if self.new_nodes_from.is_some() {
+            return read(self);
+        }
+        // Opening a file cleared the scene, including the default material.
+        crate::cameras::make_defaults(&mut self.graph);
+        self.new_nodes_from = Some(self.graph.next_node_id());
+        self.graph.open_chunk(label);
+        let result = read(self);
+        crate::display_layers::adopt_new_nodes(self);
+        crate::shading::adopt_new_meshes(self);
+        self.graph.close_chunk();
+        result
     }
 
     /// Undoes a step, keeping the last op in step with the stack.
@@ -341,13 +354,7 @@ impl CommandHost for Session {
             .collect()
     }
     fn open_undo_chunk(&mut self, label: &str) {
-        // file -open clears the scene, including its default material. Its nested importer owns the undo step.
-        let depth = self.commands.depth();
-        if depth == 1 {
-            self.new_nodes_from = Some(self.graph.next_node_id());
-        } else if self.new_nodes_from.is_none() && matches!(label, "importObj" | "FBXImport" | "mayaUSDImport") {
-            crate::shading::make_defaults(&mut self.graph);
-            self.translator_depth = Some(depth);
+        if self.commands.depth() == 1 {
             self.new_nodes_from = Some(self.graph.next_node_id());
         }
         self.graph.open_chunk(label);
@@ -356,9 +363,6 @@ impl CommandHost for Session {
         // Still inside the command's undo step: undoing it takes the membership with the mesh.
         if self.commands.depth() == 1 {
             crate::display_layers::adopt_new_nodes(self);
-        }
-        if self.commands.depth() == 1 || self.translator_depth == Some(self.commands.depth()) {
-            self.translator_depth = None;
             crate::shading::adopt_new_meshes(self);
         }
         self.graph.close_chunk();
