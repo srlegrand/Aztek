@@ -15,3 +15,16 @@ fn backface_culling_keeps_a_triangle_facing_the_camera() {
         assert_eq!(area > 0.0, VIEW_FRONT_FACE == vk::FrontFace::COUNTER_CLOCKWISE, "{kind:?}");
     }
 }
+
+#[test]
+fn reflected_draws_keep_the_visible_side_and_glass_keeps_the_far_side() {
+    for scale in [DVec3::ONE, DVec3::new(-1.0, 1.0, 1.0), DVec3::new(-1.0, -1.0, 1.0)] {
+        let world = glam::DMat4::from_scale(scale);
+        let mirrored = scale.x * scale.y < 0.0;
+        assert!(!super::cull_back_faces(false, world));
+        assert_eq!(super::cull_back_faces(true, world), !mirrored);
+        let glass = super::glass_raster(mirrored);
+        assert!(glass.front_face == vk::FrontFace::COUNTER_CLOCKWISE);
+        assert!(glass.cull_mode == if mirrored { vk::CullModeFlags::BACK } else { vk::CullModeFlags::FRONT });
+    }
+}
