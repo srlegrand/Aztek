@@ -2586,7 +2586,8 @@ void MainWindow::show_graph_editor() {
 namespace {
 class DockWidth : public QObject {
 public:
-    DockWidth(QDockWidget* d, QString key, int fallback) : QObject(d), dock_(d), key_(std::move(key)), fallback_(fallback) {
+    DockWidth(QDockWidget* d, QString key, int fallback, bool& applying)
+        : QObject(d), dock_(d), key_(std::move(key)), fallback_(fallback), applying_(applying) {
         d->installEventFilter(this);
         window_width_ = d->window()->width();
         d->window()->installEventFilter(this);
@@ -2594,7 +2595,6 @@ public:
     }
     QTimer restore;
     int width() const { return QSettings().value(key_, fallback_).toInt(); }
-    bool applying = false;
     bool active = false;
 
 protected:
@@ -2605,8 +2605,9 @@ protected:
         if (w == resize->oldSize().width()) return false;
         if (object != dock_) {
             window_width_ = w;
-            if (active && !dock_->isFloating() && dock_->width() < width()) restore.start();
-        } else if (active && !applying && !restore.isActive() && !dock_->isFloating() &&
+            // The dock resize can arrive after this event. Check the width once Qt has laid out the docks.
+            if (active && !dock_->isFloating()) restore.start();
+        } else if (active && !applying_ && !restore.isActive() && !dock_->isFloating() &&
                    dock_->isVisible() && !dock_->visibleRegion().isEmpty() && w > 60) {
             // Qt can squeeze adjacent docks before delivering the window's resize
             // event. Only remember a separator move at a stable window width.
@@ -2620,6 +2621,7 @@ private:
     QString key_;
     int fallback_;
     int window_width_;
+    bool& applying_;
 };
 } // namespace
 
@@ -2627,7 +2629,7 @@ void MainWindow::keep_dock_widths() {
     const QList<QPair<QDockWidget*, int>> docks = {{channel_dock_, 260}, {attr_dock_, 520}};
     for (const auto& entry : docks) {
         QDockWidget* d = entry.first;
-        auto* keep = new DockWidth(d, "docks/" + d->objectName() + "Width", entry.second);
+        auto* keep = new DockWidth(d, "docks/" + d->objectName() + "Width", entry.second, restoring_dock_width_);
         connect(d, &QDockWidget::visibilityChanged, this, [this, d, keep](bool on) {
             // Qt resizes the incoming tab before visibilityChanged. Ignore that temporary width.
             keep->active = on;
@@ -2635,7 +2637,8 @@ void MainWindow::keep_dock_widths() {
         });
         connect(&keep->restore, &QTimer::timeout, this, [this, d, keep] {
             if (!d->isVisible() || d->visibleRegion().isEmpty() || d->isFloating() || d->width() == keep->width()) return;
-            keep->applying = true;
+            // Restoring one dock can squeeze its neighbour in the same layout pass.
+            QScopedValueRollback<bool> restoring(restoring_dock_width_, true);
             const int target = keep->width();
             // Measure the adjacent vertical tab bar directly. A trial resize can
             // hit either layout limit and give a misleading difference.
@@ -2654,7 +2657,6 @@ void MainWindow::keep_dock_widths() {
             resizeDocks({d}, {target + tabs}, Qt::Horizontal);
             // Let Qt clamp to the available space without saving the clamped width.
             layout()->activate();
-            keep->applying = false;
         });
     }
 }

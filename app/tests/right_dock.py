@@ -80,6 +80,23 @@ def check_right_dock():
     if editor.width() != 520 or int(settings.value(key)) != 520:
         return False
 
+    # A small squeeze can arrive after the window resize event.
+    window.resize(1700, window.height())
+    settle()
+    window.resizeDocks([channel, editor], [300, 500], Qt.Horizontal)
+    settle()
+    if editor.width() != 500 or int(settings.value(key)) != 500:
+        return False
+    for size in (1400, 1300):
+        window.resize(size, window.height())
+        settle()
+        if int(settings.value(key)) != 500:
+            return False
+        window.resize(1700, window.height())
+        settle()
+        if editor.width() != 500 or int(settings.value(key)) != 500:
+            return False
+
     # A deliberate resize still wins.
     window.resizeDocks([editor], [360], Qt.Horizontal)
     settle()
