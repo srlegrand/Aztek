@@ -31,7 +31,7 @@ arcLenDimContext	missing
 arcLengthDimension	done	auto
 arclen	done	auto
 arrayMapper	missing	
-art3dPaintCtx	missing	
+art3dPaintCtx	done	auto
 artAttrCtx	done	auto
 artAttrPaintVertexCtx	done	auto
 artAttrSkinPaintCtx	done	auto
@@ -581,7 +581,7 @@ movieInfo	done	auto
 multiProfileBirailSurface	done	auto
 multiTouch	done	auto
 mute	done	auto
-nBase	missing	
+nBase	done	auto
 nParticle	done	auto
 nSoft	missing	
 nameCommand	done	auto
@@ -917,7 +917,7 @@ sampleImage	missing
 saveAllShelves	done	auto
 saveFluid	n/a	out of scope (CLAUDE.md): fluids and oceans
 saveImage	missing	
-saveInitialState	missing	
+saveInitialState	done	auto
 saveMenu	missing	
 savePrefObjects	done	auto
 savePrefs	done	auto
