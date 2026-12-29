@@ -1678,7 +1678,7 @@ pub fn auto_project(m: &mut Mesh, faces: &[Index], o: &AutoOptions) {
             }
             let n = (normal_m * m.face_normal(f)).normalize_or_zero();
             let n = inv_turn * n;
-            let n = DVec3::new(n.x / scale.x, n.y / scale.y, n.z / scale.z).normalize_or_zero();
+            let n = (n * scale).normalize_or_zero();
             let mut best = (0usize, false, f64::MIN);
             for (k, fr) in frames.iter().enumerate() {
                 let dot = n.dot(fr.normal);

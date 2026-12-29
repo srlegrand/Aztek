@@ -564,6 +564,35 @@ fn automatic_nonuniform_scale_transforms_plane_edges_and_centres_by_one_matrix()
 }
 
 #[test]
+fn automatic_scale_normal_matches_inverse_scaled_vertices() {
+    // The widget divides points by its scale, so the face normal scales by the same factor after the inverse turn.
+    // Scaling the widget and inverse-scaling the vertices first must pick the same plane and UV area, with no seam
+    // between the face and a neighbour on that plane.
+    let projected = |points: &str, node_scale: Option<&str>| -> (f64, f64) {
+        let mut c = Core::new();
+        ok(&mut c, &format!("polyCreateFacet -n tri {points};"));
+        // Adjacent face along the point (0,0,0)-(0,0,1) edge, facing +X.
+        ok(&mut c, "polyAppendVertex -a 1 -a 0 -p 0 1 0 tri;");
+        ok(&mut c, "select -r tri.f[*];");
+        ok(&mut c, "polyAutoProjection -planes 6 -layout 0 -scaleMode 0 tri.f[*];");
+        ok(&mut c, "select -r tri;");
+        if let Some(scale) = node_scale {
+            ok(&mut c, &format!("setAttr polyAutoProj1.scale {scale};"));
+        }
+        let areas = ok(&mut c, "polyEvaluate -uvFaceArea tri.f[0];");
+        let area = areas.as_array().unwrap()[0].as_f64().unwrap();
+        let shells = ok(&mut c, "polyEvaluate -uvShell tri;").as_i64().unwrap() as f64;
+        (area, shells)
+    };
+    let scaled = projected("-p 0 0 0 -p 0 0 1 -p 2 -1 0", Some("4 1 1"));
+    let vertices_first = projected("-p 0 0 0 -p 0 0 1 -p 0.5 -1 0", None);
+    for (label, (area, shells)) in [("widget scale", scaled), ("inverse-scaled vertices", vertices_first)] {
+        assert!((area - 0.5).abs() < 1e-5, "{label}: UV face area {area}, expected 0.5 (wrong projection plane?)");
+        assert_eq!(shells, 1.0, "{label}: wrong-plane seam split the faces into UV shells");
+    }
+}
+
+#[test]
 fn automatic_rotation_drag_keeps_planes_rigid_and_updates_uvs_live() {
     let (mut c, vp) = auto_fixture(6, 2);
     let cam = camera_snapshot(&vp);
