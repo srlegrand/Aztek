@@ -1254,7 +1254,14 @@ instead of falling back to default transforms. `.ma` and `.mb` now keep stored p
 files, `.normals` in the newer long-name spelling) on load, write them back, and shade from them across hard edges; a
 mesh with all edges marked hard and smooth stored normals now draws smooth. Checked against the older and recent
 versions of the same character (identical hierarchy and world transforms; same normals) and covered by
-`crates/aztek_scene/tests/ma_file.rs` and `crates/aztek_scene/tests/mb_file.rs`.
+`crates/aztek_scene/tests/ma_file.rs` and `crates/aztek_scene/tests/mb_file.rs`. Older `.mb` files without `TDUR` read
+32-bit key times at 6000 ticks a second, so visibility curves and other animation keys keep their keys. Standalone
+clip libraries imported from clip files are read into the graph, and `clip -copy` copies their source clips for paste
+onto a character by node/attribute name, including `setAttr`/`getAttr` scale access on scheduled clips. Stored corner
+normals follow point deformation by recomputing directions on the moved mesh while keeping the stored smooth/split
+groups, through full render builds and the viewport fast path. Imported file folders take part in texture lookup, and
+resolved local texture paths are written back into image attributes so saved scenes hold usable paths; genuinely
+missing textures stay unchanged.
 
 ### Rigs from later releases, outliner keys, viewport (09/11/2026)
 

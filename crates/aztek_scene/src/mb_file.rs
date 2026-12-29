@@ -269,6 +269,8 @@ struct Writer {
     angle: String,
     time: String,
     ticks: f64,
+    /// Older files have no TDUR: their key times are 32-bit ticks at 6000 a second.
+    old_keys: bool,
     requires: Vec<String>,
     file_info: Vec<(String, String)>,
     refs: Vec<Reference>,
@@ -296,7 +298,8 @@ impl Writer {
             }
         }
         if self.ticks <= 0.0 {
-            self.ticks = TICKS;
+            self.ticks = 6000.0;
+            self.old_keys = true;
         }
         for c in &kids {
             match c.form.as_ref() {
@@ -567,11 +570,12 @@ impl Writer {
                     _ => None,
                 };
                 if &k.tag == b"CMPD" && node_type.starts_with("animCurveT") && (attr == "ktv" || attr.starts_with("ktv[")) {
-                    // Key times are ticks; the text has frames.
+                    // Key times are ticks; the text has frames. Old files hold each time in 4 bytes.
                     let (fps, ticks) = (self.fps(), self.ticks);
-                    while c.left() >= 16 {
-                        let t = c.u64() as i64 as f64 * fps / ticks;
-                        let _ = write!(vals, " {} {}", num(t), num(c.f64()));
+                    let stride = if self.old_keys { 12 } else { 16 };
+                    while c.left() >= stride {
+                        let t = if self.old_keys { c.u32() as i32 as f64 } else { c.u64() as i64 as f64 };
+                        let _ = write!(vals, " {} {}", num(t * fps / ticks), num(c.f64()));
                     }
                 } else if matches!(&k.tag, b"DBLE" | b"CMPD") {
                     let (fps, ticks) = (self.fps(), self.ticks);

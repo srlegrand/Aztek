@@ -283,6 +283,59 @@ fn check_legacy_scene(s: &mut Session) {
     }
 }
 
+fn legacy_value(tag: &[u8; 4], attr: &str, raw: &[u8]) -> Vec<u8> {
+    let mut d = attr.as_bytes().to_vec();
+    d.push(0);
+    d.push(0x20);
+    d.extend_from_slice(raw);
+    legacy_leaf(tag, &d)
+}
+
+/// A transform whose visibility is driven by a legacy 8.0 curve with one key at frame 1, value 1. Old binary key
+/// times are 32-bit ticks at 6000 a second; reading them as 64-bit ticks drops the key and hides the transform.
+fn legacy_visibility_scene() -> Vec<u8> {
+    let head = legacy_group(b"HEAD", &[legacy_leaf(b"VERS", b"8.0\0")]);
+    let panel = legacy_node(b"XFRM", 0x0c, "Panel", None, Vec::new());
+    let mut key = Vec::new();
+    key.extend_from_slice(&250u32.to_be_bytes()); // frame 1 at 24 fps, 6000 ticks a second
+    key.extend_from_slice(&1.0f64.to_be_bytes());
+    let curve = legacy_node(
+        b"PCTU",
+        0x0c,
+        "Panel_visibility",
+        None,
+        vec![
+            legacy_value(b"DBLE", "tan", &9.0f64.to_be_bytes()),
+            legacy_value(b"DBLE", "wgt", &0.0f64.to_be_bytes()),
+            legacy_value(b"CMPD", "ktv[0]", &key),
+        ],
+    );
+    let mut conn = vec![0u8];
+    conn.extend_from_slice(b"Panel_visibility.o\0");
+    conn.extend_from_slice(b"Panel.v\0");
+    let connections = legacy_group(b"CONS", &[legacy_leaf(b"CWFL", &conn)]);
+    legacy_group(&reference_root_form(), &[head, panel, curve, connections])
+}
+
+#[test]
+fn legacy_binary_animation_curves_keep_their_keys() {
+    let path = temp("legacy_visibility.mb");
+    std::fs::write(&path, legacy_visibility_scene()).unwrap();
+    for (open, mut s) in [("open", Session::new()), ("import", Session::new())] {
+        if open == "open" {
+            let w = ma_file::open_scene(&mut s, &path).unwrap();
+            assert!(w.is_empty(), "{w:?}");
+        } else {
+            run(&mut s, "file", json!({"args": [path], "import": true}));
+        }
+        assert_eq!(run(&mut s, "keyframe", json!({"args": ["Panel_visibility"], "query": true, "queried": ["keyframeCount"]})), json!(1), "{open}");
+        assert_eq!(run(&mut s, "keyframe", json!({"args": ["Panel_visibility"], "query": true, "queried": ["timeChange"]})), json!([1.0]), "{open}");
+        assert_eq!(run(&mut s, "getAttr", json!({"args": ["Panel.visibility"]})), json!(true), "{open}");
+        run(&mut s, "currentTime", json!({"args": [40.0]}));
+        assert_eq!(run(&mut s, "getAttr", json!({"args": ["Panel.visibility"]})), json!(true), "{open} at frame 40");
+    }
+}
+
 #[test]
 fn legacy_binary_keeps_short_parents_and_corner_normals_on_open_and_import() {
     let path = temp("legacy_asset.mb");

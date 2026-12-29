@@ -1711,6 +1711,11 @@ pub fn restore(s: &mut Session, list: &[Value]) -> Vec<String> {
     warnings
 }
 
+/// Whether a referenced file is being read into the scene.
+pub(crate) fn is_loading(s: &Session) -> bool {
+    s.extras.references.depth > 0
+}
+
 /// A scene being read: its folder is where its relative references are.
 pub(crate) fn note_scene_folder(s: &mut Session, path: &str) {
     if let Some(dir) = Path::new(path).parent().map(Path::to_path_buf) {

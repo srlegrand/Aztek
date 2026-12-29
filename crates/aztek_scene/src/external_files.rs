@@ -21,6 +21,7 @@ pub struct External {
 pub fn list(s: &mut Session) -> Vec<External> {
     let scene = s.scene_path.clone();
     let project = crate::shading::project_dir(s);
+    crate::shading::rewrite_texture_paths_in(&mut s.graph, scene.as_deref(), project.as_deref());
     let mut out: Vec<External> = Vec::new();
     for e in &s.extras.references.entries {
         let p = PathBuf::from(&e.path);

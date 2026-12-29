@@ -824,6 +824,7 @@ pub fn attribute_editor(core: &Core, path: &str) -> Value {
 pub fn texture_path(core: &mut Core, node: &str) -> Value {
     let project = aztek_scene::shading::project_dir(&mut core.s);
     let scene = core.s.scene_path.clone();
+    aztek_scene::shading::rewrite_texture_paths_in(&mut core.s.graph, scene.as_deref(), project.as_deref());
     let g = &mut core.s.graph;
     // A node's fileTextureName, or the image attribute named (aiImage.filename, imagePlane.imageName, #344).
     let plug = if node.contains('.') { node.to_string() } else { format!("{node}.fileTextureName") };

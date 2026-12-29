@@ -1464,6 +1464,44 @@ connectAttr "aim.crz" "foot.rz";
 }
 
 #[test]
+fn stored_normals_follow_a_deformer_and_keep_smooth_groups() {
+    let text = r#"
+createNode transform -n "Plate";
+createNode mesh -n "PlateShape" -p "Plate";
+	setAttr -s 6 ".vt[0:5]" 0 0 0 1 0 0 2 0 0 0 2 0 1 2 0 2 2 0;
+	setAttr -s 7 ".ed[0:6]" 0 1 0 1 2 0 0 3 0 1 4 0 2 5 0 3 4 0 4 5 0;
+	setAttr -s 2 ".fc[0:1]" -type "polyFaces"
+		f 4 0 3 -6 -3
+		f 4 1 4 -7 -4;
+	setAttr -s 8 ".n[0:7]" -type "float3" 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1;
+"#;
+    let mut s = Session::new();
+    let warnings = read_text(&mut s, text, false);
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let rest = mesh_of(&mut s, "Plate");
+    assert!(!rest.normals_stale());
+    let opts = aztek_geo::render_mesh::RenderMeshOptions::default();
+    let rest_render = aztek_geo::render_mesh::build_render_mesh(&rest, &opts);
+    assert_eq!(rest_render.positions.len(), 6);
+    assert!(rest_render.normals.iter().all(|n| (n.normalize_or_zero().z - 1.0).abs() < 1e-5), "{:?}", rest_render.normals);
+
+    run(&mut s, "nonLinear", json!({"args": ["Plate"], "type": "twist", "startAngle": 0.0, "endAngle": 90.0, "lowBound": 0.0, "highBound": 2.0}));
+    let posed = mesh_of(&mut s, "Plate");
+    assert!(posed.normals_stale());
+    assert!(posed.positions().iter().zip(rest.positions()).any(|(a, b)| a.distance(*b) > 1e-3));
+    let posed_render = aztek_geo::render_mesh::build_render_mesh(&posed, &opts);
+    assert_eq!(posed_render.positions.len(), 6, "one smooth vertex per point despite hard edges");
+    assert!(posed_render.normals.iter().any(|n| n.normalize_or_zero().z < 0.99), "{:?}", posed_render.normals);
+    for p in 0..6u32 {
+        let ns: Vec<glam::Vec3> = (0..posed_render.vertex_point.len()).filter(|&i| posed_render.vertex_point[i] == p).map(|i| posed_render.normals[i]).collect();
+        assert!(ns.iter().all(|n| (*n - ns[0]).length() < 1e-5), "smooth fan at point {p}: {ns:?}");
+    }
+    for n in &posed_render.normals {
+        assert!(n.is_finite() && (n.length() - 1.0).abs() < 1e-5, "{n:?}");
+    }
+}
+
+#[test]
 fn an_incomplete_ik_chain_still_warns() {
     let mut s = Session::new();
     let warnings = read_text(&mut s, r#"createNode joint -n "start";

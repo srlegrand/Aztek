@@ -243,6 +243,112 @@ fn texture_paths_are_found_as_they_are_written_then_by_name() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+#[test]
+fn imported_and_opened_scenes_rewrite_resolved_texture_paths() {
+    let base = std::env::temp_dir().join(format!("aztek_tex_import_{}", std::process::id()));
+    let found_dir = base.join("found");
+    let missing_dir = base.join("missing");
+    std::fs::create_dir_all(found_dir.join("Textures")).unwrap();
+    std::fs::create_dir_all(&missing_dir).unwrap();
+    let beside = found_dir.join("SurfaceLegacy.tif");
+    let relative = found_dir.join("Textures").join("RelativeLegacy.tif");
+    std::fs::write(&beside, b"x").unwrap();
+    std::fs::write(&relative, b"x").unwrap();
+    let beside_text = beside.to_string_lossy().replace('\\', "/");
+    let relative_text = relative.to_string_lossy().replace('\\', "/");
+    let old_abs = "C:/OldMachine/Documents/Textures/SurfaceLegacy.tif";
+    let old_rel = "Textures/RelativeLegacy.tif";
+    let old_missing = "C:/OldMachine/Documents/Textures/MissingLegacy.tif";
+    let attr = |s: &mut Session, plug: &str| run(s, "getAttr", json!({"args": [plug]}));
+
+    let found_scene = found_dir.join("legacy.ma");
+    std::fs::write(
+        &found_scene,
+        format!(
+            "createNode file -n \"texAbs\";\n\tsetAttr \".ftn\" -type \"string\" \"{old_abs}\";\ncreateNode file -n \"texRel\";\n\tsetAttr \".ftn\" -type \"string\" \"{old_rel}\";\n"
+        ),
+    )
+    .unwrap();
+    let mut s = Session::new();
+    assert_eq!(shading::resolve_texture(old_abs, None, None), None);
+    let warnings = aztek_scene::ma_file::import_scene(&mut s, found_scene.to_str().unwrap()).unwrap();
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert!(s.scene_path.is_none(), "import leaves the scene untitled");
+    assert_eq!(attr(&mut s, "texAbs.fileTextureName"), json!(beside_text));
+    assert_eq!(attr(&mut s, "texRel.fileTextureName"), json!(relative_text));
+    assert_eq!(shading::resolve_texture(old_abs, None, None), Some(beside.clone()));
+    assert_eq!(shading::resolve_texture_uncached(old_abs, None, None), Some(beside.clone()));
+    assert_eq!(shading::resolve_texture_uncached(old_rel, None, None), Some(relative.clone()));
+    assert_eq!(shading::rewrite_texture_paths(&mut s), 0, "already resolved paths are left as they are");
+    let files = aztek_scene::external_files::list(&mut s);
+    assert_eq!(files.len(), 2, "{files:?}");
+    for f in &files {
+        assert_eq!(f.found.as_ref().map(|p| p.to_string_lossy().replace('\\', "/")).as_deref(), Some(f.written.as_str()), "{f:?}");
+    }
+    let (saved, _) = aztek_scene::ma_file::write_text(&mut s, "legacy.ma", None);
+    assert!(saved.contains(&beside_text) && !saved.contains(old_abs), "{saved}");
+    assert!(saved.contains(&relative_text) && !saved.contains(&format!("\"{old_rel}\"")), "{saved}");
+    let saved_scene = found_dir.join("saved_legacy.ma");
+    std::fs::write(&saved_scene, &saved).unwrap();
+    let mut back = Session::new();
+    aztek_scene::ma_file::open_scene(&mut back, saved_scene.to_str().unwrap()).unwrap();
+    assert_eq!(attr(&mut back, "texAbs.fileTextureName"), json!(beside_text));
+    assert_eq!(attr(&mut back, "texRel.fileTextureName"), json!(relative_text));
+    assert!(!back.is_modified());
+
+    // The file command imports in one undo step, replacement included.
+    let mut cmd = Session::new();
+    run(&mut cmd, "file", json!({"args": [found_scene.to_str().unwrap()], "import": true}));
+    assert_eq!(attr(&mut cmd, "texAbs.fileTextureName"), json!(beside_text));
+    assert_eq!(attr(&mut cmd, "texRel.fileTextureName"), json!(relative_text));
+    run(&mut cmd, "undo", json!({}));
+    assert_eq!(run(&mut cmd, "ls", json!({"type": "file"})), json!([]));
+
+    // Opening rewrites the paths too and stays clean.
+    let mut opened = Session::new();
+    let warnings = aztek_scene::ma_file::open_scene(&mut opened, found_scene.to_str().unwrap()).unwrap();
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert_eq!(attr(&mut opened, "texAbs.fileTextureName"), json!(beside_text));
+    assert_eq!(attr(&mut opened, "texRel.fileTextureName"), json!(relative_text));
+    assert!(!opened.is_modified(), "resolving paths while opening does not make the scene modified");
+    assert_eq!(shading::rewrite_texture_paths(&mut opened), 0);
+    let (opened_saved, _) = aztek_scene::ma_file::write_text(&mut opened, "legacy.ma", None);
+    assert!(opened_saved.contains(&beside_text) && !opened_saved.contains(old_abs), "{opened_saved}");
+    assert!(opened_saved.contains(&relative_text) && !opened_saved.contains(&format!("\"{old_rel}\"")), "{opened_saved}");
+
+    // A locked node is read-only: it resolves but is not written over.
+    let locked_scene = found_dir.join("locked_legacy.ma");
+    std::fs::write(
+        &locked_scene,
+        format!("createNode file -n \"texLocked\";\n\tsetAttr \".ftn\" -type \"string\" \"{old_abs}\";\nlockNode -l 1 ;\n"),
+    )
+    .unwrap();
+    let mut locked = Session::new();
+    aztek_scene::ma_file::import_scene(&mut locked, locked_scene.to_str().unwrap()).unwrap();
+    assert_eq!(attr(&mut locked, "texLocked.fileTextureName"), json!(old_abs));
+
+    // A genuinely missing path stays as written and unresolved.
+    let missing_scene = missing_dir.join("legacy.ma");
+    std::fs::write(&missing_scene, format!("createNode file -n \"texMissing\";\n\tsetAttr \".ftn\" -type \"string\" \"{old_missing}\";\n")).unwrap();
+    let mut m = Session::new();
+    aztek_scene::ma_file::import_scene(&mut m, missing_scene.to_str().unwrap()).unwrap();
+    assert_eq!(attr(&mut m, "texMissing.fileTextureName"), json!(old_missing));
+    assert_eq!(shading::resolve_texture(old_missing, None, None), None);
+    assert_eq!(shading::resolve_texture_uncached(old_missing, None, None), None);
+    let files = aztek_scene::external_files::list(&mut m);
+    assert_eq!(files.len(), 1, "{files:?}");
+    assert_eq!(files[0].written, old_missing);
+    assert!(files[0].found.is_none(), "a genuinely missing texture stays missing: {files:?}");
+    let (missing_saved, _) = aztek_scene::ma_file::write_text(&mut m, "legacy.ma", None);
+    assert!(missing_saved.contains(old_missing) && !missing_saved.contains("SurfaceLegacy"), "{missing_saved}");
+
+    let mut opened_missing = Session::new();
+    aztek_scene::ma_file::open_scene(&mut opened_missing, missing_scene.to_str().unwrap()).unwrap();
+    assert_eq!(attr(&mut opened_missing, "texMissing.fileTextureName"), json!(old_missing));
+    assert!(!opened_missing.is_modified());
+    std::fs::remove_dir_all(&base).unwrap();
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Files
 

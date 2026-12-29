@@ -1090,13 +1090,15 @@ fn in_folder(dir: &Path, name: &str) -> Option<PathBuf> {
 
 /// Finds an image as the reference does: the path as written, relative to the project and then the scene; then by what follows
 /// sourceimages in the path, then by file name, in the scene's folder and the sourceimages folders.
-/// Folders of referenced files: their textures tend to sit beside them, not beside the scene using them.
+/// Folders of referenced and imported files: their textures tend to sit beside them, not beside the scene using them.
 static SEARCH_FOLDERS: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+static SEARCH_GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 pub(crate) fn add_search_folder(dir: &Path) {
     if let Ok(mut f) = SEARCH_FOLDERS.lock() {
         if !f.iter().any(|d| d == dir) {
             f.push(dir.to_path_buf());
+            SEARCH_GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
     }
 }
@@ -1112,8 +1114,10 @@ pub fn resolve_texture_uncached(written: &str, scene: Option<&str>, project: Opt
     }
     let scene_dir = scene.and_then(|s| Path::new(s).parent()).map(Path::to_path_buf);
     let project = project.filter(|p| !p.is_empty()).map(PathBuf::from);
+    let search = SEARCH_FOLDERS.lock().map(|f| f.clone()).unwrap_or_default();
     if !as_written.is_absolute() {
-        for dir in project.iter().chain(scene_dir.iter()) {
+        // A relative path is tried against the project, the scene and each imported or referenced file's folder.
+        for dir in project.iter().chain(scene_dir.iter()).chain(search.iter()) {
             let p = dir.join(as_written);
             if p.is_file() {
                 return Some(p);
@@ -1128,11 +1132,11 @@ pub fn resolve_texture_uncached(written: &str, scene: Option<&str>, project: Opt
     if let Some(p) = &project {
         folders.push(p.join("sourceimages"));
     }
-    if let Ok(f) = SEARCH_FOLDERS.lock() {
-        for d in f.iter() {
-            folders.push(d.clone());
-            folders.push(d.join("sourceimages"));
-        }
+    for d in &search {
+        folders.push(d.clone());
+        folders.push(d.join("sourceimages"));
+        folders.push(d.join("Textures"));
+        folders.push(d.join("textures"));
     }
     if let Some(d) = &scene_dir {
         folders.push(d.join("sourceimages"));
@@ -1158,9 +1162,10 @@ pub fn resolve_texture_uncached(written: &str, scene: Option<&str>, project: Opt
 
 /// `resolve_texture_uncached`, asking the disk at most every two seconds per path: the viewport reads this on many frames.
 pub fn resolve_texture(written: &str, scene: Option<&str>, project: Option<&str>) -> Option<PathBuf> {
-    type Memo = HashMap<(String, Option<String>, Option<String>), (std::time::Instant, Option<PathBuf>)>;
+    type Memo = HashMap<(String, Option<String>, Option<String>, u64), (std::time::Instant, Option<PathBuf>)>;
     static MEMO: std::sync::Mutex<Option<Memo>> = std::sync::Mutex::new(None);
-    let key = (written.to_string(), scene.map(str::to_string), project.map(str::to_string));
+    let generation = SEARCH_GENERATION.load(std::sync::atomic::Ordering::Relaxed);
+    let key = (written.to_string(), scene.map(str::to_string), project.map(str::to_string), generation);
     let mut guard = MEMO.lock().unwrap();
     let memo = guard.get_or_insert_with(HashMap::new);
     if let Some((when, found)) = memo.get(&key) {
@@ -1171,6 +1176,65 @@ pub fn resolve_texture(written: &str, scene: Option<&str>, project: Option<&str>
     let found = resolve_texture_uncached(written, scene, project);
     memo.insert(key, (std::time::Instant::now(), found.clone()));
     found
+}
+
+/// The local path written back after a texture resolves: absolute, lexically normal, with forward slashes on Windows.
+fn resolved_local_path(found: &Path) -> String {
+    let full = std::path::absolute(found).unwrap_or_else(|_| found.to_path_buf());
+    aztek_core::paths::to_utf8(&aztek_core::paths::normalize(&full))
+}
+
+/// Writes resolved image paths back into the scene's image attributes when they differ from the path stored.
+/// Referenced, node-locked and plug-locked attributes stay as they came. Returns how many paths changed.
+pub fn rewrite_texture_paths(s: &mut Session) -> usize {
+    if crate::references::is_loading(s) {
+        return 0;
+    }
+    let scene = s.scene_path.clone();
+    let project = project_dir(s);
+    rewrite_texture_paths_in(&mut s.graph, scene.as_deref(), project.as_deref())
+}
+
+/// `rewrite_texture_paths` with the scene file and project already read.
+pub fn rewrite_texture_paths_in(g: &mut Graph, scene: Option<&str>, project: Option<&str>) -> usize {
+    let mut updates = Vec::new();
+    for id in g.nodes() {
+        let Some(n) = g.node(id) else { continue };
+        if n.reference_id() != 0 || n.is_locked() {
+            continue;
+        }
+        let ty = n.type_arc().clone();
+        for (i, a) in ty.attrs.iter().enumerate() {
+            if a.ty != PlugType::String || a.flags & flags::IMAGE == 0 || a.flags & flags::INPUT == 0 {
+                continue;
+            }
+            let p = PlugRef::new(id, i as i32);
+            if g.is_locked(&p) || g.source(&p).is_some() {
+                continue;
+            }
+            let Some(PlugValue::String(written)) = g.peek(&p) else { continue };
+            if written.trim().is_empty() {
+                continue;
+            }
+            let Some(found) = resolve_texture_uncached(&written, scene, project) else { continue };
+            let resolved = resolved_local_path(&found);
+            if resolved != written {
+                updates.push((p, resolved));
+            }
+        }
+    }
+    if updates.is_empty() {
+        return 0;
+    }
+    let mut count = 0;
+    g.without_undo(|g| {
+        for (p, path) in updates {
+            if g.set_value(p, PlugValue::String(path)).is_ok() {
+                count += 1;
+            }
+        }
+    });
+    count
 }
 
 /// The project folder, from the workspace command in force.

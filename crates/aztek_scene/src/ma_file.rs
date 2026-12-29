@@ -455,6 +455,8 @@ struct Doc {
     up_z: bool,
     /// Characters and their clips, taken out of the nodes and connections (see characters.rs).
     characters: Vec<characters::CharFile>,
+    /// Standalone clip libraries imported without a character.
+    libraries: Vec<characters::LibFile>,
 }
 
 fn linear_unit(s: &str) -> Option<f64> {
@@ -531,7 +533,7 @@ impl Doc {
 
     fn parse(text: &str) -> Doc {
         FILE_UNITS.with(|u| u.set((1.0, std::f64::consts::PI / 180.0)));
-        let mut d = Doc { light_set: Vec::new(), relationships: Vec::new(), nodes: Vec::new(), by_name: HashMap::new(), conns: Vec::new(), index: std::sync::OnceLock::new(), lin: 1.0, ang: std::f64::consts::PI / 180.0, fps: None, drop_frame: false, warnings: Vec::new(), refs: Vec::new(), ref_load: Vec::new(), instances: Vec::new(), ref_conns: Vec::new(), up_z: false, requires: Vec::new(), plugin_versions: HashMap::new(), plugin_data_types: HashMap::new(), file_info: Vec::new(), characters: Vec::new() };
+        let mut d = Doc { light_set: Vec::new(), relationships: Vec::new(), nodes: Vec::new(), by_name: HashMap::new(), conns: Vec::new(), index: std::sync::OnceLock::new(), lin: 1.0, ang: std::f64::consts::PI / 180.0, fps: None, drop_frame: false, warnings: Vec::new(), refs: Vec::new(), ref_load: Vec::new(), instances: Vec::new(), ref_conns: Vec::new(), up_z: false, requires: Vec::new(), plugin_versions: HashMap::new(), plugin_data_types: HashMap::new(), file_info: Vec::new(), characters: Vec::new(), libraries: Vec::new() };
         let mut lex = Lexer::new(text);
         let mut st = Vec::new();
         let mut current: Option<usize> = None;
@@ -1312,6 +1314,7 @@ impl MaMesh {
         if let Some(values) = normals {
             let layer = m.corner_attrs_mut().get_or_add::<[f32; 3]>(names::NORMAL);
             layer.copy_from_slice(&values);
+            m.mark_normals_current();
         }
 
         // Every set the file has, under its name and in its order. The current one goes in uv0, where Aztek's tools
@@ -4188,6 +4191,7 @@ fn build(s: &mut Session, doc: &Doc, import: bool) -> Vec<String> {
         }
     }
     b.read_characters(&doc.characters, fps);
+    b.read_libraries(&doc.libraries, fps);
     b.hold_unused();
     b.report_unused();
     let warnings = std::mem::take(&mut b.warnings);
@@ -4266,7 +4270,9 @@ pub fn read_text(s: &mut Session, text: &str, import: bool) -> Vec<String> {
     }
     let dyn_warnings = dynamics::translate(&mut doc);
     doc.warnings.extend(dyn_warnings);
-    doc.characters = characters::take(&mut doc);
+    let (characters, libraries) = characters::take(&mut doc);
+    doc.characters = characters;
+    doc.libraries = libraries;
     let mut before = Vec::new();
     // The plug-ins the file names, before its nodes. One that can't be found only matters if the file holds a type nobody knows.
     if s.commands.find("loadPlugin").is_some() {
@@ -4484,6 +4490,11 @@ fn stored_mesh(m: &Mesh) -> Stored {
     let pin_layers: Vec<&[f32]> = pin_attrs.iter().map(|attr| m.corner_attrs().get::<f32>(attr)).collect();
     let normal_layer = m.corner_attrs().get::<[f32; 3]>(names::NORMAL);
     let has_normals = normal_layer.len() == m.corner_capacity() as usize && !normal_layer.is_empty();
+    let moved_normals = if has_normals && m.normals_stale() {
+        aztek_geo::normals::corner_normals_following_stored(m, normal_layer, &Default::default()).into_iter().map(|v| v.to_array()).collect::<Vec<_>>()
+    } else {
+        Vec::new()
+    };
     let mut normals = if has_normals { Vec::with_capacity(m.num_corners() as usize) } else { Vec::new() };
     let mut pins: Vec<Vec<f32>> = vec![Vec::new(); uv_names.len()];
     let mut faces = Vec::with_capacity(m.num_faces() as usize);
@@ -4495,7 +4506,11 @@ fn stored_mesh(m: &Mesh) -> Stored {
         let cs = m.face_corners(f);
         corners += cs.len();
         if has_normals {
-            normals.extend(cs.iter().map(|&c| normal_layer[c as usize]));
+            if moved_normals.is_empty() {
+                normals.extend(cs.iter().map(|&c| normal_layer[c as usize]));
+            } else {
+                normals.extend(cs.iter().map(|&c| moved_normals[c as usize]));
+            }
         }
         for (k, layer) in pin_layers.iter().enumerate() {
             pins[k].extend(cs.iter().map(|&c| layer.get(c as usize).copied().unwrap_or(0.0)));
@@ -6797,6 +6812,7 @@ pub fn open_scene(s: &mut Session, path: &str) -> Result<Vec<String>, String> {
     let _ = s.run("flushUndo", json!({}));
     s.scene_path = Some(path.to_string());
     s.scene_type = Some(if binary.is_some() { Format::Mb } else { Format::Ma });
+    crate::shading::rewrite_texture_paths(s);
     crate::shading::scene_was_read(s);
     warnings.extend(crate::xjen::collections::scene_opened(s));
     s.mark_saved();
@@ -6870,6 +6886,10 @@ fn connect_to_scene(s: &mut Session, text: &str) {
 pub fn import_scene(s: &mut Session, path: &str) -> Result<Vec<String>, String> {
     let SceneText { text, binary } = read_scene_text(path)?;
     crate::references::note_scene_folder(s, path);
+    // An import leaves the scene untitled, so its own folder is where its textures are found by name.
+    if let Some(dir) = std::path::Path::new(path).parent() {
+        crate::shading::add_search_folder(dir);
+    }
     let mut w = binary_warnings(&binary);
     OUTSIDE_SOURCES.with(|o| *o.borrow_mut() = outside_sources(&text));
     w.extend(read_text(s, &text, true));
@@ -6879,6 +6899,7 @@ pub fn import_scene(s: &mut Session, path: &str) -> Result<Vec<String>, String> 
     if text.contains("\n//edit ") {
         crate::references::apply_edit_lines(s, &text);
     }
+    crate::shading::rewrite_texture_paths(s);
     Ok(w)
 }
 
