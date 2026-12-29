@@ -282,6 +282,8 @@ resample, simplify), `simplify`, `bufferCurve`, `keyframeStats`, `mute`, `setAtt
 `mergeAnimLayers`. `character`, `currentCharacters`, `clip`, `clipSchedule`, `pose`. `playbackOptions`, `play`,
 `timeControl`, `currentUnit`, ghosting as scene state. Graph Editor menus: infinities, tangents, Euler filter, simplify,
 resample, buffer curves, stacked and normalized views, isolate, copy, paste, snap, retime hotkeys.
+On 23/12/2026 (#2115), Shift+S and left click in the Graph View opens the marking menu. Slide left for Keys,
+including option boxes for Delete, Paste, Copy and Cut, or right for Tangents.
 
 Not yet: tangent handles dragged in the Graph Editor; ghosts drawn; `-cp` keys no control points, which have no
 channels of their own; the Trax Editor's blend display and selection (its menus and track controls cover the clip commands Aztek has). Bank amount and the unweighted-to-weighted
@@ -598,7 +600,7 @@ Less than the reference does, in these:
   columns) rather than those drawn; `-sortEnabled` and the cell colours are held only.
 - `hudSlider` has no `-sliderIncrement` stepping or frame. `selectionConnection -switch`, `-addScript` and `-removeScript` are
   held; the Outliner is the only editor that reads a connection or filter. `-filter` on the other editors is held only.
-- `poseEditor` and `posePanel` are a list of pose interpolator nodes, as there is no pose system. `clipEditor` opens the
+- `poseEditor` and `posePanel` are a list of pose interpolator nodes; the Pose Editor window (28/12/2026) is Aztek's own. `clipEditor` opens the
   Trax Editor. `keyframeOutliner` lists times and values. `nodeEditor` acts on `-rfs`, `-addNode` and `-rootNode`; the rest are
   held. `componentEditor` and `spreadSheetEditor` flags are held, and the widgets go by the selection.
 - `walkCtx`: dragging only, no WASD. `snapTogetherCtx` moves the object and does not turn it to match the normals.
@@ -713,7 +715,7 @@ Working as the reference describes them: `combinationShape` with its node (the s
 Shallower than the reference:
 
 - `flexor`, `copyFlexor`, `jointLattice`, `boneLattice`: the node bulges the lattice's points by the bend, and `.ma` keeps them. The bulge's shape is our own. The lattice follows the joints through constraints and its ffd runs after the skin, where the reference's node moves the lattice's ends rigidly. Of `-dc` only `-dv` and `-mxd` are read. A sculpt flexor follows its joint and no attribute drives it. `copyFlexor` doesn't reflect a mirrored bone.
-- `skeletonEmbed` is a shallow heuristic: a straight chain along the bounds' longest axis through the middle of each slice of points. It embeds no skeleton, and `-sm` and `-sr` change nothing. `-jc` is ours.
+- `skeletonEmbed` (28/12/2026) finds a standing figure's joints in its meshes from a voxel model of our own; it needs the arms clear of the body and the legs apart. The joints are not compared with the reference's.
 - `characterize` makes a character from names and `-sk`. `-type label` reads names too, and the pivot, effector and stance flags fail, as there is no full body solver. `hikGlobals` is only held. `hikGetDependNodes` has no the reference documentation: what it returns (joints, then connected nodes) is inferred from its name.
 - `setKeyframeBlendshapeTargetWts` keys `targetWeightKeys` elements on the blendShape, which override the painted weight: the reference's per-point weights under `inputTarget` aren't plugs here. `.ma` keeps them under that name, which the reference won't read as weights.
 - `ghosting` sets the ghost attributes and answers about frames, but the views draw no ghosts, so `-en`, the colours and the opacities have no effect.
@@ -1343,6 +1345,8 @@ Still missing from that list, as commands: `commandPort`, `fileInfo`, `lsUI`, `l
 
 Edit Pivot (issue 23):
 
+- 28/12/2026 (#2141). Middle-drag in Edit Pivot moves the pivot even with a channel selected in the Channel Box.
+  Leaving Edit Pivot restores the channel drag.
 - A drag in Edit Pivot mode did nothing: the command it sends, `movePivot` with both pivots named, asked `xform` a
   question in a form `xform` refuses. It moves the pivot now.
 - D and Insert: a tap turns Edit Pivot on or off, as the reference's do; D held through a drag edits the pivot only
@@ -3979,9 +3983,8 @@ No running copy of the reference and no file from it were compared; the solve is
 - Files: Aztek writes `pose[i].poseRotation` as one array for all drivers. A file giving it per driver,
   `pose[i].poseRotation[j]`, is read into its place (that layout is assumed from the attribute table, which marks the
   attribute an array; no file from the reference was at hand). The manager node's tree is not read.
-- Not done: `driverEulerTwist` (twist is read from the quaternion), `driverController` and the controller data, pose
-  shapes (Add Pose making or editing a corrective target: connect `output[i]` to a blend shape's weight by hand), the
-  Pose Editor window, drawing `displayOutput`.
+- Not done: `driverEulerTwist` (twist is read from the quaternion), `driverController` and the controller data, drawing `displayOutput`.
+- 28/12/2026: the Pose Editor window, and pose shapes: Add Pose can make a blend shape target the pose drives.
 
 ### Default hotkeys and hotkey sets (16/11/2026)
 
@@ -4110,8 +4113,8 @@ near opacity fading to the far opacity at the farthest. The frames are the objec
 `ghosting -en false` hides them all. Visualize > Ghost Selected, Unghost Selected and Unghost All were there; now
 they show. Ghosts are worked out again only when the scene changes. Checked under Xvfb (`docs/ghosts.png`).
 Not done: joints, locators and curves as ghosts (meshes only), ghosts of a driver object (`-useDriver`), the
-reference's per-object ghost colours (`ghostColorPre` and the like, which these nodes don't have yet), the
-Ghosting Editor window. The reference's ghost colours and opacities by default were not checked; the defaults here
+reference's per-object ghost colours (`ghostColorPre` and the like, which these nodes don't have yet). The
+Ghosting Editor window is there since 28/12/2026. The reference's ghost colours and opacities by default were not checked; the defaults here
 are blue before, red after, 0.5 to 0.1.
 
 ### Display toggles on the node (16/11/2026)
@@ -7876,3 +7879,39 @@ reference software scripts and live captures.
 
 24/12/2026. Key Reducer with Key Sync copies surviving key times between axes only within the requested time range.
 With `-selectedKeys`, the selected keys supply the times instead. Covered by `crates/aztek_scene/tests/anim_more.rs`.
+
+## Shelves (28/12/2026)
+
+The default shelves are the reference's, in its order: Curves / Surfaces, Poly Modeling, Sculpting, UV Editing, Rigging,
+Animation, Rendering, FX, FX Caching, Custom, then Aztek's Hair and General. A shelf's Aztek extras come after the
+reference's buttons. Buttons run the reference's runtime command names (`crates/aztek_host/src/runtime_names.rs`), which
+work with no window too. Saved shelves nobody changed take the new buttons once; a changed one is left as it is.
+
+New behind the buttons:
+
+- Modelling: Super Ellipse, Type and SVG (the `type`, `svgToPoly` and `typeExtrude` nodes, made and edited by `aztekType`; the Type
+  window edits the selected one as you type, and `.ma` keeps it live), Content Browser, Smart Extrude.
+- Curves and surfaces: Curve Editing Tool, Surface Editing Tool, Sculpt Geometry Tool (`artPuttyCtx`), Pencil Curve Tool, Trim Tool, `trim` with several regions and with curves from edge to edge. Project
+  Curve on Surface projects along the view in use by default, and what it projects reaches the surface's edges.
+- Sculpting: Base Meshes (eight of our own, in `examples/base_meshes`, written by `crates/aztek_scene/examples/base_meshes.rs`),
+  Convert to Frozen (`sculptMeshCacheCtx -freezeSelection`), the Smooth, Clone, Mask and Erase Target tools on
+  the blend shape target being edited.
+- UVs: 3D Grab UV Tool.
+- Rigging: Quick Rig (one click or step by step: guides, skeleton, Humanoid IK control rig, skin) and the Pose Editor window
+  (interpolators, poses with their weights, pose shapes, mirror, import and export).
+- Animation: Playblast with a viewer, Motion Trail Editor, Ghosting Editor.
+- Rendering: 3D Paint Tool (`art3dPaintCtx`), Shading Map and Use Background materials, Render Diagnostics (`haroldDiagnostics`), Batch Render, Cancel Batch
+  Render, Show Batch Render.
+- FX: Create Hair (`createHairSystem`), Paint Hair Follicles (`hairFolliclePaint`), Scale Hair Tool, rest curves (`follicle.restPosition`), the hair and cloth display items,
+  Set and Clear Initial State, enabling and disabling caches, replacing a cache's frames.
+
+A follicle's start curve may sit under the transform the follicle moves: its hair curves only pass through the node, so
+they no longer order it.
+
+How they differ: Type has no bevel, no per-letter offsets and no animation of its letters, and an SVG's shapes are one mesh. The
+type nodes' attribute names other than `textInput`, `currentFont` and `currentStyle` are not checked against the reference's
+files. The base meshes are fewer than the reference's and shaped differently. Shading Map lights its colour and does
+not look it up in the shading map colour by hue and brightness. Use Background catches shadows; its reflections are not
+rendered. Smart Extrude is Extrude followed by the Move Tool, with no merging into the faces it is pushed through.
+
+The fluid buttons are out of scope.

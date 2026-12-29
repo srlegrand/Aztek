@@ -122,10 +122,13 @@ add_executable(aztek WIN32
   app/src/rendernodes.cpp
   app/src/hypershade.cpp
   app/src/toolsettings.cpp
+  app/src/brushsettings.cpp
   app/src/dopesheet.cpp
   app/src/dopesheet_icons.cpp
   app/src/traxeditor.cpp
   app/src/nodeeditor.cpp
+  app/src/poseeditor.cpp
+  app/src/quickrig.cpp
   app/src/shapeeditor.cpp
   app/src/relationship.cpp
   app/src/welcome.cpp
@@ -139,6 +142,7 @@ add_executable(aztek WIN32
   app/src/tearoff.cpp
   app/src/hotbox.cpp
   app/src/shelves.cpp
+  app/src/shelftools.cpp
   app/src/panelmenus.cpp
   app/src/appmenus.cpp
   app/src/dynmenus.cpp
@@ -156,6 +160,7 @@ add_executable(aztek WIN32
   app/src/outlinerpanel.cpp
   app/src/icons_more.cpp
   app/src/icons_render.cpp
+  app/src/icons_shelf.cpp
   app/src/renderview.cpp
   app/src/rendersettings.cpp
   app/src/rendertotexture.cpp
