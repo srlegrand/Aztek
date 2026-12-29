@@ -1535,7 +1535,7 @@ impl View {
         changed |= self.vp.select_brush.take().is_some();
         changed |= self.soft_cursor.take().is_some();
         // An active stroke can still use the last hit as its working plane.
-        if self.brush_drag.is_none() && self.groom.is_none() && self.sculpt.is_none() && self.stroke.is_none() && self.attr_stroke.is_none() {
+        if self.brush_drag.is_none() && self.groom.is_none() && self.sculpt.is_none() && self.ts.uv_grab.is_none() && self.stroke.is_none() && self.attr_stroke.is_none() {
             changed |= self.vp.brush.take().is_some();
         }
 
@@ -1547,6 +1547,7 @@ impl View {
             Tool::AppendPolygon => (n, 0),
             Tool::QuadDraw => (self.ts.dots.len(), 0),
             Tool::CutSew if self.ts.cut_sew.is_none() => (0, 0),
+            Tool::Trim => (n, 0),
             Tool::InsertLoop | Tool::OffsetLoop | Tool::TargetWeld => (0, 0),
             _ => return changed,
         };
@@ -1705,6 +1706,11 @@ impl View {
                     }
                 }
                 // B held: the drag sizes soft select's falloff.
+                if let (true, 1, Some(r)) = (self.brush_adjust, button, crate::tools::brush_radius(core, self.vp.tool)) {
+                    self.brush_drag = Some((px, *r));
+                    self.brush_dragged = true;
+                    return true;
+                }
                 if self.brush_adjust && (button == 1 || button == 2) && !matches!(self.vp.tool, Tool::Sculpt | Tool::PaintSkin | Tool::Groom) {
                     self.soft_drag = Some((px, aztek_scene::soft_select::state().1));
                     self.soft_cursor = Some(px);
@@ -1735,9 +1741,26 @@ impl View {
                         self.brush_dragged = true;
                         return true;
                     }
+                    if core.s.sculpt_ctx.tool == "grabUV" {
+                        self.ts.uv_grab = self.uv_grab_begin(core, &items, px);
+                        return true;
+                    }
                     if let Some((i, wp, n)) = self.vp.brush_hit(&core.s, &items, px) {
                         let shape = items[i].shape;
+                        if aztek_scene::sculpt::is_target_brush(&core.s.sculpt_ctx.tool) {
+                            match aztek_scene::sculpt::target_points(&mut core.s, shape) {
+                                Ok(t) => core.s.sculpt_ctx.target = Some(std::sync::Arc::new(t)),
+                                Err(e) => {
+                                    crate::script_jobs::warn(&e.to_string());
+                                    return true;
+                                }
+                            }
+                        }
                         if let Some(m) = aztek_scene::modifiers::cage(&mut core.s.graph, shape) {
+                            if core.s.sculpt_ctx.tool == "maskTarget" {
+                                // Closed by the release: the stroke undoes in one step.
+                                let _ = core.exec_silent("undoInfo", json!({"openChunk": true}));
+                            }
                             let pos = m.positions().to_vec();
                             self.sculpt = Some(SculptStroke { shape, base: pos.clone(), pos, mesh: m, world: items[i].world, applied: false, invert: mods & CTRL != 0, smooth: mods & SHIFT != 0, last: None });
                             self.sculpt_dab(core, wp, n);
@@ -2022,7 +2045,7 @@ impl View {
                     self.prim_preview();
                     return true;
                 }
-                if self.brush_adjust && self.soft_drag.is_none() && !matches!(self.vp.tool, Tool::Sculpt | Tool::PaintSkin | Tool::PaintAttr | Tool::Groom) {
+                if self.brush_adjust && self.soft_drag.is_none() && !matches!(self.vp.tool, Tool::Sculpt | Tool::PaintSkin | Tool::PaintAttr | Tool::Groom | Tool::Putty | Tool::Paint3d | Tool::Follicles) {
                     self.soft_cursor = Some(px);
                     if buttons == 0 {
                         return true;
@@ -2058,7 +2081,10 @@ impl View {
                 if let Some((start, radius)) = self.brush_drag {
                     let upp = self.vp.cam.units_per_px_at(self.vp.brush.map(|b| b.0).unwrap_or(self.vp.cam.coi), self.vp.rect[3], self.vp.aspect());
                     let next = (radius + (px.x - start.x) * upp).max(1e-3);
-                    if self.vp.tool == Tool::Sculpt {
+                    if let Some(r) = crate::tools::brush_radius(core, self.vp.tool) {
+                        *r = next;
+                        core.version += 1;
+                    } else if self.vp.tool == Tool::Sculpt {
                         core.s.sculpt_ctx.size = next;
                         core.version += 1;
                     } else if self.vp.tool == Tool::PaintAttr {
@@ -2088,6 +2114,10 @@ impl View {
                     let was = self.vp.brush.is_some();
                     self.vp.brush = self.vp.brush_hit(&core.s, &items, px).map(|x| (x.1, x.2));
                     return was || self.vp.brush.is_some();
+                }
+                if self.ts.uv_grab.is_some() {
+                    self.uv_grab_drag(core, px);
+                    return true;
                 }
                 if let Some(stroke) = &self.sculpt {
                     let hit = if core.s.sculpt_ctx.tool == "grab" && !stroke.smooth {
@@ -2265,7 +2295,16 @@ impl View {
                 if self.brush_drag.take().is_some() {
                     return true;
                 }
+                if self.ts.uv_grab.take().is_some() {
+                    self.commit_preview(core);
+                    core.version += 1;
+                    return true;
+                }
                 if self.sculpt.take().is_some() {
+                    if core.s.sculpt_ctx.tool == "maskTarget" {
+                        let _ = core.exec_silent("undoInfo", json!({"closeChunk": true}));
+                    }
+                    core.s.sculpt_ctx.target = None;
                     core.version += 1;
                     return true;
                 }
@@ -2474,6 +2513,12 @@ impl View {
             core.s.sculpt_ctx.frozen.insert(st.shape, fr);
             return;
         }
+        if ctx.tool == "maskTarget" {
+            let (shape, mesh, world, unmask) = (st.shape, st.mesh.clone(), st.world, st.invert);
+            let _ = aztek_scene::sculpt::mask_target(&mut core.s, shape, &mesh, &world, wp, unmask);
+            core.version += 1;
+            return;
+        }
         let pull = st.last.map(|l| wp - l).unwrap_or(DVec3::ZERO);
         let frozen = ctx.frozen.get(&st.shape).map(|v| v.as_slice());
         aztek_scene::sculpt::dab(&mut st.pos, &st.base, &st.mesh, &st.world, wp, n, pull, &ctx, frozen, st.invert, st.smooth);
@@ -2561,6 +2606,7 @@ impl View {
         match key {
             "tool" => {
                 self.ts = Default::default();
+                self.vp.nurbs_pick = None;
                 self.bezier.clear();
                 self.bezier_drag = false;
                 self.prim = None;
@@ -2605,6 +2651,16 @@ impl View {
                     "appendPolygon" => Tool::AppendPolygon,
                     "quadDraw" => Tool::QuadDraw,
                     "cutSewUv" => Tool::CutSew,
+                    "curvePencil" => Tool::CurvePencil,
+                    "trim" => Tool::Trim,
+                    "putty" => Tool::Putty,
+                    "paint3d" => Tool::Paint3d,
+                    "follicles" => Tool::Follicles,
+                    "curveEdit" => Tool::NurbsEdit,
+                    "surfaceEdit" => {
+                        self.ts.nurbs_surface = true;
+                        Tool::NurbsEdit
+                    }
                     "camBoxDolly" => Tool::CamBoxDolly,
                     "camWalk" => Tool::CamWalk,
                     "modelTime" => Tool::ModelTime,
@@ -2805,6 +2861,7 @@ impl View {
                 let g = v.as_f64().unwrap_or(0.36) as f32;
                 self.background = [g, g, g, 1.0];
             }
+            "nurbsTangentSize" => self.vp.nurbs_tangent_size = v.as_f64().unwrap_or(1.0).clamp(0.01, 100.0),
             "parity" => self.parity = v.as_bool().unwrap_or(false),
             "manipSize" => self.vp.manip_scale = v.as_f64().unwrap_or(1.0),
             "axisOrientation" => self.vp.axis_mode = v.as_str().unwrap_or("world").to_string(),
@@ -2900,6 +2957,7 @@ impl View {
         match key {
             "camera" => json!(self.cam_node),
             "tool" => json!(format!("{:?}", self.vp.tool).to_lowercase()),
+            "pivotMode" => json!(self.vp.pivot_mode),
             "wireframe" => json!(self.vp.wireframe),
             "wireOnShaded" => json!(self.vp.wire_on_shaded),
             "renderer" => json!(self.renderer.name()),
