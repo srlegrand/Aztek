@@ -499,6 +499,24 @@ fn add_target(g: &mut Graph, n: NodeId, shape: NodeId, spec: &AddTarget) -> CmdR
     Ok(())
 }
 
+/// A target that changes nothing yet, to be sculpted. Returns its index.
+pub(crate) fn add_empty_target(g: &mut Graph, n: NodeId, name: &str) -> CmdResult<i32> {
+    let leader = deform::leader_of(g, n);
+    let index = blend_of(g, leader).targets.iter().map(|t| t.index + 1).max().unwrap_or(0);
+    let alias = free_alias(g, leader, name);
+    for x in deform::group(g, leader) {
+        let mut b = blend_of(g, x);
+        b.targets.push(BlendTarget { index, name: alias.clone(), items: vec![BlendItem { iti: HERO, relative: false, deltas: Vec::new() }], weights: None });
+        set_blend(g, x, b)?;
+        if x != leader {
+            g.connect(&PlugRef::element(leader, WEIGHT as i32, index), &PlugRef::element(x, WEIGHT as i32, index), false)?;
+        }
+    }
+    g.set_alias(leader, &alias, Some(format!("weight[{index}]")));
+    g.set_value(PlugRef::element(leader, WEIGHT as i32, index), PlugValue::Float(0.0))?;
+    Ok(index)
+}
+
 fn remove_target(g: &mut Graph, leader: NodeId, index: i32, item: Option<i32>) -> CmdResult<()> {
     for x in deform::group(g, leader) {
         let mut b = blend_of(g, x);
@@ -1132,6 +1150,11 @@ fn edit_tools(g: &mut Graph, n: NodeId, a: &Args) -> CmdResult<()> {
 // ---------------------------------------------------------------------------------------------------------------------
 // sculptTarget
 
+/// Whether a target of a blendShape on this mesh is being edited through it.
+pub(crate) fn editing_target(g: &Graph, mesh: NodeId) -> bool {
+    crate::history::history_of(g, mesh).into_iter().any(|h| is_blend(g, h) && g.node(h).unwrap().data().int(SCULPT_TARGET) >= 0)
+}
+
 fn tweak_nodes_below(g: &Graph, n: NodeId, mesh: NodeId) -> Vec<NodeId> {
     let mut out = Vec::new();
     for h in crate::history::history_of(g, mesh) {
@@ -1143,6 +1166,39 @@ fn tweak_nodes_below(g: &Graph, n: NodeId, mesh: NodeId) -> Vec<NodeId> {
         }
     }
     out
+}
+
+/// How each point of the mesh answers when the edited target's deltas move by a unit along X, Y and Z, when a skin or
+/// another deformer after the blendShape turns them. None when nothing comes after it.
+fn answers(g: &mut Graph, n: NodeId, mesh: NodeId, index: i32, item: usize) -> Option<[Vec<DVec3>; 3]> {
+    let after = crate::history::history_of(g, mesh).into_iter().take_while(|&h| h != n).any(|h| g.node(h).is_some_and(|x| deform::is_deformer(&x.ty().name) || x.ty().name == "skinCluster"));
+    if !after {
+        return None;
+    }
+    let was = blend_of(g, n);
+    let eps = 0.01;
+    let points = crate::modifiers::cage(g, mesh)?.point_capacity();
+    g.without_undo(|g| {
+        let mut read = |b: &BlendData| {
+            let _ = set_blend(g, n, b.clone());
+            g.evaluate();
+            crate::modifiers::cage(g, mesh).map(|m| m.positions().to_vec()).unwrap_or_default()
+        };
+        let still = read(&was);
+        let out = [DVec3::X, DVec3::Y, DVec3::Z].map(|axis| {
+            let mut b = was.clone();
+            if let Some(t) = b.targets.iter_mut().find(|t| t.index == index) {
+                let mut dense: std::collections::BTreeMap<u32, DVec3> = t.items[item].deltas.iter().copied().collect();
+                for p in 0..points {
+                    *dense.entry(p).or_default() += axis * eps;
+                }
+                t.items[item].deltas = dense.into_iter().collect();
+            }
+            read(&b).iter().zip(&still).map(|(a, b)| (*a - *b) / eps).collect::<Vec<_>>()
+        });
+        read(&was);
+        Some(out)
+    })
 }
 
 fn sculpt_target(s: &mut Session, a: &Args) -> CmdResult {
@@ -1200,17 +1256,27 @@ fn sculpt_target(s: &mut Session, a: &Args) -> CmdResult {
                 let mut b = blend_of(g, n);
                 let w = g.node(n).unwrap().data().element(WEIGHT, now).map_or(1.0, |v| v.as_float());
                 let k = if w.abs() > 1e-3 { 1.0 / w } else { 1.0 };
+                let painted = b.targets.iter().find(|t| t.index == now).and_then(|t| t.weights.clone());
+                let place = b.targets.iter().find(|t| t.index == now).and_then(|t| {
+                    let want = state.get("item").and_then(Value::as_i64).map(|x| x as i32);
+                    want.and_then(|w| t.items.iter().position(|i| i.iti == w)).or_else(|| t.items.iter().enumerate().max_by_key(|x| x.1.iti).map(|x| x.0))
+                });
+                let turned = place.and_then(|i| answers(g, n, mesh, now, i));
+                let by_point = |p: u32| painted.as_ref().and_then(|w| w.get(p as usize)).filter(|w| w.abs() > 1e-3).map_or(1.0, |w| 1.0 / w);
                 if let Some(t) = b.targets.iter_mut().find(|t| t.index == now) {
-                    let wanted_iti = state.get("item").and_then(Value::as_i64).map(|x| x as i32);
-                    let it = wanted_iti.and_then(|want| t.items.iter().position(|i| i.iti == want)).or_else(|| t.items.iter().enumerate().max_by_key(|x| x.1.iti).map(|x| x.0));
-                    if let Some(i) = it {
+                    if let Some(i) = place {
                         let iti = t.items[i].iti;
                         let mut dense: std::collections::BTreeMap<u32, DVec3> = t.items[i].deltas.iter().copied().collect();
                         for p in 0..after.point_capacity().min(before.len() as u32) {
                             if after.point_valid(p) {
                                 let change = after.position(p) - before[p as usize];
                                 if change.length_squared() > 1e-18 {
-                                    *dense.entry(p).or_default() += change * k;
+                                    // Back through what comes after the blendShape; its weight is part of the answer.
+                                    let back = turned.as_ref().and_then(|t| {
+                                        let j = DMat3::from_cols(*t[0].get(p as usize)?, *t[1].get(p as usize)?, *t[2].get(p as usize)?);
+                                        (j.determinant().abs() > 1e-9).then(|| j.inverse() * change)
+                                    });
+                                    *dense.entry(p).or_default() += back.unwrap_or_else(|| change * k * by_point(p));
                                 }
                             }
                         }
@@ -1225,6 +1291,19 @@ fn sculpt_target(s: &mut Session, a: &Args) -> CmdResult {
             }
             for tw in tweak_nodes_below(g, n, mesh) {
                 let saved = state.get("tweaks").and_then(|x| x.get(g.path(tw))).cloned();
+                if saved.is_none() {
+                    // Made for the edit: gone with it.
+                    let (into, out) = (plug(tw, crate::history::INPUT_POLYMESH), plug(tw, crate::history::OUTPUT));
+                    let from = g.source(&into);
+                    for d in g.destinations(&out) {
+                        g.disconnect(&d);
+                        if let Some(f) = &from {
+                            g.connect(f, &d, true)?;
+                        }
+                    }
+                    g.delete_node(tw)?;
+                    continue;
+                }
                 crate::history::set_tweaks_json(g, tw, saved.as_ref())?;
             }
             g.set_value(plug(n, SCULPT_TARGET), PlugValue::Int(-1))?;
@@ -1251,6 +1330,73 @@ fn sculpt_target(s: &mut Session, a: &Args) -> CmdResult {
     g.close_chunk();
     r?;
     Ok(json!(wanted))
+}
+
+/// What the target brushes work from, for the target of `mesh` being edited (sculptTarget): the points as they are with
+/// none of it, and how far the target `from` takes each point, for Clone Target.
+pub struct EditedTarget {
+    pub blend: NodeId,
+    pub index: i32,
+    pub without: Vec<DVec3>,
+    pub clone: Vec<DVec3>,
+}
+
+pub fn edited_target(g: &mut Graph, mesh: NodeId, from: Option<&str>) -> Option<EditedTarget> {
+    let nodes: Vec<NodeId> = g.nodes().into_iter().filter(|&n| is_blend(g, n)).collect();
+    let n = nodes.into_iter().find(|&n| g.node(n).is_some_and(|x| x.data().int(SCULPT_TARGET) >= 0) && deform::mesh_fed_by(g, n) == Some(mesh))?;
+    let index = g.node(n)?.data().int(SCULPT_TARGET) as i32;
+    let b = blend_of(g, n);
+    let state = json_of(g.node(n)?.data(), SCULPT_STATE);
+    let mut without = deform::unflat(&numbers(state.get("points")));
+    let item = state.get("item").and_then(Value::as_i64).map(|x| x as i32);
+    let size = without.len();
+    let w = g.node(n)?.data().element(WEIGHT, index).map_or(1.0, |v| v.as_float());
+    let t = b.targets.iter().find(|t| t.index == index)?;
+    let own = dense(t, item, size);
+    for (p, d) in own.iter().enumerate().take(size) {
+        without[p] -= *d * w * t.weights.as_ref().and_then(|x| x.get(p)).copied().unwrap_or(1.0);
+    }
+    let source = match from.filter(|f| !f.is_empty()) {
+        Some(f) => b.targets.iter().find(|t| t.name == f || t.index.to_string() == f),
+        None => b.targets.iter().find(|t| t.index != index),
+    };
+    let clone = source.map(|t| dense(t, None, size)).unwrap_or_default();
+    Some(EditedTarget { blend: n, index, without, clone })
+}
+
+/// The mask of the target being edited, 1 where it shows in full: the Mask Target brush's.
+pub fn edited_mask(g: &Graph, t: &EditedTarget) -> Vec<f64> {
+    let b = blend_of(g, t.blend);
+    let mut w = b.targets.iter().find(|x| x.index == t.index).and_then(|x| x.weights.clone()).unwrap_or_default();
+    w.resize(t.without.len(), 1.0);
+    w
+}
+
+/// Sets that mask. The points the edit started from follow, so what the mask hides isn't taken for sculpting.
+pub fn set_edited_mask(g: &mut Graph, mesh: NodeId, t: &EditedTarget, weights: Vec<f64>) -> CmdResult<()> {
+    g.open_chunk("Mask Target");
+    let r = (|| -> CmdResult<()> {
+        let Some(was) = crate::modifiers::cage(g, mesh) else { fail!("sculptMeshCacheCtx: no geometry") };
+        let mut b = blend_of(g, t.blend);
+        if let Some(x) = b.targets.iter_mut().find(|x| x.index == t.index) {
+            x.weights = Some(weights);
+        }
+        set_blend(g, t.blend, b)?;
+        g.evaluate();
+        let Some(now) = crate::modifiers::cage(g, mesh) else { return Ok(()) };
+        let mut state = json_of(g.node(t.blend).unwrap().data(), SCULPT_STATE);
+        let mut points = deform::unflat(&numbers(state.get("points")));
+        for (p, at) in points.iter_mut().enumerate() {
+            if now.point_valid(p as u32) {
+                *at += now.position(p as u32) - was.position(p as u32);
+            }
+        }
+        state["points"] = json!(deform::flat(&points));
+        g.set_value(plug(t.blend, SCULPT_STATE), PlugValue::Data(Some(Arc::new(JsonData(state)))))?;
+        Ok(())
+    })();
+    g.close_chunk();
+    r
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
