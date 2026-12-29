@@ -166,14 +166,19 @@ pub enum Shape {
     Disk { center: Vec3, frame: Frame, radius: f32, two_sided: bool },
     /// From a to b (the axis) at the radius, emitting outward.
     Cylinder { a: Vec3, b: Vec3, radius: f32 },
-    /// The environment: rotation, and an image or a constant colour.
-    /// `source` is the image's file, which a scene file keeps and `prepare` loads.
+    /// The environment: rotation, an image, a physical sky, or a constant colour.
+    /// Runtime image/sky data is rebuilt when a scene is prepared.
     Dome {
         to_local: Mat4,
         #[serde(skip)]
         image: Option<Arc<Image>>,
         #[serde(skip)]
         dist: Option<Arc<Distribution2d>>,
+        #[serde(skip)]
+        physical_sky: Option<Arc<crate::physical_sky::PhysicalSky>>,
+        /// Parameters are serialized so an HSS scene can rebuild the runtime sky state.
+        #[serde(default)]
+        physical_sky_params: Option<crate::physical_sky::PhysicalSkyParams>,
         #[serde(default)]
         source: Option<crate::texture::TextureKey>,
     },
@@ -270,6 +275,61 @@ pub struct LightSample {
     pub mesh: Option<(u32, u32, f32, f32)>,
 }
 
+/// How a dome's image wraps the sphere, by the index of the reference's skydome `format`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DomeFormat {
+    MirroredBall,
+    Angular,
+    LatLong,
+}
+
+impl DomeFormat {
+    pub fn from_index(i: i64) -> DomeFormat {
+        match i {
+            0 => DomeFormat::MirroredBall,
+            1 => DomeFormat::Angular,
+            _ => DomeFormat::LatLong,
+        }
+    }
+}
+
+/// Where in a mirrored-ball or angular image a world direction is, UV with V up. Angular: the centre is straight
+/// ahead (-Z), the angle from it growing linearly to the rim, which is straight behind. Mirrored ball: a chrome ball
+/// seen from +Z, so the centre is the direction back to the viewer and the rim straight behind the ball.
+pub fn probe_uv(format: DomeFormat, d: Vec3) -> Vec2 {
+    match format {
+        DomeFormat::LatLong => {
+            let uv = latlong_uv(d);
+            Vec2::new(uv.x, 1.0 - uv.y)
+        }
+        DomeFormat::Angular => {
+            let r = (-d.z).clamp(-1.0, 1.0).acos() / PI;
+            let phi = d.y.atan2(d.x);
+            Vec2::new(0.5 + 0.5 * r * phi.cos(), 0.5 + 0.5 * r * phi.sin())
+        }
+        DomeFormat::MirroredBall => {
+            // The ball's normal is halfway between the direction seen and the direction to the viewer.
+            let h = d + Vec3::Z;
+            let n = if h.length_squared() < 1e-8 { Vec3::new(d.x, d.y, 0.0).try_normalize().unwrap_or(Vec3::X) } else { h.normalize() };
+            Vec2::new(0.5 + 0.5 * n.x, 0.5 + 0.5 * n.y)
+        }
+    }
+}
+
+/// A mirrored-ball or angular image as a latlong one, so the rest of the dome (lookup, importance sampling) is as it
+/// is for a latlong image. A latlong image comes back as it is.
+pub fn dome_to_latlong(img: &Arc<Image>, format: DomeFormat) -> Arc<Image> {
+    if format == DomeFormat::LatLong {
+        return img.clone();
+    }
+    let h = img.width.max(img.height).clamp(64, 1024);
+    Arc::new(img.resampled(2 * h, h, |uv| {
+        // The latlong lookup's own direction for this texel (it takes V down).
+        probe_uv(format, latlong_dir(Vec2::new(uv.x, 1.0 - uv.y)))
+    }))
+}
+
+
 pub fn latlong_uv(d: Vec3) -> Vec2 {
     let u = 0.5 + d.x.atan2(-d.z) / TAU;
     let v = d.y.clamp(-1.0, 1.0).acos() / PI;
@@ -283,12 +343,21 @@ pub fn latlong_dir(uv: Vec2) -> Vec3 {
 }
 
 /// Dome radiance for a world direction, image looked up at the given width in UV.
-pub fn dome_radiance(to_local: &Mat4, image: &Option<Arc<Image>>, color: Vec3, d: Vec3) -> Vec3 {
+pub fn dome_radiance(
+    to_local: &Mat4,
+    image: &Option<Arc<Image>>,
+    physical_sky: &Option<Arc<crate::physical_sky::PhysicalSky>>,
+    color: Vec3,
+    d: Vec3,
+) -> Vec3 {
+    let local = to_local.transform_vector3(d).normalize_or_zero();
+    if let Some(sky) = physical_sky {
+        return sky.radiance(local) * color;
+    }
     match image {
         None => color,
         Some(img) => {
-            let l = to_local.transform_vector3(d).normalize_or_zero();
-            let uv = latlong_uv(l);
+            let uv = latlong_uv(local);
             // Image rows go down with v; sample() takes v up.
             img.sample(Vec2::new(uv.x, 1.0 - uv.y), 0.0).truncate() * color
         }
@@ -326,6 +395,24 @@ pub fn dome_distribution(img: &Image) -> Distribution2d {
         }
     }
     Distribution2d::new(f, w, h)
+}
+
+/// Importance distribution for a procedural physical sky. The lat-long grid
+/// includes the spherical Jacobian so sampling is proportional to solid angle.
+pub fn dome_physical_distribution(sky: &crate::physical_sky::PhysicalSky) -> Distribution2d {
+    let w = 256usize;
+    let h = 128usize;
+    let mut weights = vec![0.0f32; w * h];
+    for y in 0..h {
+        let v = (y as f32 + 0.5) / h as f32;
+        let sin_theta = (v * PI).sin().max(0.0);
+        for x in 0..w {
+            let u = (x as f32 + 0.5) / w as f32;
+            let radiance = sky.radiance(latlong_dir(Vec2::new(u, v)));
+            weights[y * w + x] = crate::math::luminance(radiance).max(0.0) * sin_theta + 1.0e-6 * sin_theta;
+        }
+    }
+    Distribution2d::new(weights, w, h)
 }
 
 fn sphere_sample(c: Vec3, r: f32, p: Vec3, u: Vec2) -> Option<(Vec3, f32, f32)> {
@@ -471,7 +558,7 @@ impl Light {
                 let area = TAU * radius * len;
                 none(wi, dist, self.color * self.surface_decay(dist), dist * dist / (cos_l * area), false)
             }
-            Shape::Dome { to_local, image, dist, .. } => {
+            Shape::Dome { to_local, image, dist, physical_sky, .. } => {
                 let (wi, pdf) = match dist {
                     Some(d) => {
                         let (uv, pdf_uv) = d.sample(u);
@@ -492,7 +579,7 @@ impl Light {
                 if pdf <= 0.0 {
                     return None;
                 }
-                let le = dome_radiance(to_local, image, self.color, wi);
+                let le = dome_radiance(to_local, image, physical_sky, self.color, wi);
                 none(wi, f32::INFINITY, le, pdf, false)
             }
             Shape::Mesh { .. } => None,
@@ -657,8 +744,8 @@ impl Light {
 
     /// The dome's radiance in a direction, and its sampling density there.
     pub fn dome_eval(&self, d: Vec3, n: Vec3) -> Option<(Vec3, f32)> {
-        let Shape::Dome { to_local, image, dist, .. } = &self.shape else { return None };
-        let le = dome_radiance(to_local, image, self.color, d);
+        let Shape::Dome { to_local, image, dist, physical_sky, .. } = &self.shape else { return None };
+        let le = dome_radiance(to_local, image, physical_sky, self.color, d);
         let pdf = match dist {
             Some(dd) => {
                 let uv = latlong_uv(to_local.transform_vector3(d).normalize_or_zero());
@@ -768,6 +855,62 @@ mod tests {
     }
 
     #[test]
+    fn physical_sky_dome_evaluates_procedural_radiance() {
+        let sky = Arc::new(crate::physical_sky::PhysicalSky::new(
+            crate::physical_sky::PhysicalSkyParams::default(),
+        ).unwrap());
+        let dome = Light::new(
+            "physical",
+            Shape::Dome {
+                to_local: Mat4::IDENTITY,
+                image: None,
+                dist: None,
+                physical_sky: Some(sky.clone()),
+                physical_sky_params: Some(crate::physical_sky::PhysicalSkyParams::default()),
+                source: None,
+            },
+            Vec3::ONE,
+        );
+        let (radiance, _) = dome.dome_eval(Vec3::Y, Vec3::Y).unwrap();
+        assert!(radiance.is_finite());
+        assert!(radiance.max_element() > 0.0);
+        assert_eq!(dome_radiance(&Mat4::IDENTITY, &None, &Some(sky), Vec3::ONE, Vec3::NEG_Y), Vec3::ZERO);
+    }
+
+    #[test]
+    fn physical_sky_survives_scene_serialization_and_prepare() {
+        let params = crate::physical_sky::PhysicalSkyParams::default();
+        let shape = Shape::Dome {
+            to_local: Mat4::IDENTITY,
+            image: None,
+            dist: None,
+            physical_sky: Some(Arc::new(crate::physical_sky::PhysicalSky::new(params).unwrap())),
+            physical_sky_params: Some(params),
+            source: None,
+        };
+        let encoded = serde_json::to_vec(&shape).unwrap();
+        let decoded: Shape = serde_json::from_slice(&encoded).unwrap();
+        let mut scene = crate::scene::Scene::new(crate::scene::Options::default());
+        scene.lights.push(Light::new("physical", decoded, Vec3::ONE));
+        scene.prepare();
+        let Shape::Dome { physical_sky: Some(_), dist: Some(_), .. } = &scene.lights[0].shape else {
+            panic!("physical sky runtime state and importance distribution were not rebuilt");
+        };
+    }
+
+    #[test]
+    fn physical_sky_distribution_has_nonzero_density() {
+        let sky = crate::physical_sky::PhysicalSky::new(
+            crate::physical_sky::PhysicalSkyParams::default(),
+        ).unwrap();
+        let distribution = dome_physical_distribution(&sky);
+        let (uv, pdf) = distribution.sample(Vec2::new(0.37, 0.42));
+        assert!(uv.x >= 0.0 && uv.x <= 1.0);
+        assert!(uv.y >= 0.0 && uv.y <= 1.0);
+        assert!(pdf.is_finite() && pdf > 0.0);
+    }
+
+    #[test]
     fn sphere_light_irradiance_matches_point() {
         // A sphere light of intensity I gives I / d^2 at distance d, the same as a point light.
         let l = Light::new("s", Shape::Point { pos: Vec3::new(0.0, 0.0, 10.0), radius: 1.0 }, Vec3::ONE * 100.0);
@@ -789,5 +932,21 @@ mod tests {
         let ies = Ies::parse(text).unwrap();
         assert!((ies.at(Vec3::new(0.0, 0.0, -1.0)) - 1.0).abs() < 1e-4);
         assert!((ies.at(Vec3::new(1.0, 0.0, 0.0)) - 0.0).abs() < 1e-4);
+    }
+}
+
+#[cfg(test)]
+mod dome_format_tests {
+    use super::*;
+
+    #[test]
+    fn probe_centres_face_where_the_formats_say() {
+        let c = Vec2::splat(0.5);
+        assert!((probe_uv(DomeFormat::Angular, -Vec3::Z) - c).length() < 1e-5);
+        assert!((probe_uv(DomeFormat::MirroredBall, Vec3::Z) - c).length() < 1e-5);
+        let up = probe_uv(DomeFormat::Angular, Vec3::Y);
+        assert!((up - Vec2::new(0.5, 0.75)).length() < 1e-4, "{up:?}");
+        let rim = probe_uv(DomeFormat::MirroredBall, -Vec3::Z);
+        assert!(((rim - c).length() - 0.5).abs() < 1e-4, "{rim:?}");
     }
 }

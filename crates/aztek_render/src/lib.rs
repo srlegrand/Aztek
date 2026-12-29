@@ -24,3 +24,4 @@ pub mod render;
 pub mod denoise;
 pub mod output;
 pub mod hss;
+pub mod physical_sky;

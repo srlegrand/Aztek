@@ -22,24 +22,73 @@ fn world(g: &Graph, id: NodeId) -> Mat4 {
     g.node(id).map(|n| n.data().matrix(DagNode::WORLD_MATRIX).as_mat4()).unwrap_or(Mat4::IDENTITY)
 }
 
-/// The dome's image: the file node feeding its colour.
-fn dome_image(mb: &mut MatBuilder, id: NodeId) -> Option<TextureKey> {
-    let p = super::network::attr(mb.nb.g, id, "color")?;
-    let src = mb.nb.g.source(&p)?;
+/// The shader feeding the dome colour: an image, or an Arnold physical sky.
+fn dome_source(
+    mb: &mut MatBuilder,
+    id: NodeId,
+) -> (
+    Option<TextureKey>,
+    Option<Arc<aztek_render::physical_sky::PhysicalSky>>,
+    Option<aztek_render::physical_sky::PhysicalSkyParams>,
+) {
+    let Some(p) = super::network::attr(mb.nb.g, id, "color") else { return (None, None, None) };
+    let Some(src) = mb.nb.g.source(&p) else { return (None, None, None) };
     let n = src.node;
-    let ty = mb.nb.g.node(n)?.ty().name.clone();
-    let attr = match ty.as_str() {
-        "file" => "fileTextureName",
-        "aiImage" => "filename",
-        _ => {
-            mb.nb.warn(format!("sky dome colour from {ty}: only an image file is honoured"));
-            return None;
+    let Some(ty) = mb.nb.g.node(n).map(|node| node.ty().name.clone()) else { return (None, None, None) };
+    match ty.as_str() {
+        "file" | "aiImage" => {
+            let attr = if ty == "file" { "fileTextureName" } else { "filename" };
+            let written = get_s(mb.nb.g, n, attr);
+            let Some(resolved) = crate::shading::resolve_texture_for_graph(mb.nb.g, &written, mb.nb.scene_path.as_deref(), mb.nb.project.as_deref()) else {
+                mb.nb.warn(format!("sky dome texture {written} could not be resolved"));
+                return (None, None, None);
+            };
+            let space = ColorSpace::parse(&get_s(mb.nb.g, n, "colorSpace"));
+            (Some(TextureKey { path: resolved.display().to_string(), space }), None, None)
         }
-    };
-    let written = get_s(mb.nb.g, n, attr);
-    let resolved = crate::shading::resolve_texture_for_graph(mb.nb.g, &written, mb.nb.scene_path.as_deref(), mb.nb.project.as_deref())?;
-    let space = ColorSpace::parse(&get_s(mb.nb.g, n, "colorSpace"));
-    Some(TextureKey { path: resolved.display().to_string(), space })
+        "aiPhysicalSky" => {
+            let (sky, params, warning) = {
+                let g = &mut *mb.nb.g;
+                let node_name = g.node(n).map(|x| x.name().to_string()).unwrap_or_default();
+                let elevation_deg = get_f(g, n, "elevation", 45.0).clamp(0.0, 180.0) as f32;
+                // Arnold's 0..180 degree parameter mirrors the sun position around zenith.
+                // Hosek-Wilkie's RGB data set accepts a solar elevation in 0..90 degrees.
+                let model_elevation = elevation_deg.min(180.0 - elevation_deg).to_radians();
+                let azimuth = (get_f(g, n, "azimuth", 90.0) as f32).to_radians();
+                // Maya/Harold Y-up: azimuth 0 is north (-Z), increasing east (+X).
+                let altitude = elevation_deg.min(180.0 - elevation_deg).to_radians();
+                let sun_direction = Vec3::new(azimuth.sin() * altitude.cos(), altitude.sin(), -azimuth.cos() * altitude.cos());
+                let params = aztek_render::physical_sky::PhysicalSkyParams {
+                    elevation: model_elevation,
+                    turbidity: get_f(g, n, "turbidity", 3.0).clamp(1.0, 10.0) as f32,
+                    ground_albedo: get_v(g, n, "groundAlbedo", Vec3::splat(0.1)),
+                    sun_direction,
+                    intensity: get_f(g, n, "intensity", 1.0).max(0.0) as f32,
+                    tint: get_v(g, n, "skyTint", Vec3::ONE),
+                    enabled: get_b(g, n, "enableSky", true),
+                };
+                match aztek_render::physical_sky::PhysicalSky::new(params) {
+                    Ok(sky) => {
+                        let warning = if get_b(g, n, "enableSun", true) {
+                            Some(format!("{node_name}: aiPhysicalSky solar disk is not implemented yet; atmospheric sky is rendered"))
+                        } else {
+                            None
+                        };
+                        (Some(Arc::new(sky)), Some(params), warning)
+                    }
+                    Err(err) => (None, None, Some(format!("{node_name}: aiPhysicalSky parameters are invalid: {err}"))),
+                }
+            };
+            if let Some(warning) = warning {
+                mb.nb.warn(warning);
+            }
+            (None, sky, params)
+        }
+        _ => {
+            mb.nb.warn(format!("sky dome colour from {ty}: only file, aiImage and aiPhysicalSky are supported"));
+            (None, None, None)
+        }
+    }
 }
 
 pub fn translate(mb: &mut MatBuilder, scene: &mut Scene, warnings: &mut Vec<String>) -> Vec<(Light, NodeId)> {
@@ -114,17 +163,29 @@ pub fn translate(mb: &mut MatBuilder, scene: &mut Scene, warnings: &mut Vec<Stri
                 }
             }
             "aiSkyDomeLight" => {
-                let key = dome_image(mb, shape);
+                let (key, physical_sky, physical_sky_params) = dome_source(mb, shape);
                 let g = &mut *mb.nb.g;
-                let format = get_f(g, shape, "format", 2.0) as i64;
-                if format != 2 {
-                    warnings.push(format!("{name}: only the latlong format is honoured"));
-                }
-                let image = key.as_ref().and_then(|k| scene.textures.image(&k.path, k.space));
-                // The dome turns with its transform.
+                let format = aztek_render::lights::DomeFormat::from_index(get_f(g, shape, "format", 2.0) as i64);
+                let image = key.as_ref().and_then(|k| scene.textures.image(&k.path, k.space)).map(|i| aztek_render::lights::dome_to_latlong(&i, format));
+                // The dome turns with its transform; the physical sky is evaluated in this local frame.
                 let (_, r, _) = w.to_scale_rotation_translation();
-                let dome_color = if image.is_some() { Vec3::ONE * intensity * 2f32.powf(exposure) } else { color };
-                let mut l = Light::new(&name, Shape::Dome { to_local: Mat4::from_quat(r.inverse()), image, dist: None, source: key }, dome_color);
+                let dome_color = if image.is_some() || physical_sky.is_some() {
+                    Vec3::ONE * intensity * 2f32.powf(exposure)
+                } else {
+                    color
+                };
+                let mut l = Light::new(
+                    &name,
+                    Shape::Dome {
+                        to_local: Mat4::from_quat(r.inverse()),
+                        image,
+                        dist: None,
+                        physical_sky,
+                        physical_sky_params,
+                        source: key,
+                    },
+                    dome_color,
+                );
                 fill_common(g, shape, &mut l, scene);
                 l.camera = get_f(g, shape, "camera", 1.0) as f32;
                 out.push((l, shape));
@@ -177,7 +238,23 @@ pub fn translate(mb: &mut MatBuilder, scene: &mut Scene, warnings: &mut Vec<Stri
             Shape::Cylinder { a, b, radius } => std::f32::consts::TAU * radius * (*b - *a).length(),
             _ => 1.0,
         };
-        let c = if matches!(shape_of, Shape::Quad { .. } | Shape::Disk { .. } | Shape::Cylinder { .. }) && normalize { color / area.max(1e-6) } else { color };
+		// Harold: Arnold-compatible exposure, measured in photographic stops.
+		let exposure = if ty == "aiAreaLight" {
+			get_f(g, shape, "ai_exposure", 0.0)
+		} else {
+			0.0
+		};
+
+		let exposed_color = color * 2.0_f32.powf(exposure as f32);
+
+		let c = if matches!(
+			shape_of,
+			Shape::Quad { .. } | Shape::Disk { .. } | Shape::Cylinder { .. }
+		) && normalize {
+			exposed_color / area.max(1e-6)
+		} else {
+			exposed_color
+		};
         let mut l = Light::new(&name, shape_of, c);
         fill_common(g, shape, &mut l, scene);
         if ty == "areaLight" || ty == "aiAreaLight" {
@@ -231,7 +308,11 @@ pub fn viewport_light(sl: &crate::lights::SceneLight, name: &str, radius: f32, a
 }
 
 fn fill_common(g: &mut Graph, shape: NodeId, l: &mut Light, scene: &mut Scene) {
-    l.samples = get_f(g, shape, "aiSamples", 1.0).max(0.0) as u32;
+	// Accept both Maya's Arnold spelling and Aztek's existing spelling.
+	let default_samples = get_f(g, shape, "aiSamples", 1.0);
+	let samples = get_f(g, shape, "ai_samples", default_samples);
+
+	l.samples = samples.max(1.0) as u32;
     l.cast_shadows = get_b(g, shape, "aiCastShadows", true);
     l.shadow_color = get_v(g, shape, "shadowColor", Vec3::ZERO);
     l.shadow_density = get_f(g, shape, "aiShadowDensity", 1.0) as f32;

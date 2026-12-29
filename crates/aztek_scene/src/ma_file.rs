@@ -678,7 +678,12 @@ impl Doc {
                 found => found,
             };
             let (Some(src), Some(dst)) = (src, dst) else { continue };
-            d.conns.push(Conn { src, src_attr: sa.to_string(), dst, dst_attr: da.to_string() });
+            let (sa, da) = if d.from_the_reference() {
+                (crate::harold::compat::attr_path(&d.type_of(src), sa, true), crate::harold::compat::attr_path(&d.type_of(dst), da, true))
+            } else {
+                (sa.to_string(), da.to_string())
+            };
+            d.conns.push(Conn { src, src_attr: sa, dst, dst_attr: da });
         }
         // The script node the reference keeps a Z up scene's axis in.
         if let Some(n) = d.by_name.get("upAxisScriptNode").and_then(|v| v.first()).map(|&i| &d.nodes[i]) {
@@ -846,7 +851,32 @@ impl Doc {
             }
         };
         let Some(node) = node else { return };
+        // The reference's names for this node type's attributes become Harold's before anything looks them up.
+        let attr = if self.from_the_reference() { crate::harold::compat::attr_path(&self.type_of(node), &attr, false) } else { attr };
         self.nodes[node].sets.push(SetAttr { path: parse_path(&attr), lock, values, ty });
+    }
+
+    /// A node's type: the one its createNode gave, or for a settings node the file only names (`:defaultArnoldRenderOptions`)
+    /// the type Harold's node of that name has.
+    fn type_of(&self, i: usize) -> String {
+        let n = &self.nodes[i];
+        if !n.ty.is_empty() {
+            return n.ty.clone();
+        }
+        let name = crate::harold::compat::node_name(n.name.trim_start_matches(':'));
+        crate::harold_nodes::DEFAULT_NODES
+            .iter()
+            .find(|d| d.0 == &*name)
+            .map(|d| d.1)
+            .or_else(|| crate::defaults::type_of(&name))
+            .unwrap_or("")
+            .to_string()
+    }
+
+    /// Whether the file's attribute names are the reference's: any file but one Aztek wrote, whose names are Harold's own
+    /// (its `sc` on a sky dome is the shadow colour).
+    fn from_the_reference(&self) -> bool {
+        !self.file_info.iter().any(|(k, v)| k == "application" && v == "aztek")
     }
 
     fn add_attr(&mut self, st: &[Tok], current: Option<usize>) {

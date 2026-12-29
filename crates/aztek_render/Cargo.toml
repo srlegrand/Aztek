@@ -9,6 +9,7 @@ description = "Harold: a physically based path tracer. Pure Rust, CPU, no scene 
 
 [dependencies]
 glam.workspace = true
+hw-skymodel = "0.1.1"
 rayon.workspace = true
 log.workspace = true
 serde_json.workspace = true

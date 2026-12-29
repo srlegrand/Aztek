@@ -260,12 +260,28 @@ impl Scene {
                     self.geo.instances[inst as usize].light = Some(i as u32);
                 }
             }
-            if let Shape::Dome { to_local, image, dist, source } = &self.lights[i].shape {
-                // From a scene file: the image is loaded from its file.
+            if let Shape::Dome { to_local, image, dist, physical_sky, physical_sky_params, source } = &self.lights[i].shape {
+                // From a scene file: the image and physical sky runtime state are rebuilt from serialized parameters.
                 let image = image.clone().or_else(|| source.as_ref().and_then(|k| self.textures.image(&k.path, k.space)));
-                if let (Some(img), None) = (image, dist) {
-                    let d = Arc::new(crate::lights::dome_distribution(&img));
-                    self.lights[i].shape = Shape::Dome { to_local: *to_local, image: Some(img), dist: Some(d), source: source.clone() };
+                let physical_sky = physical_sky.clone().or_else(|| {
+                    physical_sky_params.as_ref().and_then(|p| crate::physical_sky::PhysicalSky::new(*p).ok().map(Arc::new))
+                });
+                if dist.is_none() {
+                    let distribution = if let Some(img) = &image {
+                        Some(Arc::new(crate::lights::dome_distribution(img)))
+                    } else {
+                        physical_sky.as_ref().map(|sky| Arc::new(crate::lights::dome_physical_distribution(sky)))
+                    };
+                    if let Some(d) = distribution {
+                        self.lights[i].shape = Shape::Dome {
+                            to_local: *to_local,
+                            image,
+                            dist: Some(d),
+                            physical_sky,
+                            physical_sky_params: physical_sky_params.clone(),
+                            source: source.clone(),
+                        };
+                    }
                 }
             }
         }

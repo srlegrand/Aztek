@@ -97,6 +97,7 @@ protected:
         refresh_cameras();
         refresh_path();
         refresh_atmosphere();
+        refresh_background();
         refresh_aovs();
     }
 
@@ -402,6 +403,28 @@ private:
         arow->addWidget(cut);
         f->addRow("Atmosphere", arow);
 
+        background_ = new QLabel(body);
+        auto* bmake = new QPushButton("Create", body);
+        bmake->setToolTip("A new sky, made the render's background");
+        connect(bmake, &QPushButton::clicked, this, [] { create_background(); });
+        auto* bpick = new QPushButton("Select", body);
+        connect(bpick, &QPushButton::clicked, this, [this] {
+            QString n = background_node();
+            if (!n.isEmpty()) exec("select", one(n));
+        });
+        auto* bcut = new QPushButton("Break", body);
+        bcut->setToolTip("Stop using this background; the node stays");
+        connect(bcut, &QPushButton::clicked, this, [this] {
+            QString n = background_node();
+            if (!n.isEmpty()) exec("disconnectAttr", QJsonObject{{"args", QJsonArray{n + ".message", QString(kOpt) + ".aiBackground[0]"}}});
+        });
+        auto* brow = new QHBoxLayout();
+        brow->addWidget(background_, 1);
+        brow->addWidget(bmake);
+        brow->addWidget(bpick);
+        brow->addWidget(bcut);
+        f->addRow("Background (Legacy)", brow);
+
         f = frame(v, body, "Motion Blur", false);
         tick(f, "Enable", o + ".motion_blur_enable");
         tick(f, "Deformation", o + ".mb_object_deform_enable");
@@ -545,6 +568,16 @@ private:
         atmosphere_->setText(n.isEmpty() ? QString("(none)") : n);
     }
 
+    QString background_node() const {
+        QJsonArray c = ask("listConnections", QJsonObject{{"args", QJsonArray{QString(kOpt) + ".aiBackground"}}, {"source", true}, {"destination", false}}).toArray();
+        return c.isEmpty() ? QString() : c.at(0).toString();
+    }
+
+    void refresh_background() {
+        QString n = background_node();
+        background_->setText(n.isEmpty() ? QString("(none)") : n);
+    }
+
     void refresh_aovs() {
         loading_ = true;
         QSet<QString> on;
@@ -585,6 +618,7 @@ private:
     QLabel* counts_ = nullptr;
     QSpinBox *aa_ = nullptr, *diffuse_ = nullptr, *specular_ = nullptr, *transmission_ = nullptr, *sss_ = nullptr, *volume_ = nullptr;
     QLabel* atmosphere_ = nullptr;
+    QLabel* background_ = nullptr;
     QListWidget* available_ = nullptr;
     QListWidget* active_ = nullptr;
 };

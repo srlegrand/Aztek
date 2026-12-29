@@ -84,7 +84,7 @@ void circular_arrows(QPainter& p, QPointF c, double r, const QColor& col) {
 
 bool draw_render_icon(const QString& name_in, QPainter& p) {
     // The outliner names icons by node type: Harold's lights draw as their shelf buttons.
-    static const QHash<QString, QString> alias{{"aiSkyDomeLight", "skyDome"}, {"aiAreaLight", "haroldAreaLight"}, {"aiMeshLight", "meshLight"},
+    static const QHash<QString, QString> alias{{"aiSkyDomeLight", "skyDome"}, {"aiSky", "skyDome"}, {"aiAreaLight", "haroldAreaLight"}, {"aiMeshLight", "meshLight"},
                                                {"aiPhotometricLight", "photometricLight"}, {"aiAtmosphereVolume", "atmosphere"}, {"aiStandardSurface", "standardSurface"}};
     const QString name = alias.value(name_in, name_in);
     if (name == "renderFrame") {

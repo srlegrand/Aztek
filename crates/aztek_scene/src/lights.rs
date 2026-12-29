@@ -227,9 +227,48 @@ fn spot_attrs() -> Vec<AttrDef> {
 }
 
 fn area_attrs() -> Vec<AttrDef> {
-    vec![on("legacyIntensity", "lgi", false, STORE), light_glow(), normal_camera(), on("normalize", "nrm", true, STORE), object_type(), point_world()]
-}
+    vec![
+        // Aztek native attributes
+        on("legacyIntensity", "lgi", false, STORE),
+        light_glow(),
+        normal_camera(),
+        on("normalize", "nrm", true, STORE),
+        object_type(),
+        point_world(),
 
+        // =============================================================
+        // Harold
+        // Arnold-compatible area light attributes
+        // =============================================================
+		AttrDef {
+			name: "ai_exposure".into(),
+			short_name: "aiexp".into(),
+			ty: PlugType::String,
+			default_value: PlugValue::String("quad".into()),
+			flags: flags::INPUT | flags::STORABLE,
+			doc: "Harold: Light exposure in stops.".into(),
+			..Default::default()
+		},
+		AttrDef {
+			name: "ai_samples".into(),
+			short_name: "aismp".into(),
+			ty: PlugType::String,
+			default_value: PlugValue::String("quad".into()),
+			flags: flags::INPUT | flags::STORABLE,
+			doc: "Harold: Area light sampling quality.".into(),
+			..Default::default()
+		},
+		AttrDef {
+			name: "ai_translator".into(),
+			short_name: "ait".into(),
+			ty: PlugType::String,
+			default_value: PlugValue::String("quad".into()),
+			flags: flags::INPUT | flags::STORABLE,
+			doc: "Harold: Arnold-compatible area light shape translator.".into(),
+			..Default::default()
+		},
+    ]
+}
 fn volume_attrs() -> Vec<AttrDef> {
     vec![
         num("arc", "ac", 360.0, STORE),

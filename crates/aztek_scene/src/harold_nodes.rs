@@ -267,6 +267,11 @@ fn hair_out(d: &mut NodeData) {
     put(d, "outTransparency", DVec3::ONE - get_v(d, "opacity"));
 }
 
+fn sky_out(d: &mut NodeData) {
+    let col = get_v(d, "color") * get_f(d, "intensity");
+    put(d, "outColor", col);
+}
+
 fn flat_out(d: &mut NodeData) {
     let col = get_v(d, "color");
     put(d, "outColor", col);
@@ -289,9 +294,24 @@ fn table() -> Vec<(&'static str, &'static str, &'static str, Vec<AttrDef>, fn(&m
         ("aiUtility", "shader/surface", "A debug view: flat colour, normals, UVs or object ids.", vec![e("shadeMode", "shadeMode", 2, &["ndoteye", "lambert", "flat", "ambocc", "plastic", "metal"]), e("colorMode", "colorMode", 0, &["color", "ng", "ns", "n", "bary", "uv", "u", "v", "dpdu", "dpdv", "p", "prims", "wire", "polywire", "obj", "edgelength", "floatgrid", "reflectline", "bad_uvs", "nlights", "id"]), c("color", "color", [1.0; 3], IN), c("outColor", "oc", [0.0; 3], OUT), message()], flat_out),
         ("aiAmbientOcclusion", "shader/surface", "How open a point is: white where nothing is near, black in corners.", vec![sampling("samples", "samples", 3), f("spread", "spread", 1.0), f("falloff", "falloff", 0.0), f("nearClip", "nearClip", 0.0), f("farClip", "farClip", 100.0), c("white", "white", [1.0; 3], IN), c("black", "black", [0.0; 3], IN), b("invertNormals", "invertNormals", false), c("outColor", "oc", [0.0; 3], OUT), message()], none),
         ("aiCurvature", "texture/2d", "Convex and concave areas as a value, from rays near the point.", vec![e("output", "output", 0, &["convex", "concave", "both"]), sampling("samples", "samples", 3), f("radius", "radius", 0.1), f("spread", "spread", 1.0), f("threshold", "threshold", 0.0), f("bias", "bias", 0.5), f("multiply", "multiply", 1.0), c("outColor", "oc", [0.0; 3], OUT), base("outAlpha", "oa", PlugType::Float, PlugValue::Float(0.0), OUT), message()], none),
+        ("aiPhysicalSky", "texture/2d", "Procedural Hosek-Wilkie atmospheric sky.", vec![
+            ranged(f("turbidity", "turbidity", 3.0), 1.0, 10.0),
+            c("groundAlbedo", "groundAlbedo", [0.1; 3], IN),
+            ranged(f("elevation", "elevation", 45.0), 0.0, 180.0),
+            ranged(f("azimuth", "azimuth", 90.0), 0.0, 360.0),
+            f("intensity", "intensity", 1.0),
+            c("skyTint", "skyTint", [1.0; 3], IN),
+            c("sunTint", "sunTint", [1.0; 3], IN),
+            f("sunSize", "sunSize", 0.51),
+            b("enableSun", "enableSun", true),
+            b("enableSky", "enableSky", true),
+            c("outColor", "out", [0.0; 3], OUT),
+            message(),
+        ], none),
         ("aiImage", "texture/2d", "An image file as a texture, with its own colour space.", with(vec![s("filename", "filename", ""), s("colorSpace", "colorSpace", "sRGB"), e("filter", "filter", 3, &["closest", "bilinear", "bicubic", "smart_bicubic"]), b("ignoreMissingTextures", "ignoreMissingTextures", false), c("missingTextureColor", "missingTextureColor", [0.0; 3], IN), c("multiply", "multiply", [1.0; 3], IN), c("offset", "offset", [0.0; 3], IN), f("sscale", "sscale", 1.0), f("tscale", "tscale", 1.0), f("soffset", "soffset", 0.0), f("toffset", "toffset", 0.0), b("sflip", "sflip", false), b("tflip", "tflip", false), b("swapSt", "swapSt", false), s("uvset", "uvset", "")], common_tex()), none),
         ("aiNormalMap", "utility/general", "Bends the normal by a normal map's colours.", vec![v("input", "input", IN), v("tangent", "tangent", IN), v("normal", "normal", IN), b("order", "order", false), b("invertX", "invertX", false), b("invertY", "invertY", false), b("invertZ", "invertZ", false), b("colorToSigned", "colorToSigned", true), b("tangentSpace", "tangentSpace", true), f("strength", "strength", 1.0), v("outValue", "outValue", OUT), message()], none),
         ("aiBump2d", "utility/general", "Bends the normal by a height.", vec![f("bumpMap", "bumpMap", 0.0), f("bumpHeight", "bumpHeight", 1.0), v("normal", "normal", IN), v("outValue", "outValue", OUT), message()], none),
+        ("aiSky", "rendernode/arnold/shader/background", "The legacy sky: a colour with an intensity, shown behind the scene, in a mirrored ball, angular or latlong layout.", vec![e("format", "format", 2, &["mirrored_ball", "angular", "latlong"]), c("color", "color", [1.0; 3], IN), f("intensity", "intensity", 1.0), c("outColor", "oc", [0.0; 3], OUT), message()], sky_out),
         ("aiAtmosphereVolume", "rendernode/arnold/shader/volume/atmosphere", "Fog through the whole scene, lit by the lights.", vec![f("density", "density", 0.0), sampling("samples", "samples", 5), c("color", "color", [1.0; 3], IN), f("anisotropy", "anisotropy", 0.0), message()], none),
         ("checker", "texture/2d", "Two colours in squares.", with(vec![c("color1", "c1", [1.0; 3], IN), c("color2", "c2", [0.0; 3], IN), ranged(f("contrast", "ct", 1.0), 0.0, 1.0), c("defaultColor", "dc", [0.5; 3], IN), c("colorGain", "cg", [1.0; 3], IN), c("colorOffset", "co", [0.0; 3], IN), f("alphaGain", "ag", 1.0), f("alphaOffset", "ao", 0.0), b("alphaIsLuminance", "ail", false), b("invert", "i", false)], common_tex()), none),
         ("noise", "texture/2d", "Fractal noise.", with(vec![ranged(f("threshold", "th", 0.0), 0.0, 1.0), ranged(f("amplitude", "a", 1.0), 0.0, 1.0), ranged(f("ratio", "ra", 0.707), 0.0, 1.0), f("frequencyRatio", "fr", 2.0), i("depthMax", "dm", 3), f("frequency", "fq", 8.0), b("inflection", "in", false), f("time", "ti", 0.0), e("noiseType", "nty", 1, &["Perlin Noise", "Billow", "Wave", "Wispy", "SpaceTime"]), c("defaultColor", "dc", [0.5; 3], IN), c("colorGain", "cg", [1.0; 3], IN), c("colorOffset", "co", [0.0; 3], IN), f("alphaGain", "ag", 1.0), f("alphaOffset", "ao", 0.0), b("invert", "i", false)], common_tex()), none),
@@ -439,6 +459,9 @@ fn settings_table() -> Vec<(&'static str, &'static str, Vec<AttrDef>)> {
                 b("physicalLights", "physicalLights", false),
                 c("background", "background", [0.0; 3], IN),
                 hidden(slots("atmosphere", "atmosphere")),
+				hidden(slots("imagers", "imagers")),
+                // Background (Legacy): the sky, flat colour or image the render shows where nothing is hit.
+                hidden(slots("aiBackground", "abg")),
                 hidden(slots("aovList", "aovs")),
                 hidden(slots("drivers", "drivers")),
                 hidden(slots("drvr", "drvr")),
@@ -471,7 +494,10 @@ fn settings_table() -> Vec<(&'static str, &'static str, Vec<AttrDef>)> {
         ]),
         ("aiAOVDriver", "Where AOVs go: a file format and its settings, or the render view.", vec![s("ai_translator", "ai_translator", "exr"), e("exrCompression", "exrCompression", 3, &["none", "rle", "zips", "zip", "piz", "pxr24", "b44", "b44a", "dwaa", "dwab"]), b("halfPrecision", "halfPrecision", false), b("mergeAOVs", "mergeAOVs", false), b("tiled", "tiled", false), i("outputMode", "output_mode", 2), b("prefix", "prefix", false), i("quality", "quality", 100), message()]),
         ("aiAOVFilter", "How samples are weighted into pixels: the filter and its width.", vec![s("ai_translator", "ai_translator", "gaussian"), f("width", "width", 2.0), message()]),
-    ]
+		("aiImagerLensEffects", "Harold: Post-process imager for lens effects such as bloom and vignetting.", vec![message(),
+    ],
+),
+	]
 }
 
 /// What Harold reads on a NURBS curve to render it as a strand: whether to, its width, how finely it is sampled, the

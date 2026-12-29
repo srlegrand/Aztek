@@ -1188,6 +1188,14 @@ void create_atmosphere() {
     exec("select", one(n));
 }
 
+// A sky, made the render's background (Background (Legacy)).
+void create_background() {
+    QString n = exec("createNode", one("aiSky")).toString();
+    if (n.isEmpty()) return;
+    exec("connectAttr", QJsonObject{{"args", QJsonArray{n + ".message", "defaultHaroldRenderOptions.aiBackground[0]"}}, {"force", true}});
+    exec("select", one(n));
+}
+
 namespace {
 void create_standard_surface() {
     bool any = !ask("ls", QJsonObject{{"selection", true}}).toArray().isEmpty();
