@@ -843,9 +843,9 @@ void batch_render() {
         log("// Error: Batch Render could not write the scene //", 2);
         return;
     }
-    // Where the render settings put the pictures, by the project that is open here.
-    const QString first = ask("renderSettings", QJsonObject{{"firstImageName", true}, {"fullPath", true}}).toArray().at(0).toString();
-    const QString dir = first.isEmpty() ? QDir::homePath() + "/images" : QFileInfo(first).absolutePath();
+    // The images folder of the project that is open here; the file name prefix, folders and all, goes under it.
+    const QString temp = ask("renderSettings", QJsonObject{{"fullPathTemp", true}}).toArray().at(0).toString();
+    const QString dir = temp.isEmpty() ? QDir::homePath() + "/images" : QFileInfo(temp).absolutePath();
     QDir().mkpath(dir);
     auto* p = new QProcess(qApp);
     b.proc = p;
