@@ -3031,6 +3031,8 @@ AttributeEditor::AttributeEditor(QWidget* parent, const QString& pinned) : Panel
     connect(tabs_, &QTabWidget::currentChanged, this, [this](int i) {
         QWidget* w = i >= 0 ? tabs_->widget(i) : nullptr;
         current_tab_ = w ? w->property("stateKey").toString() : QString();
+        if (w && w->property("isShape").toBool()) prefer_shape_ = true;
+        if (w && w->property("isTransform").toBool()) prefer_shape_ = false;
     });
 
     auto* bottom = new QHBoxLayout();
@@ -3113,6 +3115,7 @@ void AttributeEditor::refresh() {
         tabs_->removeTab(0);
         w->deleteLater();
     }
+    QWidget* first_shape = nullptr;
     for (const QJsonValue& tv : ae["tabs"].toArray()) {
         QJsonObject t = tv.toObject();
         QString node_type = t["type"].toString();
@@ -3502,6 +3505,9 @@ void AttributeEditor::refresh() {
         auto* page = new QWidget();
         page->setProperty("nodePath", path);
         page->setProperty("stateKey", state_key);
+        page->setProperty("isTransform", t["isTransform"].toBool());
+        page->setProperty("isShape", t["isShape"].toBool());
+        if (!first_shape && t["isShape"].toBool()) first_shape = page;
         auto* pl = new QVBoxLayout(page);
         pl->setContentsMargins(0, 0, 0, 0);
         pl->setSpacing(0);
@@ -3580,8 +3586,8 @@ void AttributeEditor::refresh() {
         }
         tabs_->tabBar()->blockSignals(false);
     }
-    // Find the tab to show now that the order is settled. A new focus (another node selected, or the panel first
-    // built) shows that node's tab; any other refresh keeps the tab the user has on show.
+    // Refreshes keep the same node. A new transform follows the user's tab choice, even after a tab reorder.
+    // An explicit shape selection still shows that shape.
     int select = -1;
     int focus_index = -1;
     QString focus_node_key;
@@ -3596,11 +3602,14 @@ void AttributeEditor::refresh() {
     }
     const bool selection_changed = focus_node_key != last_focus_;
     last_focus_ = focus_node_key;
-    if (selection_changed && focus_index >= 0) select = focus_index;
-    else if (select < 0) select = focus_index;
+    if (selection_changed && focus_index >= 0) {
+        select = focus_index;
+        if (prefer_shape_ && first_shape && tabs_->widget(focus_index)->property("isTransform").toBool())
+            select = tabs_->indexOf(first_shape);
+    } else if (select < 0) select = focus_index;
     if (select < 0) select = 0;
-    tabs_->blockSignals(false);
     tabs_->setCurrentIndex(select);
+    tabs_->blockSignals(false);
     if (QWidget* shown = tabs_->currentWidget()) current_tab_ = shown->property("stateKey").toString();
     else current_tab_.clear();
     // Nothing selected: the reference's own message in the panel.
@@ -3666,6 +3675,11 @@ bool AttributeEditor::eventFilter(QObject* o, QEvent* e) {
         }
         const QString plug = le->property("plugKey").toString();
         if (!plug.isEmpty()) {
+            if (e->type() == QEvent::MouseButtonRelease && le->property("aeSelectOnClick").toBool()) {
+                le->setProperty("aeSelectOnClick", false);
+                if (static_cast<QMouseEvent*>(e)->button() == Qt::LeftButton && !le->hasSelectedText())
+                    QTimer::singleShot(0, le, &QLineEdit::selectAll);
+            }
             if (e->type() == QEvent::MouseButtonPress) {
                 auto* me = static_cast<QMouseEvent*>(e);
                 if (me->button() == Qt::MiddleButton) {
@@ -3693,9 +3707,14 @@ bool AttributeEditor::eventFilter(QObject* o, QEvent* e) {
     }
     // A field takes its whole value on entering it, as the Channel Box's and the reference's fields do.
     if (e->type() == QEvent::FocusIn) {
-        if (auto* le = qobject_cast<QLineEdit*>(o))
-            if (!le->property("plugKey").toString().isEmpty() || le->property("nameField").toBool())
+        if (auto* le = qobject_cast<QLineEdit*>(o)) {
+            // Selecting everything on press moves the drag anchor. Wait for a click to finish.
+            const bool field = !le->property("plugKey").toString().isEmpty();
+            const bool mouse = static_cast<QFocusEvent*>(e)->reason() == Qt::MouseFocusReason;
+            le->setProperty("aeSelectOnClick", field && mouse);
+            if ((field && !mouse) || le->property("nameField").toBool())
                 QTimer::singleShot(0, le, &QLineEdit::selectAll);
+        }
     }
     if (e->type() == QEvent::FocusOut) {
         auto* note = qobject_cast<QPlainTextEdit*>(o);
