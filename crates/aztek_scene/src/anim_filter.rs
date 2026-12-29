@@ -1010,7 +1010,7 @@ pub fn register(c: &mut Commands<Session>) {
         .flag(f("timeTolerance", "tto", ArgType::Float, "Simplify: time tolerance."))
         .flag(f("startTime", "s", ArgType::Float, "Start of the part filtered (the first key)."))
         .flag(f("endTime", "e", ArgType::Float, "End of the part filtered (the last key)."))
-        .flag(f("selectedKeys", "sk", ArgType::Bool, "Only between the selected keys."))
+        .flag(f("selectedKeys", "sk", ArgType::Bool, "Use the key selection instead of the time range. Peak Removal only deletes selected peaks."))
         .flag(f("minTimeStep", "mns", ArgType::Float, "Accepted for existing scripts."))
         .flag(f("maxTimeStep", "mxs", ArgType::Float, "Accepted for existing scripts."))
         .flag(f("positionTolerance", "pot", ArgType::Float, "Accepted for existing scripts."))
