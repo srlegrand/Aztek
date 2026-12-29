@@ -94,7 +94,8 @@ pub struct ProjectOptions {
     pub normalize: bool,
     /// Seams where the projection splits, cleared where it joins.
     pub mark_seams: bool,
-    /// With mark_seams, the seams already cut inside the faces stay: the projection only adds.
+    /// With mark_seams, keep the seams already cut inside the faces instead of replacing them. Off by default: a
+    /// projection replaces the previous cuts on its faces with its own.
     pub keep_seams: bool,
     /// Overrides of the fitted frame. rotation is XYZ euler degrees of the frame's axes; seam_angle is degrees.
     pub center: Option<DVec3>,
@@ -121,7 +122,7 @@ impl Default for ProjectOptions {
             world_linear: DMat3::IDENTITY,
             normalize: true,
             mark_seams: true,
-            keep_seams: true,
+            keep_seams: false,
             center: None,
             rotation: None,
             width: None,
@@ -643,11 +644,12 @@ fn fit_axes(mesh: &Mesh, s: &FaceSet, o: &ProjectOptions) -> DMat3 {
             let sum = s.faces.iter().fold(DVec3::ZERO, |acc, &f| acc + mesh.face_area_vector(f));
             let scale: f64 = s.area.iter().sum();
             let n = if sum.length() > 1e-6 * scale { sum.normalize() } else { pca.z_axis };
-            let z = match k {
-                Some(k) => basis.col(k),
-                None if auto_fit => n,
-                None => nearest_column(&basis, n),
-            };
+            // A named X, Y or Z direction uses the world-aligned plane for that axis; only the automatic best
+            // plane turns its in-plane axes to the mesh's minimum rectangle.
+            if let Some(k) = k {
+                return frame_from_z(basis.col(k), &basis);
+            }
+            let z = if auto_fit { n } else { nearest_column(&basis, n) };
             if !auto_fit {
                 return frame_from_z(z, &basis);
             }

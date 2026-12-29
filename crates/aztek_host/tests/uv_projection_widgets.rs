@@ -2,10 +2,10 @@
 //! Automatic Mapping planes, live UVs and camera invariance.
 
 use aztek_host::camera::CamKind;
-use aztek_host::node_manip::{self, Form, Manip, ProjectionMode};
+use aztek_host::node_manip::{self, Form, Manip, PlaneInfo, ProjectionMode};
 use aztek_host::viewport::Viewport;
 use aztek_host::Core;
-use glam::{DVec2, DVec3};
+use glam::{DMat3, DVec2, DVec3};
 use serde_json::{json, Value};
 
 fn view() -> Viewport {
@@ -450,6 +450,170 @@ fn spherical_mapping_handles_sweeps_roll_and_uvs_live() {
     assert_ne!(uvs(&mut c, "ball.map[*]"), uv4, "sphere roll updates UVs live");
     assert_eq!(vertices(&mut c, "ball"), verts, "vertices fixed");
     assert_camera_same(&vp, cam);
+}
+
+fn auto_planes(m: &Manip) -> Vec<PlaneInfo> {
+    m.widget.as_ref().expect("automatic widget").planes.clone()
+}
+
+fn close_vec(a: DVec3, b: DVec3, eps: f64, what: &str) {
+    assert!((a - b).length() <= eps, "{what}: {a:?} vs {b:?} (diff {})", (a - b).length());
+}
+
+fn assert_planes_well_formed(planes: &[PlaneInfo], what: &str) {
+    for (i, p) in planes.iter().enumerate() {
+        assert!(p.centre.is_finite() && p.normal.is_finite() && p.u.is_finite() && p.v.is_finite(), "{what}: plane {i} not finite");
+        assert!((p.normal.length() - 1.0).abs() < 1e-5, "{what}: plane {i} normal {}", p.normal.length());
+        assert!((p.u.length() - 1.0).abs() < 1e-5, "{what}: plane {i} u {}", p.u.length());
+        assert!((p.v.length() - 1.0).abs() < 1e-5, "{what}: plane {i} v {}", p.v.length());
+        assert!(p.half_u.is_finite() && p.half_u > 1e-6, "{what}: plane {i} halfU {}", p.half_u);
+        assert!(p.half_v.is_finite() && p.half_v > 1e-6, "{what}: plane {i} halfV {}", p.half_v);
+    }
+}
+
+fn auto_fixture(planes: i64, layout: i64) -> (Core, Viewport) {
+    let mut c = Core::new();
+    let vp = view();
+    ok(&mut c, "polySphere -n ball -sx 12 -sy 12; select -r ball.f[*];");
+    ok(&mut c, &format!("polyAutoProjection -planes {planes} -layout {layout} ball.f[*];"));
+    ok(&mut c, "select -r ball;");
+    (c, vp)
+}
+
+#[test]
+fn automatic_planes_rotate_as_one_fixed_reference_assembly() {
+    let (mut c, vp) = auto_fixture(6, 0);
+    let cam = camera_snapshot(&vp);
+    let verts = vertices(&mut c, "ball");
+    let base = auto_planes(&manip(&mut c, &vp));
+    assert_eq!(base.len(), 6);
+    assert_planes_well_formed(&base, "base");
+    for (label, rotate) in [("90y", "0 90 0"), ("xyz", "25 40 -15"), ("flip", "180 -60 123")] {
+        ok(&mut c, &format!("setAttr polyAutoProj1.rotate {rotate};"));
+        let m = manip(&mut c, &vp);
+        let degrees = m.widget.as_ref().unwrap().rotation_deg * (std::f64::consts::PI / 180.0);
+        let turn = DMat3::from_rotation_x(degrees.x) * DMat3::from_rotation_y(degrees.y) * DMat3::from_rotation_z(degrees.z);
+        let planes = auto_planes(&m);
+        assert_eq!(planes.len(), base.len(), "{label}: plane count");
+        assert_planes_well_formed(&planes, label);
+        for (i, (b, p)) in base.iter().zip(&planes).enumerate() {
+            close_vec(turn * b.centre, p.centre, 1e-4, &format!("{label}: centre {i}"));
+            close_vec(turn * b.normal, p.normal, 1e-4, &format!("{label}: normal {i}"));
+            close_vec(turn * b.u, p.u, 1e-4, &format!("{label}: u {i}"));
+            close_vec(turn * b.v, p.v, 1e-4, &format!("{label}: v {i}"));
+            close_vec(DVec3::splat(b.half_u), DVec3::splat(p.half_u), 1e-4, &format!("{label}: halfU {i}"));
+            close_vec(DVec3::splat(b.half_v), DVec3::splat(p.half_v), 1e-4, &format!("{label}: halfV {i}"));
+        }
+    }
+    assert_eq!(vertices(&mut c, "ball"), verts, "vertices stay");
+    assert_camera_same(&vp, cam);
+}
+
+#[test]
+fn automatic_translate_moves_every_plane_by_the_same_vector() {
+    let (mut c, vp) = auto_fixture(8, 0);
+    let base = auto_planes(&manip(&mut c, &vp));
+    let delta = DVec3::new(1.7, -2.3, 0.9);
+    ok(&mut c, "setAttr polyAutoProj1.translate 1.7 -2.3 0.9;");
+    let planes = auto_planes(&manip(&mut c, &vp));
+    assert_eq!(planes.len(), base.len());
+    assert_planes_well_formed(&planes, "translated");
+    for (i, (b, p)) in base.iter().zip(&planes).enumerate() {
+        close_vec(b.centre + delta, p.centre, 1e-4, &format!("translated centre {i}"));
+        close_vec(b.normal, p.normal, 1e-6, &format!("translated normal {i}"));
+        close_vec(b.u, p.u, 1e-6, &format!("translated u {i}"));
+        close_vec(b.v, p.v, 1e-6, &format!("translated v {i}"));
+        assert!((b.half_u - p.half_u).abs() < 1e-6 && (b.half_v - p.half_v).abs() < 1e-6, "translated sizes {i}");
+    }
+}
+
+#[test]
+fn automatic_nonuniform_scale_transforms_plane_edges_and_centres_by_one_matrix() {
+    let (mut c, vp) = auto_fixture(8, 0);
+    let base = auto_planes(&manip(&mut c, &vp));
+    let scale = DVec3::new(1.7, 0.6, 2.4);
+    let sm = DMat3::from_diagonal(scale);
+    ok(&mut c, "setAttr polyAutoProj1.scale 1.7 0.6 2.4;");
+    let scaled = auto_planes(&manip(&mut c, &vp));
+    assert_eq!(scaled.len(), base.len());
+    assert_planes_well_formed(&scaled, "scaled");
+    for (i, (b, p)) in base.iter().zip(&scaled).enumerate() {
+        close_vec(sm * b.centre, p.centre, 1e-4, &format!("scaled centre {i}"));
+        let u_before = sm * (b.u * b.half_u);
+        let v_before = sm * (b.v * b.half_v);
+        close_vec(u_before, p.u * p.half_u, 1e-4, &format!("scaled U edge {i}"));
+        close_vec(v_before, p.v * p.half_v, 1e-4, &format!("scaled V edge {i}"));
+        let n_expected = u_before.cross(v_before).normalize();
+        close_vec(n_expected, p.normal, 1e-4, &format!("scaled geometric normal {i}"));
+    }
+    // Turn and nonuniform scale together: every base corner follows the same widget forward transform.
+    ok(&mut c, "setAttr polyAutoProj1.rotate 30 -20 45;");
+    let m = manip(&mut c, &vp);
+    let degrees = m.widget.as_ref().unwrap().rotation_deg * (std::f64::consts::PI / 180.0);
+    let turn = DMat3::from_rotation_x(degrees.x) * DMat3::from_rotation_y(degrees.y) * DMat3::from_rotation_z(degrees.z);
+    let combined = auto_planes(&m);
+    assert_planes_well_formed(&combined, "rotated and scaled");
+    for (i, (b, p)) in base.iter().zip(&combined).enumerate() {
+        close_vec(turn * (sm * b.centre), p.centre, 1e-4, &format!("combined centre {i}"));
+        let u_before = turn * (sm * (b.u * b.half_u));
+        let v_before = turn * (sm * (b.v * b.half_v));
+        close_vec(u_before, p.u * p.half_u, 1e-4, &format!("combined U edge {i}"));
+        close_vec(v_before, p.v * p.half_v, 1e-4, &format!("combined V edge {i}"));
+        close_vec(u_before.cross(v_before).normalize(), p.normal, 1e-4, &format!("combined normal {i}"));
+    }
+}
+
+#[test]
+fn automatic_rotation_drag_keeps_planes_rigid_and_updates_uvs_live() {
+    let (mut c, vp) = auto_fixture(6, 2);
+    let cam = camera_snapshot(&vp);
+    let verts = vertices(&mut c, "ball");
+    let uv0 = uvs(&mut c, "ball.map[0]");
+    let base = auto_planes(&manip(&mut c, &vp));
+    let base_dots: Vec<Vec<f64>> = base.iter().map(|a| base.iter().map(|b| a.normal.dot(b.normal)).collect()).collect();
+    let extent = external_extent(&mut c, "ball");
+    click_role(&mut c, &vp, "rotation_circle");
+    let m = manip(&mut c, &vp);
+    let start = grip(&vp, &m, "rotate_y");
+    let mut last = base.clone();
+    let mut live_uv_changed = false;
+    for k in 1..=5 {
+        let px = start + DVec2::new(13.0 * k as f64, 5.0 * k as f64);
+        if k == 1 {
+            node_manip::mouse(&mut c, &vp, 0, 1, start, 1, 1.0);
+        }
+        node_manip::mouse(&mut c, &vp, 1, 0, px, 1, 1.0);
+        let planes = auto_planes(&manip(&mut c, &vp));
+        assert_planes_well_formed(&planes, &format!("drag step {k}"));
+        assert_eq!(planes.len(), base.len());
+        for i in 0..planes.len() {
+            let step = (planes[i].centre - last[i].centre).length();
+            assert!(step.is_finite() && step < 2.0 * extent, "step {k} plane {i} jumped {step}");
+            let angle = planes[i].normal.dot(last[i].normal).clamp(-1.0, 1.0).acos().to_degrees();
+            assert!(angle.is_finite() && angle < 60.0, "step {k} plane {i} turned {angle}");
+            for j in 0..planes.len() {
+                let dot = planes[i].normal.dot(planes[j].normal);
+                assert!((dot - base_dots[i][j]).abs() < 1e-4, "step {k}: planes {i},{j} not rigid: {dot} vs {}", base_dots[i][j]);
+            }
+        }
+        if k == 3 && uvs(&mut c, "ball.map[0]") != uv0 {
+            live_uv_changed = true;
+        }
+        last = planes;
+    }
+    node_manip::mouse(&mut c, &vp, 2, 1, start + DVec2::new(65.0, 25.0), 0, 1.0);
+    assert!(vec3(&mut c, "polyAutoProj1.rotate").length() > 1e-4, "rotation changed");
+    assert!(live_uv_changed || uvs(&mut c, "ball.map[0]") != uv0, "UVs updated live");
+    assert_ne!(uvs(&mut c, "ball.map[0]"), uv0, "UVs follow rotation");
+    assert_eq!(vertices(&mut c, "ball"), verts, "vertices stay");
+    assert_camera_same(&vp, cam);
+}
+
+fn external_extent(c: &mut Core, obj: &str) -> f64 {
+    let b = ok(c, &format!("exactWorldBoundingBox {obj};"));
+    let a = b.as_array().expect("bounds");
+    let v = |i: usize| a[i].as_f64().unwrap();
+    (v(3) - v(0)).abs().max((v(4) - v(1)).abs()).max((v(5) - v(2)).abs()).max(1e-3)
 }
 
 #[test]

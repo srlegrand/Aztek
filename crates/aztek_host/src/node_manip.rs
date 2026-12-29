@@ -1347,15 +1347,28 @@ fn automatic_widget(
     let centre = world.transform_point3(centre_obj);
     let len = vp.handle_len(centre, dpr);
     let bounds = mesh.bounds();
-    let size = bounds.max - bounds.min;
+    let (bmin, bmax) = if bounds.valid() { (bounds.min, bounds.max) } else { (DVec3::ZERO, DVec3::ZERO) };
+    let bounds_center = (bmin + bmax) * 0.5;
+    let size = bmax - bmin;
     let max_extent = size.x.max(size.y).max(size.z).max(1e-4);
-    let base = max_extent * 0.62;
-    let dirs: Vec<DVec3> = aztek_scene::uv_ops::auto_plane_directions(planes).into_iter().map(|d| turn * d).collect();
+    let base_half = max_extent * 0.62;
+    let gap = max_extent * 0.16;
+    let safe = |v: f64| if !v.is_finite() || v.abs() < 1e-9 { if v.is_sign_negative() { -1e-9 } else { 1e-9 } } else { v };
+    let scale = DVec3::new(safe(scale.x), safe(scale.y), safe(scale.z));
+    let frames = aztek_scene::uv_ops::auto_plane_frames(planes);
+    let world_lin = DMat3::from_mat4(world);
+    // The base assembly is built once in the unrotated frame; the widget transform moves, turns and scales it as one.
+    let forward = |p: DVec3| -> DVec3 {
+        let d = p - pivot;
+        let scaled = DVec3::new(d.x * scale.x, d.y * scale.y, d.z * scale.z);
+        pivot + translate + turn * scaled
+    };
+    let axis_dir = |a: DVec3| -> DVec3 { (world_lin * (turn * a)).normalize_or_zero() };
     let mut winfo = WidgetInfo {
         kind: "automatic".into(),
         mode: ProjectionMode::Transform,
         automatic: true,
-        plane_count: dirs.len(),
+        plane_count: frames.len(),
         planes: Vec::new(),
         rotation_deg: rotation_deg(rot),
         centre,
@@ -1364,40 +1377,48 @@ fn automatic_widget(
         rotation_circle: None,
     };
     let eye = vp.cam.eye();
-    for d in &dirs {
-        let d = d.normalize_or_zero();
-        let up = if d.y.abs() > 0.9 { turn * DVec3::Z } else { turn * DVec3::Y };
-        let u = up.cross(d).normalize_or_zero();
-        let v = d.cross(u).normalize_or_zero();
+    for fr in &frames {
+        let d = fr.normal;
         let mut support = 0.0f64;
         for i in 0..8 {
             let corner = DVec3::new(
-                if i & 1 == 0 { bounds.min.x } else { bounds.max.x },
-                if i & 2 == 0 { bounds.min.y } else { bounds.max.y },
-                if i & 4 == 0 { bounds.min.z } else { bounds.max.z },
+                if i & 1 == 0 { bmin.x } else { bmax.x },
+                if i & 2 == 0 { bmin.y } else { bmax.y },
+                if i & 4 == 0 { bmin.z } else { bmax.z },
             );
-            support = support.max((corner - centre_obj).dot(d));
+            support = support.max((corner - bounds_center).dot(d));
         }
         if support.abs() < 1e-4 {
             support = max_extent * 0.5;
         }
-        let half_u = base * scale.x.abs().clamp(0.08, 8.0);
-        let half_v = base * scale.y.abs().clamp(0.08, 8.0);
-        let pc = centre_obj + d * (support + max_extent * 0.16);
-        let corner = |su: f64, sv: f64| world.transform_point3(pc + u * (half_u * su) + v * (half_v * sv));
-        let q = [corner(-1.0, -1.0), corner(1.0, -1.0), corner(1.0, 1.0), corner(-1.0, 1.0)];
-        let (nd, _) = out_axis(&world, d);
-        let center_w = world.transform_point3(pc);
+        let base_center = bounds_center + d * (support + gap);
+        let base_corner = |su: f64, sv: f64| base_center + fr.u * (base_half * su) + fr.v * (base_half * sv);
+        let q = [base_corner(-1.0, -1.0), base_corner(1.0, -1.0), base_corner(1.0, 1.0), base_corner(-1.0, 1.0)]
+            .map(|p| world.transform_point3(forward(p)));
+        let u_vec = (q[1] - q[0]) * 0.5;
+        let v_vec = (q[3] - q[0]) * 0.5;
+        let half_u = u_vec.length();
+        let half_v = v_vec.length();
+        let mut ud = if half_u > 1e-12 { u_vec / half_u } else { axis_dir(fr.u) };
+        let mut vd = if half_v > 1e-12 { v_vec / half_v } else { axis_dir(fr.v) };
+        let mut nd = u_vec.cross(v_vec).normalize_or_zero();
+        if nd.length_squared() < 1e-9 {
+            let fallback = axis_dir(d);
+            nd = if fallback.length_squared() > 1e-9 { fallback } else { DVec3::Z };
+        }
+        if ud.length_squared() < 1e-9 {
+            ud = nd.any_orthonormal_pair().0;
+        }
+        if vd.length_squared() < 1e-9 {
+            vd = nd.any_orthonormal_pair().1;
+        }
+        let center_w = (q[0] + q[1] + q[2] + q[3]) * 0.25;
         let outward = nd.dot((eye - center_w).normalize_or_zero()) >= 0.0;
         let color = if outward { W_AUTO_LIGHT } else { W_AUTO_DARK };
         let facing = if outward { "away" } else { "toward" };
         let alpha = if outward { 72 } else { 97 };
         m.fills.push((q, [color[0], color[1], color[2], alpha]));
         push_polyline(m, vp, dpr, &q, color, true, false);
-        let (ud, _) = out_axis(&world, u);
-        let (vd, _) = out_axis(&world, v);
-        let u_world = (world.transform_point3(pc + u * half_u) - center_w).length();
-        let v_world = (world.transform_point3(pc + v * half_v) - center_w).length();
         // The U and V axes run along two edges from the same corner, as in the approved mock-up.
         push_geom_seg(m, vp, dpr, q[0], q[1], W_RED, false);
         push_geom_seg(m, vp, dpr, q[0], q[3], W_GREEN, false);
@@ -1408,8 +1429,8 @@ fn automatic_widget(
             v: vd,
             color,
             facing,
-            half_u: u_world,
-            half_v: v_world,
+            half_u,
+            half_v,
         });
     }
     let names = ["x", "y", "z"];

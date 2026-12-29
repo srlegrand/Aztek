@@ -7944,13 +7944,20 @@ Planar, Cylindrical, Spherical and Automatic projection nodes:
   attributes, so moving/scaling/sweeping/rolling handles updates UVs and an open UV Editor during the drag while
   undo takes one step. Cylindrical/spherical seams follow the live frame. Automatic Mapping's translate/rotate/scale
   edit the node and regenerate UVs and planes live after layout.
+- Every projection replaces the previous UV cuts on its target faces with the cuts of the new projection, including
+  during live handle edits; seams and UVs outside a partial face, edge, vertex, UV or shell selection stay untouched.
+  Automatic Mapping's base plane frames are fixed in the unrotated frame and the whole plane assembly moves, turns
+  and scales as one reference transform, with geometry mapped through its inverse; nonuniform scale transforms all
+  plane corners consistently and rotation cannot collapse or flip a plane's frame. Named X, Y and Z planar directions
+  use world-aligned projection planes, while BestFit keeps the fitted minimum-area rectangle.
 - Handles read and write stored units (centimetres and radians) even when drawn or driven outside a viewport event, and
   the `polyPlanarProjection` / `polyCylindricalProjection` / `polySphericalProjection` edit paths take stored-unit
   `projectionScale` values from the handles. Also fixed a self-initialising `body` pointer in the UV Toolkit's Pinning
   and Soft Selection folds (`app/src/uvtoolkit.cpp`) that crashed debug builds when the UV Editor opened.
 
-Verified by `crates/aztek_host/tests/uv_projection_widgets.rs` (9 tests), the expanded
-`crates/aztek_host/tests/node_manips.rs`, existing UV/projection command and scene tests, and
+Verified by `crates/aztek_host/tests/uv_projection_widgets.rs` (13 tests), the expanded
+`crates/aztek_host/tests/node_manips.rs`, UV projection/cut scene regressions in `crates/aztek_scene/tests/uv.rs` and
+`crates/aztek_uv/tests/uv.rs`, existing UV/projection command and scene tests, and
 `tools/ui_checks/uv_projection_widgets.py build/aztek`, which drives the built app's own Qt widgets and UV Editor.
 Screenshots: `docs/issues/2155-planar-mapping.png`, `2155-planar-transform.png`, `2155-planar-rotation-rings.png`,
 `2155-cylindrical-mapping.png`, `2155-spherical-mapping.png`, and `2155-automatic-3.png` through

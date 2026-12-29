@@ -261,7 +261,7 @@ pub fn move_and_sew(m: &mut Mesh, edges: &[Index]) {
 
 /// Projects the faces' UVs through a plane, cylinder or sphere fitted to them (or along an axis), cutting seams.
 pub fn project_faces(m: &mut Mesh, faces: &[Index], ty: Projection, axis: ProjectAxis) {
-    let opts = ProjectOptions { ty, axis, normalize: true, mark_seams: true, keep_seams: true, ..Default::default() };
+    let opts = ProjectOptions { ty, axis, normalize: true, mark_seams: true, keep_seams: false, ..Default::default() };
     project(m, faces, UV, &opts);
 }
 
@@ -1332,17 +1332,8 @@ fn reproject(d: &NodeData, ty: Projection, m: &mut Mesh) {
     for (corner, uv) in edits {
         layer[corner as usize] = uv;
     }
-    // Seams follow the live UVs, keeping the seams the node's input already had.
-    let kept: Vec<bool> = m.edge_attrs().get::<bool>(SEAM).to_vec();
+    // The live projection replaces the previous cuts on its faces; edges outside them are left alone.
     mark_seams_from_uvs(m, &faces, UV);
-    if !kept.is_empty() {
-        let seam = m.edge_attrs_mut().get_or_add::<bool>(SEAM);
-        for (e, &k) in kept.iter().enumerate() {
-            if e < seam.len() {
-                seam[e] = seam[e] || k;
-            }
-        }
-    }
 }
 
 /// Stores a fitted frame on a projection node so its handles start from the projection that was made.
@@ -1390,7 +1381,7 @@ pub fn set_projection_frame(g: &mut Graph, node: NodeId, ty: Projection, mut fr:
 
 /// After a projection: the node's attributes hold the frame it fitted, so handles have something to move.
 pub fn fit_projection(g: &mut Graph, node: NodeId, m: &Mesh, faces: &[Index], ty: Projection, axis: ProjectAxis) -> CmdResult<()> {
-    let opts = ProjectOptions { ty, axis, normalize: true, mark_seams: true, keep_seams: true, ..Default::default() };
+    let opts = ProjectOptions { ty, axis, normalize: true, mark_seams: true, keep_seams: false, ..Default::default() };
     let fr = aztek_uv::fit_projection(m, faces, &opts);
     set_projection_frame(g, node, ty, fr, faces)
 }
@@ -1611,6 +1602,29 @@ pub fn auto_plane_directions(planes: i64) -> Vec<DVec3> {
     }
 }
 
+/// One automatic projection plane's base frame, in the unrotated local frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AutoPlaneFrame {
+    pub normal: DVec3,
+    pub u: DVec3,
+    pub v: DVec3,
+}
+
+/// The automatic projection planes' base frames. Their up axis depends on the unrotated normal only, so a turn of the
+/// projection rotates each whole frame and never flips its orientation.
+pub fn auto_plane_frames(planes: i64) -> Vec<AutoPlaneFrame> {
+    auto_plane_directions(planes)
+        .into_iter()
+        .map(|d| {
+            let normal = d.normalize_or_zero();
+            let up = if normal.y.abs() > 0.9 { DVec3::Z } else { DVec3::Y };
+            let u = up.cross(normal).normalize_or_zero();
+            let v = normal.cross(u).normalize_or_zero();
+            AutoPlaneFrame { normal, u, v }
+        })
+        .collect()
+}
+
 /// polyAutoProjection: each face projected through the plane it faces most, the pieces then laid out.
 pub fn auto_project(m: &mut Mesh, faces: &[Index], o: &AutoOptions) {
     // The object's extent, used to move laid-out UVs with translate: packing strips whole-shell offsets.
@@ -1631,18 +1645,43 @@ pub fn auto_project(m: &mut Mesh, faces: &[Index], o: &AutoOptions) {
     {
         // Radians, as the node keeps its rotate.
         let turn = projection_axes(o.rotate);
-        let dirs: Vec<DVec3> = auto_plane_directions(o.planes).into_iter().map(|d| turn * d).collect();
+        let inv_turn = turn.transpose();
+        let frames = auto_plane_frames(o.planes);
         let world = o.world.unwrap_or(glam::DMat4::IDENTITY);
         let normal_m = glam::DMat3::from_mat4(world).inverse().transpose();
+        let safe = |v: f64| if !v.is_finite() || v.abs() < 1e-9 { if v.is_sign_negative() { -1e-9 } else { 1e-9 } } else { v };
+        let scale = DVec3::new(safe(o.scale.x), safe(o.scale.y), safe(o.scale.z));
+        // The base frame's centre in the source space, matching where the widget builds its plane assembly.
+        let bounds = m.bounds();
+        let base_center = if !bounds.valid() {
+            DVec3::ZERO
+        } else if o.world.is_none() {
+            bounds.center()
+        } else {
+            let (mut lo, mut hi) = (DVec3::splat(f64::MAX), DVec3::splat(f64::MIN));
+            for i in 0..8 {
+                let c = DVec3::new(
+                    if i & 1 == 0 { bounds.min.x } else { bounds.max.x },
+                    if i & 2 == 0 { bounds.min.y } else { bounds.max.y },
+                    if i & 4 == 0 { bounds.min.z } else { bounds.max.z },
+                );
+                let q = world.transform_point3(c);
+                lo = lo.min(q);
+                hi = hi.max(q);
+            }
+            (lo + hi) * 0.5
+        };
         let mut plane_of: BTreeMap<Index, (usize, bool)> = BTreeMap::new();
         for &f in faces {
             if !m.face_valid(f) {
                 continue;
             }
             let n = (normal_m * m.face_normal(f)).normalize_or_zero();
+            let n = inv_turn * n;
+            let n = DVec3::new(n.x / scale.x, n.y / scale.y, n.z / scale.z).normalize_or_zero();
             let mut best = (0usize, false, f64::MIN);
-            for (k, d) in dirs.iter().enumerate() {
-                let dot = n.dot(*d);
+            for (k, fr) in frames.iter().enumerate() {
+                let dot = n.dot(fr.normal);
                 if dot > best.2 {
                     best = (k, false, dot);
                 }
@@ -1655,15 +1694,14 @@ pub fn auto_project(m: &mut Mesh, faces: &[Index], o: &AutoOptions) {
         m.corner_attrs_mut().get_or_add::<[f32; 2]>(UV);
         let mut writes: Vec<(Index, [f32; 2])> = Vec::new();
         for (&f, &(k, flip)) in &plane_of {
-            let d = dirs[k];
-            let up = if d.y.abs() > 0.9 { turn * DVec3::Z } else { turn * DVec3::Y };
-            let u_axis = up.cross(d).normalize_or_zero();
-            let v_axis = d.cross(u_axis).normalize_or_zero();
+            let fr = frames[k];
             for c in m.face_corners(f) {
                 let p = world.transform_point3(m.position(m.corner_point(c)));
-                let p = p - o.translate - o.pivot;
-                let mut u = p.dot(u_axis) / o.scale.x.abs().max(1e-9);
-                let v = p.dot(v_axis) / o.scale.y.abs().max(1e-9);
+                let q = inv_turn * (p - o.translate - o.pivot);
+                let q = o.pivot + DVec3::new(q.x / scale.x, q.y / scale.y, q.z / scale.z);
+                let q = q - base_center;
+                let mut u = q.dot(fr.u);
+                let v = q.dot(fr.v);
                 if flip {
                     u = -u;
                 }
@@ -1675,11 +1713,16 @@ pub fn auto_project(m: &mut Mesh, faces: &[Index], o: &AutoOptions) {
                 *x = uv;
             }
         }
-        // A seam where neighbouring faces took different planes.
+        // A seam where neighbouring faces took different planes. The projection replaces every cut on its faces.
+        let mut target_edges: Vec<Index> = Vec::new();
         let mut seams: Vec<Index> = Vec::new();
         for &f in faces {
+            if !m.face_valid(f) {
+                continue;
+            }
             for c in m.face_corners(f) {
                 let e = m.corner_edge(c);
+                target_edges.push(e);
                 let mut others: Vec<Index> = Vec::new();
                 m.for_each_edge_corner(e, |k| others.push(m.corner_face(k)));
                 if others.iter().any(|g| plane_of.get(g) != plane_of.get(&f)) {
@@ -1687,7 +1730,14 @@ pub fn auto_project(m: &mut Mesh, faces: &[Index], o: &AutoOptions) {
                 }
             }
         }
+        target_edges.sort_unstable();
+        target_edges.dedup();
         let s = m.edge_attrs_mut().get_or_add::<bool>(SEAM);
+        for &e in &target_edges {
+            if let Some(x) = s.get_mut(e as usize) {
+                *x = false;
+            }
+        }
         for e in seams {
             if let Some(x) = s.get_mut(e as usize) {
                 *x = true;
@@ -1721,9 +1771,14 @@ pub fn auto_project(m: &mut Mesh, faces: &[Index], o: &AutoOptions) {
         }
         _ => fit_unit(m, faces, o.scale_mode),
     }
-    // Packing strips each shell's offset; keep the translate handle's effect on the laid-out UVs as a whole-layout move.
+    // Packing strips each shell's offset; keep the translate handle's effect on the laid-out UVs as a whole-layout move,
+    // in the widget's own local frame so it follows rotation and scale.
     if o.layout != 0 && o.translate != DVec3::ZERO {
-        let shift = DVec2::new(-o.translate.x - 0.5 * o.translate.z, -o.translate.y - 0.5 * o.translate.z) / extent;
+        let safe = |v: f64| if !v.is_finite() || v.abs() < 1e-9 { if v.is_sign_negative() { -1e-9 } else { 1e-9 } } else { v };
+        let inv_turn = projection_axes(o.rotate).transpose();
+        let local = inv_turn * o.translate;
+        let local = DVec3::new(local.x / safe(o.scale.x), local.y / safe(o.scale.y), local.z / safe(o.scale.z));
+        let shift = DVec2::new(-local.x - 0.5 * local.z, -local.y - 0.5 * local.z) / extent;
         let corners: Vec<Index> = faces.iter().filter(|&&f| m.face_valid(f)).flat_map(|&f| m.face_corners(f)).collect();
         let layer = m.corner_attrs_mut().get_or_add::<[f32; 2]>(UV);
         for c in corners {
@@ -2308,7 +2363,7 @@ fn polyprojection_run(s: &mut Session, a: &Args, ty: Projection) -> CmdResult {
                 let mut fits: Vec<(Vec<Index>, Option<ProjectFrame>)> = Vec::new();
                 let made = each(s, a, "polyProjection", "Projection", node, |m, t, tp| {
                     let faces = target_faces(m, t, tp);
-                    let opts = ProjectOptions { ty, axis, normalize: true, mark_seams: true, keep_seams: true, ..Default::default() };
+                    let opts = ProjectOptions { ty, axis, normalize: true, mark_seams: true, keep_seams: false, ..Default::default() };
                     let fr = project(m, &faces, UV, &opts);
                     fits.push((faces, fr));
                 })?;
