@@ -1,4 +1,5 @@
 #include "toolsettings.h"
+#include "brushsettings.h"
 #include <QSettings>
 #include "host.h"
 
@@ -152,7 +153,7 @@ QWidget* ToolSettings::build_sculpt_page() {
         Host::get()->poke();
     };
     sculpt_tool_ = new QComboBox(w);
-    sculpt_tool_->addItems({"sculpt", "smooth", "relax", "grab", "pinch", "flatten", "foamy", "spray", "repeat", "imprint", "wax", "scrape", "fill", "knife", "smear", "bulge", "amplify", "freeze"});
+    sculpt_tool_->addItems({"sculpt", "smooth", "relax", "grab", "pinch", "flatten", "foamy", "spray", "repeat", "imprint", "wax", "scrape", "fill", "knife", "smear", "bulge", "amplify", "freeze", "grabUV", "smoothTarget", "cloneTarget", "maskTarget", "eraseTarget"});
     connect(sculpt_tool_, &QComboBox::currentTextChanged, this, [set](const QString& t) { set("sculptTool", t); });
     form->addRow("Brush:", sculpt_tool_);
     sculpt_size_ = slider_row(form, "Size:", 0.001, 20.0, 0.05, [set](double x) { set("size", x); });
@@ -163,6 +164,11 @@ QWidget* ToolSettings::build_sculpt_page() {
     sculpt_sym_ = new QCheckBox("Symmetry across X", w);
     connect(sculpt_sym_, &QCheckBox::toggled, this, [set](bool on) { set("symmetry", on); });
     form->addRow("", sculpt_sym_);
+    auto* source = new QLineEdit(w);
+    source->setPlaceholderText("the first other target");
+    source->setToolTip("Clone Target: the blend shape target it copies from");
+    connect(source, &QLineEdit::editingFinished, this, [set, source] { set("cloneSource", source->text().trimmed()); });
+    form->addRow("Clone Source:", source);
     auto* clear = new QPushButton("Unfreeze All", w);
     connect(clear, &QPushButton::clicked, this, [] { exec_quiet("sculptMeshCacheCtx", QJsonObject{{"edit", true}, {"clearFreeze", true}}); });
     form->addRow("", clear);
@@ -1208,6 +1214,15 @@ void ToolSettings::set_tool(const QString& tool) {
     } else if (tool == "groom") {
         title_->setText("Interactive Groom Tools");
         stack_->setCurrentWidget(groom_page_);
+    } else if (const QString brush = brush_title(tool); !brush.isEmpty()) {
+        if (!brush_pages_.contains(tool)) {
+            std::function<void()> again;
+            brush_pages_[tool] = brush_page(tool, this, &again);
+            brush_refresh_[tool] = again;
+            stack_->addWidget(brush_pages_[tool]);
+        }
+        title_->setText(brush);
+        stack_->setCurrentWidget(brush_pages_[tool]);
     } else if (tool == "joint") {
         title_->setText("Joint Tool");
         stack_->setCurrentWidget(joint_page_);
@@ -1234,6 +1249,7 @@ void ToolSettings::refresh() {
     else if (tool_ == "paintSkin") refresh_paint();
     else if (tool_ == "sculpt") refresh_sculpt();
     else if (tool_ == "groom") refresh_groom();
+    else if (brush_refresh_.contains(tool_)) brush_refresh_[tool_]();
     else if (stack_->currentWidget() == transform_page_) refresh_transform();
 }
 
