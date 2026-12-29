@@ -424,6 +424,77 @@ fn importing_does_not_rewrite_existing_texture_nodes() {
     std::fs::remove_dir_all(&base).unwrap();
 }
 
+#[test]
+fn opened_scene_prefers_its_own_texture_folders_over_previous_imports() {
+    let base = std::env::temp_dir().join(format!("aztek_tex_open_{}", std::process::id()));
+    let dir_a = base.join("A");
+    let dir_b = base.join("B");
+    for (dir, bytes) in [(&dir_a, b"a"), (&dir_b, b"b")] {
+        std::fs::create_dir_all(dir.join("Textures")).unwrap();
+        std::fs::write(dir.join("Textures").join("open2162.tif"), bytes).unwrap();
+        std::fs::write(
+            dir.join("rig.ma"),
+            "createNode file -n \"rigTexture\";\n\tsetAttr \".ftn\" -type \"string\" \"C:/Legacy/Textures/open2162.tif\";\n",
+        )
+        .unwrap();
+    }
+    let tex_a = dir_a.join("Textures").join("open2162.tif");
+    let tex_b = dir_b.join("Textures").join("open2162.tif");
+    let text_a = tex_a.to_string_lossy().replace('\\', "/");
+    let text_b = tex_b.to_string_lossy().replace('\\', "/");
+    let old = "C:/Legacy/Textures/open2162.tif";
+    let attr = |s: &mut Session, plug: &str| run(s, "getAttr", json!({"args": [plug]}));
+    let mut s = Session::new();
+    let warnings = aztek_scene::ma_file::import_scene(&mut s, dir_a.join("rig.ma").to_str().unwrap()).unwrap();
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert_eq!(attr(&mut s, "rigTexture.fileTextureName"), json!(text_a));
+    let warnings = aztek_scene::ma_file::open_scene(&mut s, dir_b.join("rig.ma").to_str().unwrap()).unwrap();
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert_eq!(attr(&mut s, "rigTexture.fileTextureName"), json!(text_b), "the opened scene's own texture wins");
+    assert!(!s.is_modified(), "resolving on open leaves the scene clean");
+    let files = aztek_scene::external_files::list(&mut s);
+    assert_eq!(files.len(), 1, "{files:?}");
+    assert_eq!(files[0].written, text_b);
+    assert_eq!(files[0].found, Some(tex_b.clone()));
+    let (saved, _) = aztek_scene::ma_file::write_text(&mut s, "opened.ma", None);
+    assert!(saved.contains(&text_b) && !saved.contains(&text_a), "{saved}");
+    assert_eq!(shading::resolve_texture_uncached(old, s.scene_path.as_deref(), None), Some(tex_b));
+    std::fs::remove_dir_all(&base).unwrap();
+}
+
+#[test]
+fn opened_scene_missing_texture_does_not_bind_to_previous_import() {
+    let base = std::env::temp_dir().join(format!("aztek_tex_open_missing_{}", std::process::id()));
+    let dir_a = base.join("A");
+    let dir_b = base.join("B");
+    std::fs::create_dir_all(dir_a.join("Textures")).unwrap();
+    std::fs::create_dir_all(&dir_b).unwrap();
+    let tex_a = dir_a.join("Textures").join("open2162.tif");
+    std::fs::write(&tex_a, b"a").unwrap();
+    let text_a = tex_a.to_string_lossy().replace('\\', "/");
+    let old = "C:/Legacy/Textures/open2162.tif";
+    let scene = "createNode file -n \"rigTexture\";\n\tsetAttr \".ftn\" -type \"string\" \"C:/Legacy/Textures/open2162.tif\";\n";
+    std::fs::write(dir_a.join("rig.ma"), scene).unwrap();
+    std::fs::write(dir_b.join("rig.ma"), scene).unwrap();
+    let attr = |s: &mut Session, plug: &str| run(s, "getAttr", json!({"args": [plug]}));
+    let mut s = Session::new();
+    aztek_scene::ma_file::import_scene(&mut s, dir_a.join("rig.ma").to_str().unwrap()).unwrap();
+    assert_eq!(attr(&mut s, "rigTexture.fileTextureName"), json!(text_a));
+    let warnings = aztek_scene::ma_file::open_scene(&mut s, dir_b.join("rig.ma").to_str().unwrap()).unwrap();
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert_eq!(attr(&mut s, "rigTexture.fileTextureName"), json!(old), "a missing image stays as written");
+    assert!(!s.is_modified());
+    assert_eq!(shading::resolve_texture(old, s.scene_path.as_deref(), None), None);
+    assert_eq!(shading::resolve_texture(old, None, None), None);
+    let files = aztek_scene::external_files::list(&mut s);
+    assert_eq!(files.len(), 1, "{files:?}");
+    assert_eq!(files[0].written, old);
+    assert!(files[0].found.is_none(), "the previous import's image is not used: {files:?}");
+    let (saved, _) = aztek_scene::ma_file::write_text(&mut s, "opened.ma", None);
+    assert!(saved.contains(old) && !saved.contains(&text_a), "{saved}");
+    std::fs::remove_dir_all(&base).unwrap();
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Files
 

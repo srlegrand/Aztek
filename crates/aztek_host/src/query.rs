@@ -833,7 +833,7 @@ pub fn texture_path(core: &mut Core, node: &str) -> Value {
         Ok(PlugValue::String(x)) => x,
         _ => String::new(),
     };
-    let found = aztek_scene::shading::resolve_texture_uncached(&written, scene.as_deref(), project.as_deref());
+    let found = aztek_scene::shading::resolve_texture_uncached_for_graph(g, &written, scene.as_deref(), project.as_deref());
     json!({"written": written, "resolved": found.map(|p| p.display().to_string())})
 }
 
@@ -858,7 +858,8 @@ pub fn shading(core: &mut Core) -> Value {
         } else if aztek_scene::shading::is_texture_type(&t) {
             let p = g.plug(&format!("{name}.fileTextureName"));
             let written = p.ok().and_then(|p| g.value(&p).ok()).and_then(|v| if let PlugValue::String(x) = v { Some(x) } else { None }).unwrap_or_default();
-            let found = aztek_scene::shading::resolve_texture(&written, scene.as_deref(), project.as_deref()).and_then(|p| aztek_scene::shading::on_disk(g, id, p));
+            let found = aztek_scene::shading::resolve_texture_for_graph(g, &written, scene.as_deref(), project.as_deref());
+            let found = found.and_then(|p| aztek_scene::shading::on_disk(g, id, p));
             textures.push(json!({"name": name, "type": t.name, "written": written, "image": found.map(|p| p.display().to_string())}));
         } else if aztek_scene::shading::classification(&t.name).is_some_and(|c| c.starts_with("utility")) && t.name != "materialInfo" {
             utilities.push(json!({"name": name, "type": t.name}));

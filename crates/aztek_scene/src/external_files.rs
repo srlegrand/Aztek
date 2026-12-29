@@ -38,7 +38,7 @@ pub fn list(s: &mut Session) -> Vec<External> {
         if written.is_empty() {
             continue;
         }
-        let found = crate::shading::resolve_texture(&written, scene.as_deref(), project.as_deref());
+        let found = crate::shading::resolve_texture_for_graph(g, &written, scene.as_deref(), project.as_deref());
         out.push(External { written, found, user: g.path(id) });
     }
     let mut seen = std::collections::HashSet::new();
