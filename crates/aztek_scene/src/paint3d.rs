@@ -326,12 +326,25 @@ fn picture_of(s: &mut Session, file: NodeId) -> Option<String> {
 
 const FOLDER: &str = "3dPaintTextures";
 
+/// Where the tool keeps its pictures: the project's sourceimages/3dPaintTextures, or the temporary folder's with no project.
+fn paint_folder(s: &mut Session) -> PathBuf {
+    shading::project_dir(s).filter(|p| !p.is_empty()).map(|p| PathBuf::from(p).join("sourceimages")).unwrap_or_else(std::env::temp_dir).join(FOLDER)
+}
+
+/// Whether a picture is one of the tool's, in its folder on disk once links and `..` are followed. Any other is copied before
+/// it is painted.
+fn is_own(s: &mut Session, path: &str) -> bool {
+    match (std::fs::canonicalize(path), std::fs::canonicalize(paint_folder(s))) {
+        (Ok(p), Ok(folder)) => p.starts_with(folder),
+        _ => false,
+    }
+}
+
 /// A picture of its own for a shape's attribute, in sourceimages/3dPaintTextures/<scene>.
 fn new_path(s: &mut Session, shape: NodeId, attr: &str) -> String {
-    let root = shading::project_dir(s).filter(|p| !p.is_empty()).map(|p| PathBuf::from(p).join("sourceimages")).unwrap_or_else(std::env::temp_dir);
     let scene = s.scene_path.as_deref().and_then(|p| Path::new(p).file_stem()).map_or_else(|| "untitled".to_string(), |x| x.to_string_lossy().to_string());
     let name: String = s.graph.node(shape).map_or("surface", |n| n.name()).chars().map(|c| if c.is_alphanumeric() { c } else { '_' }).collect();
-    let dir = root.join(FOLDER).join(scene);
+    let dir = paint_folder(s).join(scene);
     (0..)
         .map(|i| dir.join(if i == 0 { format!("{name}_{attr}.{}", s.paint3d.format) } else { format!("{name}_{attr}_{i}.{}", s.paint3d.format) }))
         .map(|p| p.to_string_lossy().replace('\\', "/"))
@@ -365,7 +378,7 @@ pub fn assign(s: &mut Session, shapes: &[NodeId]) -> CmdResult<Vec<String>> {
                     let had = picture_of(s, f).and_then(|p| Some((load(&p).ok()?, p)));
                     match had {
                         // One of its own already, at the size asked for: painted on as it is.
-                        Some((c, p)) if p.contains(FOLDER) && [c.width, c.height] == [w, h] => {
+                        Some((c, p)) if is_own(s, &p) && [c.width, c.height] == [w, h] => {
                             out.push(s.graph.path(f));
                             continue;
                         }
@@ -622,7 +635,7 @@ impl Stroke {
             let Some((plug, _, raw)) = shading::material_of_group(&s.graph, *sg).and_then(|m| painted_plug(&s.graph, m, &attr)) else { continue };
             let Fed::File(file) = fed(&s.graph, &plug, attr == "bumpMap") else { continue };
             let Some(mut path) = picture_of(s, file) else { continue };
-            if !path.contains(FOLDER) {
+            if !is_own(s, &path) {
                 // Somebody's own picture: a copy is painted, at its own size.
                 let c = load(&path).map_err(CommandError::new)?;
                 let copy = new_path(s, shape, &attr);

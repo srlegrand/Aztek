@@ -153,19 +153,34 @@ fn half_opacity_does_not_build_up_within_a_stroke() {
 
 #[test]
 fn a_picture_the_scene_was_given_is_copied_before_it_is_painted() {
-    let mut s = scene();
-    let shape = paper(&mut s, "aztek_paint3d_copy");
-    let own = std::env::temp_dir().join("aztek_paint3d_copy/mine.png");
-    image::RgbaImage::from_pixel(32, 32, image::Rgba([0, 0, 255, 255])).save(&own).unwrap();
-    let f = run(&mut s, "shadingNode", json!({"args": ["file"], "asTexture": true})).as_str().unwrap().to_string();
-    run(&mut s, "setAttr", json!({"args": [format!("{f}.fileTextureName"), own.to_string_lossy()], "type": "string"}));
-    run(&mut s, "connectAttr", json!({"args": [format!("{f}.outColor"), "paper.color"]}));
-    s.paint3d.profile = "solid".into();
-    s.paint3d.radius = 2.0;
-    stroke(&mut s, shape, &[DVec3::ZERO], false);
-    assert_eq!(painted(&mut s, 0.0, 0.0), [255, 0, 0]);
-    assert_eq!(painted(&mut s, 4.0, 4.0), [0, 0, 255]);
-    assert_eq!(image::open(&own).unwrap().into_rgba8().get_pixel(16, 16).0, [0, 0, 255, 255], "the original is as it was");
+    // The paint folder's name in the file's own name, or on a folder elsewhere, doesn't make a picture the tool's.
+    for name in ["mine.png", "my_3dPaintTextures_backup.png", "3dPaintTextures/mine.png", "sourceimages/3dPaintTextures/../mine.png"] {
+        for assigned in [false, true] {
+            let mut s = scene();
+            let shape = paper(&mut s, "aztek_paint3d_copy");
+            let own = std::env::temp_dir().join("aztek_paint3d_copy").join(name);
+            std::fs::create_dir_all(std::env::temp_dir().join("aztek_paint3d_copy/sourceimages/3dPaintTextures")).unwrap();
+            std::fs::create_dir_all(own.parent().unwrap()).unwrap();
+            image::RgbaImage::from_pixel(32, 32, image::Rgba([0, 0, 255, 255])).save(&own).unwrap();
+            let f = run(&mut s, "shadingNode", json!({"args": ["file"], "asTexture": true})).as_str().unwrap().to_string();
+            run(&mut s, "setAttr", json!({"args": [format!("{f}.fileTextureName"), own.to_string_lossy()], "type": "string"}));
+            run(&mut s, "connectAttr", json!({"args": [format!("{f}.outColor"), "paper.color"]}));
+            if assigned {
+                s.paint3d.size = [32, 32];
+                paint3d::assign(&mut s, &[shape]).unwrap();
+            }
+            s.paint3d.profile = "solid".into();
+            s.paint3d.radius = 2.0;
+            stroke(&mut s, shape, &[DVec3::ZERO], false);
+            assert_eq!(painted(&mut s, 0.0, 0.0), [255, 0, 0], "{name}");
+            assert_eq!(painted(&mut s, 4.0, 4.0), [0, 0, 255], "{name}");
+            assert_eq!(image::open(&own).unwrap().into_rgba8().get_pixel(16, 16).0, [0, 0, 255, 255], "{name}: the original is as it was");
+            // The copy is the tool's own: painting on doesn't make another.
+            let copy = run(&mut s, "getAttr", json!({"args": [format!("{f}.fileTextureName")]}));
+            stroke(&mut s, shape, &[DVec3::ZERO], false);
+            assert_eq!(run(&mut s, "getAttr", json!({"args": [format!("{f}.fileTextureName")]})), copy, "{name}");
+        }
+    }
 }
 
 #[test]
