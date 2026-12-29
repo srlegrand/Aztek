@@ -1472,3 +1472,47 @@ connectAttr "start.msg" "broken.hsj";
 "#, false);
     assert!(warnings.iter().any(|w| w.contains("broken: ikHandle has no start joint or effector")), "{warnings:?}");
 }
+
+#[test]
+fn stored_corner_normals_shade_smooth_with_hard_edges() {
+    let text = r#"
+createNode transform -n "Torso";
+createNode mesh -n "TorsoShape" -p "Torso";
+	setAttr ".useGlobalSmoothDrawType" no;
+	setAttr ".normalType" 2;
+	setAttr ".vertexNormalMethod" 0;
+	setAttr -s 4 ".vrts" 0 0 0 1 0 0 1 1 0 0 1 0;
+	setAttr -s 4 ".edge" 0 1 0 1 2 0 2 3 0 3 0 0;
+	setAttr ".face[0]" -type "polyFaces"
+		f 4 0 1 2 3;
+	setAttr -s 4 ".normals" -type "float3" 0 0 1 0.5 0 0.8660254 0 0.5 0.8660254 -0.5 0 0.8660254;
+"#;
+    let mut s = Session::new();
+    let warnings = read_text(&mut s, text, false);
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let m = mesh_of(&mut s, "Torso");
+    // Every edge is marked hard, so shading comes from the stored corner normals rather than the face normal.
+    assert!(m.edge_attrs().get::<bool>(names::HARD).iter().all(|&h| h));
+    let stored = m.corner_attrs().get::<[f32; 3]>(names::NORMAL);
+    let want = [[0.0, 0.0, 1.0], [0.5, 0.0, 0.8660254], [0.0, 0.5, 0.8660254], [-0.5, 0.0, 0.8660254]];
+    assert_eq!(stored.len(), 4);
+    for c in m.face_corners(0) {
+        let p = m.corner_point(c) as usize;
+        assert!(near(&stored[c as usize].map(f64::from), &want[p].map(f64::from)), "{stored:?}");
+    }
+    let render = aztek_geo::render_mesh::build_render_mesh(&m, &aztek_geo::render_mesh::RenderMeshOptions::default());
+    assert!(render.normals.iter().any(|n| (n.z - 1.0).abs() > 1e-3), "{:?}", render.normals);
+    for n in &render.normals {
+        assert!(n.length() > 0.9, "{n:?}");
+    }
+
+    // Saving keeps the stored normals through both formats.
+    let (saved, _) = write_text(&mut s, "normals.ma", None);
+    assert!(saved.contains("\".n\""), "{saved}");
+    let mut back = Session::new();
+    assert!(read_text(&mut back, &saved, false).is_empty());
+    let m = mesh_of(&mut back, "Torso");
+    let stored = m.corner_attrs().get::<[f32; 3]>(names::NORMAL);
+    assert_eq!(stored.len(), 4);
+    assert!(near(&stored[1].map(f64::from), &[0.5, 0.0, 0.8660254]));
+}

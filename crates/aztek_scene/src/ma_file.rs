@@ -1027,6 +1027,8 @@ struct MaMesh {
     edges: Vec<[i64; 3]>,
     faces: Vec<MaFace>,
     holes: usize,
+    /// Per-corner stored normals (`.n` in older files, `.normals` in newer ones), in face/corner order.
+    normals: Vec<[f32; 3]>,
     uv_sets: BTreeMap<i64, UvSet>,
     current_uv: String,
     /// Corner pin weights (uvPin), in face/corner order.
@@ -1064,6 +1066,12 @@ impl MaMesh {
                     }
                 }
                 ("fc" | "face", None) => m.read_faces(start, s),
+                ("n" | "normals", None) => {
+                    for (k, c) in s.values.chunks_exact(3).enumerate() {
+                        let v = tok_vec3(c);
+                        put(&mut m.normals, start + k, [v.x as f32, v.y as f32, v.z as f32]);
+                    }
+                }
                 ("uvst" | "uvSet", Some(child)) => {
                     let set = m.uv_sets.entry(first.range.map_or(0, |r| r.0)).or_default();
                     match child {
@@ -1250,6 +1258,60 @@ impl MaMesh {
             for id in hard {
                 a[id as usize] = true;
             }
+        }
+
+        // Stored split normals shade across hard edges when the file has them. Older files call the array `.n`, newer
+        // ones `.normals`; both hold one normal per face corner in face order.
+        let corners: usize = self.faces.iter().map(|f| f.edges.len()).sum();
+        let normals = if corners > 0 && self.normals.len() == corners {
+            let mut starts = Vec::with_capacity(self.faces.len());
+            let mut at = 0;
+            for f in &self.faces {
+                starts.push(at);
+                at += f.edges.len();
+            }
+            let mut values = vec![[0.0f32; 3]; m.corner_capacity() as usize];
+            let mut filled = vec![false; m.corner_capacity() as usize];
+            for (face, &fi) in kept.iter().enumerate() {
+                let f = &self.faces[fi];
+                let start = starts[fi];
+                for c in m.face_corners(face as Index) {
+                    let p = m.corner_point(c);
+                    let found = f.edges.iter().enumerate().find_map(|(k, &e)| {
+                        let (index, reversed) = if e < 0 { (!e, true) } else { (e, false) };
+                        let ed = self.edges.get(index as usize)?;
+                        let fp = if reversed { ed[1] } else { ed[0] };
+                        (fp as Index == p).then_some(start + k)
+                    });
+                    if let Some(n) = found.and_then(|k| self.normals.get(k)) {
+                        values[c as usize] = *n;
+                        filled[c as usize] = true;
+                    }
+                }
+            }
+            if (0..m.corner_capacity()).all(|c| !m.corner_valid(c) || filled[c as usize]) && (0..m.corner_capacity()).any(|c| m.corner_valid(c)) {
+                Some(values)
+            } else {
+                None
+            }
+        } else if corners > 0 && self.normals.len() == self.points.len() {
+            let mut values = vec![[0.0f32; 3]; m.corner_capacity() as usize];
+            let mut ok = true;
+            for c in 0..m.corner_capacity() {
+                if m.corner_valid(c) {
+                    match self.normals.get(m.corner_point(c) as usize) {
+                        Some(n) => values[c as usize] = *n,
+                        None => ok = false,
+                    }
+                }
+            }
+            ok.then_some(values)
+        } else {
+            None
+        };
+        if let Some(values) = normals {
+            let layer = m.corner_attrs_mut().get_or_add::<[f32; 3]>(names::NORMAL);
+            layer.copy_from_slice(&values);
         }
 
         // Every set the file has, under its name and in its order. The current one goes in uv0, where Aztek's tools
@@ -4305,6 +4367,8 @@ struct Stored {
     /// Per face: signed edges and each set's UV per corner.
     faces: Vec<(Vec<i64>, Vec<Vec<i64>>)>,
     corners: usize,
+    /// Stored split normals per face corner, in faces' corner order.
+    normals: Vec<[f32; 3]>,
     uv_sets: Vec<Vec<[f32; 2]>>,
     /// The sets' names, in the order of `uv_sets`, and the current one's.
     uv_names: Vec<String>,
@@ -4418,6 +4482,9 @@ fn stored_mesh(m: &Mesh) -> Stored {
     }
     let pin_attrs: Vec<String> = uv_names.iter().map(|name| crate::uv_sets::pin_attr(m, name)).collect();
     let pin_layers: Vec<&[f32]> = pin_attrs.iter().map(|attr| m.corner_attrs().get::<f32>(attr)).collect();
+    let normal_layer = m.corner_attrs().get::<[f32; 3]>(names::NORMAL);
+    let has_normals = normal_layer.len() == m.corner_capacity() as usize && !normal_layer.is_empty();
+    let mut normals = if has_normals { Vec::with_capacity(m.num_corners() as usize) } else { Vec::new() };
     let mut pins: Vec<Vec<f32>> = vec![Vec::new(); uv_names.len()];
     let mut faces = Vec::with_capacity(m.num_faces() as usize);
     let mut corners = 0;
@@ -4427,6 +4494,9 @@ fn stored_mesh(m: &Mesh) -> Stored {
         }
         let cs = m.face_corners(f);
         corners += cs.len();
+        if has_normals {
+            normals.extend(cs.iter().map(|&c| normal_layer[c as usize]));
+        }
         for (k, layer) in pin_layers.iter().enumerate() {
             pins[k].extend(cs.iter().map(|&c| layer.get(c as usize).copied().unwrap_or(0.0)));
         }
@@ -4471,7 +4541,10 @@ fn stored_mesh(m: &Mesh) -> Stored {
             Some((name, crate::component_tags::text(&crate::component_tags::Sel { cat: sel.cat, on })))
         })
         .collect();
-    Stored { points, point_of, edges, faces, corners, uv_sets, uv_names, uv_current, tags, pins }
+    if normals.len() != corners || normals.iter().all(|n| *n == [0.0; 3]) {
+        normals.clear();
+    }
+    Stored { points, point_of, edges, faces, corners, normals, uv_sets, uv_names, uv_current, tags, pins }
 }
 
 fn write_stored(out: &mut String, m: &Stored) {
@@ -4537,6 +4610,17 @@ fn write_stored(out: &mut String, m: &Stored) {
             let _ = write!(out, " {} {} {}", e.0, e.1, e.2);
         }
         let _ = writeln!(out, ";");
+    }
+    if !m.normals.is_empty() {
+        let _ = writeln!(out, "\tsetAttr -s {} \".n\";", m.normals.len());
+        for (c, chunk) in m.normals.chunks(VT_CHUNK).enumerate() {
+            let a = c * VT_CHUNK;
+            let _ = write!(out, "\tsetAttr \".n[{}]\" -type \"float3\"", range_text(a, a + chunk.len() - 1));
+            for n in chunk {
+                let _ = write!(out, " {} {} {}", n[0], n[1], n[2]);
+            }
+            let _ = writeln!(out, ";");
+        }
     }
     for (c, chunk) in m.faces.chunks(FACE_CHUNK).enumerate() {
         let a = c * FACE_CHUNK;
