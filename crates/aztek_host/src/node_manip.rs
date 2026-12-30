@@ -1681,6 +1681,75 @@ fn pair_write(node: &str, kind: PairKind, a: f64, b: f64) -> Write {
     }
 }
 
+/// Which of the Show Manipulator tool's discrete settings a handle follows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum StepKind {
+    Move,
+    Rotate,
+    Scale,
+}
+
+impl StepKind {
+    fn index(self) -> usize {
+        match self {
+            StepKind::Move => 0,
+            StepKind::Rotate => 1,
+            StepKind::Scale => 2,
+        }
+    }
+    /// J held with no step configured: one current linear unit for Move/Scale, 15 degrees for Rotate.
+    fn fallback(self) -> f64 {
+        match self {
+            StepKind::Move | StepKind::Scale => 1.0 * aztek_ops::units::cm_per_unit(),
+            StepKind::Rotate => 15.0,
+        }
+    }
+}
+
+fn step_kind(h: &Handle) -> StepKind {
+    match &h.drive {
+        Drive::Rotate { .. } | Drive::Turn { .. } => StepKind::Rotate,
+        Drive::Scale { .. } | Drive::ScaleUniform { .. } | Drive::UniformCorner { .. } | Drive::CornerPair { .. } => StepKind::Scale,
+        Drive::Along { .. } => {
+            if angular_attr(&h.attr) {
+                StepKind::Rotate
+            } else if h.attr.starts_with("projectionCenter")
+                || h.role.starts_with("move_")
+                || matches!(h.attr.as_str(), "localTranslate" | "translate" | "mirrorPosition" | "falloffCenter" | "poleVector" | "centerOfInterest" | "handleTranslate")
+            {
+                StepKind::Move
+            } else {
+                StepKind::Scale
+            }
+        }
+        _ => StepKind::Move,
+    }
+}
+
+fn angular_attr(attr: &str) -> bool {
+    matches!(attr, "projectionHorizontalSweep" | "startAngle" | "endAngle" | "twist" | "wedgeAngle")
+}
+
+/// The active step in stored units (radians for angular attributes), or None when snapping is off.
+fn active_step(vp: &Viewport, kind: StepKind, angular: bool) -> Option<(f64, bool)> {
+    let cfg = vp.show_manip_step[kind.index()];
+    if !cfg.on && !vp.discrete_hold {
+        return None;
+    }
+    let step = if cfg.step > 0.0 { cfg.step } else { kind.fallback() };
+    let step = if angular { step.to_radians() } else { step };
+    (step > 0.0).then_some((step, cfg.relative))
+}
+
+/// Quantize to whole steps either from the drag's start (relative) or of the attribute itself (absolute).
+fn quantize(v: f64, start: f64, step: f64, relative: bool) -> f64 {
+    if relative {
+        start + ((v - start) / step).round() * step
+    } else {
+        (v / step).round() * step
+    }
+}
+
 fn eval_drive(vp: &Viewport, g: &Grab, px: DVec2, dpr: f64) -> Option<Write> {
     let h = &g.handle;
     let screen = vp.screen();
@@ -1696,6 +1765,9 @@ fn eval_drive(vp: &Viewport, g: &Grab, px: DVec2, dpr: f64) -> Option<Write> {
     match &h.drive {
         Drive::Along { axis, start: v0, factor, min, max } => {
             let mut v = v0 + factor * along(*axis, from, unit)?;
+            if let Some((step, rel)) = active_step(vp, step_kind(h), angular_attr(&h.attr)) {
+                v = quantize(v, *v0, step, rel);
+            }
             if let Some(lo) = min {
                 v = v.max(*lo);
             }
@@ -1705,7 +1777,10 @@ fn eval_drive(vp: &Viewport, g: &Grab, px: DVec2, dpr: f64) -> Option<Write> {
             Some(Write::Attr { node: g.node.clone(), attr: h.attr.clone(), value: v })
         }
         Drive::Scale { axis, start: v0, len } => {
-            let v = v0 * (1.0 + along(*axis, from, unit)? / len).max(0.001);
+            let mut v = v0 * (1.0 + along(*axis, from, unit)? / len).max(0.001);
+            if let Some((step, rel)) = active_step(vp, StepKind::Scale, false) {
+                v = quantize(v, *v0, step, rel).max(0.001);
+            }
             Some(Write::Attr { node: g.node.clone(), attr: h.attr.clone(), value: v })
         }
         Drive::Turn { centre, axis, start: v0, factor } => {
@@ -1716,11 +1791,17 @@ fn eval_drive(vp: &Viewport, g: &Grab, px: DVec2, dpr: f64) -> Option<Write> {
             } else if a < -std::f64::consts::PI {
                 a += std::f64::consts::TAU;
             }
-            let v = v0 + factor * a * -(vp.cam.eye() - *centre).dot(*axis).signum();
+            let mut v = v0 + factor * a * -(vp.cam.eye() - *centre).dot(*axis).signum();
+            if let Some((step, rel)) = active_step(vp, StepKind::Rotate, true) {
+                v = quantize(v, *v0, step, rel);
+            }
             Some(Write::Attr { node: g.node.clone(), attr: h.attr.clone(), value: v })
         }
         Drive::Rotate { centre, axis, axis_obj, start_axes } => {
-            let angle = rotation_angle(vp, g, px, *centre, *axis)?;
+            let mut angle = rotation_angle(vp, g, px, *centre, *axis)?;
+            if let Some((step, _)) = active_step(vp, StepKind::Rotate, true) {
+                angle = quantize(angle, 0.0, step, true);
+            }
             let axis_obj = axis_obj.normalize_or_zero();
             if axis_obj.length_squared() < 1e-12 {
                 return None;
@@ -1737,15 +1818,33 @@ fn eval_drive(vp: &Viewport, g: &Grab, px: DVec2, dpr: f64) -> Option<Write> {
                 let dir = (g.start - c).normalize_or_zero();
                 (1.0 + delta.dot(dir).max(-40.0 * dpr) / (80.0 * dpr)).clamp(0.02, 100.0)
             };
-            Some(pair_write(&g.node, *kind, start_w * ratio, start_h * ratio))
+            let mut w = start_w * ratio;
+            let mut h = start_h * ratio;
+            if let Some((step, rel)) = active_step(vp, StepKind::Scale, false) {
+                w = quantize(w, *start_w, step, rel).max(1e-4);
+                h = quantize(h, *start_h, step, rel).max(1e-4);
+            }
+            Some(pair_write(&g.node, *kind, w, h))
         }
         Drive::CornerPair { start_a, start_b, per_px_a, per_px_b, min_a, max_a, min_b, max_b, kind } => {
-            let a = (start_a + delta.x * per_px_a).clamp(*min_a, *max_a);
-            let b = (start_b - delta.y * per_px_b).clamp(*min_b, *max_b);
+            let mut a = start_a + delta.x * per_px_a;
+            if let Some((step, rel)) = active_step(vp, StepKind::Rotate, true) {
+                a = quantize(a, *start_a, step, rel);
+            }
+            let a = a.clamp(*min_a, *max_a);
+            let mut b = start_b - delta.y * per_px_b;
+            if let Some((step, rel)) = active_step(vp, StepKind::Scale, false) {
+                b = quantize(b, *start_b, step, rel);
+            }
+            let b = b.clamp(*min_b, *max_b);
             Some(pair_write(&g.node, *kind, a, b))
         }
         Drive::ScaleUniform { axis, start_w, start_h, len, kind } => {
-            let f = (1.0 + along(*axis, from, unit)? / len).max(0.001);
+            let mut f = (1.0 + along(*axis, from, unit)? / len).max(0.001);
+            if let Some((step, rel)) = active_step(vp, StepKind::Scale, false) {
+                let step_f = step / start_w.max(*start_h).max(1e-6);
+                f = quantize(f, 1.0, step_f, rel).max(0.001);
+            }
             Some(pair_write(&g.node, *kind, start_w * f, start_h * f))
         }
         Drive::Action(_) | Drive::Space => None,

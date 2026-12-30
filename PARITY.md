@@ -8030,3 +8030,28 @@ views with an off-centre pivot. Verified by `crates/aztek_host/tests/uv_projecti
 `crates/aztek_host/tests/node_manips.rs`, and by `tools/ui_checks/uv_projection_widgets.py`.
 Screenshot: `docs/issues/2168-planar-rotation-rings.png`.
 
+## Discrete UV projection manipulators and Show Manipulator Tool settings (30/12/2026)
+
+Issue #2176. Holding J now steps the Show Manipulator tool's handles on Planar, Cylindrical, Spherical and Automatic
+projection widgets, in both mapping and transform modes, as well as the other node manipulators: move arrows, scale
+cubes, uniform and corner handles, sweeps, rolls and local rotation rings. Each handle follows the Discrete Move,
+Discrete Rotate or Discrete Scale setting, with relative stepping from the drag's start or absolute stepping to whole
+steps of the attribute, and a 1 unit / 15 degree fallback when no step is configured. A drag still previews silently
+and commits one edit on release, with live UV updates and one undo step.
+
+`showManipCtx -incSnap`, `-incSnapRelative`, `-incSnapValue`, `-incSnapUI` and `-toggleIncSnap` now hold real state
+shared by `ShowManips` and `showManip3D` and push it to every view as `showManipStep`, so MEL scripts, the UI pane and
+the views agree. Tool Settings has a "Show Manipulator Tool" pane, opened through Modify > Transformation Tools >
+Show Manipulator Tool Options or while the tool is active, with the reference software's "Move Settings", "Rotate
+Settings" and "Scale Settings" folds ("Discrete Move" / "Rotate" / "Scale", "Relative" and "Step Size", defaulting to
+1.00, 10.00 and 1.00). Its icon is our own drawing in the projection widgets' visual language, not a copy. Theme
+palette, fonts, bevels, frames, padding, labels, checkboxes, fields and tooltips apply at startup and on runtime
+theme switches. Controls the reference software has here that Aztek does not implement yet (Reset, Help, Lock
+Selection, Options) are greyed out with the tooltip "Not implemented yet".
+
+Verified by three new tests in `crates/aztek_host/tests/uv_projection_widgets.rs`, the existing node manipulator and
+tool settings suites, `tools/check_app.sh`, `python3 tools/ci/check-mel-paths.py` and
+`tools/ui_checks/show_manipulator_step_snap.py`. Limit: the reference software was not available for inspection; the
+pane's labels, defaults and control set come from the issue specification and the bundled tool property scripts, and
+interactive verification used the built application under Xvfb where stated in the report.
+

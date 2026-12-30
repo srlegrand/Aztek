@@ -3,7 +3,7 @@
 
 use aztek_host::camera::CamKind;
 use aztek_host::node_manip::{self, Form, Manip, PlaneInfo, ProjectionMode};
-use aztek_host::viewport::Viewport;
+use aztek_host::viewport::{DiscreteStep, Viewport};
 use aztek_host::Core;
 use glam::{DMat3, DVec2, DVec3};
 use serde_json::{json, Value};
@@ -803,4 +803,103 @@ fn camera_and_normal_planar_projections_fit_live_frames() {
         assert!(delta < 0.6, "md {dir}: no jump between stored and reprojected UVs (delta {delta})");
         assert_camera_same(&vp, cam);
     }
+}
+
+fn multiple_of(v: f64, start: f64, step: f64) -> bool {
+    ((v - start) / step - ((v - start) / step).round()).abs() < 1e-6
+}
+
+fn show_manip_q(c: &mut Core, flag: &str, ctx: &str) -> Value {
+    c.exec("showManipCtx", json!({"query": true, "queried": [flag], "args": [ctx]})).unwrap()
+}
+
+#[test]
+fn j_hold_steps_planar_move_and_scale_handles() {
+    let mut c = Core::new();
+    let mut vp = view();
+    ok(&mut c, "polyCube -n box; select -r box.f[*];");
+    ok(&mut c, "polyProjection -type planar -md y box.f[*];");
+    ok(&mut c, "select -r box;");
+    vp.show_manip_step[0] = DiscreteStep { on: false, relative: true, step: 2.0 };
+    vp.show_manip_step[2] = DiscreteStep { on: false, relative: true, step: 0.5 };
+    vp.discrete_hold = true;
+    let cx0 = num(&mut c, "polyPlanarProj1.projectionCenterX");
+    drag_role(&mut c, &vp, "move_x", DVec2::new(60.0, 0.0));
+    let cx1 = num(&mut c, "polyPlanarProj1.projectionCenterX");
+    assert!((cx1 - cx0).abs() > 1e-4 && multiple_of(cx1, cx0, 2.0), "{cx0} -> {cx1}");
+    let w0 = num(&mut c, "polyPlanarProj1.projectionWidth");
+    drag_role(&mut c, &vp, "u_scale_right", DVec2::new(50.0, 0.0));
+    let w1 = num(&mut c, "polyPlanarProj1.projectionWidth");
+    assert!((w1 - w0).abs() > 1e-4 && multiple_of(w1, w0, 0.5), "{w0} -> {w1}");
+    let h0 = num(&mut c, "polyPlanarProj1.projectionHeight");
+    drag_role(&mut c, &vp, "uniform_scale_nw", DVec2::new(-45.0, -35.0));
+    let (w2, h2) = (num(&mut c, "polyPlanarProj1.projectionWidth"), num(&mut c, "polyPlanarProj1.projectionHeight"));
+    assert!((w2 - w1).abs() > 1e-4 && (h2 - h0).abs() > 1e-4, "{w1}->{w2} {h0}->{h2}");
+    assert!(multiple_of(w2, w1, 0.5) && multiple_of(h2, h0, 0.5), "{w1}->{w2} {h0}->{h2}");
+    vp.discrete_hold = false;
+    let cx2 = num(&mut c, "polyPlanarProj1.projectionCenterX");
+    drag_role(&mut c, &vp, "move_x", DVec2::new(37.0, 0.0));
+    let cx3 = num(&mut c, "polyPlanarProj1.projectionCenterX");
+    assert!((cx3 - cx2).abs() > 1e-4 && !multiple_of(cx3, cx2, 2.0), "free drag after J release: {cx2} -> {cx3}");
+}
+
+#[test]
+fn discrete_settings_snap_rotation_sweep_and_scale_without_j() {
+    let mut c = Core::new();
+    let mut vp = view();
+    ok(&mut c, "polyCylinder -n tube; select -r tube.f[*];");
+    ok(&mut c, "polyProjection -type cylindrical -md y tube.f[*];");
+    ok(&mut c, "select -r tube;");
+    vp.show_manip_step[1] = DiscreteStep { on: true, relative: true, step: 30.0 };
+    vp.show_manip_step[2] = DiscreteStep { on: true, relative: true, step: 2.0 };
+    drag_role(&mut c, &vp, "roll", DVec2::new(34.0, 24.0));
+    let rz = num(&mut c, "polyCylProj1.rotateZ");
+    assert!(rz.abs() > 1e-4 && multiple_of(rz, 0.0, 30.0), "roll {rz}");
+    let s0 = num(&mut c, "polyCylProj1.projectionHorizontalSweep");
+    drag_role(&mut c, &vp, "horizontal_sweep_right", DVec2::new(-46.0, 0.0));
+    let s1 = num(&mut c, "polyCylProj1.projectionHorizontalSweep");
+    assert!((s1 - s0).abs() > 1e-4 && multiple_of(s1, s0, 30.0), "{s0} -> {s1}");
+    let h0 = num(&mut c, "polyCylProj1.projectionHeight");
+    drag_role(&mut c, &vp, "height_top", DVec2::new(0.0, -40.0));
+    let h1 = num(&mut c, "polyCylProj1.projectionHeight");
+    assert!((h1 - h0).abs() > 1e-4 && multiple_of(h1, h0, 2.0), "{h0} -> {h1}");
+    let uv = uvs(&mut c, "tube.map[0]");
+    assert!(uv.iter().all(|x| x.is_finite()), "live UVs remain finite");
+}
+
+#[test]
+fn show_manip_ctx_discrete_flags_drive_views_and_share_context_names() {
+    let mut c = Core::new();
+    c.exec("showManipCtx", json!({"edit": true, "args": ["ShowManips"], "incSnap": [1, true], "incSnapValue": [1, 2.5], "incSnapRelative": [1, false]}))
+        .unwrap();
+    let reqs = aztek_host::take_ui_requests_for_tests();
+    let steps = reqs
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|r| r.as_str())
+        .filter_map(|s| s.strip_prefix("viewAll|"))
+        .filter_map(|s| serde_json::from_str::<Value>(s).ok())
+        .filter(|o| o["key"] == "showManipStep")
+        .last()
+        .expect("showManipStep sent to the views");
+    assert_eq!(steps["value"][0]["on"], json!(true));
+    assert_eq!(steps["value"][0]["relative"], json!(false));
+    assert_eq!(steps["value"][0]["step"], json!(2.5));
+    assert_eq!(steps["value"][1]["step"], json!(10.0));
+    assert_eq!(show_manip_q(&mut c, "incSnap", "ShowManips"), json!([1]));
+    assert_eq!(show_manip_q(&mut c, "incSnapValue", "showManip3D"), json!([2.5, 10.0, 1.0]));
+    assert_eq!(show_manip_q(&mut c, "incSnapRelative", "ShowManips"), json!([2, 3]));
+    c.exec("showManipCtx", json!({"edit": true, "args": ["ShowManips"], "incSnapUI": [1, false]}))
+        .unwrap();
+    assert_eq!(show_manip_q(&mut c, "incSnapUI", "showManip3D"), json!([2, 3]));
+    c.exec("showManipCtx", json!({"edit": true, "args": ["ShowManips"], "incSnapUI": [1, 2, 3]}))
+        .unwrap();
+    assert_eq!(show_manip_q(&mut c, "incSnapUI", "ShowManips"), json!([1, 2, 3]));
+    c.exec("showManipCtx", json!({"edit": true, "args": ["showManip3D"], "incSnap": [2, true]}))
+        .unwrap();
+    assert_eq!(show_manip_q(&mut c, "incSnap", "ShowManips"), json!([1, 2]), "editing one kind leaves the others");
+    c.exec("showManipCtx", json!({"edit": true, "args": ["ShowManips"], "toggleIncSnap": true}))
+        .unwrap();
+    assert_eq!(show_manip_q(&mut c, "incSnap", "showManip3D"), json!([3]));
 }
