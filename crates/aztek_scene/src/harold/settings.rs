@@ -215,15 +215,18 @@ pub fn read(g: &mut Graph, warnings: &mut Vec<String>) -> (Options, Common, Moti
         let outputs = aov_outputs(g, id);
         let mut to_default = outputs.is_empty();
         // The filter each output really gets: its own node's, or the render's when it has none or the default one.
+        // A data AOV (Z, N, P, ids) keeps its nearest sample on the render's filter but is filtered by one of its own,
+        // even of the same kernel, so for it whether the filter is its own counts too.
         let main = (o.filter, o.filter_width);
+        let data = aztek_render::film::aov_kind(&name, &["default".to_string()]).is_some_and(|k| k.closest());
         let effective = |g: &mut Graph, filter: Option<NodeId>| match filter.filter(|f| Some(*f) != default_filter) {
             Some(f) => {
                 let t = get_s(g, f, "ai_translator");
-                (FilterKind::parse(if t.is_empty() { "gaussian" } else { &t }), get_f(g, f, "width", 2.0) as f32)
+                (FilterKind::parse(if t.is_empty() { "gaussian" } else { &t }), get_f(g, f, "width", 2.0) as f32, data)
             }
-            None => main,
+            None => (main.0, main.1, false),
         };
-        let mut first: Option<(FilterKind, f32)> = None;
+        let mut first: Option<(FilterKind, f32, bool)> = None;
         let mut warned = false;
         for (driver, filter) in outputs {
             match driver {
@@ -252,7 +255,7 @@ pub fn read(g: &mut Graph, warnings: &mut Vec<String>) -> (Options, Common, Moti
                         o.aov_filters.push((name.clone(), this.0, this.1));
                     }
                 }
-                Some((k, w)) if !warned && (k != this.0 || (w - this.1).abs() > 1e-6) => {
+                Some((k, w, own)) if !warned && (k != this.0 || (w - this.1).abs() > 1e-6 || own != this.2) => {
                     warned = true;
                     warnings.push(format!("AOV {name}: outputs with different filters; Harold filters it by the first"));
                 }

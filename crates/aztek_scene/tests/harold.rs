@@ -1816,6 +1816,40 @@ fn an_aovs_outputs_with_different_filters_warn_in_either_order() {
     }
 }
 
+/// Z with two outputs, one through the default gaussian of width 2 and one through a gaussian of width 2 of its own:
+/// the same kernel, but Z keeps its nearest sample on the first and is filtered by the second, so the two differ and
+/// are warned about in either order, and only a first output of its own gives Z a filter. A colour AOV on the same
+/// pair is filtered the same by both, with no warning.
+#[test]
+fn a_data_aovs_own_and_default_filters_differ_in_either_order() {
+    for (aov, own_first) in [("Z", true), ("Z", false), ("diffuse", true), ("diffuse", false)] {
+        let mut s = scene();
+        run(&mut s, "polySphere", json!({}));
+        run(&mut s, "pointLight", json!({"position": [3.0, 4.0, 5.0]}));
+        small(&mut s, 1);
+        let node = run(&mut s, "createNode", json!({"args": ["aiAOV"], "name": format!("aiAOV_{aov}")})).as_str().unwrap().to_string();
+        set(&mut s, &format!("{node}.name"), json!(aov));
+        run(&mut s, "connectAttr", json!({"args": [format!("{node}.message"), "defaultHaroldRenderOptions.aovList"], "nextAvailable": true}));
+        let gauss = run(&mut s, "createNode", json!({"args": ["aiAOVFilter"], "name": "ownGaussian"})).as_str().unwrap().to_string();
+        set(&mut s, &format!("{gauss}.ai_translator"), json!("gaussian"));
+        set(&mut s, &format!("{gauss}.width"), json!(2.0));
+        let png = run(&mut s, "createNode", json!({"args": ["aiAOVDriver"], "name": "pngDriver"})).as_str().unwrap().to_string();
+        set(&mut s, &format!("{png}.ai_translator"), json!("png"));
+        let (o, d) = if own_first { (0, 1) } else { (1, 0) };
+        run(&mut s, "connectAttr", json!({"args": ["defaultHaroldDriver.message", format!("{node}.outputs[{o}].driver")]}));
+        run(&mut s, "connectAttr", json!({"args": [format!("{gauss}.message"), format!("{node}.outputs[{o}].filter")]}));
+        run(&mut s, "connectAttr", json!({"args": [format!("{png}.message"), format!("{node}.outputs[{d}].driver")]}));
+        run(&mut s, "connectAttr", json!({"args": ["defaultHaroldFilter.message", format!("{node}.outputs[{d}].filter")]}));
+
+        let mut tr = Translator::default();
+        let (sc, _) = harold::translate(&mut s, &mut tr, &Request { camera: Some("persp".into()), ..Default::default() }).unwrap();
+        let warned = sc.warnings.iter().any(|w| w.contains(&format!("AOV {aov}: outputs with different filters")));
+        assert_eq!(warned, aov == "Z", "{aov}, own first {own_first}: {:?}", sc.warnings);
+        let kept: Vec<_> = if own_first { vec![(aov.to_string(), aztek_render::scene::FilterKind::Gaussian, 2.0)] } else { Vec::new() };
+        assert_eq!(sc.options.aov_filters, kept, "{aov}, own first {own_first}");
+    }
+}
+
 /// Each AOV through its own driver and filter: the default driver's file leaves out the AOVs that go only elsewhere,
 /// another driver writes its AOVs in its own format, one file each or merged, and an AOV's own filter is the one its
 /// pixels are made with.
