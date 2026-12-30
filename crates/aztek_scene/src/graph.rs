@@ -928,6 +928,9 @@ pub struct Graph {
     roots: Vec<NodeId>,
     /// dst -> src
     inputs: BTreeMap<PlugRef, PlugRef>,
+    /// While a render reads the scene: the plugs whose connections it ignores, and the values they have instead (see
+    /// shading_connection.rs). Empty at any other time.
+    pub(crate) render_ignores: HashMap<PlugRef, PlugValue>,
     /// src node -> dst plugs it drives
     outgoing_dst: HashMap<NodeId, Vec<PlugRef>>,
     selection: Vec<NodeId>,
@@ -1067,6 +1070,7 @@ impl Graph {
             rel: Default::default(),
             roots: Vec::new(),
             inputs: BTreeMap::new(),
+            render_ignores: HashMap::new(),
             outgoing_dst: HashMap::new(),
             selection: Vec::new(),
             selection_serial: 0,
@@ -2858,6 +2862,30 @@ impl Graph {
 
     /// Evaluates first if the node is dirty. Component plugs return a float.
     pub fn value(&mut self, p: &PlugRef) -> Result<PlugValue> {
+        if self.render_ignores.is_empty() {
+            return self.value_of(p);
+        }
+        // The plug itself, its whole, or its parts.
+        if let Some(v) = self.render_ignores.get(p) {
+            return Ok(v.clone());
+        }
+        if p.component >= 0 {
+            if let Some(v) = self.render_ignores.get(&PlugRef { component: -1, ..*p }) {
+                return Ok(PlugValue::Float(vec3_component(v, p.component)));
+            }
+        }
+        let mut v = self.value_of(p)?;
+        if let PlugValue::Vec3(whole) = &mut v {
+            for k in 0..3 {
+                if let Some(PlugValue::Float(x)) = self.render_ignores.get(&PlugRef { component: k, ..*p }) {
+                    whole[k as usize] = *x;
+                }
+            }
+        }
+        Ok(v)
+    }
+
+    fn value_of(&mut self, p: &PlugRef) -> Result<PlugValue> {
         let n = self
             .node(p.node)
             .ok_or_else(|| GraphError::invalid("no such node"))?;
@@ -3153,6 +3181,9 @@ impl Graph {
     }
 
     pub fn source(&self, dst: &PlugRef) -> Option<PlugRef> {
+        if !self.render_ignores.is_empty() && self.render_ignores.contains_key(dst) {
+            return None;
+        }
         self.inputs.get(dst).copied()
     }
 
