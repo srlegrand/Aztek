@@ -251,6 +251,109 @@ def main():
         check("J release restores Scale Step Snap Off and disabled", mode.currentText() == "Off" and not size.isEnabled(),
               (mode.currentText(), size.value()))
 
+        # Regular Move tool: a real left-button drag on the translate handle (the centre handle at the pivot)
+        # follows J, and the Move Tool Settings Step Snap page arms the same drag without J (#2184).
+        def reset_box():
+            cmds.selectMode("object")
+            cmds.select("jBox", replace=True); wait(80)
+            cmds.move(0, 0, 0, "jBox", absolute=True)
+            cmds.rotate(0, 0, 0, "jBox", absolute=True)
+            cmds.scale(1, 1, 1, "jBox", absolute=True)
+            wait(100)
+            cmds.select("jBox", replace=True); wait(80)
+            vv = view(); vv.setFocus(); QTest.keyClick(vv, QtCore.Qt.Key_W); wait(140)
+        def left_drag_at(p, dx=70, dy=35):
+            vv = view(); e = p + QtCore.QPoint(dx, dy)
+            QTest.mousePress(vv, QtCore.Qt.LeftButton, pos=p); wait(40)
+            QTest.mouseMove(vv, e); wait(40)
+            QTest.mouseRelease(vv, QtCore.Qt.LeftButton, pos=e); wait(160)
+        def move_handle():
+            vv = view()
+            return QtCore.QPoint(vv.width() // 2, vv.height() // 2)
+        def find_move_handle():
+            vv = view()
+            c = QtCore.QPoint(vv.width() // 2, vv.height() // 2)
+            for radius in (0, 12, 24, 36, 48, 60, 72, 84, 96):
+                for dx in (-radius, 0, radius):
+                    for dy in (-radius, 0, radius):
+                        if radius and abs(dx) != radius and abs(dy) != radius:
+                            continue
+                        p = c + QtCore.QPoint(dx, dy)
+                        cmds.select("jBox", replace=True); wait(50)
+                        a = translation(); left_drag_at(p, 40, 20); b = translation()
+                        if max(abs(y - x) for x, y in zip(a, b)) > 1e-3:
+                            cmds.undo(); wait(80)
+                            cmds.select("jBox", replace=True); wait(50)
+                            return p
+            return None
+        reset_box()
+        f0 = translation(); left_drag_at(move_handle()); f1 = translation()
+        moved = [abs(b - a) for a, b in zip(f0, f1)]
+        check("Move handle left drag without J is free",
+              max(moved) > 0.05 and not all(multiple_of(d, 1.0) for d in moved if abs(d) > 1e-6), (f0, f1))
+        cmds.undo(); wait(100)
+
+        # A saved step value left while Step Snap is Off must not defeat the held-J fallback.
+        cmds.manipMoveContext("Move", e=True, snap=False); wait(120)
+        cmds.manipMoveContext("Move", e=True, snapValue=0.001); wait(160)
+        reset_box()
+        pointer_at(view()); j_down()
+        check("J over viewport shows Move Step Snap Relative 1.0 with a stale saved step",
+              mode.currentText() == "Relative" and size.isEnabled() and abs(size.value() - 1.0) < 1e-6,
+              (mode.currentText(), size.value(), size.isEnabled()))
+        j0 = translation(); left_drag_at(move_handle()); j1 = translation()
+        moved = [abs(b - a) for a, b in zip(j0, j1)]
+        check("J steps the regular Move handle drag in 1 unit despite a stale saved step",
+              max(moved) > 0.05 and all(multiple_of(d, 1.0) for d in moved if abs(d) > 1e-6), (j0, j1))
+        j_up()
+        check("J release leaves the saved Move Step Snap off",
+              mode.currentText() == "Off" and not size.isEnabled() and
+              cmds.manipMoveContext("Move", q=True, snap=True) is False, (mode.currentText(), size.value()))
+        reset_box()
+        r0 = translation(); left_drag_at(move_handle(), 70, 35); r1 = translation()
+        moved = [abs(b - a) for a, b in zip(r0, r1)]
+        check("Move handle drag after J release is free",
+              max(moved) > 0.05 and not all(multiple_of(d, 1.0) for d in moved if abs(d) > 1e-6), (r0, r1))
+        cmds.undo(); wait(100)
+
+        # Move Tool Settings Step Snap without J: Relative 2.5 arms the view; Off clears it; Absolute lands
+        # the object on whole world steps.
+        reset_box()
+        mode.setCurrentIndex(1); mode.activated.emit(1); wait(100)
+        size.setValue(2.5); wait(200)
+        cmds.select("jBox", replace=True); wait(80)
+        s0 = translation(); left_drag_at(move_handle(), 120, 0); s1 = translation()
+        moved = [abs(b - a) for a, b in zip(s0, s1)]
+        check("Move Tool Settings Step Snap Relative arms the drag without J",
+              max(moved) > 0.05 and all(multiple_of(d, 2.5) for d in moved if abs(d) > 1e-6), (s0, s1))
+        cmds.undo(); wait(100)
+        mode.setCurrentIndex(0); mode.activated.emit(0); wait(200)
+        check("Move Step Snap Off disables the field", mode.currentText() == "Off" and not size.isEnabled())
+        cmds.select("jBox", replace=True); wait(80)
+        o0 = translation(); left_drag_at(move_handle(), 120, 0); o1 = translation()
+        moved = [abs(b - a) for a, b in zip(o0, o1)]
+        check("Move Step Snap Off frees the drag",
+              max(moved) > 0.05 and not all(multiple_of(d, 2.5) for d in moved if abs(d) > 1e-6), (o0, o1))
+        cmds.undo(); wait(100)
+        mode.setCurrentIndex(2); mode.activated.emit(2); wait(100)
+        size.setValue(2.0); wait(200)
+        reset_box()
+        cmds.move(1.3, 0.7, 0.6, "jBox", absolute=True); wait(100)
+        cmds.select("jBox", replace=True); wait(80)
+        ap = find_move_handle()
+        check("moved object's Move translate handle is reachable", ap is not None)
+        if ap is not None:
+            a0 = translation(); left_drag_at(ap, 55, 25); a1 = translation()
+            changed_axes = [i for i, (a, b) in enumerate(zip(a0, a1)) if abs(b - a) > 1e-4]
+            check("Move Step Snap Absolute lands the dragged axis on a whole world step",
+                  bool(changed_axes) and
+                  all(abs(a1[i] - round(a1[i] / 2.0) * 2.0) < 1e-3 for i in changed_axes) and
+                  all(abs(a1[i] - a0[i]) < 1e-6 for i in range(3) if i not in changed_axes), (a0, a1))
+            cmds.undo(); wait(80)
+        cmds.manipMoveContext("Move", e=True, snap=False, snapRelative=True, snapValue=1.0); wait(160)
+        mode.setCurrentIndex(0); mode.activated.emit(0); wait(160)
+        reset_box()
+
         # Docked non-viewport editors share the main window: J over them must not arm the active viewport.
         def check_docked_editor(ws, dock_id, child_name):
             check(ws + " workspace available", switch_workspace(ws, box, dock))

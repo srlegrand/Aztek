@@ -120,6 +120,44 @@ fn saved_step_settings_win_over_the_j_fallback_and_survive_the_hold() {
 }
 
 #[test]
+fn step_snap_context_edits_push_the_effective_step_to_views() {
+    use aztek_host::take_ui_requests_for_tests as take_ui;
+    let last_step = |reqs: &Value, key: &str| -> Option<f64> {
+        reqs.as_array()?
+            .iter()
+            .filter_map(|r| r.as_str())
+            .filter_map(|s| s.strip_prefix("viewAll|"))
+            .filter_map(|s| serde_json::from_str::<Value>(s).ok())
+            .filter(|o| o["key"] == key)
+            .filter_map(|o| o["value"].as_f64())
+            .last()
+    };
+    let mut c = Core::new();
+    let _ = take_ui();
+    c.exec("manipMoveContext", json!({"edit": true, "args": ["Move"], "snap": true, "snapValue": 2.5})).unwrap();
+    let reqs = take_ui();
+    assert_eq!(last_step(&reqs, "stepMove"), Some(2.5), "{reqs}");
+    // With Step Snap off, a saved step value must not leave move snapping armed on the views.
+    c.exec("manipMoveContext", json!({"edit": true, "args": ["Move"], "snap": false})).unwrap();
+    let reqs = take_ui();
+    assert_eq!(last_step(&reqs, "stepMove"), Some(0.0), "{reqs}");
+    // A step value set while Off keeps snapping off; turning Step Snap on then arms the stored value.
+    c.exec("manipMoveContext", json!({"edit": true, "args": ["Move"], "snapValue": 0.001})).unwrap();
+    let reqs = take_ui();
+    assert_eq!(last_step(&reqs, "stepMove"), Some(0.0), "{reqs}");
+    c.exec("manipMoveContext", json!({"edit": true, "args": ["Move"], "snap": true})).unwrap();
+    let reqs = take_ui();
+    assert_eq!(last_step(&reqs, "stepMove"), Some(0.001), "{reqs}");
+    // Rotate and Scale keep their own view keys and their defaults.
+    c.exec("manipRotateContext", json!({"edit": true, "args": ["Rotate"], "snap": true, "snapValue": 30.0})).unwrap();
+    let reqs = take_ui();
+    assert_eq!(last_step(&reqs, "stepRotate"), Some(30.0), "{reqs}");
+    c.exec("manipScaleContext", json!({"edit": true, "args": ["Scale"], "snap": true, "snapValue": 0.5})).unwrap();
+    let reqs = take_ui();
+    assert_eq!(last_step(&reqs, "stepScale"), Some(0.5), "{reqs}");
+}
+
+#[test]
 fn uv_context_snap_flags_are_independent_of_viewport_step_settings() {
     let mut c = Core::new();
     let q = |c: &mut Core, cmd: &str, name: &str, flag: &str| -> Value {

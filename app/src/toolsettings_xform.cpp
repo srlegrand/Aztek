@@ -29,6 +29,13 @@ namespace az {
 
 namespace {
 
+// The view key for a transform tool's Step Snap step size.
+QString step_key_for(const QString& tool) {
+    if (tool == "rotate") return "stepRotate";
+    if (tool == "scale") return "stepScale";
+    return "stepMove";
+}
+
 // A titled part of the page that folds away.
 QWidget* section(QVBoxLayout* page, const QString& title, QFormLayout*& form) {
     auto* head = new QToolButton();
@@ -292,6 +299,9 @@ QWidget* ToolSettings::build_transform_page() {
         ctx_set("snapRelative", m != 2);
         ctx_set("snap", m != 0);
         ctx_set("snapValue", step_size_->value());
+        // Arm the views directly from the page: the saved context flags reach them too, but the page owns the
+        // Step Snap controls and must not depend on the context's delayed view queue (#2184).
+        emit stepSnap(step_key_for(tool_), m != 0 ? step_size_->value() : 0.0);
     };
     connect(step_mode_, &QComboBox::activated, this, apply_step);
     connect(step_size_, &QDoubleSpinBox::valueChanged, this, apply_step);
@@ -426,16 +436,21 @@ void ToolSettings::refresh_transform() {
         }
         int at = axis_->findData(ctx_get("mode").toInt());
         if (at >= 0) axis_->setCurrentIndex(at);
-        bool snap = discrete_hold_ || ctx_get("snap").toBool();
+        const bool saved_snap = ctx_get("snap").toBool();
+        bool snap = discrete_hold_ || saved_snap;
         bool rel = ctx_get("snapRelative").isNull() || ctx_get("snapRelative").toBool();
         // While J is held, show the step the drag actually uses: the saved step when Step Snap is on, or the
         // held-J default (1 unit for Move/Scale, 15 degrees for Rotate). Saved settings are not written.
-        double step = discrete_hold_ && !ctx_get("snap").toBool()
-            ? (tool_ == "rotate" ? 15.0 : 1.0)
-            : ctx_get("snapValue").toDouble(1.0);
+        const double held_default = tool_ == "rotate" ? 15.0 : 1.0;
+        const double saved_step = ctx_get("snapValue").toDouble(held_default);
+        double step = discrete_hold_ && !saved_snap ? held_default : saved_step;
         step_mode_->setCurrentIndex(!snap ? 0 : rel ? 1 : 2);
         step_size_->setEnabled(snap);
         if (!step_size_->hasFocus()) step_size_->setValue(step);
+        // A saved Step Snap on arms the views from the page too, so restored options reach them without waiting on
+        // the context's view queue. A saved Off leaves any Preferences step alone and the held-J overlay on
+        // discreteHold.
+        if (saved_snap) emit stepSnap(step_key_for(tool_), saved_step);
         for (const auto& [box, flag] : checks_) {
             QJsonValue v = ctx_get(flag);
             // Prevent Negative Scale starts on.

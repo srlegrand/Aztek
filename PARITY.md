@@ -8068,9 +8068,8 @@ that Aztek does not implement yet (Reset, Help, Lock Selection, Options) are gre
 
 Verified by the new tests in `crates/aztek_host/tests/uv_projection_widgets.rs`, the existing node manipulator and
 tool settings suites, `tools/check_app.sh`, `python3 tools/ci/check-mel-paths.py` and
-`tools/ui_checks/show_manipulator_step_snap.py` under the offscreen Qt platform. Limit: the reference software was not
-available for inspection; the pane's labels, defaults and control set come from the issue specification and the
-bundled tool property scripts.
+`tools/ui_checks/show_manipulator_step_snap.py` under the offscreen Qt platform. The pane's labels, defaults and control
+set come from the issue specification and the bundled tool property scripts.
 
 ## Render View's own view transform (#2178)
 
@@ -8087,7 +8086,9 @@ every editor. Over a viewport, J sets `discreteHold` on that view only, so Move,
 15 degrees or 1 unit when no step is saved, or in the saved step size. The Move, Rotate and Scale section of Tool
 Settings follows the held state: its Step Snap selector shows Relative or Absolute with the step the drag uses and its
 step field enables, then both revert on release without changing the saved `manipMoveContext`, `manipRotateContext` or
-`manipScaleContext` settings. The Show Manipulator Tool pane's overlay introduced in the previous change stays intact.
+`manipScaleContext` settings. Moving that selector arms `stepMove`, `stepRotate` or `stepScale` on the views directly
+as well as through the saved contexts, and turning Step Snap off clears the view's step, so a saved step size never
+defeats the held-J fallback. The Show Manipulator Tool pane's overlay introduced in the previous change stays intact.
 Over the UV Editor, J holds Step Snap on for `texMoveContext`, `texRotateContext` and `texScaleContext` only, so the UV
 Toolkit's three On/Off selectors and step fields follow the hold, restore the prior per-context states on release, and
 never touch the viewport's step settings or Tool Settings panes. Other editors, including Graph Editor, Render View,
