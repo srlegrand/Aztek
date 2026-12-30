@@ -104,6 +104,7 @@ public slots:
 public:
 protected:
     bool eventFilter(QObject* o, QEvent* e) override;
+    void changeEvent(QEvent* e) override;
     // On a panel's title: that panel's Undock Tab and Close Tab, rather than the list of every panel and bar (#184).
     QMenu* createPopupMenu() override;
     void closeEvent(QCloseEvent* e) override;
@@ -283,6 +284,10 @@ private:
     void toggle_play(int dir);
     void stop_play();
     void sync_time_range();
+    // The Range Slider's Character Set and Anim Layer selectors, backed by currentCharacters and the animation
+    // layers. Choosing one writes the same state the editors and commands read.
+    void sync_slider_selectors();
+    void apply_selector_fonts();
 
     PanelLayout* panels_ = nullptr;
     ScriptEditor* script_editor_ = nullptr;
@@ -299,6 +304,8 @@ private:
     TimeSlider* time_slider_ = nullptr;
     RangeSlider* range_slider_ = nullptr;
     TimeField *anim_start_ = nullptr, *anim_end_ = nullptr, *current_frame_ = nullptr;
+    QComboBox* character_set_box_ = nullptr;
+    QComboBox* anim_layer_box_ = nullptr;
     // Host-synced playback range backing values, edited on the Range Slider bar rather than extra fields.
     double play_min_ = 1, play_max_ = 120;
     QTimer* play_timer_ = nullptr;

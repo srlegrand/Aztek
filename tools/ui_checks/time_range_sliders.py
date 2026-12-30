@@ -5,8 +5,10 @@ Usage: time_range_sliders.py build/aztek
 
 Exercises the compact Classic layout, two outer range fields, transport controls, scrubbing, range dragging,
 inline MinTime/MaxTime editing, right-click menus (including disabled entries with "Not implemented yet"), Time
-Display, full-height fixed red and light green key ticks, and theme propagation for Classic, custom and system-font
-preferences. Runs with QT_QPA_PLATFORM=offscreen when no window manager is available. Exits 0 when every check passes.
+Display, full-height fixed red and light green key ticks, theme propagation for Classic, custom and system-font
+preferences, the Character Set and Anim Layer selectors with their editors and create paths, and the Time Slider
+selection overlay, handles and badges, live move and proportional scaling with fractional dashed ticks, and Snap.
+Runs with QT_QPA_PLATFORM=offscreen when no window manager is available. Exits 0 when every check passes.
 """
 import json
 import os
@@ -215,10 +217,10 @@ def layout(done):
               [(f.x(), f.width(), f.height(), f.isVisible()) for f in fields])
         order = [(c.objectName(), c.x()) for c in rr.children()
                  if isinstance(c, QtWidgets.QWidget) and c.isVisible() and c.objectName() in
-                 ("rangeSlider", "rangeField", "sliderBookmark", "sliderPropertyField", "fpsBox", "sliderLoopButton")]
+                 ("rangeSlider", "rangeField", "sliderBookmark", "characterSetBox", "animLayerBox", "fpsBox", "sliderLoopButton")]
         check("range bar and controls in order", [o[0] for o in sorted(order, key=lambda o: o[1])] ==
-              ["rangeField", "rangeSlider", "rangeField", "sliderBookmark", "sliderPropertyField",
-               "sliderPropertyField", "fpsBox", "sliderLoopButton"], order)
+              ["rangeField", "rangeSlider", "rangeField", "sliderBookmark", "characterSetBox",
+               "animLayerBox", "fpsBox", "sliderLoopButton"], order)
         check("Range Slider geometry at 2560 width",
               len(fields) == 2 and fields[0].width() == 51 and abs(rs.width() - 1706) <= 2 and
               fields[1].width() == 51 and fields[0].x() == 1 and
@@ -229,11 +231,19 @@ def layout(done):
         check("bookmark button carries a drawn icon", bm is not None and not bm.icon().isNull() and bm.width() == 22)
         check("key tick and auto key controls exist",
               w.findChild(QAction, "autoKey") is not None)
-        disabled = [x for x in w.findChildren(QtWidgets.QWidget, "sliderPropertyField")]
+        char_box = w.findChild(QtWidgets.QComboBox, "characterSetBox")
+        layer_box = w.findChild(QtWidgets.QComboBox, "animLayerBox")
         right_buttons = [w.findChild(QtWidgets.QToolButton, n) for n in
                          ("sliderCutView", "sliderSound", "sliderClock", "sliderRightButton")]
         check("character and animation-layer selectors match reference widths",
-              len(disabled) == 2 and all(x.width() == 98 and x.height() == 20 for x in disabled))
+              char_box is not None and layer_box is not None and
+              all(x.isEnabled() and x.width() == 98 and x.height() == 20 for x in (char_box, layer_box)) and
+              char_box.currentText() == "No Character Set" and layer_box.currentText() == "No Anim Layer" and
+              all(x.toolTip() != "Not implemented yet" for x in (char_box, layer_box)) and
+              all(x.font().family() == app.font().family() and x.font().pointSizeF() <= app.font().pointSizeF()
+                  for x in (char_box, layer_box)),
+              [(x.objectName(), x.currentText(), x.width(), x.height(), x.font().family(), x.font().pointSizeF(),
+                x.toolTip()) for x in (char_box, layer_box) if x is not None])
         check("unimplemented range controls present, greyed out and drawn",
               all(b is not None and not b.isEnabled() and b.toolTip() == "Not implemented yet" and
                   not b.icon().isNull() for b in right_buttons),
@@ -731,9 +741,15 @@ def sample(w):
     rs = w.findChild(QtWidgets.QWidget, "rangeSlider")
     cur = w.findChild(QtWidgets.QSpinBox, "timeCurrentSpin")
     play = w.findChild(QtWidgets.QToolBar, "playback")
+    char_box = w.findChild(QtWidgets.QComboBox, "characterSetBox")
+    layer_box = w.findChild(QtWidgets.QComboBox, "animLayerBox")
     ph_x = int((cur.value() - ts.viewStart()) / max(1.0, ts.viewEnd() - ts.viewStart()) * ts.width())
     return {
         "ts_bg": pixel(ts, ts.width() - 20, 1),
+        "sel_bg": pixel(char_box, char_box.width() // 2, 2),
+        "sel_layer_bg": pixel(layer_box, layer_box.width() // 2, 2),
+        "sel_font": [char_box.font().family(), char_box.font().pointSizeF()],
+        "sel_geom": [char_box.width(), char_box.height(), layer_box.width(), layer_box.height()],
         "ts_box": pixel(ts, min(ts.width() - 1, ph_x + 3), 1),
         "ts_alt": app.palette().color(QtGui.QPalette.AlternateBase).name().lower(),
         "ts_h": ts.height(),
@@ -782,6 +798,12 @@ def themes(done):
     check("Classic range bar", report["classic"]["rs_bar"] == "#444444", report["classic"]["rs_bar"])
     check("Classic font size follows system font preference at startup", report["classic"]["point_size"] == 12,
           report["classic"]["point_size"])
+    check("Classic selectors are themed and fit the 98 px fields",
+          report["classic"]["sel_bg"] == "#393939" and report["classic"]["sel_layer_bg"] == "#393939" and
+          report["classic"]["sel_font"][0] == report["classic"]["font"] and
+          6.5 <= report["classic"]["sel_font"][1] <= report["classic"]["point_size"] and
+          report["classic"]["sel_geom"] == [98, 20, 98, 20],
+          (report["classic"]["sel_bg"], report["classic"]["sel_font"], report["classic"]["sel_geom"]))
     verify_ticks("Classic")
     report["obsidian"] = select("obsidian")
     verify_ticks("obsidian")
@@ -796,6 +818,13 @@ def themes(done):
           report["obsidian"]["app_base"] != report["classic"]["app_base"], report["obsidian"])
     check("obsidian theme font applied", report["obsidian"]["font"] != report["classic"]["font"],
           (report["obsidian"]["font"], report["classic"]["font"]))
+    check("obsidian selectors follow the theme",
+          report["obsidian"]["sel_bg"] != report["classic"]["sel_bg"] and
+          report["obsidian"]["sel_font"][0] == report["obsidian"]["font"] and
+          report["obsidian"]["sel_font"][1] <= report["obsidian"]["point_size"] and
+          report["obsidian"]["sel_geom"][0] == 98 and report["obsidian"]["sel_geom"][2] == 98 and
+          report["obsidian"]["sel_geom"][1] >= 20 and report["obsidian"]["sel_geom"][3] >= 20,
+          (report["obsidian"]["sel_bg"], report["obsidian"]["sel_font"], report["obsidian"]["sel_geom"]))
     report["custom"] = select("user-slider-check")
     verify_ticks("custom")
     check("custom theme base and highlight propagate",
@@ -808,6 +837,11 @@ def themes(done):
           (report["custom"]["font"], report["custom"]["point_size"]))
     check("custom theme QSS radius and padding propagate",
           report["custom"]["radius_rule"] and report["custom"]["padding_rule"], report["custom"])
+    check("custom theme selectors use their alt token and font",
+          report["custom"]["sel_bg"] == "#23384c" and report["custom"]["sel_font"][0] == "DejaVu Serif" and
+          report["custom"]["sel_geom"][0] == 98 and report["custom"]["sel_geom"][2] == 98 and
+          report["custom"]["sel_geom"][1] >= 20 and report["custom"]["sel_geom"][3] >= 20,
+          (report["custom"]["sel_bg"], report["custom"]["sel_font"], report["custom"]["sel_geom"]))
     report["paper"] = select("paper")
     verify_ticks("paper")
     check("light theme changes painted slider and fields",
@@ -816,6 +850,12 @@ def themes(done):
     check("paper shaded playhead uses its theme token",
           report["paper"]["ts_box"] == report["paper"]["ts_alt"],
           (report["paper"]["ts_box"], report["paper"]["ts_alt"]))
+    check("paper selectors follow the light theme",
+          report["paper"]["sel_bg"] == report["paper"]["ts_alt"] and
+          report["paper"]["sel_font"][0] == report["paper"]["font"] and
+          report["paper"]["sel_geom"][0] == 98 and report["paper"]["sel_geom"][2] == 98 and
+          report["paper"]["sel_geom"][1] >= 20 and report["paper"]["sel_geom"][3] >= 20,
+          (report["paper"]["sel_bg"], report["paper"]["sel_font"], report["paper"]["sel_geom"]))
     check("theme switches keep the Slider column widths and propagate padding",
           report["custom"]["cur_w"] == 51 and report["custom"]["field_w"] == [51, 51] and
           report["obsidian"]["cur_w"] == 51 and report["paper"]["cur_w"] == 51 and
@@ -832,12 +872,709 @@ def themes(done):
           report["classic_again"]["ts_w"] == 2226 and report["classic_again"]["rs_w"] == 1706 and
           report["classic_again"]["play_w"] == 215 and report["classic_again"]["ts_h"] == 34 and
           report["classic_again"]["field_w"] == [51, 51] and
+          report["classic_again"]["sel_bg"] == report["classic"]["sel_bg"] and
+          report["classic_again"]["sel_font"] == report["classic"]["sel_font"] and
           report["classic_again"]["cur_h"] == 20,
-          {k: report["classic_again"][k] for k in ("ts_w", "ts_box", "ts_h", "rs_w", "play_w", "field_w", "cur_h")})
+          {k: report["classic_again"][k] for k in ("ts_w", "ts_box", "ts_h", "rs_w", "play_w", "field_w", "cur_h",
+                                                   "sel_bg", "sel_font")})
     check("no check failures", not failures, failures)
     done()
 
-stages = [setup, layout, interaction, time_menu, range_menu, options_sync, view_zoom_pan, time_display, prefs_loop, key_ticks, themes, theme_fields]
+def range_selectors(done):
+    w = window()
+    al = w.findChild(QtWidgets.QComboBox, "animLayerBox")
+    def items(c):
+        return [c.itemText(i) for i in range(c.count())]
+    def pick(c, text):
+        i = c.findText(text)
+        check("selector lists " + text, i >= 0, items(c))
+        if i >= 0:
+            c.setCurrentIndex(i)
+            c.activated.emit(i)
+        QTest.qWait(200)
+    def anim_editor():
+        return next((x for x in w.findChildren(QtWidgets.QWidget)
+                     if x.metaObject().className() == "az::AnimLayerEditor"), None)
+    def layer_tree():
+        ed = anim_editor()
+        return ed.findChild(QtWidgets.QTreeWidget) if ed else None
+    def tree_state():
+        tr = layer_tree()
+        out = {}
+        if tr is None:
+            return out
+        def walk(it):
+            out[it.data(0, QtCore.Qt.UserRole)] = it.isSelected()
+            for k in range(it.childCount()):
+                walk(it.child(k))
+        for i in range(tr.topLevelItemCount()):
+            walk(tr.topLevelItem(i))
+        return out
+    def tree_select(names):
+        tr = layer_tree()
+        if tr is None:
+            return False
+        tr.clearSelection()
+        def walk(it):
+            for k in range(it.childCount()):
+                walk(it.child(k))
+            if it.data(0, QtCore.Qt.UserRole) in names:
+                it.setSelected(True)
+        for i in range(tr.topLevelItemCount()):
+            walk(tr.topLevelItem(i))
+        QTest.qWait(280)
+        return True
+    try:
+        check("Anim Layer selector starts at No Anim Layer",
+              al.currentText() == "No Anim Layer" and items(al) == ["No Anim Layer"], items(al))
+        mel_q("animLayer L1; animLayer L2;")
+        QTest.qWait(350)
+        check("Anim Layer selector lists BaseAnimation and created layers",
+              items(al)[:4] == ["No Anim Layer", "BaseAnimation", "L1", "L2"] and
+              al.currentText() == "No Anim Layer", items(al))
+        pick(al, "L1")
+        check("choosing a layer in the selector selects it in the editor and host",
+              al.currentText() == "L1" and mel_q("animLayer -q -selected L1") is True and
+              mel_q("animLayer -q -preferred L1") is True and
+              mel_q("animLayer -q -selected BaseAnimation") is False,
+              (al.currentText(), mel_q("animLayerOptions")))
+        st = tree_state()
+        check("Anim Layer Editor reflects the selector choice",
+              st.get("L1") is True and st.get("L2") is False and st.get("BaseAnimation") is False, st)
+        tree_select(["BaseAnimation"])
+        check("choosing BaseAnimation in the Anim Layer Editor updates the selector live",
+              al.currentText() == "BaseAnimation" and
+              mel_q("animLayer -q -selected BaseAnimation") is True and
+              mel_q("animLayer -q -selected L1") is False, (al.currentText(), tree_state()))
+        pick(al, "L1")
+        st = tree_state()
+        check("selector choice updates the Anim Layer Editor back",
+              st.get("L1") is True and st.get("BaseAnimation") is False and
+              mel_q("animLayer -q -selected L1") is True, st)
+        tree_select(["L1", "L2"])
+        check("multiple layer selection shows live in the selector",
+              al.currentText().endswith(" ++") and
+              mel_q("animLayer -q -selected L1") is True and mel_q("animLayer -q -selected L2") is True,
+              (al.currentText(), items(al), tree_state()))
+        pick(al, "L2")
+        check("picking one layer from a multiple selection makes it sole selected",
+              al.currentText() == "L2" and mel_q("animLayer -q -selected L1") is False and
+              mel_q("animLayer -q -selected L2") is True and tree_state().get("L2") is True,
+              (al.currentText(), tree_state()))
+        ed = anim_editor()
+        new_btn = next((b for b in ed.findChildren(QtWidgets.QToolButton)
+                        if b.toolTip() == "Create Empty Layer"), None) if ed else None
+        check("Anim Layer Editor create button exists", new_btn is not None)
+        if new_btn is not None:
+            new_btn.click()
+            QTest.qWait(350)
+            created = [n for n in items(al) if n not in ("No Anim Layer", "BaseAnimation", "L1", "L2")]
+            check("creating a layer in the editor updates the selector and makes it current",
+                  len(created) >= 1 and al.currentText() == created[-1] and
+                  mel_q("animLayer -q -selected " + created[-1]) is True,
+                  (created, al.currentText()))
+            if created:
+                old = created[-1]
+                mel_q("rename " + old + " L3;")
+                QTest.qWait(320)
+                check("renaming a layer updates the selector live",
+                      "L3" in items(al) and old not in items(al) and al.currentText() == "L3",
+                      (items(al), al.currentText()))
+                mel_q("delete L3;")
+                QTest.qWait(320)
+                check("deleting a layer updates the selector live",
+                      "L3" not in items(al) and al.currentText() not in ("L3", ""),
+                      (items(al), al.currentText()))
+        pick(al, "BaseAnimation")
+        check("BaseAnimation can be chosen in the selector",
+              al.currentText() == "BaseAnimation" and
+              mel_q("animLayer -q -selected BaseAnimation") is True, al.currentText())
+        pick(al, "No Anim Layer")
+        check("No Anim Layer clears the selected layers in the editor and host",
+              al.currentText() == "No Anim Layer" and
+              mel_q("animLayer -q -selected L1") is False and
+              mel_q("animLayer -q -selected L2") is False and
+              mel_q("animLayer -q -selected BaseAnimation") is False, tree_state())
+        pick(al, "L1")
+        check("Anim Layer selector final selection", al.currentText() == "L1" and
+              mel_q("animLayer -q -selected L1") is True)
+    except Exception:
+        failures.append("range_selectors exception")
+        with open(RESULT, "a") as f:
+            f.write("FAIL range_selectors exception " + traceback.format_exc() + "\n")
+    done()
+
+def character_sets(done):
+    w = window()
+    ch = w.findChild(QtWidgets.QComboBox, "characterSetBox")
+    def items(c):
+        return [c.itemText(i) for i in range(c.count())]
+    def pick(c, text):
+        i = c.findText(text)
+        check("character selector lists " + text, i >= 0, items(c))
+        if i >= 0:
+            c.setCurrentIndex(i)
+            c.activated.emit(i)
+        QTest.qWait(260)
+    def editor():
+        return next((x for x in app.topLevelWidgets()
+                     if isinstance(x, QtWidgets.QDialog) and x.isVisible() and
+                     x.windowTitle() == "Relationship Editor"), None)
+    def char_lists(ed):
+        lists = ed.findChildren(QtWidgets.QListWidget)
+        lists.sort(key=lambda x: x.mapTo(ed, QtCore.QPoint(0, 0)).x())
+        return lists[0], lists[1]
+    def click_item(lst, text):
+        for i in range(lst.count()):
+            if lst.item(i).text() == text:
+                lst.scrollToItem(lst.item(i))
+                rect = lst.visualItemRect(lst.item(i))
+                QTest.mouseClick(lst.viewport(), QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, rect.center())
+                return True
+        return False
+    def select_character_row(ed, text):
+        left, _ = char_lists(ed)
+        for i in range(left.count()):
+            if left.item(i).text() == text:
+                left.setCurrentRow(i)
+                QTest.qWait(320)
+                return True
+        return False
+    find_menu = lambda title: next((m for m in w.findChildren(QtWidgets.QMenu) if m.title().replace("&", "") == title), None)
+    try:
+        check("Character Set selector starts at No Character Set",
+              ch.currentText() == "No Character Set" and items(ch) == ["No Character Set"], items(ch))
+        mel_q("polyCube -n selBox; addAttr -ln custom -at double -k 1 selBox; select -r selBox; character -n hero selBox;")
+        QTest.qWait(350)
+        check("Character Set selector lists character nodes without choosing current",
+              items(ch) == ["No Character Set", "hero"] and ch.currentText() == "No Character Set",
+              (items(ch), ch.currentText()))
+        pick(ch, "hero")
+        check("choosing a character set writes currentCharacters",
+              ch.currentText() == "hero" and mel_q("currentCharacters -q") == ["hero"],
+              (ch.currentText(), mel_q("currentCharacters -q")))
+        mel_q("currentCharacters -clear;")
+        QTest.qWait(300)
+        check("clearing currentCharacters updates the Character Set selector live",
+              ch.currentText() == "No Character Set", ch.currentText())
+        mel_q("currentCharacters hero;")
+        QTest.qWait(300)
+        check("setting currentCharacters by command updates the selector live",
+              ch.currentText() == "hero", ch.currentText())
+        mel_q("select -r selBox; performCreateSubcharacter 0;")
+        QTest.qWait(350)
+        check("subcharacters are listed and can be current",
+              "subCharacter1" in items(ch) and ch.currentText() == "subCharacter1",
+              (items(ch), ch.currentText()))
+        mel_q("delete subCharacter1; currentCharacters hero; polyCube -n altBox; character -n alt altBox;")
+        QTest.qWait(350)
+        check("deleting a subcharacter updates the Character Set selector",
+              "subCharacter1" not in items(ch) and "alt" in items(ch) and ch.currentText() == "hero",
+              (items(ch), ch.currentText()))
+        rel_menu = find_menu("Relationship Editors")
+        rel_act = next((a for a in rel_menu.actions() if a.text() == "Character Sets"), None) if rel_menu else None
+        check("Relationship Editor Character Sets entry exists", rel_act is not None)
+        if rel_act is not None:
+            rel_act.trigger()
+        QTest.qWait(300)
+        ed = editor()
+        check("Relationship Editor opens for character sets", ed is not None)
+        if ed is not None:
+            left, right = char_lists(ed)
+            left_names = [left.item(i).text() for i in range(left.count())]
+            check("Relationship Editor lists character sets", "hero" in left_names and "alt" in left_names, left_names)
+            hero_item = next((left.item(i) for i in range(left.count()) if left.item(i).text() == "hero"), None)
+            alt_item = next((left.item(i) for i in range(left.count()) if left.item(i).text() == "alt"), None)
+            check("Relationship Editor marks the current character set",
+                  hero_item is not None and hero_item.font().bold() and
+                  alt_item is not None and not alt_item.font().bold(), left_names)
+            if select_character_row(ed, "alt"):
+                check("selecting a character in the Relationship Editor sets currentCharacters and selector",
+                      mel_q("currentCharacters -q") == ["alt"] and ch.currentText() == "alt",
+                      (mel_q("currentCharacters -q"), ch.currentText()))
+            if select_character_row(ed, "hero"):
+                check("selecting another character updates currentCharacters back",
+                      mel_q("currentCharacters -q") == ["hero"] and ch.currentText() == "hero",
+                      (mel_q("currentCharacters -q"), ch.currentText()))
+            mode = ed.findChild(QtWidgets.QComboBox, "relationshipCharacterMode")
+            check("Relationship Editor Character Editing mode exists", mode is not None)
+            if mode is not None:
+                mel_q("select -r selBox;")
+                mode.setCurrentText("Character Editing")
+                QTest.qWait(320)
+                left, right = char_lists(ed)
+                ritems = [right.item(i).text() for i in range(right.count())]
+                check("Character Editing lists unique member attribute plugs",
+                      "selBox.scaleX" in ritems and "selBox.sx" not in ritems and
+                      "selBox.translateX" in ritems and "selBox.custom" in ritems, ritems[:24])
+                check("Character Editing shows existing members selected",
+                      any(right.item(i).text() == "selBox.scaleX" and right.item(i).isSelected()
+                          for i in range(right.count())))
+                if click_item(right, "selBox.scaleX"):
+                    QTest.qWait(320)
+                    check("clicking an attribute in Character Editing removes it from the set",
+                          mel_q("character -im hero selBox.scaleX") is False)
+                    left, right = char_lists(ed)
+                    if click_item(right, "selBox.scaleX"):
+                        QTest.qWait(320)
+                        check("clicking the attribute again adds it back",
+                              mel_q("character -im hero selBox.scaleX") is True)
+            mel_q("polyCube -n rootSel; polyCube -n childSel; addAttr -ln custom -at double -k 1 childSel; parent childSel rootSel; select -r rootSel;")
+            QTest.qWait(280)
+            create_btn = ed.findChild(QtWidgets.QPushButton, "relationshipCreateCharacter")
+            check("Relationship Editor has Create Character Set button",
+                  create_btn is not None and create_btn.isVisible())
+            if create_btn is not None:
+                create_btn.click()
+                dlg = None
+                for _ in range(20):
+                    QTest.qWait(50)
+                    dlg = next((x for x in app.topLevelWidgets()
+                                if isinstance(x, QtWidgets.QDialog) and x.isVisible() and
+                                x.windowTitle() == "Create Character Set Options"), None)
+                    if dlg is not None:
+                        break
+                check("Create Character Set Options opens", dlg is not None)
+                if dlg is not None:
+                    name_field = dlg.findChild(QtWidgets.QLineEdit, "createCharacterNameField")
+                    below = dlg.findChild(QtWidgets.QRadioButton, "createCharacterHierarchyBelow")
+                    except_mode = dlg.findChild(QtWidgets.QRadioButton, "createCharacterAttributesExcept")
+                    ex_t = dlg.findChild(QtWidgets.QCheckBox, "createCharacterExcludeTranslate")
+                    ex_r = dlg.findChild(QtWidgets.QCheckBox, "createCharacterExcludeRotate")
+                    ex_s = dlg.findChild(QtWidgets.QCheckBox, "createCharacterExcludeScale")
+                    ex_v = dlg.findChild(QtWidgets.QCheckBox, "createCharacterExcludeVisibility")
+                    ex_d = dlg.findChild(QtWidgets.QCheckBox, "createCharacterExcludeDynamic")
+                    check("Create Character Set Options has the reference rows",
+                          all(x is not None for x in (name_field, below, except_mode, ex_t, ex_r, ex_s, ex_v, ex_d)),
+                          [x is not None for x in (name_field, below, except_mode, ex_t, ex_r, ex_s, ex_v, ex_d)])
+                    if all(x is not None for x in (name_field, below, except_mode, ex_t, ex_r, ex_s, ex_v, ex_d)):
+                        check("Create Character Set Options defaults Visibility exclusion only when applicable",
+                              ex_v.isChecked())
+                        name_field.setText("optionRig")
+                        below.setChecked(True)
+                        except_mode.setChecked(True)
+                        ex_t.setChecked(True)
+                        ex_r.setChecked(False)
+                        ex_s.setChecked(True)
+                        ex_v.setChecked(True)
+                        ex_d.setChecked(True)
+                        check("Create Character Set Options enables the exclusions in All keyable except mode",
+                              ex_d.isEnabled())
+                        create = next((b for b in dlg.findChildren(QtWidgets.QPushButton) if b.text() == "Create Character Set"), None)
+                        check("Create Character Set Options Create button exists", create is not None)
+                        if create is not None:
+                            create.click()
+                            QTest.qWait(380)
+                            check("Create Character Set creates the named set with hierarchy and exclusions",
+                                  mel_q("currentCharacters -q") == ["optionRig"] and
+                                  mel_q("ls -type character;").count("optionRig") == 1 and
+                                  ch.currentText() == "optionRig",
+                                  (mel_q("ls -type character;"), mel_q("currentCharacters -q"), ch.currentText()))
+                            rig_members = mel_q("character -q optionRig;")
+                            check("Create Character Set includes hierarchy below and applies exclusions",
+                                  any("rootSel.rotateX" in str(x) for x in rig_members) and
+                                  any("childSel.rotateX" in str(x) for x in rig_members) and
+                                  not any("rootSel.translateX" in str(x) for x in rig_members) and
+                                  not any("childSel.scaleX" in str(x) for x in rig_members) and
+                                  not any("childSel.custom" in str(x) for x in rig_members) and
+                                  not any("childSel.visibility" in str(x) for x in rig_members), rig_members)
+            mel_q("currentCharacters hero;")
+            QTest.qWait(300)
+            mel_q("character -remove hero selBox.translateY;")
+            QTest.qWait(300)
+            mel_q("select -r selBox; channelBox -e -select selBox.translateY mainChannelBox;")
+            QTest.qWait(350)
+            key_menu = find_menu("Key")
+            add_act = next((a for a in find_menu_actions(key_menu) if a.text() == "Add to Character Set"), None) if key_menu else None
+            rem_act = next((a for a in find_menu_actions(key_menu) if a.text() == "Remove from Character Set"), None) if key_menu else None
+            check("Key menu has Create Character Set, Add and Remove actions",
+                  key_menu is not None and find_action(key_menu, "Create Character Set") is not None and
+                  add_act is not None and rem_act is not None)
+            if add_act is not None:
+                add_act.trigger()
+                QTest.qWait(300)
+                check("Key > Add to Character Set adds the picked Channel Box channels",
+                      mel_q("character -im hero selBox.translateY") is True,
+                      mel_q("character -q hero;"))
+            if rem_act is not None:
+                rem_act.trigger()
+                QTest.qWait(300)
+                check("Key > Remove from Character Set removes the picked Channel Box channels",
+                      mel_q("character -im hero selBox.translateY") is False,
+                      mel_q("character -q hero;"))
+            mel_q("polyCube -n traxCharBox; select -r traxCharBox;")
+            mel_q("TraxEditor;")
+            QTest.qWait(320)
+            trax = next((x for x in app.topLevelWidgets()
+                         if isinstance(x, QtWidgets.QWidget) and x.isVisible() and
+                         x.windowTitle() == "Trax Editor"), None)
+            check("Trax Editor window opens for character creation", trax is not None)
+            if trax is not None:
+                menus_keep = trax.findChildren(QtWidgets.QMenu)
+                create_menu = next((m for m in menus_keep if m.title().replace("&", "") == "Create"), None)
+                check("Trax Editor has the Create menu", create_menu is not None,
+                      [m.title() for m in menus_keep])
+                if create_menu is not None:
+                    char_set_act = next((a for a in create_menu.actions() if a.text() == "Character Set..."), None)
+                    check("Trax Editor Create menu has Character Set...", char_set_act is not None,
+                          [a.text() for a in create_menu.actions()])
+                    if char_set_act is not None:
+                        def fill_trax_name():
+                            dlg = next((x for x in app.topLevelWidgets()
+                                        if isinstance(x, QtWidgets.QInputDialog) and x.isVisible()), None)
+                            if dlg is None:
+                                QtCore.QTimer.singleShot(40, fill_trax_name)
+                                return
+                            le = dlg.findChild(QtWidgets.QLineEdit)
+                            if le is not None:
+                                le.setText("traxChar")
+                            dlg.accept()
+                        QtCore.QTimer.singleShot(60, fill_trax_name)
+                        char_set_act.trigger()
+                        QTest.qWait(350)
+                        check("Trax Editor Character Set... creates and makes current the named character",
+                              "traxChar" in items(ch) and mel_q("currentCharacters -q") == ["traxChar"] and
+                              ch.currentText() == "traxChar" and
+                              mel_q("ls -type character;").count("traxChar") == 1,
+                              (items(ch), mel_q("currentCharacters -q"), ch.currentText()))
+            ed.hide()
+    except Exception:
+        failures.append("character_sets exception")
+        with open(RESULT, "a") as f:
+            f.write("FAIL character_sets exception " + traceback.format_exc() + "\n")
+    done()
+
+
+def timeline_selection(done):
+    w = window()
+    ts = w.findChild(QtWidgets.QWidget, "timeSlider")
+    state = {}
+
+    def key_times(name):
+        vals = mel_q("keyframe -q -tc %s.tx" % name)
+        if not isinstance(vals, (list, tuple)):
+            vals = [vals]
+        return sorted(float(v) for v in vals)
+
+    def near(a, b, eps=1e-4):
+        return abs(float(a) - float(b)) <= eps
+
+    def near_list(got, want, eps=1e-4):
+        return len(got) == len(want) and all(near(a, b, eps) for a, b in zip(got, want))
+
+    def undo_pos():
+        h = mel_q("undoInfo -history true")
+        if isinstance(h, dict):
+            return int(h.get("position", 0))
+        if isinstance(h, str) and "'position':" in h:
+            try:
+                return int(h.split("'position':")[1].split(",")[0].strip())
+            except Exception:
+                return 0
+        return 0
+
+    def fx(frame):
+        return (frame - ts.viewStart()) / max(1.0, ts.viewEnd() - ts.viewStart()) * ts.width()
+
+    def send(kind, x, y, button, buttons, mods=QtCore.Qt.NoModifier):
+        pos = QtCore.QPointF(float(x), float(y))
+        gpos = QtCore.QPointF(ts.mapToGlobal(QtCore.QPoint(int(x), int(y))))
+        ev = QtGui.QMouseEvent(kind, pos, gpos, button, buttons, mods)
+        QtWidgets.QApplication.sendEvent(ts, ev)
+        app.processEvents()
+
+    def bounds():
+        return (ts.selectionStart(), ts.selectionEnd())
+
+    def label():
+        return ts.selectionLabel()
+
+    def image():
+        return ts.grab().toImage()
+
+    def is_light(c):
+        return c.red() > 195 and c.green() > 210 and c.blue() > 220
+
+    def light_column(img, cx, rows=(2, 32)):
+        x = int(round(cx))
+        best = None
+        for xx in range(max(0, x - 3), min(img.width(), x + 4)):
+            seq = [is_light(img.pixelColor(xx, y)) for y in range(rows[0], rows[1] + 1)]
+            n = sum(seq)
+            trans = sum(1 for a, b in zip(seq, seq[1:]) if a != b)
+            if best is None or n > best[0]:
+                best = (n, trans, xx, seq)
+        return best or (0, 0, x, [])
+
+    def red_dash_column(img, cx, rows=(16, 32)):
+        x = int(round(cx))
+        best = (0, 0, x, [])
+        for xx in range(max(0, x - 3), min(img.width(), x + 4)):
+            seq = []
+            for y in range(rows[0], rows[1] + 1):
+                c = img.pixelColor(xx, y)
+                seq.append(c.red() > 145 and c.green() < 125 and c.blue() < 135)
+            n = sum(seq)
+            trans = sum(1 for a, b in zip(seq, seq[1:]) if a != b)
+            if n > best[0]:
+                best = (n, trans, xx, seq)
+        return best
+
+    def full_height_red(img, frame, color="#cc2828"):
+        x = int(round(fx(frame)))
+        rows = (0, ts.height() // 2, ts.height() - 1)
+        return all(any(img.pixelColor(xx, y).name() == color for xx in range(max(0, x - 5), min(img.width(), x + 6)))
+                   for y in rows)
+
+    def white_boxes(img, y=1):
+        xs = [x for x in range(img.width()) if all(c > 225 for c in img.pixelColor(x, y).getRgb()[:3])]
+        runs = []
+        for x in xs:
+            if runs and x - runs[-1][-1] <= 2:
+                runs[-1].append(x)
+            else:
+                runs.append([x])
+        return [(r[0], r[-1], len(r)) for r in runs if len(r) >= 12]
+
+    def handle_white(img, cx):
+        x = int(round(cx))
+        n = 0
+        for xx in range(max(0, x - 7), min(img.width(), x + 8)):
+            for y in range(13, 27):
+                c = img.pixelColor(xx, y)
+                if c.red() > 215 and c.green() > 215 and c.blue() > 215:
+                    n += 1
+        return n
+
+    def blue_pixels(img, x, y):
+        c = img.pixelColor(min(max(0, int(x)), img.width() - 1), min(max(0, int(y)), img.height() - 1))
+        return abs(c.red() - 48) <= 12 and abs(c.green() - 77) <= 12 and abs(c.blue() - 93) <= 12
+
+    def blue_over_height(img, frame):
+        x = int(round(fx(frame)))
+        for xx in range(max(0, x - 4), min(img.width(), x + 5)):
+            if all(blue_pixels(img, xx, y) for y in (2, 17, 30)):
+                return True
+        return False
+
+    try:
+        # Fresh object and a clean view.
+        mel_q("polyCube -n tlSel;")
+        for i, t in enumerate((20, 41, 53, 57, 60, 70, 90, 114, 150)):
+            mel_q("setKeyframe -t %d -v %d -at tx tlSel;" % (t, i))
+        mel_q("select -r tlSel; timeControl -e -showKeys active; playbackOptions -e -min 1 -max 200; currentTime 34;")
+        QTest.qWait(280)
+        if abs(ts.viewStart() - 1.0) > 1e-6 or abs(ts.viewEnd() - 200.0) > 1e-6:
+            QTest.mouseDClick(ts, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(8, 15))
+            QTest.qWait(160)
+        # Shift-drag 41..90: live blue selection, two badges and all three handles.
+        p0 = QtCore.QPointF(fx(41), 18.0)
+        p1 = QtCore.QPointF(fx(90), 18.0)
+        send(QtCore.QEvent.MouseButtonPress, p0.x(), p0.y(), QtCore.Qt.LeftButton, QtCore.Qt.LeftButton, QtCore.Qt.ShiftModifier)
+        send(QtCore.QEvent.MouseMove, p1.x(), p1.y(), QtCore.Qt.NoButton, QtCore.Qt.LeftButton, QtCore.Qt.ShiftModifier)
+        QTest.qWait(80)
+        live = image()
+        check("Shift-drag selects the live 41 to 90 range",
+              ts.hasSelection() and near(ts.selectionStart(), 41.0) and near(ts.selectionEnd(), 91.0) and
+              label() == "41 — 90", (ts.hasSelection(), bounds(), label()))
+        check("selection fill is translucent Classic blue over the whole Time Slider height",
+              blue_over_height(live, 64.5),
+              [live.pixelColor(int(fx(64.5)), y).name() for y in (2, 17, 30)])
+        boxes = white_boxes(live, 1)
+        check("Shift-drag creation shows both live frame badges",
+              len(boxes) >= 2 and any(abs((a + b) / 2 - (fx(41) + 8)) <= 16 for a, b, n in boxes) and
+              any(abs((a + b) / 2 - (fx(91) - 8)) <= 16 for a, b, n in boxes), boxes)
+        check("selection shows left, centre and right handles",
+              handle_white(live, fx(41) + 8) >= 3 and handle_white(live, (fx(41) + fx(91)) / 2) >= 3 and
+              handle_white(live, fx(91) - 8) >= 3,
+              (handle_white(live, fx(41) + 8), handle_white(live, (fx(41) + fx(91)) / 2), handle_white(live, fx(91) - 8)))
+        sel_col = light_column(live, fx(60), (17, 32))
+        red_out = full_height_red(live, 20)
+        check("selected integer key ticks turn white while outside key ticks stay red",
+              sel_col[0] >= 10 and red_out, (sel_col[:3], red_out))
+        send(QtCore.QEvent.MouseButtonRelease, p1.x(), p1.y(), QtCore.Qt.LeftButton, QtCore.Qt.NoButton, QtCore.Qt.ShiftModifier)
+        QTest.qWait(180)
+        check("releasing Shift-drag keeps the selected range and host range state",
+              ts.hasSelection() and label() == "41 — 90" and mel_q("timeControl -q -rv") is True,
+              (bounds(), label(), mel_q("timeControl -q -rv")))
+        after_select = image()
+        check("selection blue overlay remains after releasing Shift",
+              blue_over_height(after_select, 64.5))
+        # Clicking outside deselects and scrubs; Shift-drag reselects.
+        send(QtCore.QEvent.MouseButtonPress, fx(6), 18.0, QtCore.Qt.LeftButton, QtCore.Qt.LeftButton)
+        send(QtCore.QEvent.MouseButtonRelease, fx(6), 18.0, QtCore.Qt.LeftButton, QtCore.Qt.NoButton)
+        QTest.qWait(180)
+        cleared = image()
+        check("clicking outside clears the blue selection and badge state",
+              not ts.hasSelection() and mel_q("timeControl -q -rv") is False and
+              not blue_over_height(cleared, 64.5) and len(white_boxes(cleared, 1)) == 0,
+              (ts.hasSelection(), mel_q("timeControl -q -rv")))
+        send(QtCore.QEvent.MouseButtonPress, fx(41), 18.0, QtCore.Qt.LeftButton, QtCore.Qt.LeftButton, QtCore.Qt.ShiftModifier)
+        send(QtCore.QEvent.MouseMove, fx(90), 18.0, QtCore.Qt.NoButton, QtCore.Qt.LeftButton, QtCore.Qt.ShiftModifier)
+        send(QtCore.QEvent.MouseButtonRelease, fx(90), 18.0, QtCore.Qt.LeftButton, QtCore.Qt.NoButton, QtCore.Qt.ShiftModifier)
+        QTest.qWait(160)
+        check("reselecting with Shift-drag restores the range and blue fill",
+              ts.hasSelection() and label() == "41 — 90" and blue_over_height(image(), 64.5),
+              (bounds(), label()))
+        # Hovering the centre handle shows the single range badge.
+        mid_x = (fx(41) + fx(91)) / 2
+        send(QtCore.QEvent.MouseMove, mid_x, 20.0, QtCore.Qt.NoButton, QtCore.Qt.NoButton)
+        QTest.qWait(80)
+        hover = image()
+        hbox = white_boxes(hover, 1)
+        check("hovering the centre handle shows one start-end badge",
+              len(hbox) >= 1 and any(abs((a + b) / 2 - mid_x) <= 40 for a, b, n in hbox), hbox)
+        # Move the selected range six frames right live and release.
+        before_move = key_times("tlSel")
+        undo_before = undo_pos()
+        send(QtCore.QEvent.MouseButtonPress, mid_x, 20.0, QtCore.Qt.LeftButton, QtCore.Qt.LeftButton)
+        send(QtCore.QEvent.MouseMove, mid_x + 6.0 * (fx(1) - fx(0)), 20.0, QtCore.Qt.NoButton, QtCore.Qt.LeftButton)
+        QTest.qWait(120)
+        moving = image()
+        moved_live = key_times("tlSel")
+        check("dragging inside the selection moves bounds and keys live by six frames",
+              near(ts.selectionStart(), 47.0) and near(ts.selectionEnd(), 97.0) and
+              label() == "47 — 96" and near_list(moved_live, [20, 47, 59, 63, 66, 76, 96, 114, 150]),
+              (bounds(), label(), moved_live))
+        check("move drag shows the updating start-end centre badge",
+              blue_over_height(moving, 84.5) and len(white_boxes(moving, 1)) >= 1,
+              white_boxes(moving, 1))
+        send(QtCore.QEvent.MouseButtonRelease, mid_x + 6.0 * (fx(1) - fx(0)), 20.0, QtCore.Qt.LeftButton, QtCore.Qt.NoButton)
+        QTest.qWait(220)
+        check("releasing the move commits the shifted selection and a single undo step",
+              near_list(key_times("tlSel"), [20, 47, 59, 63, 66, 76, 96, 114, 150]) and
+              label() == "47 — 96" and undo_pos() == undo_before + 1,
+              (key_times("tlSel"), label(), undo_before, undo_pos()))
+        # Fresh keyed object for scaling and Snap.
+        mel_q("polyCube -n tlScale;")
+        for i, t in enumerate((20, 53, 57, 60, 70, 90, 106, 150)):
+            mel_q("setKeyframe -t %d -v %d -at tx tlScale;" % (t, i))
+        mel_q("select -r tlScale; timeControl -e -showKeys active; currentTime 34;")
+        QTest.qWait(220)
+        send(QtCore.QEvent.MouseButtonPress, fx(53), 18.0, QtCore.Qt.LeftButton, QtCore.Qt.LeftButton, QtCore.Qt.ShiftModifier)
+        send(QtCore.QEvent.MouseMove, fx(106), 18.0, QtCore.Qt.NoButton, QtCore.Qt.LeftButton, QtCore.Qt.ShiftModifier)
+        send(QtCore.QEvent.MouseButtonRelease, fx(106), 18.0, QtCore.Qt.LeftButton, QtCore.Qt.NoButton, QtCore.Qt.ShiftModifier)
+        QTest.qWait(160)
+        check("range 53 to 106 selected for scaling",
+              ts.hasSelection() and near(ts.selectionStart(), 53.0) and near(ts.selectionEnd(), 107.0) and
+              label() == "53 — 106", (bounds(), label()))
+        old_hi = ts.selectionEnd()
+        new_hi = 115.0
+        scale_undo_before = undo_pos()
+        x_handle = fx(old_hi) - 8
+        x_new = fx(new_hi) - 8
+        send(QtCore.QEvent.MouseButtonPress, x_handle, 20.0, QtCore.Qt.LeftButton, QtCore.Qt.LeftButton)
+        send(QtCore.QEvent.MouseMove, x_new, 20.0, QtCore.Qt.NoButton, QtCore.Qt.LeftButton)
+        QTest.qWait(140)
+        scaling = image()
+        scaled_live = key_times("tlScale")
+        want_live = [20.0, 53.0, 53.0 + (57.0 - 53.0) * 62.0 / 54.0, 53.0 + (60.0 - 53.0) * 62.0 / 54.0,
+                     53.0 + (70.0 - 53.0) * 62.0 / 54.0, 53.0 + (90.0 - 53.0) * 62.0 / 54.0,
+                     53.0 + (106.0 - 53.0) * 62.0 / 54.0, 150.0]
+        check("dragging the right handle scales selected keys live and creates fractional times",
+              near(ts.selectionStart(), 53.0) and near(ts.selectionEnd(), new_hi) and
+              near_list(scaled_live, want_live), (bounds(), scaled_live, want_live))
+        sbox = white_boxes(scaling, 1)
+        check("right boundary drag shows its frame badge",
+              len(sbox) >= 1 and any(abs((a + b) / 2 - (fx(new_hi) - 8)) <= 16 for a, b, n in sbox), sbox)
+        frac_sel = want_live[4]
+        sel_dash = light_column(scaling, fx(frac_sel), (16, 32))
+        int_sel = light_column(scaling, fx(53), (16, 32))
+        check("selected fractional key tick draws dashed while an integer selected tick is solid",
+              sel_dash[0] >= 5 and sel_dash[1] >= 3 and int_sel[0] >= 10,
+              (frac_sel, sel_dash[:3], int_sel[:3]))
+        send(QtCore.QEvent.MouseButtonRelease, x_new, 20.0, QtCore.Qt.LeftButton, QtCore.Qt.NoButton)
+        QTest.qWait(240)
+        check("scaling commits fractional key times and one undo step",
+              near_list(key_times("tlScale"), want_live) and label() == "53 — 114" and
+              undo_pos() == scale_undo_before + 1,
+              (key_times("tlScale"), want_live, label(), scale_undo_before, undo_pos()))
+        check("selected fractional tick stays dashed after release",
+              light_column(image(), fx(frac_sel), (16, 32))[1] >= 3)
+        # Deselect: fractional keys turn red and dashed, then reselect for Snap.
+        send(QtCore.QEvent.MouseButtonPress, fx(8), 18.0, QtCore.Qt.LeftButton, QtCore.Qt.LeftButton)
+        send(QtCore.QEvent.MouseButtonRelease, fx(8), 18.0, QtCore.Qt.LeftButton, QtCore.Qt.NoButton)
+        QTest.qWait(160)
+        unselected = image()
+        red_dash = red_dash_column(unselected, fx(frac_sel), (16, 32))
+        check("unselected fractional key ticks draw red dashes",
+              not ts.hasSelection() and red_dash[0] >= 4 and red_dash[1] >= 3,
+              (red_dash[:3], red_dash[1]))
+        send(QtCore.QEvent.MouseButtonPress, fx(53), 18.0, QtCore.Qt.LeftButton, QtCore.Qt.LeftButton, QtCore.Qt.ShiftModifier)
+        send(QtCore.QEvent.MouseMove, fx(114), 18.0, QtCore.Qt.NoButton, QtCore.Qt.LeftButton, QtCore.Qt.ShiftModifier)
+        send(QtCore.QEvent.MouseButtonRelease, fx(114), 18.0, QtCore.Qt.LeftButton, QtCore.Qt.NoButton, QtCore.Qt.ShiftModifier)
+        QTest.qWait(160)
+        check("reselecting the scaled range enables Snap",
+              ts.hasSelection() and near(ts.selectionStart(), 53.0) and near(ts.selectionEnd(), 115.0) and
+              label() == "53 — 114", (bounds(), label()))
+        # Right-click menu Snap action snaps the selected fractional keys to nearest frames and clears selection.
+        w.make_time_slider_menu()
+        popup = w.property("timeSliderMenu")
+        menus.append(popup)
+        snap_act = find_action(popup, "Snap") if popup else None
+        check("Time Slider menu Snap action is available for the selected range", snap_act is not None)
+        if snap_act is not None:
+            snap_act.trigger()
+        QTest.qWait(260)
+        snapped = key_times("tlScale")
+        want_snap = [20.0, 53.0, 58.0, 61.0, 73.0, 95.0, 114.0, 150.0]
+        check("Snap moves the selected fractional keys to the nearest whole frames",
+              near_list(snapped, want_snap), (snapped, want_snap))
+        check("Snap clears the blue selection and host range",
+              not ts.hasSelection() and mel_q("timeControl -q -rv") is False,
+              (ts.hasSelection(), mel_q("timeControl -q -rv")))
+        snap_img = image()
+        check("after Snap fractional dashes become solid red ticks over the whole slider height",
+              not blue_over_height(snap_img, 64.5) and
+              full_height_red(snap_img, 61) and full_height_red(snap_img, 73) and full_height_red(snap_img, 114) and
+              not light_column(snap_img, fx(61), (16, 32))[0] >= 4 and
+              red_dash_column(snap_img, fx(72.5185), (16, 32))[0] < 2,
+              (red_dash_column(snap_img, fx(72.5185), (16, 32))[:3],
+               light_column(snap_img, fx(61), (16, 32))[:3]))
+        if popup:
+            popup.hide()
+        # Left boundary scaling anchors the opposite (right) edge.
+        mel_q("polyCube -n tlLeft;")
+        for i, t in enumerate((20, 53, 57, 60, 70, 90, 106, 150)):
+            mel_q("setKeyframe -t %d -v %d -at tx tlLeft;" % (t, i))
+        mel_q("select -r tlLeft; timeControl -e -showKeys active; currentTime 34;")
+        QTest.qWait(220)
+        send(QtCore.QEvent.MouseButtonPress, fx(53), 18.0, QtCore.Qt.LeftButton, QtCore.Qt.LeftButton, QtCore.Qt.ShiftModifier)
+        send(QtCore.QEvent.MouseMove, fx(106), 18.0, QtCore.Qt.NoButton, QtCore.Qt.LeftButton, QtCore.Qt.ShiftModifier)
+        send(QtCore.QEvent.MouseButtonRelease, fx(106), 18.0, QtCore.Qt.LeftButton, QtCore.Qt.NoButton, QtCore.Qt.ShiftModifier)
+        QTest.qWait(160)
+        left_undo_before = undo_pos()
+        xl0 = fx(53) + 8
+        xl1 = fx(60) + 8
+        send(QtCore.QEvent.MouseButtonPress, xl0, 20.0, QtCore.Qt.LeftButton, QtCore.Qt.LeftButton)
+        send(QtCore.QEvent.MouseMove, xl1, 20.0, QtCore.Qt.NoButton, QtCore.Qt.LeftButton)
+        QTest.qWait(140)
+        left_live = image()
+        place_left = lambda t: 107.0 + (t - 107.0) * 47.0 / 54.0
+        want_left = [20.0, place_left(53.0), place_left(57.0), place_left(60.0), place_left(70.0), place_left(90.0),
+                     place_left(106.0), 150.0]
+        check("dragging the left handle scales selected keys live with the right edge anchored",
+              near(ts.selectionStart(), 60.0) and near(ts.selectionEnd(), 107.0) and label() == "60 — 106" and
+              near_list(key_times("tlLeft"), want_left),
+              (bounds(), label(), key_times("tlLeft"), want_left))
+        lbox = white_boxes(left_live, 1)
+        check("left boundary drag shows its frame badge",
+              len(lbox) >= 1 and any(abs((a + b) / 2 - (fx(60.0) + 8)) <= 16 for a, b, n in lbox), lbox)
+        check("left boundary scaling creates a dashed white fractional tick",
+              light_column(left_live, fx(place_left(57.0)), (16, 32))[1] >= 3)
+        send(QtCore.QEvent.MouseButtonRelease, xl1, 20.0, QtCore.Qt.LeftButton, QtCore.Qt.NoButton)
+        QTest.qWait(220)
+        check("left boundary scaling commits with one undo step",
+              near_list(key_times("tlLeft"), want_left) and undo_pos() == left_undo_before + 1,
+              (key_times("tlLeft"), left_undo_before, undo_pos()))
+    except Exception:
+        failures.append("timeline_selection exception")
+        with open(RESULT, "a") as f:
+            f.write("FAIL timeline_selection exception " + traceback.format_exc() + "\n")
+    done()
+
+stages = [setup, layout, interaction, time_menu, range_menu, options_sync, view_zoom_pan, time_display, prefs_loop, key_ticks, themes, theme_fields, range_selectors, character_sets, timeline_selection]
+
 QtCore.QTimer.singleShot(1000, lambda: step_through(stages))
 ''')
 

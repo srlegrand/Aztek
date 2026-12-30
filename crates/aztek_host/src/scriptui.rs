@@ -532,7 +532,7 @@ const KINDS: &[(&str, &str)] = &[
     ("intSliderGrp", SLIDER_GRP),
     ("floatSliderGrp", "precision:pre:a showTrailingZeros:tze:b"),
     ("checkBox", "label:l:a value:v:b changeCommand:cc:a onCommand:onc:a offCommand:ofc:a align:al:a editable:ed:b recomputeSize:rs:b"),
-    ("checkBoxGrp", "label:l:a numberOfCheckBoxes:ncb:a label1:l1:a label2:l2:a label3:l3:a label4:l4:a labelArray2:la2:a2 labelArray3:la3:a3 labelArray4:la4:a4 value1:v1:b value2:v2:b value3:v3:b value4:v4:b valueArray2:va2:a2 valueArray3:va3:a3 valueArray4:va4:a4 changeCommand:cc:a changeCommand1:cc1:a changeCommand2:cc2:a changeCommand3:cc3:a changeCommand4:cc4:a onCommand:onc:a onCommand1:on1:a onCommand2:on2:a onCommand3:on3:a onCommand4:on4:a offCommand:ofc:a offCommand1:of1:a offCommand2:of2:a offCommand3:of3:a offCommand4:of4:a enable1:en1:b enable2:en2:b enable3:en3:b enable4:en4:b editable:ed:b vertical:vr:b"),
+    ("checkBoxGrp", "label:l:a numberOfCheckBoxes:ncb:a label1:l1:a label2:l2:a label3:l3:a label4:l4:a label5:l5:a labelArray2:la2:a2 labelArray3:la3:a3 labelArray4:la4:a4 labelArray5:la5:a5 value1:v1:b value2:v2:b value3:v3:b value4:v4:b value5:v5:b valueArray2:va2:a2 valueArray3:va3:a3 valueArray4:va4:a4 valueArray5:va5:a5 changeCommand:cc:a changeCommand1:cc1:a changeCommand2:cc2:a changeCommand3:cc3:a changeCommand4:cc4:a changeCommand5:cc5:a onCommand:onc:a onCommand1:on1:a onCommand2:on2:a onCommand3:on3:a onCommand4:on4:a onCommand5:on5:a offCommand:ofc:a offCommand1:of1:a offCommand2:of2:a offCommand3:of3:a offCommand4:of4:a offCommand5:of5:a enable1:en1:b enable2:en2:b enable3:en3:b enable4:en4:b enable5:en5:b editable:ed:b vertical:vr:b"),
     ("radioButton", "label:l:a select:sl:b collection:cl:a changeCommand:cc:a onCommand:onc:a offCommand:ofc:a align:al:a editable:ed:b data:da:a recomputeSize:rs:b"),
     ("radioButtonGrp", "annotation1:an1:a annotation2:an2:a annotation3:an3:a annotation4:an4:a labelAnnotation:la:a label:l:a numberOfRadioButtons:nrb:a label1:l1:a label2:l2:a label3:l3:a label4:l4:a labelArray2:la2:a2 labelArray3:la3:a3 labelArray4:la4:a4 select:sl:a enable1:en1:b enable2:en2:b enable3:en3:b enable4:en4:b shareCollection:scl:a changeCommand:cc:a changeCommand1:cc1:a changeCommand2:cc2:a changeCommand3:cc3:a changeCommand4:cc4:a onCommand:onc:a onCommand1:on1:a onCommand2:on2:a onCommand3:on3:a onCommand4:on4:a offCommand:ofc:a offCommand1:of1:a offCommand2:of2:a offCommand3:of3:a offCommand4:of4:a enable1:en1:b enable2:en2:b enable3:en3:b enable4:en4:b data1:da1:a data2:da2:a data3:da3:a data4:da4:a editable:ed:b vertical:vr:b"),
     ("optionMenu", "label:l:a value:v:a select:sl:a numberOfItems:ni:b itemListLong:ill:b itemListShort:ils:b changeCommand:cc:a alwaysCallChangeCommand:acc:b deleteAllItems:dai:b beforeShowPopup:bsp:a postMenuCommand:pmc:a postMenuCommandOnce:pmo:b maxVisibleItems:mvi:a"),
@@ -1065,14 +1065,15 @@ fn apply_one(m: &mut Model, id: Id, kind: &str, key: &str, raw: &Value, changed:
             }
         }
         (_, "value1" | "value2" | "value3" | "value4") if kind.ends_with("FieldGrp") => set(m, id, key, numeric(kind, raw), changed),
+        ("checkBoxGrp", "value5") => set(m, id, key, json!(truth(raw)), changed),
         (_, "precision" | "numberOfFields" | "numberOfCheckBoxes" | "numberOfRadioButtons" | "numberOfColumns" | "numberOfRows" | "numberOfDivisions") => set(m, id, key, json!(number(raw) as i64), changed),
-        ("checkBoxGrp", "valueArray2" | "valueArray3" | "valueArray4") => {
-            for (i, v) in vals.iter().take(4).enumerate() {
+        ("checkBoxGrp", "valueArray2" | "valueArray3" | "valueArray4" | "valueArray5") => {
+            for (i, v) in vals.iter().enumerate() {
                 set(m, id, &format!("value{}", i + 1), json!(truth(v)), changed);
             }
         }
-        ("checkBoxGrp" | "radioButtonGrp", "labelArray2" | "labelArray3" | "labelArray4") => {
-            for (i, v) in vals.iter().take(4).enumerate() {
+        ("checkBoxGrp" | "radioButtonGrp", "labelArray2" | "labelArray3" | "labelArray4" | "labelArray5") => {
+            for (i, v) in vals.iter().enumerate() {
                 set(m, id, &format!("label{}", i + 1), json!(text(v)), changed);
             }
         }
@@ -2025,7 +2026,7 @@ fn default_value(c: &Control, key: &str) -> Value {
         ("progressBar", "maxValue") => json!(100),
         ("progressBar", "minValue" | "progress" | "step") => json!(0),
         ("checkBox" | "symbolCheckBox" | "iconTextCheckBox", "value") => json!(false),
-        ("checkBoxGrp", "value1" | "value2" | "value3" | "value4") => json!(false),
+        ("checkBoxGrp", "value1" | "value2" | "value3" | "value4" | "value5") => json!(false),
         ("radioButton" | "iconTextRadioButton", "select") => json!(false),
         ("radioButtonGrp" | "optionMenu" | "optionMenuGrp", "select") => json!(0),
         ("formLayout", "numberOfDivisions") => json!(100),

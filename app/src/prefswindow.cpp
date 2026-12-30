@@ -580,12 +580,21 @@ void MainWindow::apply_prefs() {
     bar("TimeSlider", "uiTimeSlider");
     bar("RangeSlider", "uiRangeSlider");
     bar("commandLine", "uiCommandLine");
+    // A step preference is a step size for an enabled tool context; with Step Snap Off it must not arm snapping
+    // behind the user's back (#2184). A non-zero preference wins over the saved context step when snap is on.
+    auto step_for = [&s](const char* kind, const char* name, const char* pref, double fallback) {
+        const bool on = ask(kind, QJsonObject{{"query", true}, {"queried", QJsonArray{"snap"}}, {"args", QJsonArray{name}}}).toBool();
+        if (!on) return 0.0;
+        const double pref_value = s.value(pref, 0.0).toDouble();
+        if (pref_value > 0.0) return pref_value;
+        return ask(kind, QJsonObject{{"query", true}, {"queried", QJsonArray{"snapValue"}}, {"args", QJsonArray{name}}}).toDouble(fallback);
+    };
     for (ViewportWidget* v : panels_->views()) {
         v->set("background", QString::number(s.value("prefs/background", 0.36).toDouble()));
         v->set("manipSize", QString::number(s.value("prefs/manipSize", 1.0).toDouble()));
-        v->set("stepMove", QString::number(s.value("prefs/stepMove", 0.0).toDouble()));
-        v->set("stepRotate", QString::number(s.value("prefs/stepRotate", 0.0).toDouble()));
-        v->set("stepScale", QString::number(s.value("prefs/stepScale", 0.0).toDouble()));
+        v->set("stepMove", QString::number(step_for("manipMoveContext", "Move", "prefs/stepMove", 1.0)));
+        v->set("stepRotate", QString::number(step_for("manipRotateContext", "Rotate", "prefs/stepRotate", 15.0)));
+        v->set("stepScale", QString::number(step_for("manipScaleContext", "Scale", "prefs/stepScale", 1.0)));
         v->set("disp", QString("{\"normalSize\":%1}").arg(s.value("prefs/normalSize", 0.4).toDouble()));
     }
     exec_quiet("displayPref", QJsonObject{{"displayGradient", s.value("prefs/backgroundGradient", false).toBool()}});

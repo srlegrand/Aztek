@@ -31,6 +31,7 @@
 #include <QListWidget>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPainterPath>
 #include <QPushButton>
 #include <QSet>
 #include <QSettings>
@@ -85,6 +86,146 @@ void show_about(QWidget* parent) {
     d.exec();
 }
 
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Create Character Set options
+
+void show_create_character_set_options(QWidget* parent) {
+    static QPointer<QDialog> open;
+    if (open) {
+        open->raise();
+        open->activateWindow();
+        return;
+    }
+    auto opt_int = [](const char* name, int fallback) {
+        if (!mel(QString("optionVar -exists %1;").arg(name)).toBool()) return fallback;
+        const QJsonValue v = ask("optionVar", QJsonObject{{"args", QJsonArray{name}}, {"query", true}});
+        return v.isDouble() ? int(v.toDouble()) : v.isBool() ? int(v.toBool()) : fallback;
+    };
+    auto opt_string = [](const char* name, const QString& fallback) {
+        if (!mel(QString("optionVar -exists %1;").arg(name)).toBool()) return fallback;
+        const QJsonValue v = ask("optionVar", QJsonObject{{"args", QJsonArray{name}}, {"query", true}});
+        return v.isString() ? v.toString() : fallback;
+    };
+    auto* d = new QDialog(parent);
+    open = d;
+    d->setAttribute(Qt::WA_DeleteOnClose);
+    d->setObjectName("createCharacterSetOptions");
+    d->setWindowTitle("Create Character Set Options");
+    auto* lay = new QVBoxLayout(d);
+    auto* form = new QFormLayout();
+    form->setLabelAlignment(Qt::AlignRight);
+    lay->addLayout(form);
+    auto* name = new QLineEdit(opt_string("createCharacterName", "character1"), d);
+    name->setObjectName("createCharacterNameField");
+    form->addRow("Name:", name);
+    auto* hierarchy = new QWidget(d);
+    hierarchy->setObjectName("createCharacterHierarchyGrp");
+    auto* hl = new QHBoxLayout(hierarchy);
+    hl->setContentsMargins(0, 0, 0, 0);
+    auto* selected = new QRadioButton("Selected", hierarchy);
+    selected->setObjectName("createCharacterHierarchySelected");
+    auto* below = new QRadioButton("Below", hierarchy);
+    below->setObjectName("createCharacterHierarchyBelow");
+    hl->addWidget(selected);
+    hl->addWidget(below);
+    (opt_int("createCharacterHierarchy", 1) == 2 ? below : selected)->setChecked(true);
+    form->addRow("Hierarchy:", hierarchy);
+    auto* attributes = new QWidget(d);
+    attributes->setObjectName("createCharacterAttributesGrp");
+    auto* al = new QVBoxLayout(attributes);
+    al->setContentsMargins(0, 0, 0, 0);
+    al->setSpacing(2);
+    auto* all = new QRadioButton("All keyable", attributes);
+    all->setObjectName("createCharacterAttributesAll");
+    auto* channel = new QRadioButton("From Channel Box", attributes);
+    channel->setObjectName("createCharacterAttributesChannelBox");
+    auto* except = new QRadioButton("All keyable except", attributes);
+    except->setObjectName("createCharacterAttributesExcept");
+    al->addWidget(all);
+    al->addWidget(channel);
+    al->addWidget(except);
+    const int attr_mode = opt_int("createCharacterAttributes", 1);
+    (attr_mode == 2 ? channel : attr_mode == 3 ? except : all)->setChecked(true);
+    form->addRow("Attributes:", attributes);
+    auto* exclude = new QWidget(d);
+    exclude->setObjectName("createCharacterExclude");
+    auto* el = new QHBoxLayout(exclude);
+    el->setContentsMargins(0, 0, 0, 0);
+    auto* ex_t = new QCheckBox("Translate", exclude);
+    auto* ex_r = new QCheckBox("Rotate", exclude);
+    auto* ex_s = new QCheckBox("Scale", exclude);
+    auto* ex_v = new QCheckBox("Visibility", exclude);
+    auto* ex_d = new QCheckBox("Dynamic", exclude);
+    ex_t->setObjectName("createCharacterExcludeTranslate");
+    ex_r->setObjectName("createCharacterExcludeRotate");
+    ex_s->setObjectName("createCharacterExcludeScale");
+    ex_v->setObjectName("createCharacterExcludeVisibility");
+    ex_d->setObjectName("createCharacterExcludeDynamic");
+    ex_t->setChecked(opt_int("createCharacterExcludeTranslate", 0) != 0);
+    ex_r->setChecked(opt_int("createCharacterExcludeRotate", 0) != 0);
+    ex_s->setChecked(opt_int("createCharacterExcludeScale", 0) != 0);
+    ex_v->setChecked(opt_int("createCharacterExcludeVisibility", 1) != 0);
+    ex_d->setChecked(opt_int("createCharacterExcludeDynamic", 0) != 0);
+    for (QCheckBox* c : {ex_t, ex_r, ex_s, ex_v, ex_d}) el->addWidget(c);
+    form->addRow("", exclude);
+    auto sync_exclude = [=] {
+        const bool enabled = except->isChecked();
+        exclude->setEnabled(enabled);
+    };
+    sync_exclude();
+    for (QRadioButton* rb : {all, channel, except}) QObject::connect(rb, &QRadioButton::toggled, d, sync_exclude);
+    auto* buttons = new QDialogButtonBox(d);
+    auto* create = buttons->addButton("Create Character Set", QDialogButtonBox::AcceptRole);
+    auto* save = buttons->addButton("Save Settings", QDialogButtonBox::ApplyRole);
+    auto* reset = buttons->addButton("Reset", QDialogButtonBox::ResetRole);
+    buttons->addButton("Close", QDialogButtonBox::RejectRole);
+    lay->addWidget(buttons);
+    auto store = [=](bool factory_defaults) {
+        const QString n = factory_defaults ? QString("character1") : (name->text().trimmed().isEmpty() ? QString("character1") : name->text().trimmed());
+        const int hier = factory_defaults ? 1 : (below->isChecked() ? 2 : 1);
+        const int attrs = factory_defaults ? 1 : (channel->isChecked() ? 2 : except->isChecked() ? 3 : 1);
+        const int et = factory_defaults ? 0 : int(ex_t->isChecked());
+        const int er = factory_defaults ? 0 : int(ex_r->isChecked());
+        const int es = factory_defaults ? 0 : int(ex_s->isChecked());
+        const int ev = factory_defaults ? 1 : int(ex_v->isChecked());
+        const int ed = factory_defaults ? 0 : int(ex_d->isChecked());
+        if (factory_defaults) {
+            name->setText(n);
+            selected->setChecked(true);
+            all->setChecked(true);
+            ex_t->setChecked(false);
+            ex_r->setChecked(false);
+            ex_s->setChecked(false);
+            ex_v->setChecked(true);
+            ex_d->setChecked(false);
+            sync_exclude();
+        }
+        exec_quiet("optionVar", QJsonObject{{"stringValue", QJsonArray{"createCharacterName", n}}});
+        for (auto [key, val] : {std::pair{"createCharacterHierarchy", hier}, {"createCharacterAttributes", attrs},
+                                {"createCharacterExcludeTranslate", et}, {"createCharacterExcludeRotate", er},
+                                {"createCharacterExcludeScale", es}, {"createCharacterExcludeVisibility", ev},
+                                {"createCharacterExcludeDynamic", ed}})
+            exec_quiet("optionVar", QJsonObject{{"intValue", QJsonArray{key, val}}});
+    };
+    // Make sure the defaults script sees the same optionVars before first use.
+    exec_quiet("optionVar", QJsonObject{{"init", false}, {"category", "Animation.Key.Create Character Set"}});
+    QObject::connect(create, &QPushButton::clicked, d, [=] {
+        store(false);
+        mel("performCreateCharacter 0;");
+        d->close();
+    });
+    QObject::connect(save, &QPushButton::clicked, d, [=] {
+        store(false);
+        d->close();
+    });
+    QObject::connect(reset, &QPushButton::clicked, d, [=] { store(true); });
+    QObject::connect(buttons, &QDialogButtonBox::rejected, d, &QDialog::close);
+    d->resize(380, d->sizeHint().height());
+    d->show();
+    d->raise();
+    d->activateWindow();
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Option boxes
@@ -775,6 +916,106 @@ std::pair<double, double> TimeSlider::picked_range() const {
     return {time_, time_};
 }
 
+std::pair<double, double> TimeSlider::selection_bounds() const {
+    if (range_a_ == range_b_) return {0.0, 0.0};
+    return {qMin(range_a_, range_b_), qMax(range_a_, range_b_)};
+}
+
+static QString slider_frame_text(double v) {
+    const double r = std::round(v);
+    if (std::abs(v - r) < 1e-6) return QString::number(qint64(r));
+    QString s = QString::number(v, 'f', 2);
+    while (s.contains('.') && s.endsWith('0')) s.chop(1);
+    if (s.endsWith('.')) s.chop(1);
+    return s;
+}
+
+static QString slider_time_text(double v) {
+    if (std::abs(v - std::round(v)) < 1e-6) return QString::number(qint64(std::llround(v)));
+    return QString::number(v, 'g', 12);
+}
+
+QString TimeSlider::selectionLabel() const {
+    if (!has_selection()) return QString();
+    const auto [lo, hi] = selection_bounds();
+    return slider_frame_text(lo) + QStringLiteral(" — ") + slider_frame_text(hi - 1.0);
+}
+
+void TimeSlider::notify_selection_range() {
+    if (has_selection()) {
+        const auto [lo, hi] = selection_bounds();
+        ask("timeControl", QJsonObject{{"edit", true}, {"rangeArray", QJsonArray{lo, hi}}});
+    } else {
+        ask("timeControl", QJsonObject{{"edit", true}, {"rangeArray", QJsonArray{}}});
+    }
+}
+
+void TimeSlider::clear_selection() {
+    range_a_ = range_b_ = 0;
+    selecting_ = false;
+    drag_ = Drag::None;
+    hover_part_ = 0;
+    update();
+    notify_selection_range();
+}
+
+double TimeSlider::snapped_frame(int x) const {
+    const double fr = frame_at(x);
+    return snap_ ? std::round(fr) : fr;
+}
+
+int TimeSlider::hit_part(double x) const {
+    if (!has_selection()) return 0;
+    const auto [lo, hi] = selection_bounds();
+    const double a = x_of(lo), b = x_of(hi);
+    const double left = a + 10.0, right = b - 10.0;
+    const bool narrow = b - a < 30.0;
+    if (!narrow) {
+        if (x >= a - 4.0 && x <= a + 19.0) return 1;
+        if (x >= b - 19.0 && x <= b + 4.0) return 3;
+    } else if (x >= a - 4.0 && x < left) {
+        return 1;
+    } else if (x <= b + 4.0 && x > right) {
+        return 3;
+    }
+    if (x > a && x < b) return 2;
+    return 0;
+}
+
+void TimeSlider::refresh_keys() {
+    QJsonValue keys = ask("keyTimes");
+    QVector<double> kt;
+    for (const QJsonValue& kv : keys.toArray()) kt.append(kv.toDouble());
+    keys_ = kt;
+    QVector<double> bd;
+    if (!kt.isEmpty())
+        for (const QJsonValue& kv : ask("keyframe", QJsonObject{{"query", true}, {"queried", QJsonArray{"breakdown"}}}).toArray()) bd.append(kv.toDouble());
+    breakdowns_ = bd;
+    update();
+}
+
+bool TimeSlider::run_preview(const QString& name, const QJsonObject& call) {
+    const quint64 before = aztek_newest_undo_id();
+    const QJsonValue r = exec_quiet(name, call);
+    return !r.isUndefined() && aztek_newest_undo_id() != before;
+}
+
+void TimeSlider::rollback_preview() {
+    if (preview_applied_) {
+        aztek_retract();
+        preview_applied_ = false;
+        refresh_keys();
+    }
+}
+
+QJsonObject TimeSlider::key_call(const char* cmd, double lo, double hi) {
+    QJsonObject call{{"time", QString("%1:%2").arg(slider_time_text(lo), slider_time_text(hi))}, {"includeUpperBound", false}};
+    const QJsonValue curves = query("timeSliderCurves");
+    if (curves.isArray()) call["args"] = curves;
+    Q_UNUSED(cmd);
+    return call;
+}
+
 // The bookmark under x, along the slider's top band; part: 1 near its start, 2 near its end, 0 in between.
 int TimeSlider::bookmark_at(double x, int* part) const {
     const double w = width(), span = view_end_ - view_start_;
@@ -855,17 +1096,6 @@ void TimeSlider::paintEvent(QPaintEvent*) {
         else wc.setAlpha(170);
         draw_waveform(p, peaks, QRectF(0, 14, w, height() - 15), waveform_, wc);
     }
-    // The range selected with Shift-drag, red in Classic.
-    if (range_a_ != range_b_) {
-        double a = x_of(qMin(range_a_, range_b_) + move_by_);
-        double b = x_of(qMax(range_a_, range_b_) + move_by_);
-        QColor c = classic ? QColor(200, 60, 60, 110) : token("hi", colors, QPalette::Highlight);
-        c.setAlpha(enabled_ ? 90 : 40);
-        p.fillRect(QRectF(a, 0, b - a, height()), c);
-        p.setPen(QPen(c, 1));
-        p.drawLine(QPointF(a, 0), QPointF(a, height()));
-        p.drawLine(QPointF(b, 0), QPointF(b, height()));
-    }
     // Bookmarks: a band of each one's colour along the top, its frames lightly tinted below.
     if (bookmarks_shown)
         for (int i = 0; i < bookmarks_.size(); ++i) {
@@ -910,21 +1140,61 @@ void TimeSlider::paintEvent(QPaintEvent*) {
         box_left = qBound(0.0, box_left, std::max(0.0, w - box_w));
         p.fillRect(QRectF(box_left, 0, box_w, height()), box);
     }
+    // The selected time range: a translucent blue overlay spanning the whole Time Slider height, with darker
+    // blue edges, as in the reference. It sits over the playhead and waveform; labels and ticks draw on top.
+    const bool has_sel = range_a_ != range_b_;
+    double sel_lo = 0, sel_hi = 0;
+    if (has_sel) {
+        sel_lo = qMin(range_a_, range_b_);
+        sel_hi = qMax(range_a_, range_b_);
+        const double a = x_of(sel_lo), b = x_of(sel_hi);
+        QColor fill = classic ? QColor(51, 94, 118, 170) : token("hi", colors, QPalette::Highlight);
+        if (!classic) fill.setAlpha(105);
+        if (!enabled_) fill.setAlpha(45);
+        p.fillRect(QRectF(a, 0, b - a, height()), fill);
+        QColor edge = classic ? QColor(22, 60, 84, 235) : token("border", colors, QPalette::Shadow);
+        edge.setAlpha(enabled_ ? 235 : 90);
+        p.setPen(QPen(edge, 1.4));
+        p.drawLine(QPointF(a + 0.5, 0), QPointF(a + 0.5, height()));
+        p.drawLine(QPointF(b - 0.5, 0), QPointF(b - 0.5, height()));
+    }
     const int label_baseline = fm.ascent() + 1;
     const int tick_top = qMin(height() - 4, fm.height() + 1);
-    p.setPen(tick_col);
+    const QColor sel_text = classic ? QColor(164, 191, 207) : token("bright", colors, QPalette::BrightText);
     for (double m = std::ceil(view_start_ / step_d) * step_d; m <= view_end_; m += step_d) {
         const double x = x_of(m);
+        const bool inside = has_sel && m >= sel_lo - 1e-6 && m < sel_hi - 1e-6;
+        p.setPen(inside ? sel_text : tick_col);
         p.drawLine(QPointF(x, tick_top), QPointF(x, tick_bottom));
         p.drawText(QPointF(x + 3, label_baseline), frame_label(m, timecode_, fps_));
     }
-    // Key ticks span the whole Time Slider height: red for keys, light green for breakdowns, in every theme.
+    // Key ticks span the whole Time Slider height: red for keys, light green for breakdowns, white inside the
+    // selection, and dashed when the key's time is fractional.
+    const auto is_breakdown = [&](double t) {
+        for (double b : breakdowns_)
+            if (std::abs(b - t) < 1e-6) return true;
+        return false;
+    };
+    const QColor sel_key = classic ? QColor(238, 252, 255) : token("bright", colors, QPalette::BrightText);
     if (show_keys && enabled_)
         for (double k : keys_) {
             if (k < view_start_ || k > view_end_) continue;
             const double kx = x_of(k);
-            const double kw = std::max(1, tick_width_);
-            p.fillRect(QRectF(kx - kw * 0.5, 0, kw, height()), breakdowns_.contains(k) ? breakdown_col : key_col);
+            const bool sel = has_sel && k >= sel_lo - 1e-6 && k < sel_hi - 1e-6;
+            const bool fractional = std::abs(k - std::round(k)) > 1e-6;
+            const QColor col = sel ? sel_key : (is_breakdown(k) ? breakdown_col : key_col);
+            if (fractional) {
+                const double pw = std::max(1.0, double(tick_width_));
+                QPen pen(col);
+                pen.setWidthF(pw);
+                pen.setCapStyle(Qt::FlatCap);
+                pen.setDashPattern(QVector<qreal>{4.0 / pw, 2.0 / pw});
+                p.setPen(pen);
+                p.drawLine(QPointF(kx, 0), QPointF(kx, height() - 1));
+            } else {
+                const double kw = std::max(1, tick_width_);
+                p.fillRect(QRectF(kx - kw * 0.5, 0, kw, height()), col);
+            }
         }
     // The current frame number sits in the lower row inside the shaded column, clear of the ruler labels above.
     if (visible) {
@@ -935,15 +1205,97 @@ void TimeSlider::paintEvent(QPaintEvent*) {
         const double ty = height() - fm.descent() - 3;
         p.drawText(QPointF(tx, ty), cur_label);
     }
+    // Handles and frame-value badges for the selected range.
+    if (has_sel && enabled_) {
+        const double a = x_of(sel_lo), b = x_of(sel_hi);
+        const double cy = 19.5;
+        const double left_cx = qBound(a + 4.0, a + 8.0, b - 4.0);
+        const double right_cx = qBound(a + 4.0, b - 8.0, b - 4.0);
+        const double mid_cx = a + (b - a) * 0.5;
+        auto draw_handle = [&](double cx, int kind) {
+            // kind: 1 left chevron, 2 both chevrons (move), 3 right chevron.
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(18, 54, 78, 105));
+            p.drawEllipse(QPointF(cx, cy), 6.8, 6.8);
+            QPainterPath path;
+            if (kind == 1 || kind == 2) {
+                const double ox = kind == 2 ? -2.0 : 0.0;
+                path.moveTo(cx + ox + (kind == 2 ? 3.0 : 3.0), cy - 4.0);
+                path.lineTo(cx + ox - 2.0, cy);
+                path.lineTo(cx + ox + 3.0, cy + 4.0);
+            }
+            if (kind == 3 || kind == 2) {
+                const double ox = kind == 2 ? 2.0 : 0.0;
+                path.moveTo(cx + ox - 3.0, cy - 4.0);
+                path.lineTo(cx + ox + 2.0, cy);
+                path.lineTo(cx + ox - 3.0, cy + 4.0);
+            }
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(QColor(5, 20, 30, 190), 3.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p.drawPath(path);
+            p.setPen(QPen(QColor(246, 252, 255), 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p.drawPath(path);
+        };
+        draw_handle(left_cx, 1);
+        draw_handle(mid_cx, 2);
+        draw_handle(right_cx, 3);
+
+        QString left_badge, right_badge, center_badge;
+        if (selecting_ || drag_ == Drag::Select) {
+            left_badge = slider_frame_text(sel_lo);
+            right_badge = slider_frame_text(sel_hi - 1.0);
+        } else if (drag_ == Drag::ScaleLeft) {
+            left_badge = slider_frame_text(sel_lo);
+        } else if (drag_ == Drag::ScaleRight) {
+            right_badge = slider_frame_text(sel_hi - 1.0);
+        } else if (drag_ == Drag::Move) {
+            center_badge = selectionLabel();
+        } else if (drag_ == Drag::None) {
+            if (hover_part_ == 1) left_badge = slider_frame_text(sel_lo);
+            else if (hover_part_ == 3) right_badge = slider_frame_text(sel_hi - 1.0);
+            else if (hover_part_ == 2) center_badge = selectionLabel();
+        }
+        auto draw_badge = [&](double cx, const QString& text) {
+            if (text.isEmpty()) return;
+            QFont bf = font();
+            bf.setPointSizeF(qMax(6.0, font().pointSizeF() - 4.5));
+            bf.setBold(true);
+            const QFontMetrics bfm(bf);
+            const double bh = 15.0;
+            const double bw = std::max(22.0, bfm.horizontalAdvance(text) + 10.0);
+            const double bx = qBound(0.0, cx - bw * 0.5, std::max(0.0, w - bw));
+            const QRectF r(bx, 0.0, bw, bh);
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(0, 0, 0, 90));
+            p.drawRoundedRect(r.translated(0.0, 1.0), 2.5, 2.5);
+            p.setBrush(QColor(250, 250, 250));
+            p.setPen(QPen(QColor(80, 80, 80), 0.8));
+            p.drawRoundedRect(r, 2.5, 2.5);
+            p.setFont(bf);
+            p.setPen(QColor(24, 24, 24));
+            p.drawText(r, Qt::AlignCenter, text);
+        };
+        draw_badge(left_cx, left_badge);
+        draw_badge(right_cx, right_badge);
+        draw_badge(mid_cx, center_badge);
+    }
 }
 
 void TimeSlider::cancel_drag() {
+    if (preview_applied_) {
+        rollback_preview();
+        if (range_a_ != range_b_) {
+            range_a_ = orig_lo_;
+            range_b_ = orig_hi_;
+        }
+    }
     panning_ = false;
     bm_drag_ = -1;
     bm_by_ = 0;
     selecting_ = false;
-    moving_ = false;
-    move_by_ = 0;
+    drag_ = Drag::None;
+    drag_delta_ = 0;
+    hover_part_ = 0;
     unsetCursor();
 }
 
@@ -954,8 +1306,8 @@ void TimeSlider::mousePressEvent(QMouseEvent* e) {
         emit contextMenuAt(e->globalPosition().toPoint());
         return;
     }
-    double fr = frame_at(int(e->position().x()));
-    if (snap_) fr = std::round(fr);
+    const double raw_fr = frame_at(int(e->position().x()));
+    const double fr = snap_ ? std::round(raw_fr) : raw_fr;
     if (e->button() == Qt::MiddleButton) {
         panning_ = true;
         pan_from_ = frame_at(int(e->position().x()));
@@ -979,19 +1331,37 @@ void TimeSlider::mousePressEvent(QMouseEvent* e) {
     }
     if (e->modifiers() & Qt::ShiftModifier) {
         selecting_ = true;
+        drag_ = Drag::Select;
         range_a_ = fr;
-        range_b_ = fr + 1;
+        range_b_ = fr + 1.0;
+        hover_part_ = 0;
         update();
         return;
     }
-    double lo = qMin(range_a_, range_b_), hi = qMax(range_a_, range_b_);
-    if (range_a_ != range_b_ && fr >= lo && fr <= hi) {
-        moving_ = true;
-        move_from_ = fr;
-        move_by_ = 0;
+    const int part = hit_part(e->position().x());
+    if (has_selection() && part != 0) {
+        const auto [lo, hi] = selection_bounds();
+        orig_lo_ = drag_lo_ = lo;
+        orig_hi_ = drag_hi_ = hi;
+        drag_delta_ = 0;
+        press_frame_ = raw_fr;
+        preview_applied_ = false;
+        if (part == 1) {
+            drag_ = Drag::ScaleLeft;
+            drag_grab_ = lo - raw_fr;
+        } else if (part == 3) {
+            drag_ = Drag::ScaleRight;
+            drag_grab_ = hi - raw_fr;
+        } else {
+            drag_ = Drag::Move;
+        }
+        hover_part_ = part;
+        update();
         return;
     }
     range_a_ = range_b_ = 0;
+    drag_ = Drag::None;
+    hover_part_ = 0;
     set_time(fr);
 }
 
@@ -1005,23 +1375,80 @@ void TimeSlider::mouseMoveEvent(QMouseEvent* e) {
         update();
         return;
     }
-    if (!e->buttons()) return;
-    double fr = frame_at(int(e->position().x()));
-    if (snap_) fr = std::round(fr);
+    if (e->buttons() == Qt::NoButton) {
+        const int hp = hit_part(e->position().x());
+        if (hp != hover_part_) {
+            hover_part_ = hp;
+            update();
+        }
+        return;
+    }
+    const double raw_fr = frame_at(int(e->position().x()));
+    const double fr = snap_ ? std::round(raw_fr) : raw_fr;
     if (bm_drag_ >= 0) {
         bm_by_ = fr - bm_from_;
         update();
         return;
     }
-    if (selecting_) {
-        range_b_ = fr >= range_a_ ? fr + 1 : fr;
+    if (drag_ == Drag::Select || selecting_) {
+        if (fr >= range_a_) range_b_ = fr + 1.0;
+        else range_b_ = fr;
+        if (range_b_ == range_a_) range_b_ = range_a_ + 1.0;
         update();
-    } else if (moving_) {
-        move_by_ = fr - move_from_;
-        update();
-    } else {
-        set_time(fr);
+        return;
     }
+    if (drag_ == Drag::Move) {
+        double delta = raw_fr - press_frame_;
+        if (snap_) delta = std::round(delta);
+        if (delta != drag_delta_) {
+            rollback_preview();
+            drag_delta_ = delta;
+            if (delta != 0) {
+                QJsonObject call = key_call("keyframe", orig_lo_, orig_hi_);
+                call["relative"] = true;
+                call["timeChange"] = delta;
+                preview_applied_ = run_preview("keyframe", call);
+                if (preview_applied_) refresh_keys();
+            } else {
+                refresh_keys();
+            }
+            range_a_ = orig_lo_ + delta;
+            range_b_ = orig_hi_ + delta;
+            update();
+        }
+        return;
+    }
+    if (drag_ == Drag::ScaleLeft || drag_ == Drag::ScaleRight) {
+        double bound = raw_fr + drag_grab_;
+        if (snap_) bound = std::round(bound);
+        double nlo = orig_lo_, nhi = orig_hi_;
+        if (drag_ == Drag::ScaleLeft) {
+            nlo = std::min(bound, orig_hi_ - 1.0);
+            if (snap_) nlo = std::round(nlo);
+        } else {
+            nhi = std::max(bound, orig_lo_ + 1.0);
+            if (snap_) nhi = std::round(nhi);
+        }
+        if (nlo != drag_lo_ || nhi != drag_hi_) {
+            rollback_preview();
+            drag_lo_ = nlo;
+            drag_hi_ = nhi;
+            if (nlo != orig_lo_ || nhi != orig_hi_) {
+                QJsonObject call = key_call("scaleKey", orig_lo_, orig_hi_);
+                call["newStartTime"] = nlo;
+                call["newEndTime"] = nhi;
+                preview_applied_ = run_preview("scaleKey", call);
+                refresh_keys();
+            } else {
+                refresh_keys();
+            }
+            range_a_ = nlo;
+            range_b_ = nhi;
+            update();
+        }
+        return;
+    }
+    set_time(fr);
 }
 
 void TimeSlider::mouseReleaseEvent(QMouseEvent* e) {
@@ -1047,17 +1474,53 @@ void TimeSlider::mouseReleaseEvent(QMouseEvent* e) {
         update();
         return;
     }
-    if (moving_ && move_by_ != 0) {
-        double lo = qMin(range_a_, range_b_), hi = qMax(range_a_, range_b_);
-        emit rangeMoved(lo, hi, move_by_);
-        range_a_ += move_by_;
-        range_b_ += move_by_;
+    if (drag_ == Drag::Select || selecting_) {
+        selecting_ = false;
+        drag_ = Drag::None;
+        update();
+        notify_selection_range();
+        return;
     }
-    moving_ = false;
-    move_by_ = 0;
-    selecting_ = false;
-    double lo = qMin(range_a_, range_b_), hi = qMax(range_a_, range_b_);
-    ask("timeControl", QJsonObject{{"edit", true}, {"rangeArray", lo != hi ? QJsonArray{lo, hi} : QJsonArray{}}});
+    if (drag_ == Drag::Move) {
+        const double delta = drag_delta_;
+        rollback_preview();
+        if (delta != 0) {
+            QJsonObject call = key_call("keyframe", orig_lo_, orig_hi_);
+            call["relative"] = true;
+            call["timeChange"] = delta;
+            exec("keyframe", call);
+            refresh_keys();
+        }
+        range_a_ = orig_lo_ + delta;
+        range_b_ = orig_hi_ + delta;
+        drag_ = Drag::None;
+        drag_delta_ = 0;
+        update();
+        notify_selection_range();
+        Host::get()->poke();
+        return;
+    }
+    if (drag_ == Drag::ScaleLeft || drag_ == Drag::ScaleRight) {
+        const bool changed = drag_lo_ != orig_lo_ || drag_hi_ != orig_hi_;
+        rollback_preview();
+        if (changed) {
+            QJsonObject call = key_call("scaleKey", orig_lo_, orig_hi_);
+            call["newStartTime"] = drag_lo_;
+            call["newEndTime"] = drag_hi_;
+            exec("scaleKey", call);
+        }
+        range_a_ = drag_lo_;
+        range_b_ = drag_hi_;
+        drag_ = Drag::None;
+        refresh_keys();
+        update();
+        notify_selection_range();
+        Host::get()->poke();
+        return;
+    }
+    drag_ = Drag::None;
+    hover_part_ = hit_part(e->position().x());
+    notify_selection_range();
     update();
 }
 

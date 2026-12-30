@@ -1235,6 +1235,7 @@ QString slider_skin(const Theme& t) {
     s += "QSpinBox#rangeValueEdit { background: @field; color: @fieldtext; border: 2px solid @hi; border-radius: " + r + "; padding: 0px 2px; }\n";
     s += "QSpinBox#rangeValueEdit::up-button, QSpinBox#rangeValueEdit::down-button { width: 0px; border: none; }\n";
     s += "QComboBox#fpsBox, QComboBox#speedBox, QComboBox#loopBox { background: @button; color: @text; border: " + bw + " solid @border; border-radius: " + r + "; padding: " + pad + " 10px " + pad + " 4px; min-height: 18px; }\n";
+    s += "QComboBox#characterSetBox, QComboBox#animLayerBox { background: @alt; color: @text; border: " + bw + " solid @border; border-radius: " + r + "; padding: " + pad + " 10px " + pad + " 4px; min-height: 18px; border-image: none; }\n";
     s += "QToolButton#sliderBookmark { background: transparent; color: @text; border: none; border-radius: " + r + "; padding: " + pad + "; min-width: 22px; max-width: 22px; min-height: 20px; max-height: 20px; }\n";
     s += "QToolButton#sliderBookmark:hover { background: @hover; }\n";
     s += "QFrame#sliderSeparator { background: @handle; border: none; }\n";

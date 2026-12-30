@@ -28,6 +28,9 @@ QPixmap splash_pixmap();
 void show_about(QWidget* parent);
 // Help > Thanks: the GitHub names the welcome screen thanks, as links. In welcome.cpp.
 void show_thanks(QWidget* parent);
+// Key > Create Character Set's option box, also used from the Relationship Editor and Trax Editor. Its settings live
+// in the same optionVars the reference scripts use.
+void show_create_character_set_options(QWidget* parent);
 // Windows > Relationship Editors, opened on one kind: displayLayers, sets, deformerSets, shadingGroups, characters,
 // lightCentric or objectCentric.
 void show_relationship_editor(QWidget* parent, const QString& kind);
@@ -113,6 +116,13 @@ public:
     void set_breakdowns(const QVector<double>& k);
     const QVector<double>& keys() const { return keys_; }
     bool has_range() const { return range_a_ != range_b_ || selecting_; }
+    bool has_selection() const { return range_a_ != range_b_; }
+    Q_INVOKABLE bool hasSelection() const { return has_selection(); }
+    std::pair<double, double> selection_bounds() const;
+    Q_INVOKABLE double selectionStart() const { return selection_bounds().first; }
+    Q_INVOKABLE double selectionEnd() const { return selection_bounds().second; }
+    Q_INVOKABLE QString selectionLabel() const;
+    void clear_selection();
     void set_tick_width(int w) { tick_width_ = w; update(); }
     void set_ticks_shown(bool on) { ticks_shown_ = on; update(); }
     void set_timecode(bool on, double fps = 24) { timecode_ = on; fps_ = qMax(1.0, fps); update(); }
@@ -162,11 +172,15 @@ private:
     QString show_keys_ = "active";
     QVector<double> keys_;
     QVector<double> breakdowns_;
-    // Shift-drag selects a range (drawn red); a drag in it moves its keys.
+    // A selected time range: [min(range_a_, range_b_), max(range_a_, range_b_)) in frames, with translucent blue fill.
     double range_a_ = 0, range_b_ = 0;
     bool selecting_ = false;
-    bool moving_ = false;
-    double move_from_ = 0, move_by_ = 0;
+    enum class Drag { None, Select, Move, ScaleLeft, ScaleRight };
+    Drag drag_ = Drag::None;
+    double press_frame_ = 0, drag_grab_ = 0;
+    double orig_lo_ = 0, orig_hi_ = 0, drag_lo_ = 0, drag_hi_ = 0, drag_delta_ = 0;
+    bool preview_applied_ = false;
+    int hover_part_ = 0;
     // Middle-drag pans the visible span.
     bool panning_ = false;
     double pan_from_ = 0, pan_start_ = 0, pan_end_ = 0;
@@ -182,6 +196,13 @@ private:
     bool global_time_ = true, snap_ = true, enabled_ = true;
     void cancel_drag();
     void fire(const char* flag);
+    int hit_part(double x) const;
+    double snapped_frame(int x) const;
+    void refresh_keys();
+    void notify_selection_range();
+    bool run_preview(const QString& name, const QJsonObject& call);
+    void rollback_preview();
+    QJsonObject key_call(const char* cmd, double lo, double hi);
 protected:
     bool event(QEvent* e) override;
 };

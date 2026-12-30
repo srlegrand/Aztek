@@ -1116,7 +1116,70 @@ QMenu* MainWindow::key_menu() {
     cmd(layers, "Create Layer", "animLayer");
     cmd(layers, "Create Layer from Selected", "animLayer", QJsonObject{{"addSelectedObjects", true}});
     cmd(layers, "Merge Layers", "mergeAnimLayers");
-    cmd(m, "Create Character Set", "character");
+    auto* create_character = new OptionRow("Create Character Set", "", [] { mel("performCreateCharacter 0;"); },
+                                           [this] { show_create_character_set_options(this); }, m);
+    m->addAction(create_character);
+    m->addAction("Create Subcharacter Set", [this] { mel("performCreateSubcharacter 0;"); });
+    auto edit_character = [this](bool add) {
+        QStringList chars;
+        for (const QJsonValue& v : ask("ls", QJsonObject{{"selection", true}, {"type", "character"}}).toArray()) chars << v.toString();
+        if (chars.isEmpty())
+            for (const QJsonValue& v : ask("currentCharacters", QJsonObject{{"query", true}}).toArray()) chars << v.toString();
+        if (chars.isEmpty()) {
+            log("// Warning: Select or set a current character set first. //", 4);
+            return;
+        }
+        const QStringList plugs = selected_channel_plugs();
+        if (plugs.isEmpty()) {
+            log("// Warning: Select the channels in the Channel Box first. //", 4);
+            return;
+        }
+        for (const QString& p : plugs) exec("character", QJsonObject{{"args", QJsonArray{p}}, {add ? "addElement" : "remove", chars.first()}});
+    };
+    m->addAction("Add to Character Set", [edit_character] { edit_character(true); });
+    m->addAction("Remove from Character Set", [edit_character] { edit_character(false); });
+    auto* current_char = m->addMenu("Set Current Character Set");
+    connect(current_char, &QMenu::aboutToShow, current_char, [current_char] {
+        current_char->clear();
+        QStringList current;
+        for (const QJsonValue& v : ask("currentCharacters", QJsonObject{{"query", true}}).toArray()) current << v.toString();
+        QAction* none = current_char->addAction("None");
+        none->setCheckable(true);
+        none->setChecked(current.isEmpty());
+        connect(none, &QAction::triggered, [] { exec("currentCharacters", QJsonObject{{"clear", true}}); });
+        for (const QJsonValue& v : ask("ls", QJsonObject{{"type", "character"}}).toArray()) {
+            const QString n = v.toString();
+            QAction* a = current_char->addAction(n);
+            a->setCheckable(true);
+            a->setChecked(current.contains(n));
+            connect(a, &QAction::triggered, [n] { exec("currentCharacters", QJsonObject{{"args", QJsonArray{n}}}); });
+        }
+    });
+    auto add_char_picker = [m](const QString& label, bool members) {
+        auto* menu = m->addMenu(label);
+        connect(menu, &QMenu::aboutToShow, menu, [menu, members] {
+            menu->clear();
+            const QJsonArray chars = ask("ls", QJsonObject{{"type", "character"}}).toArray();
+            if (chars.isEmpty()) {
+                menu->addAction("No character sets")->setEnabled(false);
+                return;
+            }
+            for (const QJsonValue& cv : chars) {
+                const QString n = cv.toString();
+                connect(menu->addAction(n), &QAction::triggered, [n, members] {
+                    if (!members) {
+                        exec("select", QJsonObject{{"args", QJsonArray{n}}, {"replace", true}});
+                        return;
+                    }
+                    const QJsonArray nodes = ask("character", QJsonObject{{"args", QJsonArray{n}}, {"query", true}, {"nodesOnly", true}}).toArray();
+                    if (nodes.isEmpty()) exec("select", QJsonObject{{"clear", true}});
+                    else exec("select", QJsonObject{{"args", nodes}, {"replace", true}});
+                });
+            }
+        });
+    };
+    add_char_picker("Select Character", false);
+    add_char_picker("Select Character Members", true);
     m->addSeparator();
     m->addAction("Graph Editor...", [this] { show_graph_editor(); });
     m->addAction("Dope Sheet...", [this] { show_dope_sheet(); });
@@ -1743,12 +1806,6 @@ void MainWindow::build_bottom() {
     });
     connect(current, &QSpinBox::valueChanged, time_slider_, [this](int t) { time_slider_->set_time(t, false); });
     connect(time_slider_, &TimeSlider::contextMenuAt, this, &MainWindow::time_slider_menu);
-    connect(time_slider_, &TimeSlider::rangeMoved, this, [](double from, double to, double by) {
-        QJsonObject call{{"edit", true}, {"time", QString("%1:%2").arg(from).arg(to)}, {"relative", true}, {"timeChange", by}};
-        const QJsonValue curves = query("timeSliderCurves");
-        if (curves.isArray()) call["args"] = curves;
-        exec("keyframe", call);
-    });
     auto* play = new QToolBar(right_controls);
     play->setObjectName("playback");
     play->setIconSize(QSize(16, 16));
@@ -1882,36 +1939,52 @@ void MainWindow::build_bottom() {
         mel_action(QString("setAttr %1.timeRangeStart %2; setAttr %1.timeRangeStop %3;").arg(node).arg(a).arg(b));
         Host::get()->poke();
     });
-    // Character and animation-layer selectors, and the unavailable controls at the right edge.
-    auto* character = new QLineEdit(range_row);
-    character->setObjectName("sliderPropertyField");
-    character->setReadOnly(true);
-    character->setEnabled(false);
-    character->setText("No Character Set");
-    character->setCursorPosition(0);
-    {
-        QFont f = character->font();
-        f.setPointSizeF(qMax(6.5, f.pointSizeF() - 1));
-        character->setFont(f);
-    }
+    // The Character Set and Anim Layer selectors take the reference fields' 98 px slots and drive the same state as
+    // their editors and commands.
+    auto* character = new QComboBox(range_row);
+    character_set_box_ = character;
+    character->setObjectName("characterSetBox");
+    character->setToolTip("Current character set");
     character->setFixedSize(98, 20);
-    character->setToolTip("Not implemented yet");
+    character->addItem("No Character Set", QString());
     row2->addWidget(character);
     row2->addSpacing(33);
-    auto* anim_layer = new QLineEdit(range_row);
-    anim_layer->setObjectName("sliderPropertyField");
-    anim_layer->setReadOnly(true);
-    anim_layer->setEnabled(false);
-    anim_layer->setText("No Anim Layer");
-    anim_layer->setCursorPosition(0);
-    {
-        QFont f = anim_layer->font();
-        f.setPointSizeF(qMax(6.5, f.pointSizeF() - 1));
-        anim_layer->setFont(f);
-    }
+    auto* anim_layer = new QComboBox(range_row);
+    anim_layer_box_ = anim_layer;
+    anim_layer->setObjectName("animLayerBox");
+    anim_layer->setToolTip("Current animation layer");
     anim_layer->setFixedSize(98, 20);
-    anim_layer->setToolTip("Not implemented yet");
+    anim_layer->addItem("No Anim Layer", QString());
     row2->addWidget(anim_layer);
+    connect(character, &QComboBox::activated, this, [this](int i) {
+        if (!character_set_box_) return;
+        const QString wanted = character_set_box_->itemData(i).toString();
+        if (wanted == "__multiple__") return;
+        if (wanted.isEmpty()) exec_quiet("currentCharacters", QJsonObject{{"clear", true}});
+        else exec_quiet("currentCharacters", QJsonObject{{"args", QJsonArray{wanted}}});
+        sync_slider_selectors();
+        Host::get()->poke();
+    });
+    connect(anim_layer, &QComboBox::activated, this, [this](int i) {
+        if (!anim_layer_box_) return;
+        const QString wanted = anim_layer_box_->itemData(i).toString();
+        if (wanted == "__multiple__") return;
+        const QJsonArray layers = ask("animLayerOptions").toObject()["layers"].toArray();
+        for (const QJsonValue& lv : layers) {
+            const QString name = lv.toObject()["name"].toString();
+            const bool on = !wanted.isEmpty() && name == wanted;
+            exec_quiet("animLayer", QJsonObject{{"args", QJsonArray{name}}, {"edit", true}, {"selected", on}, {"preferred", on}});
+        }
+        sync_slider_selectors();
+        Host::get()->poke();
+    });
+    apply_selector_fonts();
+    {
+        QPointer<MainWindow> self(this);
+        on_themes_changed([self] {
+            if (self) self->apply_selector_fonts();
+        });
+    }
     row2->addSpacing(22);
     separator();
     row2->addSpacing(23);
@@ -2123,6 +2196,107 @@ void MainWindow::sync_time_range() {
     range_slider_->set_timecode(time_display_ != "frame", fr);
 }
 
+void MainWindow::apply_selector_fonts() {
+    // The 98 px selector fields show "No Character Set" whole, as the reference fields do. Keep the theme's family
+    // and shrink only what the field width needs.
+    QFont f = font();
+    const qreal base = f.pointSizeF() > 0.0 ? f.pointSizeF() : 9.0;
+    qreal size = base;
+    while (size > 6.5 && QFontMetrics(f).horizontalAdvance("No Character Set") > 80.0) {
+        size -= 0.5;
+        f.setPointSizeF(size);
+    }
+    f.setPointSizeF(qMax(6.5, size));
+    for (QComboBox* box : {character_set_box_, anim_layer_box_})
+        if (box) box->setFont(f);
+}
+
+void MainWindow::changeEvent(QEvent* e) {
+    QMainWindow::changeEvent(e);
+    if (e->type() == QEvent::FontChange) apply_selector_fonts();
+}
+
+void MainWindow::sync_slider_selectors() {
+    if (character_set_box_) {
+        const QSignalBlocker block(character_set_box_);
+        QStringList characters;
+        for (const QJsonValue& v : ask("ls", QJsonObject{{"type", "character"}}).toArray()) characters << v.toString();
+        QStringList current;
+        for (const QJsonValue& v : ask("currentCharacters", QJsonObject{{"query", true}}).toArray()) current << v.toString();
+        const bool multiple = current.size() > 1;
+        QString display;
+        if (multiple) display = "Multiple Character Sets";
+        else if (current.size() == 1 && characters.contains(current[0])) display = current[0];
+        else display = "No Character Set";
+        QStringList labels{"No Character Set"}, datas{QString()};
+        for (const QString& n : characters) {
+            labels << n;
+            datas << n;
+        }
+        if (multiple) {
+            labels << display;
+            datas << "__multiple__";
+        }
+        bool same = character_set_box_->count() == labels.size();
+        for (int i = 0; same && i < labels.size(); ++i)
+            same = character_set_box_->itemText(i) == labels[i] && character_set_box_->itemData(i).toString() == datas[i];
+        if (!same) {
+            character_set_box_->clear();
+            for (int i = 0; i < labels.size(); ++i) character_set_box_->addItem(labels[i], datas[i]);
+        }
+        int idx = 0;
+        for (int i = 0; i < character_set_box_->count(); ++i)
+            if (character_set_box_->itemText(i) == display) {
+                idx = i;
+                break;
+            }
+        if (character_set_box_->currentIndex() != idx) character_set_box_->setCurrentIndex(idx);
+        character_set_box_->setToolTip(current.isEmpty() ? "Current character set" : current.join(", "));
+    }
+    if (anim_layer_box_) {
+        const QSignalBlocker block(anim_layer_box_);
+        const QJsonArray layers = ask("animLayerOptions").toObject()["layers"].toArray();
+        QStringList names, selected, preferred;
+        for (const QJsonValue& lv : layers) {
+            const QJsonObject l = lv.toObject();
+            const QString n = l["name"].toString();
+            names << n;
+            if (l["selected"].toBool()) selected << n;
+            if (l["preferred"].toBool()) preferred << n;
+        }
+        if (selected.isEmpty()) selected = preferred;
+        const bool multiple = selected.size() > 1;
+        QString display;
+        if (selected.isEmpty()) display = "No Anim Layer";
+        else if (selected.size() == 1) display = selected[0];
+        else display = selected.last() + " ++";
+        QStringList labels{"No Anim Layer"}, datas{QString()};
+        for (const QString& n : names) {
+            labels << n;
+            datas << n;
+        }
+        if (multiple) {
+            labels << display;
+            datas << "__multiple__";
+        }
+        bool same = anim_layer_box_->count() == labels.size();
+        for (int i = 0; same && i < labels.size(); ++i)
+            same = anim_layer_box_->itemText(i) == labels[i] && anim_layer_box_->itemData(i).toString() == datas[i];
+        if (!same) {
+            anim_layer_box_->clear();
+            for (int i = 0; i < labels.size(); ++i) anim_layer_box_->addItem(labels[i], datas[i]);
+        }
+        int idx = 0;
+        for (int i = 0; i < anim_layer_box_->count(); ++i)
+            if (anim_layer_box_->itemText(i) == display) {
+                idx = i;
+                break;
+            }
+        if (anim_layer_box_->currentIndex() != idx) anim_layer_box_->setCurrentIndex(idx);
+        anim_layer_box_->setToolTip(selected.isEmpty() ? "Current animation layer" : selected.join(", "));
+    }
+}
+
 void MainWindow::refresh_state() {
     QJsonObject st = state();
     for (const QJsonValue& r : query("uiRequests").toArray()) {
@@ -2139,6 +2313,7 @@ void MainWindow::refresh_state() {
     // The time: scripts may have moved it, changed the range or set keys.
     double now = ask("currentTime", QJsonObject{{"query", true}}).toDouble(1);
     sync_time_range();
+    sync_slider_selectors();
     if (now != time_slider_->time() && !play_timer_->isActive()) {
         time_slider_->blockSignals(true);
         time_slider_->set_time(now, false);
@@ -2746,9 +2921,12 @@ void MainWindow::apply_time_display(const QString& mode) {
 
 QMenu* MainWindow::make_time_slider_menu() {
     auto* m = new QMenu(this);
-    QString range = time_slider_->has_range() ? time_slider_->range_text() : QString::number(time_slider_->time());
-    auto keyed = [range](const QString& command, QJsonObject call = QJsonObject()) {
+    QString range = time_slider_->has_selection() ? time_slider_->range_text() : QString::number(time_slider_->time());
+    auto keyed = [this, range](const QString& command, QJsonObject call = QJsonObject()) {
         call["time"] = range;
+        call["includeUpperBound"] = false;
+        const QJsonValue curves = query("timeSliderCurves");
+        if (curves.isArray()) call["args"] = curves;
         return [command, call] { exec(command, call); };
     };
     m->addAction("Cut", keyed("cutKey"))->setToolTip("Cut the keys in the range");
@@ -2760,7 +2938,15 @@ QMenu* MainWindow::make_time_slider_menu() {
         ->setToolTip("Paste the copied keys, offset to join the existing curve");
     m->addAction("Delete", keyed("cutKey", QJsonObject{{"clear", true}}))->setToolTip("Delete the keys in the range");
     m->addSeparator();
-    m->addAction("Snap", keyed("snapKey"))->setToolTip("Move the keys in the range onto whole frames");
+    m->addAction("Snap", [this] {
+        QJsonObject call;
+        const QJsonValue curves = query("timeSliderCurves");
+        if (curves.isArray()) call["args"] = curves;
+        call["includeUpperBound"] = false;
+        call["time"] = time_slider_->has_selection() ? time_slider_->range_text() : QString::number(time_slider_->time());
+        exec("snapKey", call);
+        if (time_slider_->has_selection()) time_slider_->clear_selection();
+    })->setToolTip("Move the keys in the range onto whole frames");
     QMenu* keys = m->addMenu("Keys");
     keys->addAction("Convert to Key", keyed("keyframe", QJsonObject{{"edit", true}, {"breakdown", false}}));
     keys->addAction("Convert to Breakdown", keyed("keyframe", QJsonObject{{"edit", true}, {"breakdown", true}}));
