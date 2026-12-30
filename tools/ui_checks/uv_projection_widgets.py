@@ -131,17 +131,25 @@ def check_visible_arcs(data, where):
         form = r["form"]
         c, a, radius = form["centre"], form["axis"], form["radius"]
         arc = form.get("arc", [])
-        eye = cam["dirToEye"] if cam.get("ortho") else norm(sub(cam["eye"], c))
-        face_on = dot(cross(a, eye), cross(a, eye)) < 1e-12
-        if face_on:
-            u = norm(cross(a, [0.0, 1.0, 0.0]) if abs(a[1]) < 0.9 else cross(a, [1.0, 0.0, 0.0]))
+        on_circle = len(arc) >= 24 and all(
+            abs(math.sqrt(dot(sub(p, c), sub(p, c))) - radius) < 1e-4 * radius for p in arc)
+        u = norm(cross(a, [0.0, 1.0, 0.0]) if abs(a[1]) < 0.9 else cross(a, [1.0, 0.0, 0.0]))
+        if form.get("fullCircle"):
+            # View-aligned rings stay whole whatever the eye-to-pivot ray in perspective.
             vals = [dot(sub(p, c), u) / radius for p in arc]
-            ok = len(arc) >= 24 and bool(vals) and max(vals) > 0.9 and min(vals) < -0.9
+            closed = on_circle and bool(arc) and all(
+                abs(x - y) < 1e-4 * radius for x, y in zip(arc[0], arc[-1]))
+            ok = closed and max(vals) > 0.9 and min(vals) < -0.9
         else:
-            vals = [dot(sub(p, c), eye) / radius for p in arc]
-            opposite = [2.0 * x - y for x, y in zip(c, arc[-1])]
-            ok = len(arc) >= 24 and bool(vals) and min(vals) >= -1e-5 and all(
-                abs(x - y) < 1e-4 * radius for x, y in zip(arc[0], opposite))
+            eye = cam["dirToEye"] if cam.get("ortho") else norm(sub(cam["eye"], c))
+            if dot(cross(a, eye), cross(a, eye)) < 1e-12:
+                vals = [dot(sub(p, c), u) / radius for p in arc]
+                ok = on_circle and bool(vals) and max(vals) > 0.9 and min(vals) < -0.9
+            else:
+                vals = [dot(sub(p, c), eye) / radius for p in arc]
+                opposite = [2.0 * x - y for x, y in zip(c, arc[-1])]
+                ok = on_circle and bool(vals) and min(vals) >= -1e-5 and all(
+                    abs(x - y) < 1e-4 * radius for x, y in zip(arc[0], opposite))
         check("%s ring %s draws only the camera-facing arc" % (where, r["role"]), ok,
               (len(arc), min(vals) if vals else None, max(vals) if vals else None))
 

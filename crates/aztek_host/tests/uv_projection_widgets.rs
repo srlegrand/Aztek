@@ -42,9 +42,7 @@ fn grip(vp: &Viewport, m: &Manip, role: &str) -> DVec2 {
     match &h.form {
         Form::Arrow { to, .. } | Form::Cube { to, .. } => s.project(*to).unwrap(),
         Form::Dot { at } | Form::Box { at, .. } | Form::Toggle { at, .. } => s.project(*at).unwrap(),
-        Form::Ring { centre, axis, radius } => {
-            s.project(node_manip::ring_grip(vp, *centre, *axis, *radius)).unwrap()
-        }
+        Form::Ring { .. } => s.project(node_manip::ring_grip(vp, h)).unwrap(),
     }
 }
 
@@ -99,23 +97,25 @@ fn json_vec(v: &Value) -> DVec3 {
 /// and its away-facing half is not pickable.
 fn assert_ring_arc_visible(vp: &Viewport, m: &Manip, d: &Value, role: &str) {
     let h = m.handles.iter().find(|h| h.role == role).unwrap_or_else(|| panic!("no ring {role}"));
-    let Form::Ring { centre, axis, radius } = h.form else { panic!("{role} is not a ring") };
+    let Form::Ring { centre, axis, radius, full_circle } = h.form else { panic!("{role} is not a ring") };
     let ring = d["widget"]["rings"].as_array().unwrap().iter().find(|r| r["role"] == role).unwrap();
+    assert_eq!(ring["form"]["fullCircle"], json!(full_circle), "{role}: fullCircle description");
     let arc: Vec<DVec3> = ring["form"]["arc"].as_array().unwrap().iter().map(json_vec).collect();
     assert!(arc.len() > 10, "{role}: too few arc points");
     for p in &arc {
         assert!(((*p - centre).length() - radius).abs() < 1e-5 * radius.max(1.0), "{role}: off-circle point {p:?}");
     }
     let eye = toward_eye(vp, centre);
-    if axis.cross(eye).length_squared() < 1e-12 {
-        // Face-on rings have no back half, so they stay whole.
+    if full_circle || axis.cross(eye).length_squared() < 1e-12 {
+        // View-aligned and face-on rings have no back half, so they stay whole.
+        assert!((arc[0] - *arc.last().unwrap()).length() < 1e-5 * radius.max(1.0), "{role}: full circle is not closed");
         let (u, _) = axis.any_orthonormal_pair();
         let along: Vec<f64> = arc.iter().map(|p| (*p - centre).dot(u) / radius).collect();
         assert!(along.iter().any(|&x| x > 0.9) && along.iter().any(|&x| x < -0.9), "{role}: face-on ring not whole: {along:?}");
     } else {
         let dots: Vec<f64> = arc.iter().map(|p| (*p - centre).dot(eye) / radius).collect();
         assert!(dots.iter().all(|&d| d >= -1e-6), "{role}: away-facing arc points {dots:?}");
-        assert!(dots.iter().any(|&d| d > 0.5), "{role}: arc does not face the eye");
+        assert!((arc[0] - centre).dot(*arc.last().unwrap() - centre) < -0.999 * radius * radius, "{role}: arc does not span half a circle");
         let near = json_vec(&ring["form"]["grip"]);
         let far = centre - (near - centre);
         let screen = vp.screen();
@@ -247,8 +247,8 @@ fn projection_rotation_rings_show_only_their_camera_facing_half() {
         assert!(segs.iter().all(|(a, b, _)| ((*a + *b) * 0.5 - center).dot(eye) >= -1e-6 * len), "{role} draws an away-facing half");
     }
     let h = m.handles.iter().find(|h| h.role == "rotate_x").unwrap();
-    let Form::Ring { centre, axis, radius } = h.form else { panic!() };
-    let near = node_manip::ring_grip(&vp, centre, axis, radius);
+    let Form::Ring { centre, .. } = h.form else { panic!() };
+    let near = node_manip::ring_grip(&vp, h);
     let far = centre - (near - centre);
     let near_px = vp.screen().project(near).unwrap();
     assert_eq!(node_manip::mouse(&mut c, &vp, 1, 0, near_px, 0, 1.0), Some(true), "hover near arc");
@@ -275,6 +275,46 @@ fn projection_rotation_rings_show_only_their_camera_facing_half() {
     for role in ["rotate_x", "rotate_y", "rotate_z", "screen_roll"] {
         assert_ring_arc_visible(&vp, &m, &d, role);
     }
+}
+
+#[test]
+fn view_aligned_rings_stay_whole_for_off_centre_perspective_pivots() {
+    let mut c = Core::new();
+    let vp = view();
+    // In perspective, an off-centre pivot makes the eye-to-pivot ray differ from the view direction.
+    ok(&mut c, "polyCube -n box -w 1 -h 1 -d 1; move 7 0 0 box; select -r box.f[*];");
+    c.exec("polyProjection", json!({"type": "planar", "mapDirection": "y"})).unwrap();
+    ok(&mut c, "select -r box;");
+    click_role(&mut c, &vp, "toggle_mode");
+    click_role(&mut c, &vp, "rotation_circle");
+    let m = manip(&mut c, &vp);
+    let d = node_manip::describe(&mut c, &vp, 1.0);
+    let center = json_vec(&d["widget"]["rotationCircle"]["world"]);
+    assert!(vp.cam.dir_to_eye().cross((vp.cam.eye() - center).normalize_or_zero()).length_squared() > 1e-9);
+    for role in ["rotation_circle", "rotate_x", "rotate_y", "rotate_z", "screen_roll"] {
+        assert_ring_arc_visible(&vp, &m, &d, role);
+    }
+    // Both halves of the screen-roll ring stay pickable and draggable.
+    let h = m.handles.iter().find(|h| h.role == "screen_roll").unwrap();
+    let Form::Ring { centre, .. } = h.form else { panic!() };
+    let near = node_manip::ring_grip(&vp, h);
+    let far = centre - (near - centre);
+    let screen = vp.screen();
+    let near_px = screen.project(near).unwrap();
+    let far_px = screen.project(far).unwrap();
+    assert_eq!(node_manip::hit(&vp, &m, near_px, 1.0).map(|h| h.role.as_str()), Some("screen_roll"), "near pick");
+    assert_eq!(node_manip::hit(&vp, &m, far_px, 1.0).map(|h| h.role.as_str()), Some("screen_roll"), "far pick");
+    let cam = camera_snapshot(&vp);
+    let rot_before = vec3(&mut c, "polyPlanarProj1.rotate");
+    let by = DVec2::new(-35.0, 25.0);
+    assert_eq!(node_manip::mouse(&mut c, &vp, 0, 1, far_px, 1, 1.0), Some(true), "far-half press");
+    assert_eq!(node_manip::describe(&mut c, &vp, 1.0)["grab"], json!("screen_roll"));
+    for k in 1..=4 {
+        node_manip::mouse(&mut c, &vp, 1, 0, far_px + by * (k as f64 / 4.0), 1, 1.0);
+    }
+    node_manip::mouse(&mut c, &vp, 2, 1, far_px + by, 0, 1.0);
+    assert_ne!(vec3(&mut c, "polyPlanarProj1.rotate"), rot_before, "far-half drag turns the projection");
+    assert_camera_same(&vp, cam);
 }
 
 #[test]

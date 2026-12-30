@@ -25,9 +25,7 @@ fn click_role(c: &mut Core, vp: &Viewport, role: &str) {
     let at = match &h.form {
         Form::Arrow { to, .. } | Form::Cube { to, .. } => vp.screen().project(*to).unwrap(),
         Form::Dot { at } | Form::Box { at, .. } | Form::Toggle { at, .. } => vp.screen().project(*at).unwrap(),
-        Form::Ring { centre, axis, radius } => {
-            vp.screen().project(node_manip::ring_grip(vp, *centre, *axis, *radius)).unwrap()
-        }
+        Form::Ring { .. } => vp.screen().project(node_manip::ring_grip(vp, h)).unwrap(),
     };
     assert_eq!(node_manip::mouse(c, vp, 0, 1, at, 1, 1.0), Some(true), "press {role}");
     node_manip::mouse(c, vp, 2, 1, at, 0, 1.0);
@@ -39,9 +37,7 @@ fn grip_by_role(vp: &Viewport, m: &Manip, role: &str) -> DVec2 {
     match &h.form {
         Form::Arrow { to, .. } | Form::Cube { to, .. } => s.project(*to).unwrap(),
         Form::Dot { at } | Form::Box { at, .. } | Form::Toggle { at, .. } => s.project(*at).unwrap(),
-        Form::Ring { centre, axis, radius } => {
-            s.project(node_manip::ring_grip(vp, *centre, *axis, *radius)).unwrap()
-        }
+        Form::Ring { .. } => s.project(node_manip::ring_grip(vp, h)).unwrap(),
     }
 }
 
@@ -61,9 +57,7 @@ fn grip(vp: &Viewport, m: &Manip, attr: &str) -> DVec2 {
     match &h.form {
         Form::Arrow { to, .. } | Form::Cube { to, .. } => s.project(*to).unwrap(),
         Form::Dot { at } | Form::Box { at, .. } | Form::Toggle { at, .. } => s.project(*at).unwrap(),
-        Form::Ring { centre, axis, radius } => {
-            s.project(node_manip::ring_grip(vp, *centre, *axis, *radius)).unwrap()
-        }
+        Form::Ring { .. } => s.project(node_manip::ring_grip(vp, h)).unwrap(),
     }
 }
 
@@ -442,7 +436,8 @@ fn camera_centre_of_interest() {
 
 /// Rotation rings draw and pick only their camera-facing half, or the whole circle when face-on.
 fn assert_ring_arc_visible(vp: &Viewport, m: &Manip, lines: &[(DVec3, DVec3, [u8; 4])], h: &node_manip::Handle) {
-    let Form::Ring { centre, axis, radius } = h.form else { panic!("{} is not a ring", h.role) };
+    let Form::Ring { centre, axis, radius, full_circle } = h.form else { panic!("{} is not a ring", h.role) };
+    assert!(!full_circle, "{} is an object-axis ring", h.role);
     let eye = if vp.cam.ortho() { vp.cam.dir_to_eye() } else { (vp.cam.eye() - centre).normalize_or_zero() };
     let segs: Vec<_> = lines
         .iter()
@@ -459,6 +454,9 @@ fn assert_ring_arc_visible(vp: &Viewport, m: &Manip, lines: &[(DVec3, DVec3, [u8
         return;
     }
     assert!(segs.iter().all(|(a, b, _)| ((*a + *b) * 0.5 - centre).dot(eye) >= -1e-6 * radius), "{} draws an away-facing half", h.role);
+    let (first, _, _) = segs[0];
+    let (_, last, _) = *segs.last().unwrap();
+    assert!((first - centre).dot(last - centre) < -0.999 * radius * radius, "{} does not span half a circle", h.role);
     let screen = vp.screen();
     assert!(
         segs.iter()
