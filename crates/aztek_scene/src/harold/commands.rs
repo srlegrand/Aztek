@@ -1146,7 +1146,18 @@ fn harold_bake(s: &mut Session, a: &Args) -> CmdResult {
         let mut by_pair: Vec<((String, u32, String, u32), Vec<usize>)> = Vec::new();
         for (pi, spec) in specs.iter().enumerate() {
             let pname = spec.pass.name();
-            let pair = pass_pair(pass_src.get(pname).map(String::as_str), pass_tgt.get(pname).map(String::as_str), target);
+            let src_override = pass_src.get(pname).map(String::as_str);
+            let tgt_override = pass_tgt.get(pname).map(String::as_str);
+            let missing = src_override.filter(|s| !target.uv_sets.iter().any(|u| u == s))
+                .or_else(|| tgt_override.filter(|s| !target.uv_sets.iter().any(|u| u == s)));
+            if let Some(set) = missing {
+                let warning = format!("haroldBake: {}: no UV set {set}; skipping pass {pname}", target.name);
+                if !warnings.contains(&warning) {
+                    warnings.push(warning);
+                }
+                continue;
+            }
+            let pair = pass_pair(src_override, tgt_override, target);
             if let Some((_, list)) = by_pair.iter_mut().find(|(k, _)| *k == pair) {
                 list.push(pi);
             } else {
@@ -1235,7 +1246,8 @@ fn harold_bake(s: &mut Session, a: &Args) -> CmdResult {
         }
     }
 
-    if beauty && format == BakeFormat::Exr {
+    let beauty_exr = specs.iter().find(|s| s.pass.is_beauty()).is_some_and(|s| s.format.unwrap_or(format) == BakeFormat::Exr);
+    if beauty_exr {
         warnings.push("haroldBake: EXR beauty is linear; sRGB does not apply".into());
     }
 
@@ -1290,7 +1302,7 @@ fn harold_bake_info(s: &mut Session, a: &Args) -> CmdResult {
     let rows = arg_list(a.get("objects"));
     let default_uv = a.get("uvSet").and_then(Value::as_str).filter(|s| !s.is_empty());
     let mut warnings = Vec::new();
-    let targets = bake_targets(s, &rows, default_uv, None, false, &mut warnings).map_err(aztek_ops::CommandError::new)?;
+    let targets = bake_targets(s, &rows, default_uv, None, true, &mut warnings).map_err(aztek_ops::CommandError::new)?;
     let mut tr = std::mem::take(&mut s.extras.harold.translator);
     let translated = super::translate(s, &mut tr, &Request::default());
     s.extras.harold.translator = tr;

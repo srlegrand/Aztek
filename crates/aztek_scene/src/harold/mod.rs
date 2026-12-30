@@ -182,9 +182,22 @@ fn build_mesh(name: &str, mesh: &Mesh, levels: u32, source: Option<&str>, target
     let tris: Vec<[u32; 3]> = rm.indices.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
     let tri_faces: Vec<u32> = rm.triangle_faces.iter().map(|&f| faces.as_ref().map_or(f, |m| m.get(f as usize).copied().unwrap_or(f))).collect();
     let n = tris.len();
-    let mut data = MeshData::new(name, rm.positions.clone(), rm.normals.clone(), uvs, tris, vec![0; n]);
-    data.source_uvs = source_uvs;
-    data.uv_layers = uv_layers;
+    let normals = if rm.normals.len() == rm.positions.len() { vec![rm.normals.clone()] } else { Vec::new() };
+    let mut data = MeshData {
+        name: name.into(),
+        keys: vec![rm.positions.clone()],
+        normals,
+        uvs,
+        source_uvs,
+        uv_layers,
+        tangents: Vec::new(),
+        source_tangents: Vec::new(),
+        tris,
+        tri_shader: vec![0; n],
+        bvh: Default::default(),
+        tri_soa: Default::default(),
+        curves: None,
+    };
     data.build();
     (data, tri_faces)
 }
@@ -411,13 +424,13 @@ pub fn translate(s: &mut Session, tr: &mut Translator, req: &Request) -> Result<
     let mut mats = std::mem::take(&mut scene.materials);
     let mut names = std::mem::take(&mut scene.material_names);
     let mut attrs = std::mem::take(&mut scene.bake_attributes);
-    // Explicit UV links get a slot in the translated mesh's named UV layers. Up to four sets are carried.
+    // Explicit UV links get a slot in the translated mesh's named UV layers. Up to four sets are carried, assigned
+    // in sorted node order so the layout does not depend on hash-map iteration.
     let mut uv_slots: HashMap<String, u32> = HashMap::new();
     let mut uv_layer_of: HashMap<String, u32> = HashMap::new();
-    for (node, set) in &req.uv_links {
-        if set.is_empty() {
-            continue;
-        }
+    let mut links: Vec<(&String, &String)> = req.uv_links.iter().filter(|(_, set)| !set.is_empty()).collect();
+    links.sort();
+    for (node, set) in links {
         let next = uv_slots.len() as u32;
         let slot = *uv_slots.entry(set.clone()).or_insert(next);
         if slot < 4 {

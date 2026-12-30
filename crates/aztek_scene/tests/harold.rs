@@ -2072,6 +2072,91 @@ fn render_view_has_a_view_transform_of_its_own() {
     assert_eq!((q(&mut s), shown(&mut s)), (json!(ACES), aces));
 }
 
+#[test]
+fn harold_bake_consolidated_per_pass_uv_override_merges_groups() {
+    let mut s = scene();
+    for name in ["pCube1", "pCube2"] {
+        let cube = run(&mut s, "polyCube", json!({"name": name}))[0].as_str().unwrap().to_string();
+        let m = make_material(&mut s, "openPBRSurface", name);
+        set(&mut s, &format!("{m}.baseColor"), json!([0.7, 0.3, 0.2]));
+        run(&mut s, "sets", json!({"args": [format!("{cube}.f[0:5]")], "edit": true, "forceElement": format!("{m}SG")}));
+        run(&mut s, "polyUVSet", json!({"args": [cube.clone()], "copy": true, "uvSet": "map1", "newUVSet": "map2"}));
+    }
+    let dir = bake_dir("consolidated-groups");
+    let base = json!({
+        "consolidated": true,
+        "objects": "pCube1:map1>map1+pCube2",
+        "attributes": "baseColor",
+        "passUvSource": "baseColor=map2",
+        "passUvTarget": "baseColor=map1",
+        "width": 2, "height": 2, "samples": 1, "aa": 1, "padding": 0,
+        "format": "exr", "depth": 16, "folder": dir.display().to_string(),
+    });
+    let separate = run(&mut s, "haroldBake", base.clone());
+    let files: Vec<&str> = separate["files"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+    assert_eq!(files.len(), 2, "{separate}");
+    assert!(files.iter().all(|f| f.contains("/pCubeShape1/")), "both passes share the head folder: {files:?}");
+    assert!(files.iter().any(|f| f.ends_with("beauty.exr")) && files.iter().any(|f| f.ends_with("baseColor.exr")), "{files:?}");
+    assert_eq!(separate["manifests"].as_array().unwrap().len(), 1);
+    let manifest: Value = serde_json::from_slice(&std::fs::read(separate["manifests"][0].as_str().unwrap()).unwrap()).unwrap();
+    assert_eq!(manifest["object"]["consolidated"], json!(true));
+    assert_eq!(manifest["object"]["objects"].as_array().unwrap().len(), 2);
+    let passes: Vec<&str> = manifest["passes"].as_array().unwrap().iter().map(|p| p["pass"].as_str().unwrap()).collect();
+    assert_eq!(passes.len(), 2, "{passes:?}");
+    assert!(passes.contains(&"beauty") && passes.contains(&"baseColor"), "{passes:?}");
+
+    let mut merged_call = base.clone();
+    merged_call["mergePasses"] = json!(true);
+    merged_call["folder"] = json!(dir.join("merged").display().to_string());
+    let merged = run(&mut s, "haroldBake", merged_call);
+    assert_eq!(merged["files"].as_array().unwrap().len(), 1, "{merged}");
+    let exr = std::path::Path::new(merged["files"][0].as_str().unwrap());
+    assert!(exr.file_name().unwrap().to_string_lossy().contains("passes.exr"));
+    for name in ["R", "G", "B", "A", "baseColor.R", "baseColor.G", "baseColor.B"] {
+        assert!(exr_has_channel(exr, name), "missing channel {name}");
+    }
+    let merged_manifest: Value = serde_json::from_slice(&std::fs::read(merged["manifests"][0].as_str().unwrap()).unwrap()).unwrap();
+    let base_row = merged_manifest["passes"].as_array().unwrap().iter().find(|p| p["pass"] == "baseColor").unwrap();
+    assert_eq!(base_row["channels"], json!(["baseColor.R", "baseColor.G", "baseColor.B"]));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn harold_bake_pass_uv_override_missing_set_warns_and_skips() {
+    let mut s = scene();
+    for name in ["pCube1", "pCube2"] {
+        let cube = run(&mut s, "polyCube", json!({"name": name}))[0].as_str().unwrap().to_string();
+        let m = make_material(&mut s, "openPBRSurface", name);
+        set(&mut s, &format!("{m}.baseColor"), json!([0.5, 0.4, 0.3]));
+        run(&mut s, "sets", json!({"args": [format!("{cube}.f[0:5]")], "edit": true, "forceElement": format!("{m}SG")}));
+    }
+    run(&mut s, "polyUVSet", json!({"args": ["pCube1"], "copy": true, "uvSet": "map1", "newUVSet": "map2"}));
+    let dir = bake_dir("override-missing-set");
+    let result = run(&mut s, "haroldBake", json!({
+        "objects": "pCube1 pCube2",
+        "attributes": "baseColor",
+        "passUvSource": "baseColor=map2",
+        "passUvTarget": "baseColor=map1",
+        "width": 2, "height": 2, "samples": 1, "aa": 1, "padding": 0,
+        "format": "png", "folder": dir.display().to_string(),
+    }));
+    let files: Vec<&str> = result["files"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+    assert_eq!(files.len(), 3, "{result}");
+    assert!(files.iter().any(|f| f.contains("pCubeShape1") && f.ends_with("baseColor.png")), "{files:?}");
+    assert!(!files.iter().any(|f| f.contains("pCubeShape2") && f.ends_with("baseColor.png")), "{files:?}");
+    assert!(result["warnings"].as_array().unwrap().iter().any(|w| w.as_str().unwrap_or("").contains("no UV set map2; skipping pass baseColor")), "{result}");
+    let _ = std::fs::remove_dir_all(&dir);
+
+    // A beauty format override to EXR still reports that EXR beauty is linear.
+    let dir = bake_dir("beauty-format-warning");
+    let result = run(&mut s, "haroldBake", json!({
+        "objects": "pCube1", "width": 2, "height": 2, "samples": 1, "aa": 1, "padding": 0,
+        "format": "png", "passFormat": "beauty=exr", "folder": dir.display().to_string(),
+    }));
+    assert!(result["warnings"].as_array().unwrap().iter().any(|w| w.as_str().unwrap_or("").contains("EXR beauty is linear")), "{result}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 fn write_rgba_png(path: &std::path::Path, w: u32, h: u32, px: &[u8]) {
     image::save_buffer_with_format(path, px, w, h, image::ExtendedColorType::Rgba8, image::ImageFormat::Png).unwrap();
 }
@@ -2253,6 +2338,8 @@ fn harold_bake_consolidated_compartments_with_standalone_objects() {
     let two_children = run(&mut s, "haroldBake", call.clone());
     let m: Value = serde_json::from_slice(&std::fs::read(two_children["manifests"][0].as_str().unwrap()).unwrap()).unwrap();
     assert_eq!(m["object"]["objects"].as_array().unwrap().len(), 3);
+    let info = run(&mut s, "haroldBakeInfo", json!({"objects": "pCube1:map1>map1+pCube2"}));
+    assert_eq!(info["objects"].as_array().unwrap().len(), 2, "haroldBakeInfo resolves compartment children: {info}");
     assert!(s.run("haroldBake", json!({"aa": 2, "objects": "pCube1", "width": 2, "height": 2})).is_err());
     let _ = std::fs::remove_dir_all(&dir);
 }

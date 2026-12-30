@@ -12,9 +12,11 @@ import tempfile
 
 PROBE = r'''
 import json
+import os
+import time
 import traceback
-from maya import cmds
-import maya.mel as mel
+from aztek import cmds
+import aztek.mel as mel
 from PySide6 import QtWidgets, QtCore, QtGui
 
 RESULT = '/tmp/aztek_rtt_tree_result.json'
@@ -190,6 +192,59 @@ def check():
         res = drag_drop(dialog, 'headShape2', 'headShape1')
         assert res[2] is False and 'headShape2' in top_names(dialog), (res, top_names(dialog))
         assert any('Only one level' in l.text() for l in dialog.findChildren(QtWidgets.QLabel))
+
+        # The UI consolidated bake sends the compartment as a head+children row and writes one image per pass.
+        drag_drop(dialog, 'childShape1', 'headShape1')
+        assert 'childShape1' in children_of(dialog, 'headShape1')
+        out = os.environ['AZTEK_RTT_OUT']
+        folder = next(e for e in dialog.findChildren(QtWidgets.QLineEdit) if e.text() == 'textures')
+        spins = [s for s in dialog.findChildren(QtWidgets.QSpinBox) if s.toolTip() == '' and s.maximum() == 1000000]
+        assert len(spins) >= 2, 'resolution spin boxes missing'
+        spins[0].setValue(2)
+        spins[1].setValue(2)
+        next(s for s in dialog.findChildren(QtWidgets.QSpinBox) if s.toolTip().startswith('Total path samples')).setValue(1)
+        folder.setText(os.path.join(out, 'consolidated'))
+        bake_btn = next(b for b in dialog.findChildren(QtWidgets.QPushButton) if b.text() == 'Bake')
+        bake_btn.click()
+        for _ in range(300):
+            QtWidgets.QApplication.processEvents()
+            if bake_btn.isEnabled():
+                break
+            time.sleep(0.03)
+        assert bake_btn.isEnabled(), 'consolidated bake did not finish'
+        base = os.path.join(out, 'consolidated', 'headShape1')
+        assert os.path.isfile(os.path.join(base, 'beauty.exr')), os.listdir(os.path.join(out, 'consolidated'))
+        assert not os.path.exists(os.path.join(out, 'consolidated', 'childShape1')), 'child must not bake separately'
+        with open(os.path.join(base, 'bake.json')) as f:
+            manifest = json.load(f)
+        assert manifest['object']['consolidated'] is True, manifest['object']
+        assert [o['uv_set'] for o in manifest['object']['objects']] == ['map1', 'map1'], manifest['object']
+
+        # Saving keeps the compartment parent, and reopening the window reads the tree back.
+        dialog.hide()
+        QtWidgets.QApplication.processEvents()
+        saved = json.loads(cmds.getAttr('haroldBakeSettings.objects'))
+        child_row = next(r for r in saved if r['path'].endswith('|childShape1'))
+        head_row = next(r for r in saved if r['path'].endswith('|headShape1'))
+        assert child_row.get('parent') == head_row['path'], saved
+        assert cmds.getAttr('haroldBakeSettings.consolidated') == 1
+        dialog.show()
+        QtWidgets.QApplication.processEvents()
+
+        # With consolidated baking off the same tree bakes each object on its own, as before.
+        consolidated = next(c for c in dialog.findChildren(QtWidgets.QCheckBox) if c.text() == 'Consolidated baking')
+        consolidated.setChecked(False)
+        QtWidgets.QApplication.processEvents()
+        folder.setText(os.path.join(out, 'standalone'))
+        bake_btn.click()
+        for _ in range(300):
+            QtWidgets.QApplication.processEvents()
+            if bake_btn.isEnabled():
+                break
+            time.sleep(0.03)
+        assert bake_btn.isEnabled(), 'standalone bake did not finish'
+        assert os.path.isfile(os.path.join(out, 'standalone', 'headShape1', 'beauty.exr'))
+        assert os.path.isfile(os.path.join(out, 'standalone', 'childShape1', 'beauty.exr'))
         finish({'ok': True, 'compat': compat(dialog)})
     except Exception:
         finish({'error': traceback.format_exc()})
@@ -224,7 +279,7 @@ with tempfile.TemporaryDirectory(prefix="aztek_rtt_tree_") as directory:
     probe.write_text(PROBE.replace("RESULT = '/tmp/aztek_rtt_tree_result.json'", "RESULT = %r" % str(result)))
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen", XDG_CONFIG_HOME=str(work / "config"),
                AZTEK_PREFS=str(work / "prefs"), AZTEK_APP_DIR=str(work / "aztek"),
-               XDG_DATA_HOME=str(work / "data"))
+               XDG_DATA_HOME=str(work / "data"), AZTEK_RTT_OUT=str(work / "out"))
     subprocess.run([str(Path(sys.argv[1]).resolve()), "--script", str(probe)], env=env, check=True, timeout=40)
     payload = json.loads(result.read_text())
     assert "error" not in payload, payload.get("error")

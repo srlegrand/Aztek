@@ -97,9 +97,10 @@ haroldBake [-objects "pCube1:map1>map2 pCube2:map1"] [-beauty true] [-consolidat
 - `-isolate` removes the contribution of surrounding geometry but keeps lights, image-based lighting, the sky and the
   atmosphere.
 - `-mergePasses` writes one EXR per object or compartment with every pass as channels instead of one file per pass.
-  Every pass must be EXR and share one bit depth. When beauty is absent, the first remaining pass carries the
-  unprefixed channels (`R`, `G`, `B`, `A` or the scalar's name) and all later passes are prefixed with their names;
-  when beauty is present and first, beauty carries the unprefixed channels.
+  Every pass must be EXR and share one bit depth, including across UV-pair groups that contribute to the same file.
+  When beauty is present and first, beauty carries the unprefixed channels (`R`, `G`, `B`, `A`) and every other pass
+  is prefixed with its name. When beauty is absent, the first remaining pass is prefixed with its name like every
+  other pass; the scalar AOVs `Z` and `A` keep their names when they are not first.
 - `-async` starts the job and returns `{"started": true}`. `-status` returns the running or last bake's state:
   `running`, `done`, `cancelled`, `object`, `objectIndex`, `objects`, `pass`, `passIndex`, `passes`, `texelsDone`,
   `texelsTotal`, `elapsed`, `warnings`, `files`, `manifests` and `error`. `-cancel` stops the job and waits.
@@ -117,7 +118,8 @@ haroldBake [-objects "pCube1:map1>map2 pCube2:map1"] [-beauty true] [-consolidat
 A missing object, a component name, an object that is not a mesh, an object with no UVs, a missing source or target UV
 set, an unknown AOV, an attribute no selected material has, an unsupported format-depth pair, an invalid `-aa`, or an
 empty pass list are reported before work starts. A row whose UV set does not exist is warned about and skipped; the
-rest of the bake continues. A bake with no usable object fails. An object with no UVs is warned about and skipped. An
+rest of the bake continues. A per-pass UV override naming a set an object lacks is warned about and skipped for that
+object and pass. A bake with no usable object fails. An object with no UVs is warned about and skipped. An
 unsupported pair, unknown AOV, unknown attribute or invalid AA fails the request before any file is written.
 
 ## UV sets and UV links
@@ -193,7 +195,8 @@ An attribute pass whose material reads a file texture takes the highest source b
 8-bit source selects 8-bit output, a 16-bit source selects 16-bit output, and a float source selects 32-bit output.
 A 24-bit RGB file is 8 bits per channel and selects 8; there is no 24-bit output depth. The default is per object,
 because two objects may use different materials. The texture cache records the decoded depth of each source. When the
-attribute is constant and has no file texture, the category default applies. The user can always override the row.
+attribute is constant and has no file texture, the category default applies. In a consolidated compartment the highest
+source depth across all its members is used. The user can always override the row.
 
 ## Colour spaces and channels
 

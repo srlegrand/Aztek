@@ -504,12 +504,14 @@ fn channels_for(kind: &PassKind, format: BakeFormat) -> Channels {
     }
 }
 
-fn attribute_source_depth(scene: &Scene, instance: &crate::geom::Instance, name: &str) -> u8 {
+fn attribute_source_depth(scene: &Scene, instances: &[&crate::geom::Instance], name: &str) -> u8 {
     let mut max = 0u8;
-    for &m in &instance.shaders {
-        if let Some(attrs) = scene.bake_attributes.get(m as usize) {
-            if let Some(a) = attrs.iter().find(|a| a.name == name) {
-                max = max.max(scene.network.source_depth(a.input));
+    for instance in instances {
+        for &m in &instance.shaders {
+            if let Some(attrs) = scene.bake_attributes.get(m as usize) {
+                if let Some(a) = attrs.iter().find(|a| a.name == name) {
+                    max = max.max(scene.network.source_depth(a.input));
+                }
             }
         }
     }
@@ -530,14 +532,14 @@ fn attribute_default_depth(kind: AttributeKind, format: BakeFormat) -> BitDepth 
     nearest_supported(format, desired)
 }
 
-fn pass_depth(scene: &Scene, instance: &crate::geom::Instance, request: &BakeRequest, pass: &ResolvedPass) -> BitDepth {
+fn pass_depth(scene: &Scene, instances: &[&crate::geom::Instance], request: &BakeRequest, pass: &ResolvedPass) -> BitDepth {
     if let Some(depth) = pass.depth {
         return depth;
     }
     match &pass.kind {
         PassKind::Attribute { kind, .. } => {
             let source = match &pass.pass {
-                BakePass::Attribute(name) => attribute_source_depth(scene, instance, name),
+                BakePass::Attribute(name) => attribute_source_depth(scene, instances, name),
                 _ => 0,
             };
             if source == 0 {
@@ -720,14 +722,15 @@ fn prepare_bands<'a>(scene: &'a Scene, request: &'a BakeRequest, objects: &[&'a 
     })
 }
 
-/// Stratified jitter inside one coverage cell, from the texel and sample index alone, so every band and thread sees
-/// the same points as a serial, buffered bake.
+/// One coverage subpixel's position relative to the texel centre: the centre itself for aa 1, and a stratified
+/// jittered point inside its grid cell for aa 4. It depends only on the texel and cell, so coverage and shading use the
+/// same points and every band and thread sees what a serial, buffered bake does.
 #[inline]
-fn subpixel_offset(x: u32, y: u32, cell: u32, s: u32, setup: &BandSetup<'_>) -> (f32, f32) {
-    if setup.aa == 1 && setup.samples == 1 {
+fn subpixel_offset(x: u32, y: u32, cell: u32, setup: &BandSetup<'_>) -> (f32, f32) {
+    if setup.aa == 1 {
         return (0.0, 0.0);
     }
-    let mut jitter = Sampler::new(x, y, s, setup.request.seed ^ 0x9e37_79b9);
+    let mut jitter = Sampler::new(x, y, cell, setup.request.seed ^ 0x9e37_79b9);
     let q = jitter.next_2d();
     let cx = (cell % setup.grid) as f32;
     let cy = (cell / setup.grid) as f32;
@@ -795,7 +798,7 @@ fn bake_band(setup: &BandSetup<'_>, band_start: u32, rows: u32, cancel: Option<&
                 for x in x0..=x1 {
                     let at = (local_y * width + x) as usize;
                     for k in 0..setup.aa {
-                        let (dx, dy) = subpixel_offset(x, y, k, 0, setup);
+                        let (dx, dy) = subpixel_offset(x, y, k, setup);
                         let u = (x as f32 + dx + 0.5) / width as f32;
                         let v = 1.0 - (y as f32 + dy + 0.5) / setup.height as f32;
                         if barycentric(u, v, &uvs, det).is_none() {
@@ -833,12 +836,22 @@ fn bake_band(setup: &BandSetup<'_>, band_start: u32, rows: u32, cancel: Option<&
             if covered[at] == 0 {
                 continue;
             }
-            for s in 0..setup.samples {
-                let k = s % setup.aa;
-                let owner = owner_sub[at * aa + k as usize];
-                if owner == u64::MAX {
-                    continue;
+            // The shared sample budget is spread across the covered subpixels only, so a partly covered texel uses
+            // every sample and a budget smaller than the subpixel count still lands on a covered one.
+            let mut cells = [0u32; 4];
+            let mut cell_count = 0usize;
+            for k in 0..setup.aa {
+                if owner_sub[at * aa + k as usize] != u64::MAX {
+                    cells[cell_count] = k;
+                    cell_count += 1;
                 }
+            }
+            if cell_count == 0 {
+                continue;
+            }
+            for s in 0..setup.samples {
+                let k = cells[s as usize % cell_count];
+                let owner = owner_sub[at * aa + k as usize];
                 let slot = (owner >> 32) as usize;
                 let prim = owner as u32;
                 let bo = &setup.objects[slot];
@@ -848,13 +861,10 @@ fn bake_band(setup: &BandSetup<'_>, band_start: u32, rows: u32, cancel: Option<&
                 if det.abs() < 1e-20 {
                     continue;
                 }
-                let (dx, dy) = subpixel_offset(x, y, k, s, setup);
+                let (dx, dy) = subpixel_offset(x, y, k, setup);
                 let u = (x as f32 + dx + 0.5) / width as f32;
                 let v = 1.0 - (y as f32 + dy + 0.5) / setup.height as f32;
-                let Some((b1, b2)) = barycentric(u, v, &uvs, det).or_else(|| {
-                    let (rx, ry) = subpixel_offset(x, y, k, 0, setup);
-                    barycentric((x as f32 + rx + 0.5) / width as f32, 1.0 - (y as f32 + ry + 0.5) / setup.height as f32, &uvs, det)
-                }) else { continue };
+                let Some((b1, b2)) = barycentric(u, v, &uvs, det) else { continue };
                 let d = (dx * dx + dy * dy).sqrt();
                 let inst = bo.object.instance;
                 let sp = if !bo.mesh.source_uvs.is_empty() {
@@ -1016,11 +1026,12 @@ fn bake_object_resolved(scene: &Scene, request: &BakeRequest, objects: &[&BakeOb
         ));
     }
     let mut images = Vec::new();
+    let instances: Vec<&crate::geom::Instance> = setup.objects.iter().map(|bo| bo.instance).collect();
     for (k, &pi) in setup.active_passes.iter().enumerate() {
         let pass = &setup.passes[pi];
         let mut pixels = std::mem::take(&mut full[k]);
         fill_padding(&mut pixels, &covered, width, height, request.padding);
-        let depth = pass_depth(scene, setup.objects[0].instance, request, pass);
+        let depth = pass_depth(scene, &instances, request, pass);
         let attribute = match &pass.kind {
             PassKind::Attribute { kind, space } => Some((*kind, *space)),
             _ => None,
@@ -1189,6 +1200,7 @@ fn bake_object_streamed(
     }
     let mut metadata = Vec::new();
     let mut files = Vec::new();
+    let instances: Vec<&crate::geom::Instance> = setup.objects.iter().map(|bo| bo.instance).collect();
     for &pi in &setup.active_passes {
         if cancelled(cancel) {
             return Ok(None);
@@ -1215,7 +1227,7 @@ fn bake_object_streamed(
             return Err(format!("streamed coverage has {} texels, expected {expected}", covered.len()));
         }
         fill_padding(&mut pixels, &covered, width, height, request.padding);
-        let depth = pass_depth(scene, setup.objects[0].instance, request, pass);
+        let depth = pass_depth(scene, &instances, request, pass);
         let color_space = pass_color_space(pass, depth);
         let file_name = pass_file_name(request, pass.pass.name(), pass.format);
         let path = dir.join(&file_name);
@@ -1293,7 +1305,7 @@ fn fill_padding(pixels: &mut [Vec4], covered: &[bool], width: u32, height: u32, 
 pub fn bake(scene: &Scene, request: &BakeRequest) -> Result<BakeResult, String> {
     let status = Mutex::new(BakeStatus::default());
     let mut manifests = HashMap::new();
-    let mut exrs = HashSet::new();
+    let mut exrs = HashMap::new();
     bake_with(scene, request, None, &status, Instant::now(), 0, request.objects.len() as u32, 0, None, true, &mut manifests, &mut exrs)
 }
 
@@ -1304,23 +1316,29 @@ pub fn bake_groups(groups: &[(Arc<Scene>, BakeRequest)]) -> Result<BakeResult, S
     bake_groups_with(groups, None, &status, Instant::now())
 }
 
+/// Number of output images a request writes: one per object, or one per consolidated group.
+fn unit_count(objects: &[BakeObject]) -> usize {
+    let mut groups = HashSet::new();
+    objects.iter().filter(|o| o.group == BakeObject::NO_GROUP || groups.insert(o.group)).count()
+}
+
 fn bake_groups_with(
     groups: &[(Arc<Scene>, BakeRequest)],
     cancel: Option<&AtomicBool>,
     status: &Mutex<BakeStatus>,
     started: Instant,
 ) -> Result<BakeResult, String> {
-    let object_total: u32 = groups.iter().map(|(_, r)| r.objects.len() as u32).sum();
+    let object_total: u32 = groups.iter().map(|(_, r)| unit_count(&r.objects) as u32).sum();
     let mut texel_total = 0u64;
     for (scene, request) in groups {
         let passes = resolve_passes(scene, request)?;
-        texel_total += request.objects.len() as u64 * passes.len() as u64 * request.width.max(1) as u64 * request.height.max(1) as u64;
+        texel_total += unit_count(&request.objects) as u64 * passes.len() as u64 * request.width.max(1) as u64 * request.height.max(1) as u64;
     }
     let mut combined = BakeResult::default();
     let mut object_base = 0u32;
     let mut texel_base = 0u64;
     let mut merged_manifests: HashMap<PathBuf, serde_json::Value> = HashMap::new();
-    let mut merged_exrs: HashSet<PathBuf> = HashSet::new();
+    let mut merged_exrs: HashMap<PathBuf, bool> = HashMap::new();
     for (i, (scene, request)) in groups.iter().enumerate() {
         if cancelled(cancel) {
             break;
@@ -1328,10 +1346,18 @@ fn bake_groups_with(
         let last = i + 1 == groups.len();
         let mut result = bake_with(scene, request, cancel, status, started, object_base, object_total, texel_base, Some(texel_total), last, &mut merged_manifests, &mut merged_exrs)?;
         let passes = resolve_passes(scene, request)?;
-        object_base += request.objects.len() as u32;
-        texel_base += request.objects.len() as u64 * passes.len() as u64 * request.width.max(1) as u64 * request.height.max(1) as u64;
-        combined.files.append(&mut result.files);
-        combined.manifests.append(&mut result.manifests);
+        object_base += unit_count(&request.objects) as u32;
+        texel_base += unit_count(&request.objects) as u64 * passes.len() as u64 * request.width.max(1) as u64 * request.height.max(1) as u64;
+        for file in result.files.drain(..) {
+            if !combined.files.contains(&file) {
+                combined.files.push(file);
+            }
+        }
+        for manifest in result.manifests.drain(..) {
+            if !combined.manifests.contains(&manifest) {
+                combined.manifests.push(manifest);
+            }
+        }
         combined.warnings.append(&mut result.warnings);
     }
     {
@@ -1359,7 +1385,7 @@ fn bake_with(
     texel_total: Option<u64>,
     finish: bool,
     merged_manifests: &mut HashMap<PathBuf, serde_json::Value>,
-    merged_exrs: &mut HashSet<PathBuf>,
+    merged_exrs: &mut HashMap<PathBuf, bool>,
 ) -> Result<BakeResult, String> {
     let passes = resolve_passes(scene, request)?;
     if request.merge_passes {
@@ -1369,7 +1395,7 @@ fn bake_with(
     }
     let width = request.width.max(1);
     let height = request.height.max(1);
-    let total = texel_total.unwrap_or(request.objects.len() as u64 * passes.len() as u64 * width as u64 * height as u64);
+    let total = texel_total.unwrap_or(unit_count(&request.objects) as u64 * passes.len() as u64 * width as u64 * height as u64);
     {
         let mut st = status.lock().unwrap();
         st.objects = objects_total;
@@ -1498,8 +1524,16 @@ fn bake_with(
                 .iter()
                 .map(|p| ExrLayer { pass: &p.pass, pixels: &p.pixels, channels: p.channels })
                 .collect();
-            let append = !merged_exrs.insert(path.clone());
-            write_exr_layers(&path, baked.width, baked.height, &layers, depth == BitDepth::Sixteen, true, append)?;
+            let half = depth == BitDepth::Sixteen;
+            let append = match merged_exrs.get(&path) {
+                Some(&old) if old != half => return Err(format!("{label}: merge_passes needs one bit depth for every pass")),
+                Some(_) => true,
+                None => {
+                    merged_exrs.insert(path.clone(), half);
+                    false
+                }
+            };
+            write_exr_layers(&path, baked.width, baked.height, &layers, half, true, append)?;
             if !result.files.contains(&path) {
                 result.files.push(path.clone());
             }
@@ -2959,6 +2993,109 @@ mod tests {
         let r = request(1, 1);
         let baked = bake_object(&scene, &r, &r.objects[0]).unwrap();
         assert!(baked.pixels[0].y > 0.9 && baked.pixels[0].x < 0.1, "linked layer wins: {:?}", baked.pixels[0]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn aa_small_budget_samples_covered_cells_and_aa1_stays_centred() {
+        // Textured quad covering u 0.875..1.0: in a 4x4 bake only the right cells of the last column are covered.
+        let mut mesh = plane_mesh();
+        mesh.uvs = vec![
+            glam::Vec2::new(0.875, 0.0),
+            glam::Vec2::new(1.0, 0.0),
+            glam::Vec2::new(1.0, 1.0),
+            glam::Vec2::new(0.875, 1.0),
+        ];
+        let mut scene = Scene::new(Options::default());
+        scene.geo.meshes.push(Arc::new(mesh));
+        let m = scene.add_material("flat", flat(Vec3::new(0.4, 0.5, 0.6)));
+        scene.geo.instances.push(Instance::new("target", 0, Mat4::IDENTITY, vec![m]));
+        scene.prepare();
+        let mut r = request(4, 4);
+        r.samples = 1;
+        r.aa = 4;
+        r.adaptive_threshold = 0.0;
+        let baked = bake_object(&scene, &r, &r.objects[0]).unwrap();
+        let covered = baked.pixels[3];
+        assert!(covered.x > 0.35 && covered.y > 0.45 && covered.z > 0.55, "covered cell colour: {covered}");
+        assert!((covered.w - 0.5).abs() < 1e-3, "two of four subpixels covered: {covered}");
+        assert_eq!(baked.pixels[0], Vec4::ZERO, "uncovered texel stays clear");
+
+        // The budget is spent on the covered cells only: 8 samples per covered texel, 4 covered texels in a column.
+        r.samples = 8;
+        assert_eq!(bake_trace_count(&scene, &r, &r.objects[0]), 32);
+
+        // aa 1 keeps its samples on the texel centre whatever the count.
+        r.aa = 1;
+        r.samples = 4;
+        let passes = resolve_passes(&scene, &r).unwrap();
+        let setup = prepare_bands(&scene, &r, &[&r.objects[0]], &passes).unwrap();
+        assert_eq!(subpixel_offset(0, 0, 0, &setup), (0.0, 0.0));
+        let mut r4 = r.clone();
+        r4.aa = 4;
+        let passes4 = resolve_passes(&scene, &r4).unwrap();
+        let setup4 = prepare_bands(&scene, &r4, &[&r4.objects[0]], &passes4).unwrap();
+        for cell in 0..4u32 {
+            let (dx, dy) = subpixel_offset(1, 2, cell, &setup4);
+            assert!(dx >= -0.5 && dx <= 0.5 && dy >= -0.5 && dy <= 0.5, "cell {cell}: {dx}, {dy}");
+        }
+    }
+
+    #[test]
+    fn consolidated_attribute_depth_takes_the_highest_source_in_the_unit() {
+        let dir = temp_dir("consolidated-attr-depth");
+        let eight = dir.join("head8.png");
+        let sixteen = dir.join("child16.png");
+        write_png(&eight, [65535, 0, 0, 65535], 8);
+        write_png(&sixteen, [0, 65535, 0, 65535], 16);
+        let mut scene = Scene::new(Options::default());
+        scene.geo.meshes.push(Arc::new(plane_mesh()));
+        scene.geo.meshes.push(Arc::new(plane_mesh()));
+        let head_mat = scene.add_material("head", Material::Standard(Box::default()));
+        let child_mat = scene.add_material("child", Material::Standard(Box::default()));
+        let head_tex = file_node(&mut scene, &eight);
+        let child_tex = file_node(&mut scene, &sixteen);
+        scene.bake_attributes[head_mat as usize] = vec![attr("baseColor", Input::Link(head_tex, Out::Rgb), AttributeKind::Color)];
+        scene.bake_attributes[child_mat as usize] = vec![attr("baseColor", Input::Link(child_tex, Out::Rgb), AttributeKind::Color)];
+        scene.geo.instances.push(Instance::new("head", 0, Mat4::IDENTITY, vec![head_mat]));
+        scene.geo.instances.push(Instance::new("child", 1, Mat4::IDENTITY, vec![child_mat]));
+        scene.prepare();
+        let mut r = request(2, 2);
+        r.passes = vec![BakePassSpec::beauty(), BakePassSpec::attribute("baseColor")];
+        r.format = BakeFormat::Png;
+        r.depth = BitDepth::Eight;
+        let mut a = BakeObject::new(0);
+        let mut b = BakeObject::new(1);
+        a.group = 5;
+        b.group = 5;
+        r.objects = vec![a, b];
+        let dir_out = temp_dir("consolidated-attr-out");
+        r.output_folder = dir_out.clone();
+        let result = bake(&scene, &r).unwrap();
+        let manifest: serde_json::Value = serde_json::from_slice(&std::fs::read(&result.manifests[0]).unwrap()).unwrap();
+        let base = manifest["passes"].as_array().unwrap().iter().find(|p| p["pass"] == "baseColor").unwrap();
+        assert_eq!(base["bit_depth"], serde_json::json!(16), "child's 16-bit source sets the consolidated unit's depth");
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&dir_out);
+    }
+
+    #[test]
+    fn merged_exr_across_uv_groups_rejects_mixed_depths() {
+        let dir = temp_dir("mixed-merged");
+        let mut first = request(2, 2);
+        first.merge_passes = true;
+        first.format = BakeFormat::Exr;
+        first.depth = BitDepth::ThirtyTwo;
+        first.passes = vec![BakePassSpec::beauty()];
+        first.output_folder = dir.clone();
+        let mut second = request(2, 2);
+        second.merge_passes = true;
+        second.format = BakeFormat::Exr;
+        second.depth = BitDepth::Sixteen;
+        second.passes = vec![BakePassSpec::aov("N")];
+        second.output_folder = dir.clone();
+        let err = bake_groups(&[(Arc::new(lit_plane()), first), (Arc::new(lit_plane()), second)]).unwrap_err();
+        assert!(err.contains("one bit depth"), "{err}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -827,19 +827,40 @@ private:
         if (consolidated_->isChecked()) run_compatibility_check();
     }
 
-    QString objects_text() const {
-        QStringList rows;
-        for (const ObjectRow& r : collect_rows()) {
-            if (r.path.isEmpty()) continue;
-            if (r.parent.isEmpty()) {
-                rows << QString("%1:%2>%3").arg(r.path, r.source_uv.isEmpty() ? r.target_uv : r.source_uv, r.target_uv);
-            } else if (r.source_uv != r.target_uv) {
-                rows << QString("%1:%2>%3").arg(r.path, r.source_uv, r.target_uv);
-            } else {
-                rows << r.path;
-            }
+    QString row_text(const ObjectRow& r) const {
+        if (r.parent.isEmpty()) {
+            return QString("%1:%2>%3").arg(r.path, r.source_uv.isEmpty() ? r.target_uv : r.source_uv, r.target_uv);
         }
-        return rows.join(' ');
+        if (r.source_uv != r.target_uv) {
+            return QString("%1:%2>%3").arg(r.path, r.source_uv, r.target_uv);
+        }
+        return r.path;
+    }
+
+    QString objects_text() const {
+        const QVector<ObjectRow> rows = collect_rows();
+        if (!consolidated_->isChecked()) {
+            QStringList flat;
+            for (const ObjectRow& r : rows) {
+                if (r.path.isEmpty()) continue;
+                ObjectRow top = r;
+                top.parent.clear();
+                flat << row_text(top);
+            }
+            return flat.join(' ');
+        }
+        QStringList out;
+        for (const ObjectRow& r : rows) {
+            if (r.path.isEmpty() || !r.parent.isEmpty()) continue;
+            QString head = row_text(r);
+            QStringList children;
+            for (const ObjectRow& c : rows) {
+                if (!c.path.isEmpty() && c.parent == r.path) children << c.path;
+            }
+            if (!children.isEmpty()) head += "+" + children.join('+');
+            out << head;
+        }
+        return out.join(' ');
     }
 
     QStringList available_uv_sets() const {
