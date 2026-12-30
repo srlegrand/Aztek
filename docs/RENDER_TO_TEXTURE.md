@@ -19,8 +19,9 @@ and it never changes the main render's AOV list, resolution or camera.
   - **Target UV** selects the UV set that lays out the output image, coverage, alpha and padding.
   - When the two match, the bake is an ordinary same-set bake. Children inherit their head's UV rule.
   - Drag and drop arranges compartments in consolidated mode: drop an object onto a head or onto a child to make it
-    that head's child, or onto empty space to make it standalone. Only one level of hierarchy is allowed; a head
-    cannot become a child.
+    that head's child. Drop a child between top-level rows, below the last row, or onto the "Drop here to make
+    standalone" strip below the tree to detach it into a standalone head; **Make Standalone** does the same for the
+    selected child. Only one level of hierarchy is allowed; a head cannot become a child.
   - **Add...** picks objects in the scene.
   - **Use Selection** fills the top level from the selection.
   - **Remove** removes the selected object; its children become standalone.
@@ -28,9 +29,9 @@ and it never changes the main render's AOV list, resolution or camera.
 - **Consolidated baking** is off by default. When on, each head object with children forms an independent compartment
   with its own UV source-to-target rule and one consolidated image per pass for the head and its children. Standalone
   objects coexist and bake one image per object as usual. The automated compatibility check examines each compartment:
-  UV map number existence first, then name matching. The revolving-arrow button re-runs the check. A failed check
-  reports which pair differed and disables **Bake** until corrected. Controls for features not yet implemented are
-  shown disabled with the tooltip "Not implemented yet".
+  exact UV map count equality first, then equality of the entire ordered UV name list. The revolving-arrow button
+  re-runs the check. A failed check reports which pair differed and disables **Bake** until corrected. Controls for
+  features not yet implemented are shown disabled with the tooltip "Not implemented yet".
 - **Passes.**
   - **Beauty** is checked by default and can be turned off.
   - **AOVs** is one checkbox per renderer AOV name: `direct`, `indirect`, `diffuse_direct`, `diffuse_indirect`,

@@ -13,8 +13,11 @@
 #include <QComboBox>
 #include <QDesktopServices>
 #include <QDragEnterEvent>
+#include <QDragLeaveEvent>
+#include <QDragMoveEvent>
 #include <QDropEvent>
 #include <QFileDialog>
+#include <QFrame>
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QGroupBox>
@@ -29,6 +32,7 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMap>
+#include <QMimeData>
 #include <QPointer>
 #include <QProgressBar>
 #include <QPushButton>
@@ -149,7 +153,8 @@ struct ObjectRow {
     int target_index = 0;
 };
 
-/// One level of hierarchy: drops onto a head or onto a child attach to the head; drops on empty space detach a child.
+/// One level of hierarchy: drops onto a head or onto a child attach to the head; inter-row drops outside a compartment
+/// and drops on empty space detach a child to root.
 class ObjectTree : public QTreeWidget {
     Q_OBJECT
 public:
@@ -164,7 +169,33 @@ public:
 signals:
     void moveRequested(const QString& path, const QString& newParent);
     void dropRejected(const QString& reason);
+public:
+    QString detachDragged() {
+        QTreeWidgetItem* dragged = currentItem();
+        if (!dragged || !dragged->parent()) return QString();
+        return dragged->data(0, Qt::UserRole).toString();
+    }
 protected:
+    void dragEnterEvent(QDragEnterEvent* event) override {
+        if (!event->mimeData()->hasFormat("application/x-qabstractitemmodeldatalist")) {
+            event->ignore();
+            return;
+        }
+        QTreeWidget::dragEnterEvent(event);
+        event->setDropAction(Qt::MoveAction);
+        event->accept();
+    }
+    void dragMoveEvent(QDragMoveEvent* event) override {
+        if (!event->mimeData()->hasFormat("application/x-qabstractitemmodeldatalist")) {
+            event->ignore();
+            return;
+        }
+        // Let Qt compute dropIndicatorPosition() for the on-screen line, then accept so the drag is never cancelled
+        // before dropEvent sees it.
+        QTreeWidget::dragMoveEvent(event);
+        event->setDropAction(Qt::MoveAction);
+        event->accept();
+    }
     void dropEvent(QDropEvent* event) override {
         QTreeWidgetItem* dragged = currentItem();
         if (!dragged) {
@@ -173,21 +204,7 @@ protected:
         }
         const QString path = dragged->data(0, Qt::UserRole).toString();
         const QString from = dragged->parent() ? dragged->parent()->data(0, Qt::UserRole).toString() : QString();
-        QTreeWidgetItem* target = itemAt(event->position().toPoint());
-        QString to;
-        if (!target) {
-            if (!dragged->parent()) {
-                event->ignore();
-                return;
-            }
-        } else if (target == dragged) {
-            event->ignore();
-            return;
-        } else if (target->parent()) {
-            to = target->parent()->data(0, Qt::UserRole).toString();
-        } else {
-            to = target->data(0, Qt::UserRole).toString();
-        }
+        const QString to = drop_parent_for(event, dragged);
         if (dragged->childCount() > 0 && !to.isEmpty()) {
             emit dropRejected("Only one level of hierarchy: a head object cannot become a child.");
             event->ignore();
@@ -199,6 +216,80 @@ protected:
         }
         event->acceptProposedAction();
         emit moveRequested(path, to);
+    }
+private:
+    QTreeWidgetItem* last_row_item() const {
+        if (topLevelItemCount() == 0) return nullptr;
+        QTreeWidgetItem* item = topLevelItem(topLevelItemCount() - 1);
+        while (item->childCount() > 0 && item->isExpanded()) item = item->child(item->childCount() - 1);
+        return item;
+    }
+
+    QString drop_parent_for(QDropEvent* event, QTreeWidgetItem* dragged) const {
+        const QPoint pos = event->position().toPoint();
+        QTreeWidgetItem* target = itemAt(pos);
+        if (!target) return QString();
+        if (target == dragged) return dragged->parent() ? dragged->parent()->data(0, Qt::UserRole).toString() : QString();
+        // Use Qt's drop indicator when it has one; fall back to row geometry when a synthetic or-scroll-area drag
+        // leaves the indicator at OnItem.
+        const QRect row = visualItemRect(target);
+        const int margin = qMax(2, row.height() / 4);
+        const auto where = dropIndicatorPosition();
+        const bool above = where == QAbstractItemView::AboveItem || (where == QAbstractItemView::OnItem && pos.y() < row.top() + margin);
+        const bool below = where == QAbstractItemView::BelowItem || (where == QAbstractItemView::OnItem && pos.y() > row.bottom() - margin);
+        if (above || below) {
+            if (below && target == last_row_item()) return QString();
+            if (target->parent()) return target->parent()->data(0, Qt::UserRole).toString();
+            // Between a head and its own children: stay in that head's compartment. Otherwise detach to root.
+            const bool inside_head = below && target->childCount() > 0 && target->isExpanded();
+            return inside_head ? target->data(0, Qt::UserRole).toString() : QString();
+        }
+        if (target->parent()) return target->parent()->data(0, Qt::UserRole).toString();
+        return target->data(0, Qt::UserRole).toString();
+    }
+};
+
+/// A root-level strip below the tree: dropping a child here detaches it into a standalone head.
+class RootDropZone : public QLabel {
+    Q_OBJECT
+public:
+    explicit RootDropZone(QWidget* parent) : QLabel("Drop here to make standalone", parent) {
+        setObjectName("rttRootDropZone");
+        setAlignment(Qt::AlignCenter);
+        setAcceptDrops(true);
+        setAutoFillBackground(true);
+        setMinimumHeight(26);
+        setFrameShape(QFrame::StyledPanel);
+    }
+signals:
+    void detachRequested();
+protected:
+    void dragEnterEvent(QDragEnterEvent* event) override {
+        if (!event->mimeData()->hasFormat("application/x-qabstractitemmodeldatalist")) {
+            event->ignore();
+            return;
+        }
+        setBackgroundRole(QPalette::Highlight);
+        event->setDropAction(Qt::MoveAction);
+        event->accept();
+    }
+    void dragMoveEvent(QDragMoveEvent* event) override {
+        if (!event->mimeData()->hasFormat("application/x-qabstractitemmodeldatalist")) {
+            event->ignore();
+            return;
+        }
+        event->setDropAction(Qt::MoveAction);
+        event->accept();
+    }
+    void dragLeaveEvent(QDragLeaveEvent*) override { setBackgroundRole(QPalette::Window); }
+    void dropEvent(QDropEvent* event) override {
+        setBackgroundRole(QPalette::Window);
+        if (!event->mimeData()->hasFormat("application/x-qabstractitemmodeldatalist")) {
+            event->ignore();
+            return;
+        }
+        event->acceptProposedAction();
+        emit detachRequested();
     }
 };
 
@@ -225,13 +316,20 @@ public:
         object_tree_->setSelectionBehavior(QAbstractItemView::SelectRows);
         object_tree_->setMinimumHeight(150);
         ov->addWidget(object_tree_);
+        root_zone_ = new RootDropZone(objects_box);
+        root_zone_->setVisible(false);
+        ov->addWidget(root_zone_);
         auto* ob = new QHBoxLayout();
         auto* add = new QPushButton("Add...", objects_box);
         auto* use = new QPushButton("Use Selection", objects_box);
         auto* remove = new QPushButton("Remove", objects_box);
+        make_standalone_ = new QPushButton("Make Standalone", objects_box);
+        make_standalone_->setToolTip("Detach the selected child object into a standalone head.");
+        make_standalone_->setVisible(false);
         ob->addWidget(add);
         ob->addWidget(use);
         ob->addWidget(remove);
+        ob->addWidget(make_standalone_);
         ob->addStretch(1);
         ov->addLayout(ob);
         consolidated_ = new QCheckBox("Consolidated baking", objects_box);
@@ -440,13 +538,24 @@ public:
         connect(beauty_, &QCheckBox::toggled, this, &RenderToTexture::rebuild_passes);
         connect(consolidated_, &QCheckBox::toggled, this, [this](bool on) {
             compat_row_->setVisible(on);
+            root_zone_->setVisible(on);
+            make_standalone_->setVisible(on);
             if (!loading_ && on) run_compatibility_check();
             else if (!loading_) compat_status_->clear();
             update_bake_enabled();
         });
         connect(compat_refresh_, &QPushButton::clicked, this, &RenderToTexture::run_compatibility_check);
+        connect(root_zone_, &RootDropZone::detachRequested, this, [this] {
+            const QString path = object_tree_->detachDragged();
+            if (!path.isEmpty()) move_object(path, QString());
+        });
+        connect(make_standalone_, &QPushButton::clicked, this, [this] {
+            const QString path = object_tree_->detachDragged();
+            if (!path.isEmpty()) move_object(path, QString());
+        });
         connect(object_tree_, &ObjectTree::moveRequested, this, &RenderToTexture::move_object);
         connect(object_tree_, &ObjectTree::dropRejected, this, [this](const QString& reason) { status_->setText(reason); });
+        connect(object_tree_, &QTreeWidget::itemSelectionChanged, this, &RenderToTexture::update_standalone_button);
         connect(bake_, &QPushButton::clicked, this, &RenderToTexture::bake);
         connect(cancel_, &QPushButton::clicked, this, [this] { exec("haroldBake", QJsonObject{{"cancel", true}}); });
         connect(open_, &QPushButton::clicked, this, &RenderToTexture::open_folder);
@@ -492,6 +601,8 @@ private:
         beauty_->setChecked(beauty.isNull() ? true : number(beauty) != 0);
         consolidated_->setChecked(number(get(QString(kNode) + ".consolidated")) != 0);
         compat_row_->setVisible(consolidated_->isChecked());
+        root_zone_->setVisible(consolidated_->isChecked());
+        make_standalone_->setVisible(consolidated_->isChecked());
         fill_combo(global_format_, formats(), get(QString(kNode) + ".format").toString());
         fill_combo(global_depth_, depths_for(global_format_->currentText()), QString::number(int(number(get(QString(kNode) + ".depth")))));
 
@@ -713,11 +824,7 @@ private:
         return list;
     }
 
-    void refresh_info() {
-        QJsonObject call;
-        QString objects = objects_text();
-        if (!objects.isEmpty()) call["objects"] = objects;
-        QJsonObject info = ask("haroldBakeInfo", call).toObject();
+    void read_uv_sets(const QJsonObject& info) {
         uv_sets_.clear();
         for (const QJsonValue& value : info["objects"].toArray()) {
             QJsonObject o = value.toObject();
@@ -728,6 +835,22 @@ private:
                 uv_sets_[full.isEmpty() ? o["path"].toString() : full] = sets;
             }
         }
+    }
+
+    /// Re-read every row's UV sets so the compatibility check never uses sets cached from an earlier selection.
+    void refresh_uv_sets() {
+        QJsonObject call;
+        QString objects = objects_text();
+        if (!objects.isEmpty()) call["objects"] = objects;
+        read_uv_sets(ask("haroldBakeInfo", call).toObject());
+    }
+
+    void refresh_info() {
+        QJsonObject call;
+        QString objects = objects_text();
+        if (!objects.isEmpty()) call["objects"] = objects;
+        QJsonObject info = ask("haroldBakeInfo", call).toObject();
+        read_uv_sets(info);
         QSignalBlocker block_aovs(aovs_);
         QSignalBlocker block_attrs(attributes_);
         aovs_->clear();
@@ -952,6 +1075,23 @@ private:
         if (consolidated_->isChecked()) run_compatibility_check();
     }
 
+    void select_item_by_path(const QString& path) {
+        for (int i = 0; i < object_tree_->topLevelItemCount(); ++i) {
+            QTreeWidgetItem* top = object_tree_->topLevelItem(i);
+            if (top->data(0, Qt::UserRole).toString() == path) {
+                object_tree_->setCurrentItem(top);
+                return;
+            }
+            for (int k = 0; k < top->childCount(); ++k) {
+                QTreeWidgetItem* child = top->child(k);
+                if (child->data(0, Qt::UserRole).toString() == path) {
+                    object_tree_->setCurrentItem(child);
+                    return;
+                }
+            }
+        }
+    }
+
     void move_object(const QString& path, const QString& new_parent) {
         QVector<ObjectRow> rows = collect_rows();
         for (ObjectRow& r : rows) {
@@ -964,6 +1104,7 @@ private:
         saved_attributes_ = selected_attributes();
         rebuild_object_tree(rows);
         refresh_info();
+        select_item_by_path(path);
         rebuild_passes();
         status_->setText(new_parent.isEmpty() ? QString("%1 is now standalone.").arg(short_path_name(path))
                                              : QString("%1 is now a child of %2.").arg(short_path_name(path), short_path_name(new_parent)));
@@ -986,11 +1127,18 @@ private:
     void update_bake_enabled() {
         bake_->setEnabled(!loading_ && (beauty_->isChecked() || !selected_aovs().isEmpty() || !selected_attributes().isEmpty())
                           && !(consolidated_->isChecked() && !compat_ok_));
+        update_standalone_button();
     }
 
-    /// Compatibility check for every compartment: first UV map number existence, then name matching.
+    void update_standalone_button() {
+        QTreeWidgetItem* item = object_tree_->currentItem();
+        make_standalone_->setEnabled(!loading_ && item && item->parent() != nullptr);
+    }
+
+    /// Compatibility check for every compartment: first exact UV map number equality, then full ordered name matching.
     void run_compatibility_check() {
         if (loading_) return;
+        refresh_uv_sets();
         const QVector<ObjectRow> rows = collect_rows();
         QMap<QString, QVector<ObjectRow>> compartments;
         for (const ObjectRow& r : rows) {
@@ -1015,22 +1163,23 @@ private:
             const int head_count = head_sets.size();
             for (const ObjectRow& child : it.value()) {
                 const QStringList child_sets = uv_sets_.value(child.path);
-                // First: UV map number existence.
-                if (child_sets.size() < head_count || head_row.source_index >= head_sets.size() || head_row.target_index >= head_sets.size()
+                // First: exact UV map number existence on both sides.
+                if (child_sets.size() != head_count || head_row.source_index >= head_sets.size() || head_row.target_index >= head_sets.size()
                     || head_row.source_index >= child_sets.size() || head_row.target_index >= child_sets.size()) {
                     compat_ok_ = false;
                     failures << QString("%1 / %2: UV map number mismatch (head has %3, child has %4).")
                                     .arg(short_path_name(head), short_path_name(child.path)).arg(head_count).arg(child_sets.size());
                     continue;
                 }
-                // Second: exact name matching at the source and target indices.
-                const bool src_ok = head_row.source_uv == child_sets.at(head_row.source_index);
-                const bool tgt_ok = head_row.target_uv == child_sets.at(head_row.target_index);
-                if (!src_ok || !tgt_ok) {
+                // Second: the entire ordered UV name list must match, so global rules and per-pass overrides resolve
+                // to the same-named set on every member of the compartment.
+                if (child_sets != head_sets) {
+                    int at = 0;
+                    while (at < head_sets.size() && head_sets.at(at) == child_sets.at(at)) ++at;
                     compat_ok_ = false;
-                    failures << QString("%1 / %2: UV name mismatch (source: %3 vs %4; target: %5 vs %6).")
-                                    .arg(short_path_name(head), short_path_name(child.path), head_row.source_uv,
-                                         child_sets.at(head_row.source_index), head_row.target_uv, child_sets.at(head_row.target_index));
+                    failures << QString("%1 / %2: UV name mismatch at index %3: head '%4' vs child '%5'.")
+                                    .arg(short_path_name(head), short_path_name(child.path)).arg(at)
+                                    .arg(head_sets.at(at), child_sets.at(at));
                 }
             }
         }
@@ -1164,6 +1313,8 @@ private:
     }
 
     ObjectTree* object_tree_ = nullptr;
+    RootDropZone* root_zone_ = nullptr;
+    QPushButton* make_standalone_ = nullptr;
     QListWidget* aovs_ = nullptr;
     QTreeWidget* attributes_ = nullptr;
     QCheckBox* beauty_ = nullptr;

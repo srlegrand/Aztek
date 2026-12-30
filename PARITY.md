@@ -1178,8 +1178,9 @@ checkbox, `haroldBakeSettings.beauty` and `-beauty`; an empty pass list fails an
 remaining pass when Beauty is off. Each object or compartment carries a source and target UV set for remapping, with
 per-pass UV overrides and explicit per-texture `uvLink` links taking precedence; source UVs drive shading and target
 UVs drive coverage, alpha and padding. Optional consolidated baking (off by default) arranges heads and children in
-one-level compartments baked into one image per pass, with an automated UV map number then name compatibility check
-and a refresh button. Retopologized meshes, cages, a UV linking editor and GPU baking are not implemented; those
+one-level compartments baked into one image per pass, with detach-to-root drag and drop, a "Drop here to make
+standalone" strip and a Make Standalone action, plus an automated compatibility check requiring exact UV map count
+and ordered name-list equality and a refresh button. Retopologized meshes, cages, a UV linking editor and GPU baking are not implemented; those
 controls are disabled with the tooltip "Not implemented yet".
 ## Unified dynamics (07/11/2026)
 
