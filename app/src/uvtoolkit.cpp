@@ -5,6 +5,7 @@
 #include "uveditor.h"
 #include "host.h"
 #include "icons.h"
+#include "step_snap_cursor.h"
 #include "toolsettings.h"
 #include "uv_icons.h"
 #include "themes.h"
@@ -3540,6 +3541,7 @@ void UvEditor::sync_toolkit_controls() {
             if (mode->text() != text) { QSignalBlocker hold(mode); mode->setText(text); }
         }
         if (auto* stepSpin = findChild<QDoubleSpinBox*>("uvTkMoveStep")) {
+            if (held) hold_step_field_cursor(stepSpin);
             stepSpin->setEnabled(snapOn);
             spin_value(stepSpin, snapVal > 0 ? snapVal : 0.10);
         }
@@ -3553,6 +3555,7 @@ void UvEditor::sync_toolkit_controls() {
             if (mode->text() != text) { QSignalBlocker hold(mode); mode->setText(text); }
         }
         if (auto* step = findChild<QDoubleSpinBox*>(stepName)) {
+            if (held) hold_step_field_cursor(step);
             step->setEnabled(on);
             spin_value(step, val > 0 ? val : fallback);
         }
@@ -3628,6 +3631,11 @@ void UvEditor::set_step_snap_hold(bool on) {
     }
     sync_toolkit_controls();
     Host::get()->poke();
+    if (!on) {
+        release_step_field_cursor(findChild<QDoubleSpinBox*>("uvTkMoveStep"));
+        release_step_field_cursor(findChild<QDoubleSpinBox*>("uvTkRotateStep"));
+        release_step_field_cursor(findChild<QDoubleSpinBox*>("uvTkScaleStep"));
+    }
 }
 
 void UvEditor::reset_ui() {

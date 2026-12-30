@@ -82,6 +82,14 @@ def switch_workspace(name, box, dock):
     wait(260)
     dock.show(); dock.raise_(); wait(140)
     return True
+def cursor_state(win):
+    # What the pointer is showing: the window's cursor shape and any application override cursor.
+    wh = win.windowHandle() if win is not None else None
+    ov = app().overrideCursor()
+    return (wh.cursor().shape().value if wh else None, ov.shape().value if ov else None)
+def field_cursor(field):
+    edit = field.findChild(QtWidgets.QLineEdit) if field is not None else None
+    return edit.cursor().shape().value if edit is not None else None
 def uv_controls():
     # The UV Editor can be a floating window or docked in a workspace; find the editor widget in either.
     ed = next((w for w in app().allWidgets() if w.objectName() == "uvEditor" and w.isVisible()), None)
@@ -190,6 +198,39 @@ def main():
         # Move tool: J drives both the drag and the Move Tool Settings step-snap controls.
         check("Move Step Snap starts Off and disabled", mode.currentText() == "Off" and not size.isEnabled(),
               (mode.currentText(), size.value(), size.isEnabled()))
+
+        # Pressing J must not change the pointer's cursor, even though it enables the disabled Step Snap fields.
+        QTest.mouseMove(v, QtCore.QPoint(v.width() // 2, v.height() // 2)); wait(80)
+        before_view = cursor_state(main)
+        before_field_cur = field_cursor(size)
+        pointer_at(v); j_down()
+        check("J over viewport leaves the pointer cursor unchanged",
+              cursor_state(main) == before_view and app().overrideCursor() is None,
+              (before_view, cursor_state(main)))
+        j_up()
+        check("J release over viewport leaves the pointer cursor unchanged",
+              cursor_state(main) == before_view, (before_view, cursor_state(main)))
+        check("J release restores the step field's own cursor",
+              field_cursor(size) == before_field_cur, (before_field_cur, field_cursor(size)))
+        # Over the Tool Settings controls, including a disabled step field and the Step Snap list.
+        QTest.mouseMove(mode, QtCore.QPoint(mode.width() // 2, mode.height() // 2)); wait(100)
+        before_mode = cursor_state(main)
+        j_down()
+        check("J over Tool Settings controls leaves the pointer cursor unchanged",
+              cursor_state(main) == before_mode and app().overrideCursor() is None,
+              (before_mode, cursor_state(main)))
+        j_up()
+        check("J release over Tool Settings controls leaves the pointer cursor unchanged",
+              cursor_state(main) == before_mode, (before_mode, cursor_state(main)))
+        QTest.mouseMove(size, QtCore.QPoint(size.width() // 2, size.height() // 2)); wait(100)
+        before_size = cursor_state(main)
+        j_down()
+        check("J over a disabled Tool Settings step field leaves the pointer cursor unchanged",
+              cursor_state(main) == before_size and app().overrideCursor() is None,
+              (before_size, cursor_state(main)))
+        j_up()
+        check("J release over a disabled Tool Settings step field leaves the pointer cursor unchanged",
+              cursor_state(main) == before_size, (before_size, cursor_state(main)))
         t0 = translation()
         middle_drag(v, 70, 30)
         t1 = translation()
@@ -456,7 +497,12 @@ def main():
         pt, under_ok, under_name = pointer_at(canvas)
         check("pointer over UV canvas resolves to the canvas", under_ok, under_name)
         check("UV step snaps start Off", uv_snap_flags() == [False, False, False], uv_snap_flags())
-        j_down()
+        QTest.mouseMove(canvas, QtCore.QPoint(canvas.width() // 2, canvas.height() // 2)); wait(100)
+        before_uv = cursor_state(uv_win)
+        pointer_at(canvas); j_down()
+        check("J over UV Editor leaves the pointer cursor unchanged",
+              cursor_state(uv_win) == before_uv and app().overrideCursor() is None,
+              (before_uv, cursor_state(uv_win)))
         check("J over UV Editor turns on all three dedicated Step Snap selectors",
               all(u[k].text() == "On" for k in ("moveMode", "rotMode", "scaleMode")) and
               all(u[k].isEnabled() for k in ("moveStep", "rotStep", "scaleStep")),
@@ -473,6 +519,19 @@ def main():
               all(not u[k].isEnabled() for k in ("moveStep", "rotStep", "scaleStep")) and
               uv_snap_flags() == [False, False, False],
               [(k, u[k].text()) for k in ("moveMode", "rotMode", "scaleMode")])
+        check("J release over UV Editor leaves the pointer cursor unchanged",
+              cursor_state(uv_win) == before_uv, (before_uv, cursor_state(uv_win)))
+        QTest.mouseMove(u["moveStep"], QtCore.QPoint(u["moveStep"].width() // 2, u["moveStep"].height() // 2)); wait(100)
+        before_uv_step = cursor_state(uv_win)
+        canvas.setFocus(); wait(60)
+        j_down()
+        check("J over a UV Toolkit step field leaves the pointer cursor unchanged",
+              cursor_state(uv_win) == before_uv_step and app().overrideCursor() is None,
+              (before_uv_step, cursor_state(uv_win)))
+        j_up()
+        check("J release over a UV Toolkit step field leaves the pointer cursor unchanged",
+              cursor_state(uv_win) == before_uv_step, (before_uv_step, cursor_state(uv_win)))
+        QTest.mouseMove(canvas, QtCore.QPoint(canvas.width() // 2, canvas.height() // 2)); wait(80)
 
         # The main window has the keyboard while a raised UV Editor overlaps it: stacking order, not activeWindow,
         # decides which editor J belongs to.
@@ -600,15 +659,23 @@ def main():
             title_pt = u_dock.mapToGlobal(QtCore.QPoint(u_dock.width() // 2, 6))
             v = view(); v.setFocus(); wait(60)
             QtGui.QCursor.setPos(title_pt); app().processEvents(); wait(60)
+            before_title = cursor_state(main)
             j_down()
             check("J over docked UV Editor chrome arms neither viewport nor UV Editor",
                   mode.currentText() == "Off" and not size.isEnabled() and manip_flags() == [False, False, False] and
                   uv_snap_flags() == [False, False, False],
                   (mode.currentText(), size.value(), manip_flags(), uv_snap_flags()))
+            check("J over docked UV Editor chrome leaves the pointer cursor unchanged",
+                  cursor_state(main) == before_title and app().overrideCursor() is None,
+                  (before_title, cursor_state(main)))
             j_up()
+            check("J release over docked UV Editor chrome leaves the pointer cursor unchanged",
+                  cursor_state(main) == before_title, (before_title, cursor_state(main)))
             # A point on the docked canvas: J arms the UV contexts only.
             dcanvas.setFocus(); wait(80)
             dpt = dcanvas.mapToGlobal(QtCore.QPoint(dcanvas.width() // 2, dcanvas.height() // 2))
+            QTest.mouseMove(dcanvas, QtCore.QPoint(dcanvas.width() // 2, dcanvas.height() // 2)); wait(100)
+            before_dc = cursor_state(main)
             QtGui.QCursor.setPos(dpt); app().processEvents(); wait(60)
             j_down()
             check("J over docked UV Editor canvas arms the UV contexts only",
@@ -616,12 +683,17 @@ def main():
                   uv_snap_flags() == [True, True, True] and
                   mode.currentText() == "Off" and not size.isEnabled() and manip_flags() == [False, False, False],
                   (uv_snap_flags(), mode.currentText(), manip_flags()))
+            check("J over docked UV Editor canvas leaves the pointer cursor unchanged",
+                  cursor_state(main) == before_dc and app().overrideCursor() is None,
+                  (before_dc, cursor_state(main)))
             j_up()
             check("J release over docked UV Editor restores its controls and contexts",
                   all(u3[k].text() == "Off" for k in ("moveMode", "rotMode", "scaleMode")) and
                   all(not u3[k].isEnabled() for k in ("moveStep", "rotStep", "scaleStep")) and
                   uv_snap_flags() == [False, False, False],
                   [(k, u3[k].text()) for k in ("moveMode", "rotMode", "scaleMode")])
+            check("J release over docked UV Editor leaves the pointer cursor unchanged",
+                  cursor_state(main) == before_dc, (before_dc, cursor_state(main)))
 
         check("no check failures", not failures, failures)
     except Exception:

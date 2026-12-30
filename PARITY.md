@@ -8088,7 +8088,9 @@ Settings follows the held state: its Step Snap selector shows Relative or Absolu
 step field enables, then both revert on release without changing the saved `manipMoveContext`, `manipRotateContext` or
 `manipScaleContext` settings. Moving that selector arms `stepMove`, `stepRotate` or `stepScale` on the views directly
 as well as through the saved contexts, and turning Step Snap off clears the view's step, so a saved step size never
-defeats the held-J fallback. The Show Manipulator Tool pane's overlay introduced in the previous change stays intact.
+defeats the held-J fallback. Holding J leaves the mouse pointer's cursor unchanged: the disabled Step Snap and Step
+Size fields it enables keep their arrow cursor until release. The Show Manipulator Tool pane's overlay introduced in
+the previous change stays intact.
 Over the UV Editor, J holds Step Snap on for `texMoveContext`, `texRotateContext` and `texScaleContext` only, so the UV
 Toolkit's three On/Off selectors and step fields follow the hold, restore the prior per-context states on release, and
 never touch the viewport's step settings or Tool Settings panes. Other editors, including Graph Editor, Render View,

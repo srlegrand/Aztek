@@ -1,6 +1,7 @@
 // Tool Settings for the Select, Move, Rotate and Scale tools: orientation, step snap, symmetry, soft selection and pivot.
 // Options are the manip contexts' flags, so scripts and this page see the same values. They are saved between sessions.
 #include "toolsettings.h"
+#include "step_snap_cursor.h"
 #include <QPointer>
 #include "host.h"
 #include "themes.h"
@@ -445,6 +446,7 @@ void ToolSettings::refresh_transform() {
         const double saved_step = ctx_get("snapValue").toDouble(held_default);
         double step = discrete_hold_ && !saved_snap ? held_default : saved_step;
         step_mode_->setCurrentIndex(!snap ? 0 : rel ? 1 : 2);
+        if (discrete_hold_) hold_step_field_cursor(step_size_);
         step_size_->setEnabled(snap);
         if (!step_size_->hasFocus()) step_size_->setValue(step);
         // A saved Step Snap on arms the views from the page too, so restored options reach them without waiting on
