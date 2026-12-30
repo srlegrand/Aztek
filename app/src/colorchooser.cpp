@@ -2,9 +2,9 @@
 #include "host.h"
 
 #include <QButtonGroup>
-#include <QColorDialog>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QDoubleSpinBox>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QJsonArray>
@@ -12,7 +12,10 @@
 #include <QPointer>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QSignalBlocker>
 #include <QVBoxLayout>
+
+#include <algorithm>
 
 namespace az {
 
@@ -61,7 +64,7 @@ QPushButton* rgb_button(QColor* value, QWidget* parent) {
     b->setObjectName("colorSwatch");
     paint_swatch(b, *value, false);
     QObject::connect(b, &QPushButton::clicked, b, [b, value] {
-        QColor c = QColorDialog::getColor(*value, b->window(), "Color");
+        QColor c = pick_color(*value, b->window(), "Color");
         if (!c.isValid()) return;
         *value = c;
         paint_swatch(b, c, false);
@@ -70,6 +73,71 @@ QPushButton* rgb_button(QColor* value, QWidget* parent) {
 }
 
 } // namespace
+
+ColorDialog::ColorDialog(const QColor& start, QWidget* parent, const QString& title, bool alpha) : QColorDialog(parent) {
+    setWindowTitle(title);
+    // The system's own picker, where there is one, has no room for the row.
+    setOption(DontUseNativeDialog, true);
+    setOption(ShowAlphaChannel, alpha);
+    const QColor c = start.isValid() ? start.toRgb() : QColor(Qt::white);
+    const double from[4] = {c.redF(), c.greenF(), c.blueF(), alpha ? c.alphaF() : 1.0};
+    std::copy(from, from + 4, value_);
+
+    auto* row = new QHBoxLayout();
+    row->addWidget(new QLabel("0 to 1:", this));
+    const char* names[4] = {"Red", "Green", "Blue", "Alpha"};
+    for (int i = 0; i < (alpha ? 4 : 3); ++i) {
+        auto* f = field_[i] = new QDoubleSpinBox(this);
+        f->setObjectName(QString("colorFloat%1").arg(names[i]));
+        f->setDecimals(4);
+        f->setRange(0.0, 1.0);
+        f->setSingleStep(0.01);
+        f->setToolTip(QString("%1, from 0 to 1").arg(names[i]));
+        row->addWidget(new QLabel(QString(names[i]) + ":", this));
+        row->addWidget(f);
+        connect(f, &QDoubleSpinBox::valueChanged, this, [this, i](double v) {
+            value_[i] = v;
+            syncing_ = true;
+            setCurrentColor(color());
+            syncing_ = false;
+        });
+    }
+    row->addStretch(1);
+    // Above the buttons, the last thing in the dialog's own layout.
+    if (auto* box = qobject_cast<QBoxLayout*>(layout())) box->insertLayout(std::max(0, box->count() - 1), row);
+
+    setCurrentColor(color());
+    show_values();
+    connect(this, &QColorDialog::currentColorChanged, this, [this](const QColor& now) {
+        if (syncing_) return;
+        // Only the channels that moved: the rest keep what 8 bits can't hold.
+        const QColor mine = color();
+        const int from[4] = {mine.red(), mine.green(), mine.blue(), mine.alpha()};
+        const int to[4] = {now.red(), now.green(), now.blue(), now.alpha()};
+        for (int i = 0; i < 4; ++i)
+            if (field_[i] && to[i] != from[i]) value_[i] = to[i] / 255.0;
+        show_values();
+    });
+}
+
+QColor ColorDialog::color() const {
+    return QColor::fromRgbF(float(value_[0]), float(value_[1]), float(value_[2]), float(value_[3]));
+}
+
+void ColorDialog::show_values() {
+    for (int i = 0; i < 4; ++i) {
+        if (!field_[i]) continue;
+        QSignalBlocker quiet(field_[i]);
+        field_[i]->setValue(value_[i]);
+    }
+}
+
+QColor pick_color(const QColor& start, QWidget* parent, const QString& title, bool alpha, QJsonArray* rgb) {
+    ColorDialog d(start, parent, title, alpha);
+    if (d.exec() != QDialog::Accepted) return QColor();
+    if (rgb) *rgb = d.rgb();
+    return d.color();
+}
 
 QColor palette_color(int index) {
     QJsonArray c = ask("colorIndex", QJsonObject{{"args", QJsonArray{index}}, {"query", true}}).toArray();

@@ -8102,3 +8102,11 @@ Verified by `crates/aztek_host/tests/step_snap_hold.rs`, the existing tool setti
 suites, `tools/check_app.sh`, `python3 tools/ci/check-mel-paths.py`, and the offscreen UI checks
 `tools/ui_checks/context_aware_j_snap.py`, `show_manipulator_step_snap.py`, `uv_editor.py` and
 `uv_projection_widgets.py`. The behaviour and control layout follow the issue specification and the bundled scripts.
+
+## Colour picker: 0 to 1 and 0 to 255 (#2150)
+
+Done 30/12/2026. The colour picker, wherever a colour is chosen, has a row of red, green and blue (and alpha where it is
+asked for) from 0 to 1 beside the 0 to 255 fields; both show the same colour and follow each other. A value typed from
+0 to 1 is kept as typed rather than rounded to 8 bits, and in the Attribute Editor a channel left alone keeps its value.
+Difference: for a colour stored linear, both scales are of the colour as the swatch shows it, not the attribute's value.
+Checked by `app/tests/color_picker.cpp`.

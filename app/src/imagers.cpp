@@ -4,12 +4,12 @@
 // connectAttr, setAttr, delete), so it is undoable and shows in the history; the render view runs a changed stack on
 // the image it has, with no new render.
 #include "renderui.h"
+#include "colorchooser.h"
 #include "host.h"
 #include "panels.h"
 #include "icons.h"
 
 #include <QCheckBox>
-#include <QColorDialog>
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
@@ -465,9 +465,10 @@ private:
         connect(swatch, &QPushButton::clicked, this, [this, plug, parts, rgb, put, paint] {
             auto ch = [](double x) { return qBound(0.0, x, 1.0); };
             QColor now = QColor::fromRgbF(float(ch(parts[0]->value())), float(ch(parts[1]->value())), float(ch(parts[2]->value())));
-            QColor c = QColorDialog::getColor(now, this, plug);
+            QJsonArray picked;
+            QColor c = pick_color(now, this, plug, false, &picked);
             if (!c.isValid()) return;
-            put(QJsonArray{c.redF(), c.greenF(), c.blueF()});
+            put(picked);
             paint();
             exec("setAttr", QJsonObject{{"args", colour_args(plug, rgb())}});
         });

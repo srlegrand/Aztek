@@ -13,7 +13,6 @@
 #include <QCheckBox>
 #include <QTimer>
 #include <QScrollBar>
-#include <QColorDialog>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QMenu>
@@ -606,12 +605,24 @@ QWidget* color_field(const QJsonObject& a, QWidget* parent) {
     swatch->setStyleSheet(QString("background-color: %1; border: 1px solid palette(shadow);").arg(shown.name()));
     swatch->setEnabled(!ro);
     swatch->setObjectName("colorSwatch");
-    QObject::connect(swatch, &QPushButton::clicked, swatch, [swatch, plug, shown, stored] {
+    QObject::connect(swatch, &QPushButton::clicked, swatch, [swatch, plug, value, stored] {
         // Owned by the window, not the swatch: the swatch's colour is a style sheet, which its children would take.
-        QColor c = QColorDialog::getColor(shown, swatch->window(), "Color");
-        if (!c.isValid()) return;
-        auto dec = [stored](int x) { return stored ? x / 255.0 : std::pow(x / 255.0, 2.2); };
-        exec("setAttr", QJsonObject{{"args", QJsonArray{plug, dec(c.red()), dec(c.green()), dec(c.blue())}}, {"type", "double3"}});
+        double was[3];
+        for (int i = 0; i < 3; ++i) {
+            const double x = qBound(0.0, value.at(i).toDouble(), 1.0);
+            was[i] = stored ? x : std::pow(x, 1.0 / 2.2);
+        }
+        const QColor start = QColor::fromRgbF(float(was[0]), float(was[1]), float(was[2]));
+        QJsonArray picked;
+        if (!pick_color(start, swatch->window(), "Color", false, &picked).isValid()) return;
+        QJsonArray call{plug};
+        for (int i = 0; i < 3; ++i) {
+            const double x = picked.at(i).toDouble();
+            // A channel left alone keeps its value, one past 1 too.
+            if (std::abs(x - was[i]) < 5e-5) call.append(value.at(i));
+            else call.append(stored ? x : std::pow(x, 2.2));
+        }
+        exec("setAttr", QJsonObject{{"args", call}, {"type", "double3"}});
     });
     h->addWidget(swatch);
     // The slider runs the colour's value from black to full, keeping its hue and saturation.

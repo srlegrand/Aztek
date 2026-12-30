@@ -2,11 +2,34 @@
 #pragma once
 
 #include <QColor>
+#include <QColorDialog>
+#include <QJsonArray>
 #include <QString>
 
+class QDoubleSpinBox;
 class QWidget;
 
 namespace az {
+
+// The colour picker everything opens: Qt's, whose fields run 0 to 255, with a row of the same channels from 0 to 1.
+// Qt's rounds a colour to 8 bits, so what the row is given is kept here and read back from here.
+class ColorDialog : public QColorDialog {
+public:
+    ColorDialog(const QColor& start, QWidget* parent, const QString& title, bool alpha = false);
+    QColor color() const;
+    // Red, green and blue from 0 to 1, as typed.
+    QJsonArray rgb() const { return QJsonArray{value_[0], value_[1], value_[2]}; }
+    double alpha() const { return value_[3]; }
+
+private:
+    void show_values();
+    double value_[4] = {0, 0, 0, 1};
+    QDoubleSpinBox* field_[4] = {};
+    bool syncing_ = false;
+};
+
+// Opens it: the colour picked, or an invalid one when cancelled, `rgb` then left as it is.
+QColor pick_color(const QColor& start, QWidget* parent, const QString& title, bool alpha = false, QJsonArray* rgb = nullptr);
 
 // A palette entry as the core holds it, so colorIndex edits show.
 QColor palette_color(int index);
