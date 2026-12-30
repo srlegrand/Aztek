@@ -462,13 +462,11 @@ private:
             drag_to(colour_args(plug, c));
         });
         connect(sl, &QSlider::sliderReleased, this, [plug, rgb] { drag_end(colour_args(plug, rgb())); });
-        connect(swatch, &QPushButton::clicked, this, [this, plug, parts, rgb, put, paint] {
-            auto ch = [](double x) { return qBound(0.0, x, 1.0); };
-            QColor now = QColor::fromRgbF(float(ch(parts[0]->value())), float(ch(parts[1]->value())), float(ch(parts[2]->value())));
-            QJsonArray picked;
-            QColor c = pick_color(now, this, plug, false, &picked);
-            if (!c.isValid()) return;
-            put(picked);
+        connect(swatch, &QPushButton::clicked, this, [this, plug, rgb, put, paint] {
+            const QJsonArray held = rgb();
+            ColorDialog d(picker_start(held, true), this, plug);
+            if (d.exec() != QDialog::Accepted) return;
+            put(d.over(held, true));
             paint();
             exec("setAttr", QJsonObject{{"args", colour_args(plug, rgb())}});
         });

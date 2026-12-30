@@ -10,6 +10,7 @@
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMouseEvent>
 #include <QPointer>
 #include <QPushButton>
@@ -111,6 +112,7 @@ ColorDialog::ColorDialog(const QColor& start, QWidget* parent, const QString& ti
     const QColor c = start.isValid() ? start.toRgb() : QColor(Qt::white);
     const double from[4] = {c.redF(), c.greenF(), c.blueF(), alpha ? c.alphaF() : 1.0};
     std::copy(from, from + 4, value_);
+    std::copy(from, from + 3, start_);
     to_hsv(value_, hsv_);
     swap_fields(alpha);
     setCurrentColor(color());
@@ -123,7 +125,7 @@ ColorDialog::ColorDialog(const QColor& start, QWidget* parent, const QString& ti
         const int was[4] = {mine.red(), mine.green(), mine.blue(), mine.alpha()};
         const int to[4] = {now.red(), now.green(), now.blue(), now.alpha()};
         for (int i = 0; i < 4; ++i)
-            if (to[i] != was[i]) value_[i] = to[i] / 255.0;
+            if (to[i] != was[i]) move_channel(i, to[i] / 255.0);
         to_hsv(value_, hsv_);
         take_picked();
         show_values();
@@ -159,6 +161,9 @@ void ColorDialog::swap_fields(bool alpha) {
         old->hide();
         label->setBuddy(f);
         connect(f, &QDoubleSpinBox::valueChanged, this, [this, i](double v) { edited(i, v / top_); });
+        // Typed over with the number already there, which changes nothing here but may in what it was opened for.
+        if (i >= 2 && i < 5)
+            connect(f->findChild<QLineEdit*>(), &QLineEdit::textEdited, this, [this, i] { touched_[i - 2] = true; });
     }
     auto* scale = new QComboBox(box);
     scale->setObjectName("colorScale");
@@ -189,7 +194,10 @@ void ColorDialog::note_picked() {
 
 bool ColorDialog::take_picked() {
     if (!qt_[0]) return false;
-    const bool hue = qt_[0]->value() != noted_[0], sat = qt_[1]->value() != noted_[1];
+    // Black and greys all read hue 0 in Qt's fields, so a pick there counts even when it leaves them as they were.
+    const bool colourless = value_[0] == value_[1] && value_[1] == value_[2];
+    const bool all = picked_ && colourless;
+    const bool hue = all || qt_[0]->value() != noted_[0], sat = all || qt_[1]->value() != noted_[1];
     if (hue) hsv_[0] = qt_[0]->value() / 360.0;
     if (sat) hsv_[1] = qt_[1]->value() / 255.0;
     note_picked();
@@ -198,10 +206,13 @@ bool ColorDialog::take_picked() {
 
 // The square has the mouse first; the fields follow once it has done with it.
 bool ColorDialog::eventFilter(QObject* o, QEvent* e) {
-    if (e->type() == QEvent::MouseButtonPress || e->type() == QEvent::MouseMove)
+    if (e->type() == QEvent::MouseButtonPress || e->type() == QEvent::MouseMove) {
+        picked_ = true;
         QMetaObject::invokeMethod(this, [this] {
-            if (take_picked()) show_values();
+            if (picked_ && take_picked()) show_values();
+            picked_ = false;
         }, Qt::QueuedConnection);
+    }
     return QColorDialog::eventFilter(o, e);
 }
 
@@ -219,11 +230,14 @@ void ColorDialog::set_scale(bool bytes) {
 
 void ColorDialog::edited(int field, double v) {
     take_picked();
+    picked_ = false;
     if (field < 2) {
         hsv_[field + 1] = v;
-        to_rgb(hsv_, value_);
+        double to[3];
+        to_rgb(hsv_, to);
+        for (int i = 0; i < 3; ++i) move_channel(i, to[i]);
     } else {
-        value_[field - 2] = v;
+        move_channel(field - 2, v);
         if (field < 5) to_hsv(value_, hsv_);
     }
     syncing_ = true;
@@ -231,6 +245,32 @@ void ColorDialog::edited(int field, double v) {
     syncing_ = false;
     note_picked();
     show_values();
+}
+
+void ColorDialog::move_channel(int i, double v) {
+    if (i < 3 && v != value_[i]) touched_[i] = true;
+    value_[i] = v;
+}
+
+QJsonArray ColorDialog::over(const QJsonArray& held, bool display) const {
+    QJsonArray out;
+    for (int i = 0; i < 3; ++i) {
+        const double h = held.at(i).toDouble();
+        // Back where it started is as it was, unless what is held is past the 0 or 1 the picker showed for it.
+        const bool past = h < 0.0 || h > 1.0;
+        if (!touched_[i] || (value_[i] == start_[i] && !past)) out.append(held.at(i));
+        else out.append(display ? value_[i] : std::pow(value_[i], 2.2));
+    }
+    return out;
+}
+
+QColor picker_start(const QJsonArray& held, bool display) {
+    float c[3];
+    for (int i = 0; i < 3; ++i) {
+        const double x = std::clamp(held.at(i).toDouble(), 0.0, 1.0);
+        c[i] = float(display ? x : std::pow(x, 1.0 / 2.2));
+    }
+    return QColor::fromRgbF(c[0], c[1], c[2]);
 }
 
 QColor ColorDialog::color() const {

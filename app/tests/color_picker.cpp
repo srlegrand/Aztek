@@ -7,7 +7,9 @@
 #include <QApplication>
 #include <QComboBox>
 #include <QDoubleSpinBox>
+#include <QKeyEvent>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMouseEvent>
 #include <QSettings>
 #include <QSpinBox>
@@ -171,6 +173,60 @@ int main(int argc, char** argv) {
         const int next = qt_hue(grey);
         set(grey, "Val", 1.0);
         require(std::abs(grey.color().hue() - next) <= 1);
+    }
+
+    // The red edge of the square, where Qt's hue reads 0 as it does for any black or white: still a pick.
+    for (const bool wait : {false, true}) {
+        az::ColorDialog dark(QColor(0, 0, 255), nullptr, "Color");
+        set(dark, "Val", 0.0);
+        pick(dark, QPoint(10000, 0));
+        if (wait) app.processEvents();
+        set(dark, "Val", 1.0);
+        require(dark.color() == QColor(255, 0, 0));
+        az::ColorDialog white(QColor(0, 0, 255), nullptr, "Color");
+        set(white, "Sat", 0.0);
+        pick(white, QPoint(10000, 10000));
+        if (wait) app.processEvents();
+        set(white, "Sat", 1.0);
+        require(white.color() == QColor(255, 0, 0));
+    }
+
+    // Over what an attribute holds: a small step counts, and a channel left alone keeps its own number.
+    {
+        const QJsonArray held{0.1235, 0.3, 0.7};
+        const auto same = [](const QJsonArray& a, const QJsonArray& b) { return a.at(0) == b.at(0) && a.at(1) == b.at(1) && a.at(2) == b.at(2); };
+        az::ColorDialog fine(az::picker_start(held, true), nullptr, "Color");
+        require(same(fine.over(held, true), held));
+        set(fine, "Red", 0.123456);
+        require(same(fine.over(held, true), QJsonArray{0.123456, 0.3, 0.7}));
+        // One step of the last decimal, and back to the number held.
+        set(fine, "Red", 0.123501);
+        require(near(fine.over(held, true).at(0).toDouble(), 0.123501) && fine.over(held, true).at(0) != held.at(0));
+        set(fine, "Red", 0.1235);
+        require(near(fine.over(held, true).at(0).toDouble(), 0.1235));
+
+        // Held linear: the same, through the display's curve.
+        az::ColorDialog linear(az::picker_start(held, false), nullptr, "Color");
+        require(same(linear.over(held, false), held));
+        set(linear, "Red", shown_as(linear, "Red") - 0.00004);
+        const QJsonArray darker = linear.over(held, false);
+        require(darker.at(0).toDouble() < 0.1235 && darker.at(0).toDouble() > 0.1234 && darker.at(1) == held.at(1) && darker.at(2) == held.at(2));
+    }
+    // Past 1: kept until its field is used, and then it can go to exactly 1, typed over the 1 shown too.
+    for (const bool display : {true, false}) {
+        const QJsonArray bright{2.5, 0.5, -0.25};
+        az::ColorDialog down(az::picker_start(bright, display), nullptr, "Color");
+        set(down, "Green", 0.25);
+        require(down.over(bright, display).at(0) == bright.at(0) && down.over(bright, display).at(2) == bright.at(2));
+        set(down, "Red", 0.5);
+        set(down, "Red", 1.0);
+        require(down.over(bright, display).at(0).toDouble() == 1.0 && down.over(bright, display).at(2) == bright.at(2));
+        az::ColorDialog typed(az::picker_start(bright, display), nullptr, "Color");
+        auto* line = typed.findChild<QDoubleSpinBox*>("colorRed")->findChild<QLineEdit*>();
+        line->selectAll();
+        QKeyEvent one(QEvent::KeyPress, Qt::Key_1, Qt::NoModifier, "1");
+        QApplication::sendEvent(line, &one);
+        require(typed.over(bright, display).at(0).toDouble() == 1.0 && typed.over(bright, display).at(1) == bright.at(1));
     }
 
     // The scale is remembered. Without alpha there is no field for it, and the colour is opaque.

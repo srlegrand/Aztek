@@ -22,6 +22,9 @@ public:
     // Red, green and blue from 0 to 1, as typed.
     QJsonArray rgb() const { return QJsonArray{value_[0], value_[1], value_[2]}; }
     double alpha() const { return value_[3]; }
+    // What an attribute that holds `held` becomes: the channels left alone keep what they hold, more exact than the
+    // picker's or past 0 to 1, and the others take the picker's. `display`: held as shown, not linear.
+    QJsonArray over(const QJsonArray& held, bool display) const;
 
 protected:
     bool eventFilter(QObject* o, QEvent* e) override;
@@ -35,7 +38,11 @@ private:
     // changing the colour, and Qt says nothing.
     bool take_picked();
     void note_picked();
+    void move_channel(int i, double v);
     double value_[4] = {0, 0, 0, 1};
+    // Red, green and blue as opened, and which were changed or typed over since.
+    double start_[3] = {0, 0, 0};
+    bool touched_[3] = {};
     // Hue, saturation and value, each kept where the colour no longer says it (a grey's hue, black's saturation).
     double hsv_[3] = {0, 0, 0};
     // Saturation, value, red, green, blue, alpha.
@@ -43,9 +50,14 @@ private:
     // Qt's own hue and saturation fields, which its square of colours keeps in step, and what they last read.
     QSpinBox* qt_[2] = {};
     int noted_[2] = {0, 0};
+    // The mouse was used in Qt's square since then.
+    bool picked_ = false;
     double top_ = 1.0;
     bool syncing_ = false;
 };
+
+// The colour to open the picker with for an attribute's red, green and blue: each kept in 0 to 1.
+QColor picker_start(const QJsonArray& held, bool display);
 
 // Opens it: the colour picked, or an invalid one when cancelled, `rgb` then left as it is.
 QColor pick_color(const QColor& start, QWidget* parent, const QString& title, bool alpha = false, QJsonArray* rgb = nullptr);

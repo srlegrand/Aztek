@@ -8107,7 +8107,7 @@ suites, `tools/check_app.sh`, `python3 tools/ci/check-mel-paths.py`, and the off
 
 Done 30/12/2026. The colour picker, wherever a colour is chosen, has a list, Range, that sets its saturation, value, red,
 green, blue and alpha fields to run 0 to 1.0 or 0 to 255 (the default); the choice is remembered. Changing it changes no
-value, a value typed from 0 to 1.0 is kept to six decimals rather than rounded to 8 bits, and in the Attribute Editor a
-channel left alone keeps its value. A hue and saturation picked on black or a grey are kept for the fields to go on from.
+value, a value typed from 0 to 1.0 is kept to six decimals rather than rounded to 8 bits, and in the Attribute Editor and
+the imagers a channel left alone keeps its value, past 1 too, and one edited takes the picker's, however near. A hue and saturation picked on black or a grey are kept for the fields to go on from.
 Difference: for a colour stored linear, both scales are of the colour as the swatch shows it, not the attribute's value.
 Checked by `app/tests/color_picker.cpp`, which `tools/check_app.sh` builds and runs.

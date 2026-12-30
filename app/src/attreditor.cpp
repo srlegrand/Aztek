@@ -607,21 +607,10 @@ QWidget* color_field(const QJsonObject& a, QWidget* parent) {
     swatch->setObjectName("colorSwatch");
     QObject::connect(swatch, &QPushButton::clicked, swatch, [swatch, plug, value, stored] {
         // Owned by the window, not the swatch: the swatch's colour is a style sheet, which its children would take.
-        double was[3];
-        for (int i = 0; i < 3; ++i) {
-            const double x = qBound(0.0, value.at(i).toDouble(), 1.0);
-            was[i] = stored ? x : std::pow(x, 1.0 / 2.2);
-        }
-        const QColor start = QColor::fromRgbF(float(was[0]), float(was[1]), float(was[2]));
-        QJsonArray picked;
-        if (!pick_color(start, swatch->window(), "Color", false, &picked).isValid()) return;
-        QJsonArray call{plug};
-        for (int i = 0; i < 3; ++i) {
-            const double x = picked.at(i).toDouble();
-            // A channel left alone keeps its value, one past 1 too.
-            if (std::abs(x - was[i]) < 5e-5) call.append(value.at(i));
-            else call.append(stored ? x : std::pow(x, 2.2));
-        }
+        ColorDialog d(picker_start(value, stored), swatch->window(), "Color");
+        if (d.exec() != QDialog::Accepted) return;
+        QJsonArray call = d.over(value, stored);
+        call.prepend(plug);
         exec("setAttr", QJsonObject{{"args", call}, {"type", "double3"}});
     });
     h->addWidget(swatch);
