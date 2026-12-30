@@ -426,6 +426,12 @@ fn translated(s: &mut Session) -> aztek_render::scene::Scene {
     harold::translate(s, &mut tr, &Request::default()).unwrap().0
 }
 
+/// A file's mesh written without points renders nothing: a sphere in its shading group stands in for it.
+fn shade_a_sphere(s: &mut Session, sg: &str) {
+    let sphere = run(s, "polySphere", json!({}))[0].as_str().unwrap().to_string();
+    run(s, "sets", json!({"args": [sphere], "edit": true, "forceElement": sg}));
+}
+
 fn material_index(scene: &aztek_render::scene::Scene, name: &str) -> usize {
     scene.material_names.iter().position(|n| n == name).unwrap_or_else(|| panic!("no material {name} in {:?}", scene.material_names))
 }
@@ -1354,7 +1360,7 @@ createNode aiOptions -s -n "defaultArnoldRenderOptions";
     let mut s = scene();
     aztek_scene::ma_file::open_scene(&mut s, path.to_str().unwrap()).unwrap();
     std::fs::remove_file(path).unwrap();
-    let q = |s: &mut Session, flag: &str| run(s, "renderWindowEditor", json!({"args": ["renderView"], "query": true, flag: true})).as_f64().unwrap();
+    let q = |s: &mut Session, flag: &str| run(s, "renderWindowEditor", json!({"args": ["renderView"], "query": true, "queried": [flag]})).as_f64().unwrap();
     assert!((q(&mut s, "gamma") - 2.2).abs() < 1e-5);
     assert!((q(&mut s, "exposure") - 1.0).abs() < 1e-5);
 }
@@ -1387,6 +1393,7 @@ connectAttr \"bubbles1.oc\" \"bubblesSG.ss\";\nconnectAttr \"bShape.iog\" \"bubb
     let mut s = scene();
     aztek_scene::ma_file::open_scene(&mut s, path.to_str().unwrap()).unwrap();
     std::fs::remove_file(path).unwrap();
+    shade_a_sphere(&mut s, "bubblesSG");
     assert_eq!(run(&mut s, "getAttr", json!({"args": ["bubbles1.aiDielectricPriority"]})), json!(2));
     let scene = translated(&mut s);
     let i = material_index(&scene, "bubbles1");
@@ -1415,6 +1422,7 @@ connectAttr \"StonesPBR.oc\" \"stonesSG.ss\";\nconnectAttr \"stonesShape.iog\" \
     let mut s = scene();
     aztek_scene::ma_file::open_scene(&mut s, path.to_str().unwrap()).unwrap();
     std::fs::remove_file(path).unwrap();
+    shade_a_sphere(&mut s, "stonesSG");
     assert_eq!(run(&mut s, "getAttr", json!({"args": ["aiCellNoise1.octaves"]})), json!(8));
     assert_eq!(run(&mut s, "getAttr", json!({"args": ["aiCellNoise1.additive"]})), json!(true), "the reference's default");
     let src = run(&mut s, "listConnections", json!({"args": ["StonesPBR.baseColor"], "source": true, "destination": false, "plugs": true}));
@@ -1481,7 +1489,7 @@ connectAttr \"|aiAreaLight1.iog\" \":defaultLightSet.dsm\" -na;\n")).unwrap();
 #[test]
 fn render_view_colour_management_turns_off_and_on() {
     let mut s = scene();
-    let q = |s: &mut Session| run(s, "renderWindowEditor", json!({"args": ["renderView"], "query": true, "colorManage": true}));
+    let q = |s: &mut Session| run(s, "renderWindowEditor", json!({"args": ["renderView"], "query": true, "queried": ["colorManage"]}));
     assert_eq!(q(&mut s), json!(true));
     run(&mut s, "renderWindowEditor", json!({"args": ["renderView"], "edit": true, "colorManage": false}));
     assert_eq!(q(&mut s), json!(false));
@@ -1591,7 +1599,8 @@ connectAttr \"aiImagerTonemap1.msg\" \":defaultArnoldRenderOptions.imagers\" -na
     let aztek_render::imager::Kind::ColorCorrect(cc) = &im[1].kind else { panic!("{:?}", im[1]) };
     assert_eq!((cc.main.gamma, cc.main.gain), (1.5, glam::Vec3::splat(2.0)));
     assert_eq!(sc.options.imager_aovs, ["albedo", "N"], "the denoiser's guides are rendered, not written");
-    assert!(sc.warnings.iter().any(|w| w.contains("aiImagerTonemap1")), "{:?}", sc.warnings);
+    // The type Harold has no node for is kept as an unknown node, as loading warns, and is not run.
+    assert_eq!(run(&mut s, "nodeType", json!({"args": ["aiImagerTonemap1"]})), json!("unknown"));
 
     // Turned off, an imager is left out.
     set(&mut s, "aiImagerDenoiserOidn1.enable", json!(false));
@@ -1663,6 +1672,7 @@ fn changed_imagers_regrade_the_render_without_restarting_it() {
     let mut s = scene();
     run(&mut s, "polySphere", json!({}));
     run(&mut s, "pointLight", json!({"position": [3.0, 4.0, 5.0], "name": "key"}));
+    set(&mut s, "keyShape.intensity", json!(200.0));
     small(&mut s, 1);
     run(&mut s, "createNode", json!({"args": ["aiImagerColorCorrect"], "name": "grade"}));
     set(&mut s, "grade.mainGain", json!([2.0, 2.0, 2.0]));
@@ -1693,7 +1703,8 @@ fn changed_imagers_regrade_the_render_without_restarting_it() {
 fn a_colour_correct_imager_grades_the_rendered_beauty() {
     let mut s = scene();
     run(&mut s, "polySphere", json!({}));
-    run(&mut s, "pointLight", json!({"position": [3.0, 4.0, 5.0]}));
+    run(&mut s, "pointLight", json!({"position": [3.0, 4.0, 5.0], "name": "key"}));
+    set(&mut s, "keyShape.intensity", json!(200.0));
     small(&mut s, 1);
     run(&mut s, "createNode", json!({"args": ["aiImagerColorCorrect"], "name": "grade"}));
     set(&mut s, "grade.mainGain", json!([2.0, 2.0, 2.0]));
@@ -1772,6 +1783,37 @@ connectAttr \":defaultArnoldFilter.msg\" \"aiAOV_N.out[0].ftr\";\n").unwrap();
     }
     assert!(!text.contains("createNode aiAOVDriver -n \"defaultArnoldDriver\""), "the default driver is the scene's own");
     assert!(text.find("aiAOV_Z.msg").unwrap() < text.find("aiAOV_N.msg").unwrap(), "slot order kept");
+}
+
+/// An AOV with two outputs, one through a box filter of its own and one through the default filter: whichever order
+/// they come in, the different filters are warned about and the first output's filter is the one kept.
+#[test]
+fn an_aovs_outputs_with_different_filters_warn_in_either_order() {
+    for box_first in [true, false] {
+        let mut s = scene();
+        run(&mut s, "polySphere", json!({}));
+        run(&mut s, "pointLight", json!({"position": [3.0, 4.0, 5.0]}));
+        small(&mut s, 1);
+        let node = run(&mut s, "createNode", json!({"args": ["aiAOV"], "name": "aiAOV_diffuse"})).as_str().unwrap().to_string();
+        set(&mut s, &format!("{node}.name"), json!("diffuse"));
+        run(&mut s, "connectAttr", json!({"args": [format!("{node}.message"), "defaultHaroldRenderOptions.aovList"], "nextAvailable": true}));
+        let boxed = run(&mut s, "createNode", json!({"args": ["aiAOVFilter"], "name": "boxFilter"})).as_str().unwrap().to_string();
+        set(&mut s, &format!("{boxed}.ai_translator"), json!("box"));
+        set(&mut s, &format!("{boxed}.width"), json!(1.0));
+        let png = run(&mut s, "createNode", json!({"args": ["aiAOVDriver"], "name": "pngDriver"})).as_str().unwrap().to_string();
+        set(&mut s, &format!("{png}.ai_translator"), json!("png"));
+        let (b, d) = if box_first { (0, 1) } else { (1, 0) };
+        run(&mut s, "connectAttr", json!({"args": ["defaultHaroldDriver.message", format!("{node}.outputs[{b}].driver")]}));
+        run(&mut s, "connectAttr", json!({"args": [format!("{boxed}.message"), format!("{node}.outputs[{b}].filter")]}));
+        run(&mut s, "connectAttr", json!({"args": [format!("{png}.message"), format!("{node}.outputs[{d}].driver")]}));
+        run(&mut s, "connectAttr", json!({"args": ["defaultHaroldFilter.message", format!("{node}.outputs[{d}].filter")]}));
+
+        let mut tr = Translator::default();
+        let (sc, _) = harold::translate(&mut s, &mut tr, &Request { camera: Some("persp".into()), ..Default::default() }).unwrap();
+        assert!(sc.warnings.iter().any(|w| w.contains("AOV diffuse: outputs with different filters")), "box first {box_first}: {:?}", sc.warnings);
+        let kept: Vec<_> = if box_first { vec![("diffuse".to_string(), aztek_render::scene::FilterKind::Box, 1.0)] } else { Vec::new() };
+        assert_eq!(sc.options.aov_filters, kept, "box first {box_first}");
+    }
 }
 
 /// Each AOV through its own driver and filter: the default driver's file leaves out the AOVs that go only elsewhere,

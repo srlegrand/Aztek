@@ -214,7 +214,17 @@ pub fn read(g: &mut Graph, warnings: &mut Vec<String>) -> (Options, Common, Moti
         }
         let outputs = aov_outputs(g, id);
         let mut to_default = outputs.is_empty();
-        let mut filtered = false;
+        // The filter each output really gets: its own node's, or the render's when it has none or the default one.
+        let main = (o.filter, o.filter_width);
+        let effective = |g: &mut Graph, filter: Option<NodeId>| match filter.filter(|f| Some(*f) != default_filter) {
+            Some(f) => {
+                let t = get_s(g, f, "ai_translator");
+                (FilterKind::parse(if t.is_empty() { "gaussian" } else { &t }), get_f(g, f, "width", 2.0) as f32)
+            }
+            None => main,
+        };
+        let mut first: Option<(FilterKind, f32)> = None;
+        let mut warned = false;
         for (driver, filter) in outputs {
             match driver {
                 Some(d) if Some(d) != default_driver && Some(d) != display_driver => {
@@ -230,18 +240,24 @@ pub fn read(g: &mut Graph, warnings: &mut Vec<String>) -> (Options, Common, Moti
                 }
                 _ => to_default = true,
             }
-            // One filter an AOV: its first output's. Harold keeps one image an AOV.
-            if let Some(f) = filter.filter(|f| Some(*f) != default_filter) {
-                if !filtered {
-                    let t = get_s(g, f, "ai_translator");
-                    let kind = FilterKind::parse(if t.is_empty() { "gaussian" } else { &t });
-                    let width = get_f(g, f, "width", 2.0) as f32;
-                    o.aov_filters.push((name.clone(), kind, width));
-                } else if !o.aov_filters.iter().any(|(a, k, w)| *a == name && *k == FilterKind::parse(&get_s(g, f, "ai_translator")) && *w == get_f(g, f, "width", 2.0) as f32) {
+            // One filter an AOV: its first output's. Harold keeps one image an AOV, so a later output filtered
+            // otherwise, the render's own filter included, is warned about whatever the order.
+            let this = effective(&mut *g, filter);
+            match first {
+                None => {
+                    first = Some(this);
+                    // A filter node of its own is passed on even when it matches the render's: a data AOV is
+                    // filtered by it rather than keeping its nearest sample.
+                    if filter.is_some_and(|f| Some(f) != default_filter) {
+                        o.aov_filters.push((name.clone(), this.0, this.1));
+                    }
+                }
+                Some((k, w)) if !warned && (k != this.0 || (w - this.1).abs() > 1e-6) => {
+                    warned = true;
                     warnings.push(format!("AOV {name}: outputs with different filters; Harold filters it by the first"));
                 }
+                _ => {}
             }
-            filtered = true;
         }
         if !to_default && !elsewhere.contains(&name) {
             elsewhere.push(name.clone());

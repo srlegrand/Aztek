@@ -1606,6 +1606,10 @@ fn channels_of(t: &NodeType) -> Vec<&'static str> {
     if t.name == "ProxyUsdGeomCamera" {
         v.extend(["stage", "path"]);
     }
+    // Harold's light blocker: a locator whose settings the file sets on it.
+    if t.name == crate::lights::BLOCKER {
+        v.extend(["geometryType", "density", "shader", "roundness", "widthEdge", "heightEdge", "ramp", "rampAxis"]);
+    }
     if t.is_a("mesh") || t.is_a("nurbsCurve") || t.is_a("nurbsSurface") {
         v.extend(["visibility", "intermediateObject"]);
     }
@@ -4831,6 +4835,8 @@ struct Writer<'a> {
     out: String,
     /// Connections, sorted when written.
     conns: Vec<String>,
+    /// Connections whose order is their meaning (a list filled by -na), written after the sorted ones as they came.
+    ordered_conns: Vec<String>,
     /// Lines with -na, written after the others.
     shading: Vec<String>,
     warnings: Vec<String>,
@@ -6209,7 +6215,7 @@ impl Writer<'_> {
         listed.sort();
         if let Some(options) = crate::harold_nodes::DEFAULT_NODES.iter().find(|d| d.1 == "aiOptions").map(|d| d.0) {
             for (list, _, node) in listed {
-                self.conns.push(format!("connectAttr {} {} -na;", quoted(&format!("{node}.msg")), quoted(&format!(":{options}.{list}"))));
+                self.ordered_conns.push(format!("connectAttr {} {} -na;", quoted(&format!("{node}.msg")), quoted(&format!(":{options}.{list}"))));
             }
         }
     }
@@ -6384,7 +6390,7 @@ pub fn write_text(s: &mut Session, file_name: &str, only: Option<&[NodeId]>) -> 
     });
     let used: HashSet<String> = g.nodes().iter().filter_map(|&id| g.node(id).map(|n| n.name().to_string())).collect();
     let roots = g.roots().to_vec();
-    let mut w = Writer { s, out: String::new(), conns: Vec::new(), shading: Vec::new(), warnings: Vec::new(), used, keep, pending: Vec::new(), solvers: HashSet::new(), chain_written: HashSet::new(), history_written: HashSet::new(), needs_links: Vec::new(), links_text: String::new(), char_driven: HashMap::new(), char_channels: HashMap::new() };
+    let mut w = Writer { s, out: String::new(), conns: Vec::new(), ordered_conns: Vec::new(), shading: Vec::new(), warnings: Vec::new(), used, keep, pending: Vec::new(), solvers: HashSet::new(), chain_written: HashSet::new(), history_written: HashSet::new(), needs_links: Vec::new(), links_text: String::new(), char_driven: HashMap::new(), char_channels: HashMap::new() };
     w.plan_characters();
 
     let fps = anim::fps();
@@ -6572,6 +6578,7 @@ pub fn write_text(s: &mut Session, file_name: &str, only: Option<&[NodeId]>) -> 
     let mut lines = std::mem::take(&mut w.conns);
     lines.sort();
     lines.dedup();
+    lines.extend(std::mem::take(&mut w.ordered_conns));
     for l in lines {
         let _ = writeln!(w.out, "{l}");
     }

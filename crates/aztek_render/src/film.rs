@@ -206,15 +206,16 @@ impl Film {
     }
 
     /// The film with the render's filter and each named AOV's own: (AOV, filter kind, width). An AOV whose filter is the
-    /// render's own stays on it.
+    /// render's own stays on it, except a data AOV: on `Main` it would keep the nearest sample, so a filter named for it
+    /// is kept as its own even when it matches the render's.
     pub fn with_filters(mut self, main: FilterKind, main_width: f32, own: &[(String, FilterKind, f32)]) -> Film {
         self.main_filter = (main, main_width);
         let n = (self.width * self.height) as usize;
-        for (k, (name, _)) in self.aovs.iter().enumerate() {
+        for (k, (name, aov)) in self.aovs.iter().enumerate() {
             let Some(&(_, kind, width)) = own.iter().find(|(a, _, _)| a == name) else { continue };
             self.filters[k] = if kind == FilterKind::Closest {
                 AovFilter::Closest
-            } else if kind == main && (width - main_width).abs() < 1e-6 {
+            } else if kind == main && (width - main_width).abs() < 1e-6 && !aov.closest() {
                 AovFilter::Main
             } else {
                 AovFilter::Own(kind, width)
@@ -437,6 +438,24 @@ mod tests {
         assert!((z - 2.0).abs() < 0.02, "a filtered mean about the centre: {z}");
         let beauty = film.pixels(0)[0].x;
         assert!((beauty - nearest.1).abs() < 1e-6, "the nearest sample: {beauty}");
+    }
+
+    /// Z with a filter of its own that matches the render's is still filtered: depth 1 at the centre and 3 further out,
+    /// with equal weights, give their mean 2 rather than the nearest sample's 1. An image AOV on the same filter stays on
+    /// the render's.
+    #[test]
+    fn a_data_aov_on_the_renders_own_filter_is_still_filtered() {
+        let film = Film::new(1, 1, &["emission".to_string(), "Z".to_string()], &["default".to_string()]);
+        let mut film = film.with_filters(FilterKind::Gaussian, 2.0, &[("emission".into(), FilterKind::Gaussian, 2.0), ("Z".into(), FilterKind::Gaussian, 2.0)]);
+        assert_eq!(film.filters, vec![AovFilter::Main, AovFilter::Main, AovFilter::Own(FilterKind::Gaussian, 2.0)]);
+        for (z, dx) in [(1.0, 0.0), (3.0, 0.5)] {
+            let mut out = SampleOut::default();
+            out.z = z;
+            out.alpha = 1.0;
+            film.add_at(0, &out, 1.0, dx, Some((dx, 0.0)));
+        }
+        let z = film.pixels(film.index_of("Z").unwrap())[0].x;
+        assert!((z - 2.0).abs() < 1e-5, "the filtered mean, not the nearest sample: {z}");
     }
 
     #[test]

@@ -854,7 +854,7 @@ pub fn register_types() {
 /// has a type for. A file's other imagers are kept as unknown nodes. The defaults (defaultArnoldDriver and the like)
 /// are the scene's own and are read into Harold's.
 pub fn is_file_settings_type(ty: &str) -> bool {
-    matches!(ty, "aiAOV" | "aiAOVDriver" | "aiAOVFilter" | "aiImagerDenoiserOidn" | "aiImagerColorCorrect" | "aiImagerLensEffects")
+    matches!(ty, "aiAOV" | "aiAOVDriver" | "aiAOVFilter" | "aiImagerDenoiserOidn" | "aiImagerColorCorrect" | "aiImagerLensEffects" | "aiLightDecay" | "aiGobo" | "aiBarndoor")
 }
 
 /// classification for shadingNode and the Hypershade.

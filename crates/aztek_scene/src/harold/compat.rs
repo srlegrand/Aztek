@@ -123,9 +123,9 @@ pub fn attr_name<'a>(node_type: &str, name: &'a str, in_connection: bool) -> std
         }
     }
     // A shader's output: the reference calls outColor `out` on its ai nodes (`aiStandard15.out`), with channels outr, outg
-    // and outb. Only where the node type has no `out` of its own.
+    // and outb. Only where the node type has no `out` of its own, nor an `out` compound (aiAOV's out[0].drvr).
     if let Some(k) = ["out", "outr", "outg", "outb"].iter().position(|o| *o == name) {
-        let own = crate::node::types::find(node_type).is_some_and(|t| t.attr_index("out").is_some());
+        let own = crate::node::types::find(node_type).is_some_and(|t| t.attr_index("out").is_some() || t.attrs.iter().any(|a| a.name.starts_with("out.") || a.short_name.starts_with("out.")));
         if node_type.starts_with("ai") && !own {
             return std::borrow::Cow::Borrowed(["outColor", "outColorR", "outColorG", "outColorB"][k]);
         }
