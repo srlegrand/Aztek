@@ -11,7 +11,9 @@
 #include <QColor>
 #include <QColorDialog>
 #include <QComboBox>
+#include <QCursor>
 #include <QDesktopServices>
+#include <QDrag>
 #include <QDragEnterEvent>
 #include <QDragLeaveEvent>
 #include <QDragMoveEvent>
@@ -175,7 +177,33 @@ public:
         if (!dragged || !dragged->parent()) return QString();
         return dragged->data(0, Qt::UserRole).toString();
     }
+    /// Runs the drag without letting QAbstractItemView's default post-drag clearOrRemove remove the selected row that
+    /// our dropEvent has already moved and reselected. Returns the drop action for test inspection.
+    Qt::DropAction beginDrag(Qt::DropActions supportedActions = Qt::MoveAction) {
+        QTreeWidgetItem* item = currentItem();
+        if (!item) return Qt::IgnoreAction;
+        auto* data = new QMimeData();
+        data->setData("application/x-qabstractitemmodeldatalist", item->data(0, Qt::UserRole).toString().toUtf8());
+        QDrag drag(this);
+        drag.setMimeData(data);
+        const QRect rect = visualItemRect(item);
+        if (rect.isValid() && !rect.isEmpty()) {
+            const QPixmap pm = viewport()->grab(rect);
+            if (!pm.isNull()) {
+                drag.setPixmap(pm);
+                const QPoint local = viewport()->mapFromGlobal(QCursor::pos());
+                if (rect.contains(local)) drag.setHotSpot(local - rect.topLeft());
+                else drag.setHotSpot(QPoint(rect.width() / 2, rect.height() / 2));
+            }
+        }
+        return drag.exec(supportedActions, Qt::MoveAction);
+    }
+public slots:
+    void beginDragForTest() { beginDrag(Qt::MoveAction); }
 protected:
+    void startDrag(Qt::DropActions supportedActions) override {
+        beginDrag(supportedActions);
+    }
     void dragEnterEvent(QDragEnterEvent* event) override {
         if (!event->mimeData()->hasFormat("application/x-qabstractitemmodeldatalist")) {
             event->ignore();
