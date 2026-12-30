@@ -1,4 +1,5 @@
-// The colour picker's fields on both scales, 0 to 1.0 and 0 to 255. Linux:
+// The colour picker's fields on both scales, 0 to 1.0 and 0 to 255. tools/check_app.sh builds and runs it, through
+// CMake's AZTEK_TEST_COLOR_PICKER. By hand, on Linux:
 // g++ -std=c++20 -fPIC -Iapp/src app/tests/color_picker.cpp app/src/colorchooser.cpp $(pkg-config --cflags --libs Qt6Widgets) -o color_picker
 // QT_QPA_PLATFORM=offscreen ./color_picker [0-to-1.png [0-to-255.png]]
 #include "colorchooser.h"
@@ -7,6 +8,7 @@
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QLabel>
+#include <QMouseEvent>
 #include <QSettings>
 #include <QSpinBox>
 #include <QTemporaryDir>
@@ -22,6 +24,22 @@ namespace az {
 QJsonValue ask(const QString&, const QJsonObject&) { return {}; }
 QJsonValue exec(const QString&, const QJsonObject&) { return {}; }
 QJsonObject state() { return {}; }
+}
+
+// A click at a point of Qt's square of hues and saturations, found by its class.
+static void pick(QColorDialog& d, QPoint at) {
+    // Laid out, so the square has its size.
+    d.show();
+    QApplication::processEvents();
+    QWidget* square = nullptr;
+    for (QWidget* w : d.findChildren<QWidget*>())
+        if (QByteArray(w->metaObject()->className()).endsWith("QColorPicker")) square = w;
+    require(square);
+    const QPointF p(at), g = square->mapToGlobal(p);
+    QMouseEvent press(QEvent::MouseButtonPress, p, g, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+    QMouseEvent release(QEvent::MouseButtonRelease, p, g, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+    QApplication::sendEvent(square, &press);
+    QApplication::sendEvent(square, &release);
 }
 
 static bool near(double a, double b) { return std::abs(a - b) < 1e-6; }
@@ -41,12 +59,15 @@ int main(int argc, char** argv) {
         return f;
     };
     auto* scale = d.findChild<QComboBox*>("colorScale");
-    require(scale && scale->currentIndex() == 0);
+    // From 0 to 255 until the other is chosen.
+    require(scale && scale->currentIndex() == 1);
+    require(field("Red")->value() == 255 && field("Green")->value() == 128 && field("Sat")->value() == 255);
+    scale->setCurrentIndex(0);
     // One set of fields: of Qt's own, only hue is left.
     int shown = 0;
     for (auto* s : d.findChildren<QSpinBox*>()) shown += !s->isHidden();
     require(shown == 1);
-    require(near(field("Red")->value(), 1.0) && near(field("Green")->value(), 0.502) && near(field("Blue")->value(), 0.0));
+    require(near(field("Red")->value(), 1.0) && near(field("Green")->value(), 0.501961) && near(field("Blue")->value(), 0.0));
     require(near(field("Sat")->value(), 1.0) && near(field("Val")->value(), 1.0) && near(d.alpha(), 1.0));
 
     // Typed from 0 to 1: the colour follows, and the value is the one typed, not the nearest of 256.
@@ -54,6 +75,14 @@ int main(int argc, char** argv) {
     field("Blue")->setValue(0.002);
     require(d.currentColor().red() == 128 && d.currentColor().green() == 128);
     require(d.rgb().at(0).toDouble() == 0.5 && d.rgb().at(2).toDouble() == 0.002);
+
+    // Neighbouring 16-bit values stay apart, shown and kept.
+    field("Green")->setValue(0.123456);
+    require(near(field("Green")->value(), 0.123456) && field("Green")->text().endsWith("123456"));
+    require(near(d.rgb().at(1).toDouble(), 0.123456));
+    field("Green")->setValue(8091 / 65535.0);
+    require(std::lround(d.rgb().at(1).toDouble() * 65535.0) == 8091);
+    field("Green")->setValue(128 / 255.0);
 
     // The other scale shows the same colour and changes nothing.
     scale->setCurrentIndex(1);
@@ -93,6 +122,55 @@ int main(int argc, char** argv) {
         d.show();
         app.processEvents();
         require(d.grab().save(argv[1]));
+    }
+
+    // Picked on black or a grey: Qt's square moves the hue and saturation, which don't show in the colour, and the
+    // fields go on from there.
+    auto qt_hue = [](az::ColorDialog& p) {
+        for (auto* s : p.findChildren<QSpinBox*>())
+            if (!s->isHidden()) return s->value();
+        return -1;
+    };
+    auto set = [](az::ColorDialog& p, const char* n, double v) { p.findChild<QDoubleSpinBox*>(QString("color") + n)->setValue(v); };
+    auto shown_as = [](az::ColorDialog& p, const char* n) { return p.findChild<QDoubleSpinBox*>(QString("color") + n)->value(); };
+    {
+        az::ColorDialog black(QColor(0, 0, 0), nullptr, "Color");
+        pick(black, QPoint(180, 30));
+        const int hue = qt_hue(black);
+        require(hue > 0 && black.currentColor() == QColor(0, 0, 0));
+        app.processEvents();
+        const double sat = shown_as(black, "Sat");
+        require(sat > 0.5);
+        set(black, "Val", 1.0);
+        const QColor got = black.color();
+        require(std::abs(got.hue() - hue) <= 1 && std::abs(got.saturationF() - sat) < 0.01 && got.value() == 255);
+        // Down to black and picked again: the last pick is the one that counts.
+        set(black, "Val", 0.0);
+        pick(black, QPoint(60, 30));
+        const int next = qt_hue(black);
+        require(next != hue);
+        set(black, "Val", 1.0);
+        require(std::abs(black.color().hue() - next) <= 1);
+    }
+    {
+        az::ColorDialog grey(QColor(128, 128, 128), nullptr, "Color");
+        pick(grey, QPoint(180, 10000));
+        const int hue = qt_hue(grey);
+        require(hue > 0 && grey.currentColor() == QColor(128, 128, 128));
+        // Straight away, before the event loop comes round.
+        set(grey, "Sat", 1.0);
+        require(std::abs(grey.color().hue() - hue) <= 1 && grey.color().value() == 128 && grey.color().saturation() == 255);
+        // Our own way down to a grey keeps the hue, though Qt shows none for it.
+        set(grey, "Sat", 0.0);
+        set(grey, "Val", 0.25);
+        set(grey, "Sat", 1.0);
+        require(std::abs(grey.color().hue() - hue) <= 2);
+        // Down to black by the red, green and blue fields and picked there.
+        for (const char* n : {"Red", "Green", "Blue"}) set(grey, n, 0.0);
+        pick(grey, QPoint(100, 20));
+        const int next = qt_hue(grey);
+        set(grey, "Val", 1.0);
+        require(std::abs(grey.color().hue() - next) <= 1);
     }
 
     // The scale is remembered. Without alpha there is no field for it, and the colour is opaque.

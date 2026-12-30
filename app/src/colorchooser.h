@@ -7,6 +7,7 @@
 #include <QString>
 
 class QDoubleSpinBox;
+class QSpinBox;
 class QWidget;
 
 namespace az {
@@ -22,16 +23,26 @@ public:
     QJsonArray rgb() const { return QJsonArray{value_[0], value_[1], value_[2]}; }
     double alpha() const { return value_[3]; }
 
+protected:
+    bool eventFilter(QObject* o, QEvent* e) override;
+
 private:
     void swap_fields(bool alpha);
     void set_scale(bool bytes);
     void edited(int field, double v);
     void show_values();
+    // Takes the hue and saturation picked in Qt's part since they were last read. On black or a grey they change without
+    // changing the colour, and Qt says nothing.
+    bool take_picked();
+    void note_picked();
     double value_[4] = {0, 0, 0, 1};
     // Hue, saturation and value, each kept where the colour no longer says it (a grey's hue, black's saturation).
     double hsv_[3] = {0, 0, 0};
     // Saturation, value, red, green, blue, alpha.
     QDoubleSpinBox* field_[6] = {};
+    // Qt's own hue and saturation fields, which its square of colours keeps in step, and what they last read.
+    QSpinBox* qt_[2] = {};
+    int noted_[2] = {0, 0};
     double top_ = 1.0;
     bool syncing_ = false;
 };

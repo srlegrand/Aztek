@@ -10,6 +10,7 @@
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QLabel>
+#include <QMouseEvent>
 #include <QPointer>
 #include <QPushButton>
 #include <QRadioButton>
@@ -113,6 +114,7 @@ ColorDialog::ColorDialog(const QColor& start, QWidget* parent, const QString& ti
     to_hsv(value_, hsv_);
     swap_fields(alpha);
     setCurrentColor(color());
+    note_picked();
     show_values();
     connect(this, &QColorDialog::currentColorChanged, this, [this](const QColor& now) {
         if (syncing_) return;
@@ -123,6 +125,7 @@ ColorDialog::ColorDialog(const QColor& start, QWidget* parent, const QString& ti
         for (int i = 0; i < 4; ++i)
             if (to[i] != was[i]) value_[i] = to[i] / 255.0;
         to_hsv(value_, hsv_);
+        take_picked();
         show_values();
     });
 }
@@ -136,6 +139,10 @@ void ColorDialog::swap_fields(bool alpha) {
     auto* grid = theirs.size() == 7 ? qobject_cast<QGridLayout*>(theirs[0].second->parentWidget()->layout()) : nullptr;
     if (!grid) return;
     QWidget* box = theirs[0].second->parentWidget();
+    qt_[0] = theirs[0].second;
+    qt_[1] = theirs[1].second;
+    for (QWidget* w : findChildren<QWidget*>())
+        if (QByteArray(w->metaObject()->className()).endsWith("QColorPicker")) w->installEventFilter(this);
     connect(theirs[0].second, &QSpinBox::valueChanged, this, [this](int h) {
         if (!syncing_) hsv_[0] = h / 360.0;
     });
@@ -161,7 +168,7 @@ void ColorDialog::swap_fields(bool alpha) {
     label->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     grid->addWidget(label, 4, 1);
     grid->addWidget(scale, 4, 2, 1, 3);
-    const bool bytes = QSettings().value(kScaleKey, false).toBool();
+    const bool bytes = QSettings().value(kScaleKey, true).toBool();
     // As wide in both, so the dialog keeps its size.
     set_scale(false);
     for (QDoubleSpinBox* f : field_)
@@ -175,18 +182,43 @@ void ColorDialog::swap_fields(bool alpha) {
     });
 }
 
+void ColorDialog::note_picked() {
+    for (int i = 0; i < 2; ++i)
+        if (qt_[i]) noted_[i] = qt_[i]->value();
+}
+
+bool ColorDialog::take_picked() {
+    if (!qt_[0]) return false;
+    const bool hue = qt_[0]->value() != noted_[0], sat = qt_[1]->value() != noted_[1];
+    if (hue) hsv_[0] = qt_[0]->value() / 360.0;
+    if (sat) hsv_[1] = qt_[1]->value() / 255.0;
+    note_picked();
+    return hue || sat;
+}
+
+// The square has the mouse first; the fields follow once it has done with it.
+bool ColorDialog::eventFilter(QObject* o, QEvent* e) {
+    if (e->type() == QEvent::MouseButtonPress || e->type() == QEvent::MouseMove)
+        QMetaObject::invokeMethod(this, [this] {
+            if (take_picked()) show_values();
+        }, Qt::QueuedConnection);
+    return QColorDialog::eventFilter(o, e);
+}
+
 void ColorDialog::set_scale(bool bytes) {
     top_ = bytes ? 255.0 : 1.0;
     for (QDoubleSpinBox* f : field_) {
         if (!f) continue;
         QSignalBlocker quiet(f);
-        f->setDecimals(bytes ? 0 : 4);
+        // Enough to tell the steps of a 16-bit colour apart.
+        f->setDecimals(bytes ? 0 : 6);
         f->setRange(0.0, top_);
         f->setSingleStep(bytes ? 1.0 : 0.01);
     }
 }
 
 void ColorDialog::edited(int field, double v) {
+    take_picked();
     if (field < 2) {
         hsv_[field + 1] = v;
         to_rgb(hsv_, value_);
@@ -197,6 +229,7 @@ void ColorDialog::edited(int field, double v) {
     syncing_ = true;
     setCurrentColor(color());
     syncing_ = false;
+    note_picked();
     show_values();
 }
 
