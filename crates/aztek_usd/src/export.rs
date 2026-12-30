@@ -250,7 +250,7 @@ fn kind_of_shape(type_name: &str) -> Option<Kind> {
 }
 
 fn excluded(o: &Opts, type_name: &str, k: Kind) -> bool {
-    // Lights are only written when the export converts Harold to Arnold USD.
+    // Lights are only written when the export converts Harold to the reference renderer's USD.
     if k == Kind::Light && !o.harold_usd {
         return true;
     }

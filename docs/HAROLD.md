@@ -35,7 +35,7 @@ scene holds is rendered by it; there is no choice of renderer.
   group) reach it.
 - **Render stats.** `primaryVisibility`, `castsShadows`, `receiveShadows`, `visibleInReflections`,
   `visibleInRefractions`, the `aiVisibleIn*` flags, `aiMatte`, `aiSelfShadows` read per shape. Light linking
-  from the light linker. `aiOpaque` is kept but not read: the reference's renderer no longer reads it either (kick 7.4
+  from the light linker. `aiOpaque` is kept but not read: the reference's renderer no longer reads it either (its 7.4
   and 7.5 report it deprecated and render the same with it on or off). Shadow rays go through any material with
   transmission or less than full opacity, tinted by the transmission colour.
 - **Motion blur.** Transforms and deformation, keys evaluated across the shutter from the options' range type, length
@@ -90,7 +90,7 @@ scene holds is rendered by it; there is no choice of renderer.
   (a key and a fill that follow the camera, and a little all round). That viewport model applies only with
   `physicalLights` off on the options node. It is on by default (since 29/12/2026), as the reference's renderer always
   lights in physical units: quadratic falloff, intensity as radiant intensity, `aiDecayType` honoured. Measured against
-  kick on the same exported scene, directional, point, spot and area lights agree within 1%; the viewport model was
+  it on the same exported scene, directional, point, spot and area lights agree within 1%; the viewport model was
   pi times brighter for a directional light and about 13 times for a point light 2 units away.
   The Realtime viewport renderer reads the same ai lights: `aiAreaLight` and `aiMeshLight` as area lights,
   `aiPhotometricLight` as a spot, and `aiSkyDomeLight` as its image-based lighting.
@@ -102,7 +102,7 @@ scene holds is rendered by it; there is no choice of renderer.
   group. Specular highlights are the standard surface's, not the viewport's blinn and phong shapes.
   - `aiTransmission` (seen through glass) and `aiCamera` (seen by the camera) are off by default on point, area and
     volume lights, as the reference's renderer has them. Transmission hides the light only where it is seen through
-    glass: on a path that has done nothing but refract since the camera (measured against kick through a glass ball
+    glass: on a path that has done nothing but refract since the camera (measured against the reference's renderer through a glass ball
     and a pane, smooth and rough). Once the path has reflected, the light is a highlight, weighted by `aiSpecular`,
     whatever glass it then passes: the highlights a glass bowl shows through its front wall stay with the light's
     transmission off. A shape's `aiVisibleInSpecularTransmission` is separate: off, refracted rays don't meet it. Spot and directional lights, which don't have the setting, always show;
@@ -111,7 +111,7 @@ scene holds is rendered by it; there is no choice of renderer.
     reference's renderer has no decay setting on them. The quadratic `aiDecayType` Aztek shows is that; constant is
     Aztek's own departure from it.
   - Light filters, connected by message to a light's `aiFilters` in order, each scaling the light that reaches a point
-    (measured against kick on 29/12/2026 with a point light over a matte floor):
+    (measured against the reference's renderer on 29/12/2026 with a point light over a matte floor):
     - `aiLightDecay`: near attenuation rises by a smoothstep from `nearStart` to `nearEnd`, far attenuation falls by
       one from `farStart` to `farEnd`, on the distance from the light. Point, spot, area, mesh and photometric lights
       take it.
@@ -122,7 +122,7 @@ scene holds is rendered by it; there is no choice of renderer.
       linearly from 0 at the shape's -0.5 along `rampAxis` to 1 at -0.5 + ramp. `shader`, a colour, changes nothing
       unless something is connected to it, as measured, and Harold takes no connection there. `roundness` rounds the
       rectangle's corners, not measured. Every light but volume lights takes it.
-    - On spot lights, measured against kick on 30/12/2026 with a spot pointing at a matte floor, both in the cone's
+    - On spot lights, measured against the reference's renderer on 30/12/2026 with a spot pointing at a matte floor, both in the cone's
       own square: s from 0 on the light's -X side to 1 on its +X side, t from 0 on its +Y side to 1 on its -Y side,
       flat across the cone (by the tangent of the angle) and 0 and 1 at its edge:
       - `aiGobo`: a slide over the cone, `slidemap` a colour or a file texture, the image's top at the light's +Y.

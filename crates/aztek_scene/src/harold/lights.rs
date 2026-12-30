@@ -22,7 +22,7 @@ fn world(g: &Graph, id: NodeId) -> Mat4 {
     g.node(id).map(|n| n.data().matrix(DagNode::WORLD_MATRIX).as_mat4()).unwrap_or(Mat4::IDENTITY)
 }
 
-/// The shader feeding the dome colour: an image, or an Arnold physical sky.
+/// The shader feeding the dome colour: an image, or a physical sky.
 /// The visible light portals: each a quad two units across in its transform's XY, light going through along -Z.
 fn portal_quads(g: &mut crate::graph::Graph) -> Vec<aztek_render::lights::PortalQuad> {
     let ids: Vec<NodeId> = g.nodes().into_iter().filter(|&id| g.node(id).is_some_and(|n| n.ty().name == crate::lights::PORTAL)).collect();
@@ -78,7 +78,7 @@ fn dome_source(
                 let g = &mut *mb.nb.g;
                 let node_name = g.node(n).map(|x| x.name().to_string()).unwrap_or_default();
                 let elevation_deg = get_f(g, n, "elevation", 45.0).clamp(0.0, 180.0) as f32;
-                // Arnold's 0..180 degree parameter mirrors the sun position around zenith.
+                // The reference renderer's 0..180 degree parameter mirrors the sun position around zenith.
                 // Hosek-Wilkie's RGB data set accepts a solar elevation in 0..90 degrees.
                 let model_elevation = elevation_deg.min(180.0 - elevation_deg).to_radians();
                 let azimuth = (get_f(g, n, "azimuth", 90.0) as f32).to_radians();
@@ -132,7 +132,7 @@ pub fn translate(mb: &mut MatBuilder, scene: &mut Scene, warnings: &mut Vec<Stri
         let radius = get_f(g, shape, "aiRadius", 0.0) as f32;
         let normalize = get_b(g, shape, "aiNormalize", true) && get_b(g, shape, "normalize", true);
         // The reference's six lights light in physical units by default, as the reference's renderer lights them
-        // (measured against kick within 1% for directional, point, spot and area lights). With physicalLights off they
+        // (measured against it within 1% for directional, point, spot and area lights). With physicalLights off they
         // light as the viewport does instead.
         if !physical && !ty.starts_with("ai") {
             if let Some(sl) = crate::lights::scene_light(g, shape) {

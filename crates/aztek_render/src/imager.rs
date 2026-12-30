@@ -39,8 +39,12 @@ impl Grade {
     }
 
     pub fn apply(&self, c: Vec3) -> Vec3 {
-        let l = c.dot(LUMA);
-        let mut c = Vec3::splat(l) + self.saturation * (c - Vec3::splat(l));
+        let mut c = c;
+        // Skipped at 1, where the blend would only add rounding.
+        if self.saturation != 1.0 {
+            let l = Vec3::splat(c.dot(LUMA));
+            c = l + self.saturation * (c - l);
+        }
         if self.contrast != 1.0 {
             c = each(c, |x| if x > 0.0 { CONTRAST_PIVOT * (x / CONTRAST_PIVOT).powf(self.contrast) } else { x });
         }

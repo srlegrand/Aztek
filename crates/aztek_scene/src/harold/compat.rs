@@ -108,7 +108,7 @@ pub fn connection_source<'a>(dst_type: &str, dst_attr: &str, src_attr: &'a str) 
 }
 
 /// Harold's name for one attribute name of a node type as the reference's file gives it, without an index. Any other name
-/// comes back as it is, so Harold's own names and Maya's keep working. `in_connection` says the name is in a connectAttr.
+/// comes back as it is, so Harold's own names and the reference's keep working. `in_connection` says the name is in a connectAttr.
 pub fn attr_name<'a>(node_type: &str, name: &'a str, in_connection: bool) -> std::borrow::Cow<'a, str> {
     for a in ATTR_ALIASES.iter().filter(|a| a.node_type == node_type && (a.scope == Scope::Any || in_connection)) {
         if name == a.name {

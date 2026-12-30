@@ -648,6 +648,7 @@ mod nest_tests {
         assert_eq!(n.sides(2, 1.33, true), (1.52, 1.33), "water met inside the glass is glass to water");
         n.enter(2, 1, 1.33, None);
         assert_eq!(n.sides(1, 1.52, false), (1.33, 1.33), "the glass's inner wall, met in the water, is water on both sides");
+        n.leave(1);
         assert_eq!(n.sides(1, 1.52, true), (1.33, 1.52), "back into the glass from the water");
         assert!(!n.hides(3, 2));
         n.enter(3, 2, 1.0, None);

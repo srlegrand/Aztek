@@ -14,7 +14,7 @@ fn scene() -> Session {
 }
 
 fn open(s: &mut Session, name: &str, text: &str) {
-    let dir = std::env::temp_dir().join(format!("aztek_ma_arnold_names_{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("aztek_ma_ai_names_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join(name);
     std::fs::write(&path, text).unwrap();

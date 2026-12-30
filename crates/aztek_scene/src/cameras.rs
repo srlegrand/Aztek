@@ -125,14 +125,14 @@ pub fn register_types() {
                 stored(float_attr_short("focusRegionScale", "frs", 1.0, "Focus region scale.", None, None)),
                 // =============================================================
                 // Harold
-                // Arnold-compatible camera depth-of-field attributes.
+                // Camera depth-of-field attributes, as the reference's renderer has them.
                 // Independent of Aztek's native camera controls above.
                 // =============================================================
                 stored(float_attr_short(
                     "ai_focus_distance",
                     "ai_focus_distance",
                     5.0,
-                    "Harold: Arnold-compatible focus distance, in scene world units.",
+                    "Harold: Focus distance, in scene world units.",
                     Some(0.0),
                     None,
                 )),
@@ -140,7 +140,7 @@ pub fn register_types() {
                     "ai_aperture_size",
                     "ai_aperture_size",
                     0.0,
-                    "Harold: Arnold-compatible aperture size, in scene world units.",
+                    "Harold: Aperture size, in scene world units.",
                     Some(0.0),
                     None,
                 )),
@@ -149,10 +149,10 @@ pub fn register_types() {
                     short_name: "ai_aperture_blades".into(),
                     ty: crate::plug::PlugType::Int,
                     default_value: PlugValue::Int(0),
-                    doc: "Harold: Arnold-compatible aperture blade count. Zero produces circular bokeh.".into(),
+                    doc: "Harold: Aperture blade count. Zero produces circular bokeh.".into(),
                     ..Default::default()
                 }),
-				// Harold: Arnold-compatible camera settings.
+				// Harold: camera settings, as the reference's renderer has them.
 				stored(crate::plug::AttrDef {
 					name: "ai_edof".into(),
 					short_name: "ai_edof".into(),
@@ -166,7 +166,7 @@ pub fn register_types() {
 					short_name: "ai_translator".into(),
 					ty: crate::plug::PlugType::String,
 					default_value: PlugValue::String("perspective".into()),
-					doc: "Harold: Arnold camera projection translator.".into(),
+					doc: "Harold: Camera projection translator.".into(),
 					..Default::default()
 				}),
                 stored(float_attr_short("shutterAngle", "sa", 144.0, "Shutter angle, degrees.", None, None)),

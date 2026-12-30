@@ -1263,7 +1263,7 @@ fn imported_glass_scene_ray_depths_and_samples() {
 }
 
 /// A glass pane between a light and the floor: the light comes through tinted by the transmission colour whatever the
-/// shape's opaque setting says, as the reference's renderer does (it no longer reads the setting: kick 7.4 and 7.5 give
+/// shape's opaque setting says, as the reference's renderer does (it no longer reads the setting: its 7.4 and 7.5 give
 /// the same picture either way). A pane with no transmission still casts a black shadow.
 #[test]
 fn a_glass_lets_tinted_light_through_for_shadows_whatever_its_opaque_setting() {

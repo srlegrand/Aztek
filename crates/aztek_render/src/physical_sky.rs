@@ -9,8 +9,8 @@
 //! is a distant light of its own (`sun_irradiance`), which the scene adds
 //! beside the dome, so that it is sampled as the small bright disk it is.
 //!
-//! As measured against the reference's renderer (its physical_sky
-//! through kick at several elevations, turbidities and directions): it shows
+//! As measured against the reference's renderer (its physical_sky,
+//! at several elevations, turbidities and directions): it shows
 //! the model's linear Rec.709 radiance converted into the rendering space and
 //! divided by UNITS, the same for every channel within half a percent. Below
 //! the horizon it shows the model at the horizon (zenith angle 90 degrees) with
@@ -119,7 +119,7 @@ impl PhysicalSky {
     ///
     /// Invalid atmospheric parameters are reported by `hw-skymodel`.
     /// A zero-length sun direction is rejected by substituting world up;
-    /// callers translating Maya's node should supply the correctly
+    /// callers translating the reference's node should supply the correctly
     /// transformed direction.
     pub fn new(params: PhysicalSkyParams) -> Result<Self, hw_skymodel::rgb::Error> {
         let state = SkyState::new(&SkyParams {

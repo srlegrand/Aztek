@@ -233,7 +233,7 @@ pub enum BlockerShape {
     Cylinder,
 }
 
-/// A light filter, as the reference's renderer has them (measured against kick).
+/// A light filter, as the reference's renderer has them (measured against it).
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
 pub enum LightFilter {
     /// Near and far attenuation by the distance from the light: a smoothstep up from `near.0` to `near.1`, down from
@@ -251,7 +251,7 @@ pub enum LightFilter {
     Barndoor(Barndoor),
 }
 
-/// Where a point lies across a spot light's cone, as its gobo and barn doors take it (measured against kick):
+/// Where a point lies across a spot light's cone, as its gobo and barn doors take it (measured against it):
 /// s from 0 on the light's -X side to 1 on its +X side and t from 0 on its +Y side to 1 on its -Y side,
 /// flat across the cone, 0 and 1 where the cone's edge is. None behind the light.
 #[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug)]
@@ -1306,7 +1306,10 @@ mod tests {
         let (radiance, _) = dome.dome_eval(Vec3::ZERO, Vec3::Y, Vec3::Y, false).unwrap();
         assert!(radiance.is_finite());
         assert!(radiance.max_element() > 0.0);
-        assert_eq!(dome_radiance(&Mat4::IDENTITY, &None, &Some(sky), Vec3::ONE, Vec3::NEG_Y), Vec3::ZERO);
+        // Below the horizon the sky goes on as the horizon's, not black.
+        let below = dome_radiance(&Mat4::IDENTITY, &None, &Some(sky.clone()), Vec3::ONE, Vec3::NEG_Y);
+        assert!(below.is_finite() && below.min_element() > 0.0, "{below}");
+        assert_eq!(below, sky.radiance(Vec3::NEG_Y));
     }
 
     #[test]
@@ -1440,7 +1443,7 @@ mod portal_tests {
 mod filter_tests {
     use super::*;
 
-    /// The kick measurements: a point light over a matte floor, filtered against unfiltered.
+    /// The measurements against the reference's renderer: a point light over a matte floor, filtered against unfiltered.
     #[test]
     fn decay_is_a_smoothstep_between_start_and_end() {
         let near = LightFilter::Decay { near: Some((2.0, 6.0)), far: None };
@@ -1496,7 +1499,7 @@ mod filter_tests {
         assert!((at(&mk(0.0, 0.0, 0.5), 0.0) - 0.5).abs() < 1e-5);
     }
 
-    /// The spot of the kick measurements: 10 above the floor pointing down, its +Y towards -Z, a 60 degree cone.
+    /// The spot of those measurements: 10 above the floor pointing down, its +Y towards -Z, a 60 degree cone.
     fn down_cone() -> ConeFrame {
         ConeFrame { right: Vec3::X, up: -Vec3::Z, fwd: -Vec3::Y, tan_half: 30f32.to_radians().tan() }
     }
@@ -1551,7 +1554,7 @@ mod filter_tests {
             wrap: [2, 2],
         };
         let wi = to_light(0.0, 0.0);
-        // The kick numbers at the cone's centre, over the light without the filter.
+        // The measured numbers at the cone's centre, over the light without the filter.
         for (mode, d, want) in [
             (0, 0.0, Vec3::new(0.5, 0.25, 1.0)),
             (0, 0.5, Vec3::new(0.25, 0.125, 0.5)),

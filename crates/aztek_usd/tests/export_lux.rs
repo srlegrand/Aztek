@@ -1,4 +1,4 @@
-//! Issue 2099: with "Convert Harold to Arnold USD" on, lights are written as UsdLux prims with their inputs and the
+//! Issue 2099: with "Convert Harold to the Reference Renderer's USD" on, lights are written as UsdLux prims with their inputs and the
 //! reference renderer's API schemas, not as empty transforms.
 
 use aztek_scene::session::Session;

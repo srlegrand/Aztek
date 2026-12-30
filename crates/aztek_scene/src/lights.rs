@@ -241,7 +241,7 @@ fn area_attrs() -> Vec<AttrDef> {
 
         // =============================================================
         // Harold
-        // Arnold-compatible area light attributes
+        // Area light attributes, as the reference's renderer has them
         // =============================================================
 		AttrDef {
 			name: "ai_exposure".into(),
@@ -267,7 +267,7 @@ fn area_attrs() -> Vec<AttrDef> {
 			ty: PlugType::String,
 			default_value: PlugValue::String("quad".into()),
 			flags: flags::INPUT | flags::STORABLE,
-			doc: "Harold: Arnold-compatible area light shape translator.".into(),
+			doc: "Harold: Area light shape translator.".into(),
 			..Default::default()
 		},
     ]
