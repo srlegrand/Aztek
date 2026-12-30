@@ -585,12 +585,19 @@ QString frame_label(double frame, bool timecode, double fps) {
 TimeField::TimeField(QWidget* parent) : QSpinBox(parent) {
     setRange(-100000, 100000);
     setCorrectionMode(QAbstractSpinBox::CorrectToNearestValue);
+    setFixedHeight(20);
+    resize_for_mode();
+}
+
+void TimeField::set_base_width(int w) {
+    base_width_ = qMax(10, w);
     resize_for_mode();
 }
 
 void TimeField::resize_for_mode() {
-    const QString sample = timecode_ ? "-00:00:00:00" : "-100000";
-    setFixedWidth(qMax(timecode_ ? 88 : 60, fontMetrics().horizontalAdvance(sample) + 22));
+    int w = base_width_;
+    if (timecode_) w = qMax(w, fontMetrics().horizontalAdvance(QStringLiteral("-00:00:00:00")) + 22);
+    setFixedWidth(w);
 }
 
 void TimeField::set_timecode(bool on, double fps) {
@@ -834,16 +841,13 @@ void TimeSlider::paintEvent(QPaintEvent*) {
     const double span = view_end_ - view_start_;
     const int bm_h = 6;
     const int top_h = 14;
-    const int bottom_h = 4;
+    const int bottom_h = 0;
     const int ruler_top = top_h;
     const int ruler_bottom = height() - bottom_h;
     const int tick_bottom = ruler_bottom - 1;
     const bool show_keys = ticks_shown_ && show_keys_ != "none";
     // The reference's ruler has a numbered band above the dark well and a thin grid band below it.
-    if (enabled_) {
-        p.fillRect(QRectF(0, 0, w, top_h), token("alt", colors, QPalette::AlternateBase));
-        p.fillRect(QRectF(0, ruler_bottom, w, bottom_h), token("alt", colors, QPalette::AlternateBase));
-    }
+    if (enabled_) p.fillRect(QRectF(0, 0, w, top_h), token("window", colors, QPalette::Window));
 
     // The sound timeControl shows: its waveform behind the ticks, a column per pixel, the part -waveform asks for.
     {
@@ -879,14 +883,17 @@ void TimeSlider::paintEvent(QPaintEvent*) {
             p.fillRect(QRectF(a, bm_h, z - a, ruler_bottom - bm_h), c);
         }
     // Ruler ticks and frame labels: -tickSpan sets the spacing of the numbered major ticks.
-    int step = 1;
-    for (int s : {1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000})
-        if (w / (span / s) >= (timecode_ ? 64 : 24)) {
+    const double min_px = timecode_ ? 64.0 : 20.0;
+    double step = 1;
+    for (int s : {1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000,
+                  100000, 200000, 500000, 1000000, 2000000, 5000000, 10000000, 50000000})
+        if (w / (span / s) >= min_px) {
             step = s;
             break;
         }
-    double step_d = double(step);
-    if (tick_span_ > 1) step_d = std::min(1000000.0, double(tick_span_) * std::max(1.0, std::ceil(step_d / double(tick_span_))));
+    if (w * step / span < min_px) step = std::max(step, std::ceil(span * min_px / qMax(1.0, w)));
+    double step_d = step;
+    if (tick_span_ > 1) step_d = std::min(1e9, double(tick_span_) * std::max(1.0, std::ceil(step_d / double(tick_span_))));
     QFont f = font();
     f.setPointSizeF(qMax(6.5, f.pointSizeF() - 1));
     p.setFont(f);
@@ -960,7 +967,7 @@ void TimeSlider::mousePressEvent(QMouseEvent* e) {
     if (snap_) fr = std::round(fr);
     if (e->button() == Qt::MiddleButton) {
         panning_ = true;
-        pan_from_ = fr;
+        pan_from_ = frame_at(int(e->position().x()));
         pan_start_ = view_start_;
         pan_end_ = view_end_;
         setCursor(Qt::ClosedHandCursor);
@@ -1001,6 +1008,7 @@ void TimeSlider::mouseMoveEvent(QMouseEvent* e) {
     if (!enabled_) return;
     if (panning_) {
         const double d = frame_at(int(e->position().x())) - pan_from_;
+        if (d != 0) zoomed_ = true;
         view_start_ = pan_start_ - d;
         view_end_ = pan_end_ - d;
         update();
@@ -1168,7 +1176,7 @@ void RangeSlider::paintEvent(QPaintEvent*) {
     QPainter p(this);
     const auto colors = QApplication::palette();
     const bool classic = az::classic_theme();
-    const QColor chrome = token("chrome", colors, QPalette::Mid);
+    const QColor chrome = token("window", colors, QPalette::Window);
     const QColor well = token("base", colors, QPalette::Base);
     const QColor edge = token("border", colors, QPalette::Shadow);
     const QColor fill = classic ? QColor(68, 68, 68) : token("button", colors, QPalette::Button);
@@ -1220,6 +1228,8 @@ void RangeSlider::paintEvent(QPaintEvent*) {
 
 void RangeSlider::mousePressEvent(QMouseEvent* e) {
     if (e->button() == Qt::RightButton) {
+        grab_ = -1;
+        unsetCursor();
         emit contextMenuAt(e->globalPosition().toPoint());
         return;
     }

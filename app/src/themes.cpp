@@ -1234,10 +1234,12 @@ QString slider_skin(const Theme& t) {
     s += "QSpinBox#timeCurrentSpin::up-button, QSpinBox#timeCurrentSpin::down-button, QSpinBox#rangeField::up-button, QSpinBox#rangeField::down-button { width: 8px; background: @button; border: none; }\n";
     s += "QComboBox#fpsBox, QComboBox#speedBox, QComboBox#loopBox { background: @button; color: @text; border: " + bw + " solid @border; border-radius: " + r + "; padding: " + pad + " 10px " + pad + " 4px; min-height: 18px; }\n";
     s += "QToolButton#sliderBookmark { background: transparent; color: @text; border: none; border-radius: " + r + "; padding: " + pad + "; min-width: 22px; max-width: 22px; min-height: 20px; max-height: 20px; }\n";
-    s += "QToolButton#sliderBookmark::menu-button { width: 10px; border: none; }\n";
     s += "QToolButton#sliderBookmark:hover { background: @hover; }\n";
     s += "QFrame#sliderSeparator { background: @handle; border: none; }\n";
     s += "QToolButton#sliderLoopButton { background: transparent; color: @text; border: none; padding: " + pad + "; }\n";
+    s += "QToolBar#sliderAutoKey { background: transparent; border: none; spacing: 0px; padding: 0px; }\n";
+    s += "QToolBar#sliderAutoKey QToolButton { background: transparent; border: " + bw + " solid transparent; border-radius: " + r2 + "; padding: " + pad + "; min-width: 20px; max-width: 20px; min-height: 20px; max-height: 20px; }\n";
+    s += "QToolBar#sliderAutoKey QToolButton:checked { background: @hi; color: @hitext; border-color: @border; }\n";
     s += "QToolButton#sliderCutView, QToolButton#sliderSound, QToolButton#sliderClock, QToolButton#sliderOptions, QToolButton#sliderRightButton, QLineEdit#sliderPropertyField { background: @alt; color: @disabled; border: " + bw + " solid @border; border-radius: " + r + "; }\n";
     s += "QWidget#timeSlider, QWidget#rangeSlider { background: @base; }\n";
     return s;

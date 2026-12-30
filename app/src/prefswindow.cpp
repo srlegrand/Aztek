@@ -608,17 +608,20 @@ void MainWindow::apply_prefs() {
     if (time_slider_) time_slider_->set_tick_width(s.value("prefs/keyTickSize", 2).toInt());
     const QString key_ticks = s.value("prefs/keyTicks", "Active").toString();
     const QString show_keys = key_ticks == "None" ? "none" : key_ticks == "Selected" ? "selected" : "active";
-    exec("timeControl", QJsonObject{{"edit", true}, {"showKeys", show_keys}});
+    exec_quiet("timeControl", QJsonObject{{"edit", true}, {"showKeys", show_keys}});
     if (time_slider_) time_slider_->set_show_keys(show_keys);
-    play_every_frame_ = s.value("prefs/playbackSpeed", "Real-time").toString() == "Play every frame";
-    QString sp = s.value("prefs/playbackSpeed", "Real-time").toString();
+    const QString sp = s.value("prefs/playbackSpeed", "Real-time").toString();
+    play_every_frame_ = sp == "Play every frame";
     play_speed_ = sp == "Half" ? 0.5 : sp == "Twice" ? 2.0 : 1.0;
+    const double host_speed = play_every_frame_ ? 0.0 : 1.0;
+    const double host_max_speed = play_every_frame_ && s.value("prefs/playbackMaxSpeed", 0).toInt() != 0 ? 1.0 : 0.0;
+    exec_quiet("playbackOptions", QJsonObject{{"playbackSpeed", host_speed}, {"maxPlaybackSpeed", host_max_speed}});
     loop_mode_ = s.value("prefs/playbackLoop", "Continuous").toString();
     if (loop_box_) {
         const QSignalBlocker block(loop_box_);
         loop_box_->setCurrentText(loop_mode_);
     }
-    exec("playbackOptions", QJsonObject{{"edit", true}, {"loop", loop_mode_.toLower()}});
+    exec_quiet("playbackOptions", QJsonObject{{"edit", true}, {"loop", loop_mode_.toLower()}});
     // Settings from before autoSave kept them: moved across once.
     if (s.contains("prefs/autosave")) {
         exec_quiet("autoSave", QJsonObject{{"enable", s.value("prefs/autosave").toBool()}, {"interval", s.value("prefs/autosaveMinutes", 10).toDouble() * 60.0}});

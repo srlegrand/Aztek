@@ -78,6 +78,7 @@ public:
     explicit TimeField(QWidget* parent = nullptr);
     void set_timecode(bool on, double fps = 24);
     bool timecode() const { return timecode_; }
+    void set_base_width(int w);
 protected:
     QString textFromValue(int value) const override;
     int valueFromText(const QString& text) const override;
@@ -85,6 +86,7 @@ protected:
     void changeEvent(QEvent* e) override;
 private:
     void resize_for_mode();
+    int base_width_ = 60;
     bool timecode_ = false;
     double fps_ = 24;
 };

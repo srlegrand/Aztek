@@ -19,7 +19,7 @@ work = Path(tempfile.mkdtemp(prefix="aztek_time_sliders_"))
 prefs = work / "prefs"
 config = work / "config/aztek/Aztek.conf"
 config.parent.mkdir(parents=True)
-config.write_text("[prefs]\ntheme=classic\nfontSize=12\nplaybackLoop=Once\n")
+config.write_text("[prefs]\ntheme=classic\nfontSize=12\nplaybackLoop=Once\nplaybackSpeed=Play every frame\nrangePlaybackFields=true\nkeyTicks=Selected\n")
 themes_dir = prefs / "themes"
 themes_dir.mkdir(parents=True)
 custom = {
@@ -160,14 +160,22 @@ def layout(done):
     cur = w.findChild(QtWidgets.QSpinBox, "timeCurrentSpin")
     play = w.findChild(QtWidgets.QToolBar, "playback")
     check("rows and sliders exist", all([tr, rr, ts, rs, cur, play]))
-    children = {c.objectName(): c for c in tr.children() if isinstance(c, QtWidgets.QWidget)}
+    def rel_x(widget):
+        return widget.mapTo(tr, QtCore.QPoint(0, 0)).x()
     check("ruler spans the left, current field then transport on the right",
-          children["timeSlider"].x() < children["timeCurrentSpin"].x() < children["playback"].x(),
-          {k: (v.x(), v.width()) for k, v in children.items()})
+          rel_x(ts) < rel_x(cur) < rel_x(play),
+          (rel_x(ts), rel_x(cur), rel_x(play)))
     check("Time Slider geometry at 2560 width",
-          ts.width() == 2224 and cur.width() == 51 and abs(play.width() - 215) <= 2 and
-          children["playback"].x() + play.width() == 2534,
-          (ts.width(), cur.width(), play.width()))
+          ts.width() == 2226 and cur.width() == 51 and abs(play.width() - 215) <= 2 and
+          rel_x(cur) == 2235 and rel_x(play) == 2321 and rel_x(play) + play.width() == 2536 and
+          cur.mapTo(tr, QtCore.QPoint(0, 0)).y() == 20 and play.mapTo(tr, QtCore.QPoint(0, 0)).y() == 20,
+          (ts.width(), cur.width(), rel_x(cur), rel_x(play), play.width()))
+    toolbox = w.findChild(QtWidgets.QDockWidget, "toolboxDock")
+    toolbar = w.findChild(QtWidgets.QToolBar, "toolbox")
+    check("Tool Box is a vertical dock column",
+          toolbox is not None and toolbar is not None and toolbox.width() == 34 and
+          toolbar.height() > 500 and toolbar.height() > toolbar.width() * 4,
+          (toolbox.width(), toolbar.width(), toolbar.height()) if toolbox and toolbar else None)
     tips = [a.toolTip() for a in play.actions()]
     check("eight transport controls in reference order", tips == [
         "Go to Start of Playback Range", "Step Back One Frame", "Step Back One Key",
@@ -176,8 +184,6 @@ def layout(done):
     check("transport icons are drawn", all(not a.icon().isNull() and
           not a.icon().pixmap(16, 16).isNull() for a in play.actions()))
     fields = w.findChildren(QtWidgets.QSpinBox, "rangeField")
-    check("four range fields with the outer two visible", len(fields) == 4 and
-          [f.isVisible() for f in fields] == [True, False, False, True], len(fields))
     check("range field tooltips", [f.toolTip() for f in fields] == [
         "Animation Start Time", "Playback Start Time", "Playback End Time", "Animation End Time"])
     check("range field values match playbackOptions",
@@ -186,34 +192,70 @@ def layout(done):
                                           int(float(mel_q('playbackOptions -q -max'))),
                                           int(float(mel_q('playbackOptions -q -aet')))],
           [f.value() for f in fields])
-    order = [(c.objectName(), c.x()) for c in rr.children()
-             if isinstance(c, QtWidgets.QWidget) and c.isVisible() and c.objectName() in
-             ("rangeSlider", "rangeField", "sliderBookmark", "sliderPropertyField", "fpsBox", "sliderLoopButton")]
-    check("range bar and controls in order", [o[0] for o in sorted(order, key=lambda o: o[1])] ==
-          ["rangeField", "rangeSlider", "rangeField", "sliderBookmark", "sliderPropertyField",
-           "sliderPropertyField", "fpsBox", "sliderLoopButton"], order)
-    check("Range Slider geometry at 2560 width",
-          fields[0].width() == 56 and abs(rs.width() - 1709) <= 10 and fields[3].width() == 50,
-          (fields[0].width(), rs.width(), fields[3].width()))
-    bm = w.findChild(QtWidgets.QToolButton, "sliderBookmark")
-    check("bookmark button carries a drawn icon", bm is not None and not bm.icon().isNull() and bm.width() == 22)
-    check("key tick and auto key controls exist",
-          w.findChild(QAction, "autoKey") is not None)
-    disabled = [x for x in w.findChildren(QtWidgets.QWidget, "sliderPropertyField")]
-    right_buttons = [w.findChild(QtWidgets.QToolButton, n) for n in
-                     ("sliderCutView", "sliderSound", "sliderClock", "sliderRightButton")]
-    check("unimplemented range controls present and greyed out",
-          len(disabled) == 2 and all(not x.isEnabled() and x.toolTip() == "Not implemented yet" for x in disabled)
-          and all(b is not None and not b.isEnabled() and b.toolTip() == "Not implemented yet" for b in right_buttons))
-    check("fields use theme font", cur.font() == app.font(), (cur.font().family(), app.font().family()))
     settings = QtCore.QSettings()
-    check("startup playbackLoop=Once survives refresh",
-          mel_q("playbackOptions -q -loop").lower() == "once" and
-          w.findChild(QtWidgets.QComboBox, "loopBox").currentText() == "Once" and
-          settings.value("prefs/playbackLoop") == "Once",
-          (mel_q("playbackOptions -q -loop"), w.findChild(QtWidgets.QComboBox, "loopBox").currentText(),
-           settings.value("prefs/playbackLoop")))
-    done()
+    # Playback Range Fields preference is on at start: both playback fields show in order.
+    check("startup Playback Range Fields preference shows four fields",
+          len(fields) == 4 and all(f.isVisible() for f in fields) and
+          [f.x() for f in fields] == sorted(f.x() for f in fields) and
+          all(f.width() == 51 and f.height() == 20 for f in fields) and
+          fields[0].x() < fields[1].x() < fields[2].x() < fields[3].x() < rs.x() + rs.width() + 80 and
+          str(settings.value("prefs/rangePlaybackFields", "false")).lower() in ("true", "1"),
+          [(f.x(), f.width(), f.height(), f.isVisible()) for f in fields])
+    def toggle_fields_off(popup):
+        action = find_action(popup, "Playback Range Fields")
+        check("Range Slider menu has Playback Range Fields", action is not None and action.isChecked())
+        if action is not None:
+            action.trigger()
+    def after_fields_hidden():
+        check("Playback Range Fields off hides the inner two fields",
+              [f.isVisible() for f in fields] == [True, False, False, True] and
+              str(settings.value("prefs/rangePlaybackFields", "true")).lower() in ("false", "0"))
+        order = [(c.objectName(), c.x()) for c in rr.children()
+                 if isinstance(c, QtWidgets.QWidget) and c.isVisible() and c.objectName() in
+                 ("rangeSlider", "rangeField", "sliderBookmark", "sliderPropertyField", "fpsBox", "sliderLoopButton")]
+        check("range bar and controls in order", [o[0] for o in sorted(order, key=lambda o: o[1])] ==
+              ["rangeField", "rangeSlider", "rangeField", "sliderBookmark", "sliderPropertyField",
+               "sliderPropertyField", "fpsBox", "sliderLoopButton"], order)
+        check("Range Slider geometry at 2560 width",
+              fields[0].width() == 51 and abs(rs.width() - 1706) <= 2 and fields[3].width() == 51 and
+              fields[0].x() == 1 and fields[3].x() + fields[3].width() == 1825 and
+              rs.x() == 60 and rs.x() + rs.width() == 1766,
+              (fields[0].width(), fields[0].x(), rs.width(), rs.x(), fields[3].x(), fields[3].width()))
+        bm = w.findChild(QtWidgets.QToolButton, "sliderBookmark")
+        check("bookmark button carries a drawn icon", bm is not None and not bm.icon().isNull() and bm.width() == 22)
+        check("key tick and auto key controls exist",
+              w.findChild(QAction, "autoKey") is not None)
+        disabled = [x for x in w.findChildren(QtWidgets.QWidget, "sliderPropertyField")]
+        right_buttons = [w.findChild(QtWidgets.QToolButton, n) for n in
+                         ("sliderCutView", "sliderSound", "sliderClock", "sliderRightButton")]
+        check("character and animation-layer selectors match reference widths",
+              len(disabled) == 2 and all(x.width() == 98 and x.height() == 20 for x in disabled))
+        check("unimplemented range controls present, greyed out and drawn",
+              all(b is not None and not b.isEnabled() and b.toolTip() == "Not implemented yet" and
+                  not b.icon().isNull() for b in right_buttons),
+              [(b.objectName(), b.icon().isNull()) for b in right_buttons if b is not None])
+        loop_button = w.findChild(QtWidgets.QToolButton, "sliderLoopButton")
+        check("looping button carries a drawn icon", loop_button is not None and not loop_button.icon().isNull())
+        check("fields use theme font", cur.font() == app.font(), (cur.font().family(), app.font().family()))
+        check("startup playbackLoop=Once survives refresh",
+              mel_q("playbackOptions -q -loop").lower() == "once" and
+              w.findChild(QtWidgets.QComboBox, "loopBox").currentText() == "Once" and
+              settings.value("prefs/playbackLoop") == "Once",
+              (mel_q("playbackOptions -q -loop"), w.findChild(QtWidgets.QComboBox, "loopBox").currentText(),
+               settings.value("prefs/playbackLoop")))
+        check("startup playbackSpeed=Play every frame reaches host and combo",
+              float(mel_q("playbackOptions -q -playbackSpeed")) == 0 and
+              w.findChild(QtWidgets.QComboBox, "speedBox").currentText() == "Play every frame" and
+              settings.value("prefs/playbackSpeed") == "Play every frame",
+              (mel_q("playbackOptions -q -playbackSpeed"), w.findChild(QtWidgets.QComboBox, "speedBox").currentText(),
+               settings.value("prefs/playbackSpeed")))
+        check("startup keyTicks=Selected reaches host and preference",
+              mel_q("timeControl -q -showKeys") == "selected" and
+              settings.value("prefs/keyTicks") == "Selected",
+              (mel_q("timeControl -q -showKeys"), settings.value("prefs/keyTicks")))
+        done()
+
+    open_menu(w, "make_range_slider_menu", "rangeSliderMenu", toggle_fields_off, after_fields_hidden)
 
 def interaction(done):
     aet = float(mel_q("playbackOptions -q -aet"))
@@ -352,6 +394,9 @@ def options_sync(done):
               (speed.currentText(), mel_q("playbackOptions -q -playbackSpeed")))
         # Key tick menu updates the host's showKeys and the key-tick preference.
         def key_ticks_menu(popup):
+            channel_box = find_action(popup, "Channel Box", "Display Key Ticks")
+            check("key tick menu reflects startup keyTicks preference",
+                  channel_box is not None and channel_box.isChecked())
             none = find_action(popup, "None", "Display Key Ticks")
             if none:
                 none.trigger()
@@ -390,7 +435,26 @@ def view_zoom_pan(done):
         QtCore.QTimer.singleShot(120, check_reset)
     def check_reset():
         check("double-click resets the Time Slider view", ts.grab().toImage() == before)
-        done()
+        state = {}
+        def pan_no_zoom():
+            pan_event(QtCore.QEvent.MouseButtonPress, 420, QtCore.Qt.MiddleButton, QtCore.Qt.MiddleButton)
+            pan_event(QtCore.QEvent.MouseMove, 520, QtCore.Qt.NoButton, QtCore.Qt.MiddleButton)
+            pan_event(QtCore.QEvent.MouseButtonRelease, 520, QtCore.Qt.MiddleButton, QtCore.Qt.NoButton)
+        def after_plain_pan():
+            state["view"] = ts.viewStart()
+            check("middle-drag alone pans the view", state["view"] != 1.0, state["view"])
+            mel.eval("currentTime 55;")
+            QtCore.QTimer.singleShot(250, after_refresh)
+        def after_refresh():
+            check("panned view survives a scene refresh", ts.viewStart() == state["view"],
+                  (state["view"], ts.viewStart()))
+            QTest.mouseDClick(ts, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(ts.width() // 2, 15))
+            QtCore.QTimer.singleShot(150, after_final_reset)
+        def after_final_reset():
+            check("double-click resets a plain pan too", ts.viewStart() == 1.0, ts.viewStart())
+            done()
+        QtCore.QTimer.singleShot(60, lambda: safe(pan_no_zoom, "plain pan"))
+        QtCore.QTimer.singleShot(180, after_plain_pan)
     def safe(fn, label):
         try:
             fn()
@@ -423,8 +487,19 @@ def time_display(done):
               any(a.text() == "Time Display" for a in popup.actions()))
     open_menu(w, "make_time_slider_menu", "timeSliderMenu", inspect, lambda: QtCore.QTimer.singleShot(60, restore))
     def restore():
-        w.metaObject().invokeMethod(w, "apply_time_display", QtCore.Qt.DirectConnection,
-                                    QtCore.Q_ARG(str, "frame"))
+        mel.eval("animDisplay -e -timeCode frame;")
+        QtCore.QTimer.singleShot(250, after_frame_scene)
+    def after_frame_scene():
+        check("scene animDisplay frame drives the fields", mel_q("animDisplay -q -timeCode") == "frame" and
+              cur.text().isdigit(), cur.text())
+        mel.eval("animDisplay -e -timeCode fulltimecode;")
+        QtCore.QTimer.singleShot(250, after_tc_scene)
+    def after_tc_scene():
+        check("scene animDisplay timecode drives the fields", mel_q("animDisplay -q -timeCode") == "fulltimecode" and
+              ":" in cur.text(), cur.text())
+        mel.eval("animDisplay -e -timeCode frame;")
+        QtCore.QTimer.singleShot(250, after_final_scene)
+    def after_final_scene():
         check("frame display restored", mel_q("animDisplay -q -timeCode") == "frame" and
               cur.text().isdigit(), cur.text())
         done()
@@ -444,29 +519,73 @@ def prefs_loop(done):
         if d is None:
             done()
             return
-        combo = next((c for c in d.findChildren(QtWidgets.QComboBox)
+        combos = d.findChildren(QtWidgets.QComboBox)
+        combo = next((c for c in combos
                       if [c.itemText(i) for i in range(c.count())] == ["Once", "Oscillate", "Continuous"]), None)
-        check("Preferences has the Looping choice", combo is not None)
+        speed = next((c for c in combos
+                      if [c.itemText(i) for i in range(c.count())] == ["Play every frame", "Real-time", "Half", "Twice"]), None)
+        ticks = next((c for c in combos
+                      if [c.itemText(i) for i in range(c.count())] == ["Active", "Selected", "None"]), None)
+        check("Preferences has the Looping, playback speed and key tick choices",
+              combo is not None and speed is not None and ticks is not None)
         if combo is not None:
             combo.setCurrentText("Oscillate")
-            box = d.findChild(QtWidgets.QDialogButtonBox)
-            save = box.button(QtWidgets.QDialogButtonBox.Save) if box else None
-            if save is not None:
-                save.click()
+        if speed is not None:
+            speed.setCurrentText("Half")
+        if ticks is not None:
+            ticks.setCurrentText("Active")
+        box = d.findChild(QtWidgets.QDialogButtonBox)
+        save = box.button(QtWidgets.QDialogButtonBox.Save) if box else None
+        if save is not None:
+            save.click()
         QtCore.QTimer.singleShot(120, verify)
     def verify():
         host_loop = mel_q("playbackOptions -q -loop")
         loop = w.findChild(QtWidgets.QComboBox, "loopBox")
+        speed = w.findChild(QtWidgets.QComboBox, "speedBox")
         combo_loop = loop.currentText()
         pref_loop = settings.value("prefs/playbackLoop")
         check("changing Looping in Preferences persists",
               host_loop.lower() == "oscillate" and combo_loop == "Oscillate" and pref_loop == "Oscillate",
               (host_loop, combo_loop, pref_loop))
+        check("changing Playback speed in Preferences persists",
+              float(mel_q("playbackOptions -q -playbackSpeed")) == 1 and speed.currentText() == "Half" and
+              settings.value("prefs/playbackSpeed") == "Half",
+              (mel_q("playbackOptions -q -playbackSpeed"), speed.currentText(), settings.value("prefs/playbackSpeed")))
+        check("changing Key ticks in Preferences persists",
+              mel_q("timeControl -q -showKeys") == "active" and settings.value("prefs/keyTicks") == "Active",
+              (mel_q("timeControl -q -showKeys"), settings.value("prefs/keyTicks")))
         loop.setCurrentText("Continuous")
         loop.activated.emit(loop.currentIndex())
         check("Looping restored to Continuous", mel_q("playbackOptions -q -loop").lower() == "continuous")
+        speed.setCurrentText("Real-time")
+        speed.activated.emit(speed.currentIndex())
+        check("Playback speed restored to Real-time",
+              speed.currentText() == "Real-time" and float(mel_q("playbackOptions -q -playbackSpeed")) == 1)
         done()
     QtCore.QTimer.singleShot(60, open_dialog)
+
+def theme_fields(done):
+    w = window()
+    settings = QtCore.QSettings()
+    def toggle_on(popup):
+        action = find_action(popup, "Playback Range Fields")
+        check("Playback Range Fields starts hidden", action is not None and not action.isChecked())
+        if action is not None:
+            action.trigger()
+    def after_on():
+        fields = w.findChildren(QtWidgets.QSpinBox, "rangeField")
+        check("playback fields restore geometry after theme cycle",
+              len(fields) == 4 and all(f.isVisible() and f.width() == 51 and f.height() == 20 for f in fields) and
+              [f.x() for f in fields] == sorted(f.x() for f in fields) and
+              str(settings.value("prefs/rangePlaybackFields")).lower() in ("true", "1"),
+              [(f.x(), f.width(), f.height(), f.isVisible()) for f in fields])
+        def toggle_off(popup):
+            action = find_action(popup, "Playback Range Fields")
+            if action is not None:
+                action.trigger()
+        open_menu(w, "make_range_slider_menu", "rangeSliderMenu", toggle_off, lambda: QtCore.QTimer.singleShot(60, done))
+    open_menu(w, "make_range_slider_menu", "rangeSliderMenu", toggle_on, lambda: QtCore.QTimer.singleShot(60, after_on))
 
 def sample(w):
     ts = w.findChild(QtWidgets.QWidget, "timeSlider")
@@ -486,6 +605,8 @@ def sample(w):
         "point_size": cur.font().pointSize(),
         "radius_rule": "border-radius: 6px" in app.styleSheet(),
         "padding_rule": "padding: 3px 2px" in app.styleSheet(),
+        "cur_w": cur.width(), "cur_h": cur.height(), "ts_w": ts.width(), "rs_w": rs.width(), "play_w": play.width(),
+        "field_w": [f.width() for f in w.findChildren(QtWidgets.QSpinBox, "rangeField") if f.isVisible()],
     }
 
 def themes(done):
@@ -531,16 +652,25 @@ def themes(done):
     check("light theme changes painted slider and fields",
           report["paper"]["ts_bg"] != report["obsidian"]["ts_bg"] and
           report["paper"]["app_base"] != report["obsidian"]["app_base"], report["paper"])
+    check("theme switches keep the Slider column widths and propagate padding",
+          report["custom"]["cur_w"] == 51 and report["custom"]["field_w"] == [51, 51] and
+          report["obsidian"]["cur_w"] == 51 and report["paper"]["cur_w"] == 51 and
+          report["obsidian"]["cur_h"] >= 20 and report["custom"]["cur_h"] > 20,
+          {k: (report[k]["cur_w"], report[k]["cur_h"], report[k]["field_w"]) for k in ("obsidian", "custom", "paper")})
     report["classic_again"] = select("classic")
-    check("switching back to Classic restores the look",
+    check("switching back to Classic restores the look and geometry",
           report["classic_again"]["ts_bg"] == report["classic"]["ts_bg"] and
           report["classic_again"]["rs_bar"] == report["classic"]["rs_bar"] and
           report["classic_again"]["font"] == report["classic"]["font"] and
-          report["classic_again"]["point_size"] == 12)
+          report["classic_again"]["point_size"] == 12 and
+          report["classic_again"]["ts_w"] == 2226 and report["classic_again"]["rs_w"] == 1706 and
+          report["classic_again"]["play_w"] == 215 and report["classic_again"]["field_w"] == [51, 51] and
+          report["classic_again"]["cur_h"] == 20,
+          {k: report["classic_again"][k] for k in ("ts_w", "rs_w", "play_w", "field_w", "cur_h")})
     check("no check failures", not failures, failures)
     done()
 
-stages = [setup, layout, interaction, time_menu, range_menu, options_sync, view_zoom_pan, time_display, prefs_loop, themes]
+stages = [setup, layout, interaction, time_menu, range_menu, options_sync, view_zoom_pan, time_display, prefs_loop, themes, theme_fields]
 QtCore.QTimer.singleShot(1000, lambda: step_through(stages))
 ''')
 

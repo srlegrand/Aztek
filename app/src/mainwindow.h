@@ -272,6 +272,7 @@ private:
     void show_set_driven_key();
     void time_slider_menu(QPoint global);
     void range_slider_menu(QPoint global);
+    void show_range_playback_fields(bool on);
     void set_playback_speed(const QString& mode);
     void set_loop_mode(const QString& mode);
     // Time Slider bookmarks: the Create Bookmark window (quick: unnamed, a random colour, at once), the Bookmark

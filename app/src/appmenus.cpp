@@ -781,7 +781,7 @@ QMenu* MainWindow::display_menu() {
     };
     ui_item("Status Line", findChild<QToolBar*>("statusLine"));
     ui_item("Shelf", findChild<QToolBar*>("shelf"));
-    ui_item("Tool Box", findChild<QToolBar*>("toolbox"));
+    ui_item("Tool Box", toolbox_dock_);
     ui_item("Time Slider", time_dock_);
     ui_item("Range Slider", range_dock_);
     ui_item("Command Line", findChild<QToolBar*>("commandLine"));
@@ -955,6 +955,7 @@ void MainWindow::show_human_ik() {
 // them (#177).
 void MainWindow::default_dock_layout() {
     addDockWidget(Qt::LeftDockWidgetArea, outliner_dock_);
+    if (toolbox_dock_) splitDockWidget(toolbox_dock_, outliner_dock_, Qt::Horizontal);
     addDockWidget(Qt::LeftDockWidgetArea, tool_dock_);
     tabifyDockWidget(outliner_dock_, tool_dock_);
     addDockWidget(Qt::RightDockWidgetArea, channel_dock_);
