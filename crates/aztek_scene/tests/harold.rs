@@ -1677,7 +1677,12 @@ fn changed_imagers_regrade_the_render_without_restarting_it() {
     run(&mut s, "createNode", json!({"args": ["aiImagerColorCorrect"], "name": "grade"}));
     set(&mut s, "grade.mainGain", json!([2.0, 2.0, 2.0]));
     run(&mut s, "connectAttr", json!({"args": ["grade.message", "defaultHaroldRenderOptions.imagers[0]"]}));
-    run(&mut s, "hrender", json!({"camera": "persp"}));
+    // The render also writes its picture: into a folder of the test's own, not the project's.
+    let dir = std::env::temp_dir().join(format!("harold_regrade_{}", std::process::id()));
+    set(&mut s, "defaultRenderGlobals.imageFilePrefix", json!(format!("{}/shot", dir.display())));
+    let file = run(&mut s, "hrender", json!({"camera": "persp"})).as_str().unwrap().to_string();
+    assert!(std::path::Path::new(&file).starts_with(&dir) && std::path::Path::new(&file).is_file(), "{file}");
+    let _ = std::fs::remove_dir_all(&dir);
     let raw = s.extras.harold.job.as_ref().unwrap().film().pixels(0);
     let k = raw.iter().position(|p| p.x > 0.05).expect("something lit");
     let first = commands::image(&s, "RGBA", None).unwrap().2;
