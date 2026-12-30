@@ -43,8 +43,7 @@ fn grip(vp: &Viewport, m: &Manip, role: &str) -> DVec2 {
         Form::Arrow { to, .. } | Form::Cube { to, .. } => s.project(*to).unwrap(),
         Form::Dot { at } | Form::Box { at, .. } | Form::Toggle { at, .. } => s.project(*at).unwrap(),
         Form::Ring { centre, axis, radius } => {
-            let (u, v) = axis.any_orthonormal_pair();
-            s.project(*centre + (u * 0.6 + v * 0.8) * *radius).unwrap()
+            s.project(node_manip::ring_grip(vp, *centre, *axis, *radius)).unwrap()
         }
     }
 }
@@ -85,6 +84,44 @@ fn assert_camera_same(vp: &Viewport, before: (f64, f64, f64, DVec3, DVec3)) {
 
 fn vertices(c: &mut Core, obj: &str) -> Vec<f64> {
     c.mel(&format!("xform -q -ws -t {obj}.vtx[0:7];")).as_array().map(|a| a.iter().filter_map(Value::as_f64).collect()).unwrap_or_default()
+}
+
+fn toward_eye(vp: &Viewport, pivot: DVec3) -> DVec3 {
+    if vp.cam.ortho() { vp.cam.dir_to_eye() } else { (vp.cam.eye() - pivot).normalize_or_zero() }
+}
+
+fn json_vec(v: &Value) -> DVec3 {
+    let a = v.as_array().unwrap();
+    DVec3::new(a[0].as_f64().unwrap(), a[1].as_f64().unwrap(), a[2].as_f64().unwrap())
+}
+
+/// A rotation ring's described arc stays on the camera-facing half, with a full circle when face-on,
+/// and its away-facing half is not pickable.
+fn assert_ring_arc_visible(vp: &Viewport, m: &Manip, d: &Value, role: &str) {
+    let h = m.handles.iter().find(|h| h.role == role).unwrap_or_else(|| panic!("no ring {role}"));
+    let Form::Ring { centre, axis, radius } = h.form else { panic!("{role} is not a ring") };
+    let ring = d["widget"]["rings"].as_array().unwrap().iter().find(|r| r["role"] == role).unwrap();
+    let arc: Vec<DVec3> = ring["form"]["arc"].as_array().unwrap().iter().map(json_vec).collect();
+    assert!(arc.len() > 10, "{role}: too few arc points");
+    for p in &arc {
+        assert!(((*p - centre).length() - radius).abs() < 1e-5 * radius.max(1.0), "{role}: off-circle point {p:?}");
+    }
+    let eye = toward_eye(vp, centre);
+    if axis.cross(eye).length_squared() < 1e-12 {
+        // Face-on rings have no back half, so they stay whole.
+        let (u, _) = axis.any_orthonormal_pair();
+        let along: Vec<f64> = arc.iter().map(|p| (*p - centre).dot(u) / radius).collect();
+        assert!(along.iter().any(|&x| x > 0.9) && along.iter().any(|&x| x < -0.9), "{role}: face-on ring not whole: {along:?}");
+    } else {
+        let dots: Vec<f64> = arc.iter().map(|p| (*p - centre).dot(eye) / radius).collect();
+        assert!(dots.iter().all(|&d| d >= -1e-6), "{role}: away-facing arc points {dots:?}");
+        assert!(dots.iter().any(|&d| d > 0.5), "{role}: arc does not face the eye");
+        let near = json_vec(&ring["form"]["grip"]);
+        let far = centre - (near - centre);
+        let screen = vp.screen();
+        assert_eq!(node_manip::hit(vp, m, screen.project(near).unwrap(), 1.0).map(|h| h.role.as_str()), Some(role), "{role}: near grip pick");
+        assert_ne!(node_manip::hit(vp, m, screen.project(far).unwrap(), 1.0).map(|h| h.role.as_str()), Some(role), "{role}: away half picked");
+    }
 }
 
 #[test]
@@ -177,6 +214,67 @@ fn mode_switch_keeps_plane_pivot_camera_and_uvs_then_reveals_rings() {
     click_role(&mut c, &vp, "toggle_mode");
     assert_eq!(c.node_manip.projection_mode, ProjectionMode::Mapping);
     assert!(!c.node_manip.rotation_open);
+}
+
+#[test]
+fn projection_rotation_rings_show_only_their_camera_facing_half() {
+    let mut c = Core::new();
+    let mut vp = view();
+    ok(&mut c, "polyCube -n box; select -r box.f[*];");
+    c.exec("polyProjection", json!({"type": "planar", "mapDirection": "y"})).unwrap();
+    ok(&mut c, "select -r box;");
+    click_role(&mut c, &vp, "toggle_mode");
+    click_role(&mut c, &vp, "rotation_circle");
+    // Perspective camera: coloured arcs and their grips stay on the near half.
+    let m = manip(&mut c, &vp);
+    let d = node_manip::describe(&mut c, &vp, 1.0);
+    for role in ["rotate_x", "rotate_y", "rotate_z", "screen_roll"] {
+        assert_ring_arc_visible(&vp, &m, &d, role);
+    }
+    // The drawn lines match the described arc, including when the hovered ring turns yellow.
+    let center = json_vec(&d["widget"]["rotationCircle"]["world"]);
+    let eye = toward_eye(&vp, center);
+    let len = vp.handle_len(center, 1.0);
+    for (role, col) in [("rotate_x", [255, 59, 59, 255]), ("rotate_y", [74, 226, 80, 255]), ("rotate_z", [77, 91, 222, 255])] {
+        let segs: Vec<_> = node_manip::draw_lines(&mut c, &vp, 1.0)
+            .into_iter()
+            .filter(|(a, b, c)| {
+                let mid = (*a + *b) * 0.5;
+                *c == col && ((mid - center).length() - len * 1.28).abs() < len * 0.02
+            })
+            .collect();
+        assert_eq!(segs.len(), 48, "{role} draws 48 arc segments");
+        assert!(segs.iter().all(|(a, b, _)| ((*a + *b) * 0.5 - center).dot(eye) >= -1e-6 * len), "{role} draws an away-facing half");
+    }
+    let h = m.handles.iter().find(|h| h.role == "rotate_x").unwrap();
+    let Form::Ring { centre, axis, radius } = h.form else { panic!() };
+    let near = node_manip::ring_grip(&vp, centre, axis, radius);
+    let far = centre - (near - centre);
+    let near_px = vp.screen().project(near).unwrap();
+    assert_eq!(node_manip::mouse(&mut c, &vp, 1, 0, near_px, 0, 1.0), Some(true), "hover near arc");
+    assert_eq!(node_manip::describe(&mut c, &vp, 1.0)["hover"], json!("rotate_x"));
+    let lines = node_manip::draw_lines(&mut c, &vp, 1.0);
+    let lit: Vec<_> = lines.iter().filter(|(_, _, col)| *col == [255, 255, 0, 255]).collect();
+    assert_eq!(lit.len(), 48, "hovered rotate_x draws 48 arc segments");
+    assert!(lit.iter().all(|(a, b, _)| ((*a + *b) * 0.5 - center).dot(eye) >= -1e-6), "hovered arc stays on the near half");
+    // Pressing the near arc grabs the ring; pressing the away half does not.
+    assert_eq!(node_manip::mouse(&mut c, &vp, 0, 1, near_px, 1, 1.0), Some(true), "near arc press");
+    assert_eq!(node_manip::describe(&mut c, &vp, 1.0)["grab"], json!("rotate_x"));
+    node_manip::mouse(&mut c, &vp, 2, 1, near_px, 0, 1.0);
+    let far_px = vp.screen().project(far).unwrap();
+    node_manip::mouse(&mut c, &vp, 0, 1, far_px, 1, 1.0);
+    assert_ne!(node_manip::describe(&mut c, &vp, 1.0)["grab"], json!("rotate_x"), "away half does not grab rotate_x");
+    node_manip::mouse(&mut c, &vp, 2, 1, far_px, 0, 1.0);
+    node_manip::mouse(&mut c, &vp, 1, 0, far_px, 0, 1.0);
+    assert_ne!(node_manip::describe(&mut c, &vp, 1.0)["hover"], json!("rotate_x"), "away half does not hover rotate_x");
+    // Orthographic camera with an off-centre pivot uses the view direction, not the eye-to-pivot ray.
+    vp.cam.orthographic = true;
+    vp.cam.coi = DVec3::new(4.0, -2.0, 0.0);
+    let m = manip(&mut c, &vp);
+    let d = node_manip::describe(&mut c, &vp, 1.0);
+    for role in ["rotate_x", "rotate_y", "rotate_z", "screen_roll"] {
+        assert_ring_arc_visible(&vp, &m, &d, role);
+    }
 }
 
 #[test]

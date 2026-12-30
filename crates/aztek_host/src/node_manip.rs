@@ -1535,14 +1535,21 @@ fn soft_mod(s: &mut Session, vp: &Viewport, dpr: f64, m: &mut Manip) {
     }
 }
 
-fn ring_points(centre: DVec3, axis: DVec3, radius: f64, n: usize) -> Vec<DVec3> {
-    let (u, v) = axis.any_orthonormal_pair();
-    (0..=n)
-        .map(|k| {
-            let a = k as f64 / n as f64 * std::f64::consts::TAU;
-            centre + (u * a.cos() + v * a.sin()) * radius
-        })
-        .collect()
+/// The visible arc of a rotation ring: the camera-facing half, or a full circle when its axis points at the eye.
+fn ring_arc(vp: &Viewport, centre: DVec3, axis: DVec3, radius: f64, n: usize) -> Vec<DVec3> {
+    let segs = crate::viewport::camera_facing_arc(&vp.cam, axis, centre, radius, n);
+    let mut pts = Vec::with_capacity(segs.len() + 1);
+    if let Some((first, _)) = segs.first() {
+        pts.push(*first);
+    }
+    pts.extend(segs.iter().map(|(_, b)| *b));
+    pts
+}
+
+/// A point on the visible arc of a rotation ring, for the handle's grip and its hit/draw description.
+pub fn ring_grip(vp: &Viewport, centre: DVec3, axis: DVec3, radius: f64) -> DVec3 {
+    let arc = ring_arc(vp, centre, axis, radius, 48);
+    arc.get(arc.len() / 2).copied().unwrap_or(centre)
 }
 
 /// How far a pixel is from a handle, in pixels; None when it can't be seen.
@@ -1565,7 +1572,7 @@ fn distance(vp: &Viewport, h: &Handle, px: DVec2) -> Option<f64> {
         }
         Form::Dot { at } | Form::Box { at, .. } | Form::Toggle { at, .. } => Some((screen.project(*at)? - px).length()),
         Form::Ring { centre, axis, radius } => {
-            let pts = ring_points(*centre, *axis, *radius, 48);
+            let pts = ring_arc(vp, *centre, *axis, *radius, 48);
             pts.windows(2).filter_map(|w| screen.project_segment(w[0], w[1])).map(|(a, b)| seg(a, b)).reduce(f64::min)
         }
     }
@@ -1923,7 +1930,7 @@ pub fn draw_lines(core: &mut Core, vp: &Viewport, dpr: f64) -> Vec<(DVec3, DVec3
                 push_box(&mut out, *to, (*to - *from).length() * 0.08, c);
             }
             Form::Ring { centre, axis, radius } => {
-                for w in ring_points(*centre, *axis, *radius, 48).windows(2) {
+                for w in ring_arc(vp, *centre, *axis, *radius, 48).windows(2) {
                     out.push((w[0], w[1], c));
                 }
             }
@@ -1957,13 +1964,14 @@ fn color_json(c: [u8; 4]) -> Value {
 /// The active projection widget's live description, for UI checks and diagnostics: handles, roles, screen positions,
 /// plane facing, rotation status and the camera it leaves untouched.
 pub fn describe(core: &mut Core, vp: &Viewport, dpr: f64) -> Value {
-    let (yaw, pitch, roll, coi, eye) = {
+    let (yaw, pitch, roll, coi, eye, ortho, dir_to_eye) = {
         let c = &vp.cam;
-        (c.yaw, c.pitch, c.roll, c.coi, c.eye())
+        (c.yaw, c.pitch, c.roll, c.coi, c.eye(), c.ortho(), c.dir_to_eye())
     };
     let camera = json!({
         "yaw": yaw, "pitch": pitch, "roll": roll,
         "coi": vec_json(coi), "eye": vec_json(eye),
+        "ortho": ortho, "dirToEye": vec_json(dir_to_eye),
         "rotation": [yaw, pitch],
         "status": format!("Rotation: {:.2} {:.2}", yaw, pitch),
     });
@@ -1982,9 +1990,10 @@ pub fn describe(core: &mut Core, vp: &Viewport, dpr: f64) -> Value {
                 Form::Box { at, half } => (*at, json!({"type": "box", "at": vec_json(*at), "half": half})),
                 Form::Toggle { at, size } => (*at, json!({"type": "toggle", "at": vec_json(*at), "size": size})),
                 Form::Ring { centre, axis, radius } => {
-                    let (u, v) = axis.any_orthonormal_pair();
-                    let grip = *centre + (u * 0.6 + v * 0.8) * *radius;
-                    (grip, json!({"type": "ring", "centre": vec_json(*centre), "axis": vec_json(*axis), "radius": radius, "grip": vec_json(grip)}))
+                    let arc = ring_arc(vp, *centre, *axis, *radius, 48);
+                    let grip = arc.get(arc.len() / 2).copied().unwrap_or(*centre);
+                    let points: Vec<Value> = arc.iter().map(|&p| vec_json(p)).collect();
+                    (grip, json!({"type": "ring", "centre": vec_json(*centre), "axis": vec_json(*axis), "radius": radius, "grip": vec_json(grip), "arc": points}))
                 }
             };
             let p = screen.project(grip);
