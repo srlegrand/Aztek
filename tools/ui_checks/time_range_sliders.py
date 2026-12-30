@@ -19,7 +19,7 @@ work = Path(tempfile.mkdtemp(prefix="aztek_time_sliders_"))
 prefs = work / "prefs"
 config = work / "config/aztek/Aztek.conf"
 config.parent.mkdir(parents=True)
-config.write_text("[prefs]\ntheme=classic\nfontSize=12\n")
+config.write_text("[prefs]\ntheme=classic\nfontSize=12\nplaybackLoop=Once\n")
 themes_dir = prefs / "themes"
 themes_dir.mkdir(parents=True)
 custom = {
@@ -174,6 +174,13 @@ def layout(done):
           len(disabled) == 2 and all(not x.isEnabled() and x.toolTip() == "Not implemented yet" for x in disabled)
           and cut is not None and not cut.isEnabled() and cut.toolTip() == "Not implemented yet")
     check("fields use theme font", cur.font() == app.font(), (cur.font().family(), app.font().family()))
+    settings = QtCore.QSettings()
+    check("startup playbackLoop=Once survives refresh",
+          mel_q("playbackOptions -q -loop").lower() == "once" and
+          w.findChild(QtWidgets.QComboBox, "loopBox").currentText() == "Once" and
+          settings.value("prefs/playbackLoop") == "Once",
+          (mel_q("playbackOptions -q -loop"), w.findChild(QtWidgets.QComboBox, "loopBox").currentText(),
+           settings.value("prefs/playbackLoop")))
     done()
 
 def interaction(done):
@@ -357,6 +364,45 @@ def time_display(done):
               cur.text().isdigit(), cur.text())
         done()
 
+def prefs_loop(done):
+    w = window()
+    settings = QtCore.QSettings()
+    def prefs_dialog():
+        return next((d for d in app.topLevelWidgets()
+                     if isinstance(d, QtWidgets.QDialog) and d.isVisible() and d.windowTitle() == "Preferences"), None)
+    def open_dialog():
+        mel.eval('preferencesWnd "animation";')
+        QtCore.QTimer.singleShot(120, edit_prefs)
+    def edit_prefs():
+        d = prefs_dialog()
+        check("Preferences opens for the loop preference", d is not None)
+        if d is None:
+            done()
+            return
+        combo = next((c for c in d.findChildren(QtWidgets.QComboBox)
+                      if [c.itemText(i) for i in range(c.count())] == ["Once", "Oscillate", "Continuous"]), None)
+        check("Preferences has the Looping choice", combo is not None)
+        if combo is not None:
+            combo.setCurrentText("Oscillate")
+            box = d.findChild(QtWidgets.QDialogButtonBox)
+            save = box.button(QtWidgets.QDialogButtonBox.Save) if box else None
+            if save is not None:
+                save.click()
+        QtCore.QTimer.singleShot(120, verify)
+    def verify():
+        host_loop = mel_q("playbackOptions -q -loop")
+        loop = w.findChild(QtWidgets.QComboBox, "loopBox")
+        combo_loop = loop.currentText()
+        pref_loop = settings.value("prefs/playbackLoop")
+        check("changing Looping in Preferences persists",
+              host_loop.lower() == "oscillate" and combo_loop == "Oscillate" and pref_loop == "Oscillate",
+              (host_loop, combo_loop, pref_loop))
+        loop.setCurrentText("Continuous")
+        loop.activated.emit(loop.currentIndex())
+        check("Looping restored to Continuous", mel_q("playbackOptions -q -loop").lower() == "continuous")
+        done()
+    QtCore.QTimer.singleShot(60, open_dialog)
+
 def sample(w):
     ts = w.findChild(QtWidgets.QWidget, "timeSlider")
     rs = w.findChild(QtWidgets.QWidget, "rangeSlider")
@@ -429,7 +475,7 @@ def themes(done):
     check("no check failures", not failures, failures)
     done()
 
-stages = [layout, interaction, time_menu, range_menu, options_sync, view_zoom_pan, time_display, themes]
+stages = [layout, interaction, time_menu, range_menu, options_sync, view_zoom_pan, time_display, prefs_loop, themes]
 QtCore.QTimer.singleShot(1000, lambda: step_through(stages))
 ''')
 

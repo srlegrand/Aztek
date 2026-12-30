@@ -880,7 +880,7 @@ void TimeSlider::paintEvent(QPaintEvent*) {
             break;
         }
     double step_d = double(step);
-    if (tick_span_ > 1) step_d = std::min(1000000.0, step_d * std::max(1.0, std::ceil(step_d / double(tick_span_))));
+    if (tick_span_ > 1) step_d = std::min(1000000.0, double(tick_span_) * std::max(1.0, std::ceil(step_d / double(tick_span_))));
     QFont f = font();
     f.setPointSizeF(qMax(6.5, f.pointSizeF() - 1));
     p.setFont(f);

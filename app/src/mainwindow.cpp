@@ -1720,7 +1720,7 @@ void MainWindow::build_bottom() {
         exec_quiet("currentTime", QJsonObject{{"args", QJsonArray{t}}});
         Host::get()->poke();
     });
-    connect(current, &QSpinBox::valueChanged, time_slider_, [this](int t) { time_slider_->set_time(t); });
+    connect(current, &QSpinBox::valueChanged, time_slider_, [this](int t) { time_slider_->set_time(t, false); });
     connect(time_slider_, &TimeSlider::contextMenuAt, this, &MainWindow::time_slider_menu);
     connect(time_slider_, &TimeSlider::rangeMoved, this, [](double from, double to, double by) {
         QJsonObject call{{"edit", true}, {"time", QString("%1:%2").arg(from).arg(to)}, {"relative", true}, {"timeChange", by}};
@@ -1746,7 +1746,7 @@ void MainWindow::build_bottom() {
         double a = time_slider_->start(), b = time_slider_->end();
         if (t > b || t < a) {
             if (loop_mode_ == "Once") {
-                time_slider_->set_time(t > b ? b : a);
+                time_slider_->set_time(t > b ? b : a, false);
                 stop_play();
                 return;
             }
@@ -1755,7 +1755,7 @@ void MainWindow::build_bottom() {
             play_started_frame_ = t;
             play_started_ms_ = QDateTime::currentMSecsSinceEpoch();
         }
-        time_slider_->set_time(t);
+        time_slider_->set_time(t, false);
     });
     // The step and range buttons stop playback first (#199).
     play->addAction(icon("first"), "Go to Start of Playback Range", [this] { go_to_time(time_slider_->start()); });
@@ -2036,7 +2036,7 @@ void MainWindow::refresh_state() {
     sync_time_range();
     if (now != time_slider_->time() && !play_timer_->isActive()) {
         time_slider_->blockSignals(true);
-        time_slider_->set_time(now);
+        time_slider_->set_time(now, false);
         time_slider_->blockSignals(false);
         current_frame_->blockSignals(true);
         current_frame_->setValue(int(now));
@@ -2497,7 +2497,7 @@ void MainWindow::frame_bookmark(int dir) {
     if (!pick) return;
     exec_quiet("playbackOptions", QJsonObject{{"minTime", pick->start}, {"maxTime", pick->stop}});
     sync_time_range();
-    time_slider_->set_time(pick->start);
+    time_slider_->set_time(pick->start, false);
 }
 
 void MainWindow::bookmark_manager() {

@@ -16,6 +16,7 @@
 #include <QPushButton>
 #include <QRadioButton>
 #include <QScrollArea>
+#include <QSignalBlocker>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
@@ -613,6 +614,11 @@ void MainWindow::apply_prefs() {
     QString sp = s.value("prefs/playbackSpeed", "Real-time").toString();
     play_speed_ = sp == "Half" ? 0.5 : sp == "Twice" ? 2.0 : 1.0;
     loop_mode_ = s.value("prefs/playbackLoop", "Continuous").toString();
+    if (loop_box_) {
+        const QSignalBlocker block(loop_box_);
+        loop_box_->setCurrentText(loop_mode_);
+    }
+    exec("playbackOptions", QJsonObject{{"edit", true}, {"loop", loop_mode_.toLower()}});
     // Settings from before autoSave kept them: moved across once.
     if (s.contains("prefs/autosave")) {
         exec_quiet("autoSave", QJsonObject{{"enable", s.value("prefs/autosave").toBool()}, {"interval", s.value("prefs/autosaveMinutes", 10).toDouble() * 60.0}});
