@@ -450,6 +450,10 @@ public:
         keep->addAction("Remove All Kept Images", [] { exec("renderWindowEditor", QJsonObject{{"args", QJsonArray{"renderView"}}, {"edit", true}, {"removeAllImages", true}}); });
         v->setMenuBar(bar);
 
+        // How the image is shown, on a row of its own under the menu: at the end of the row below these were cut off at
+        // the window's usual width.
+        auto* cm = new QToolBar(this);
+        v->addWidget(cm);
         auto* tb = new QToolBar(this);
         tb->setIconSize(QSize(22, 22));
         tb->addAction(icon("renderFrame"), "Render the current frame", [this] { render_now(); });
@@ -485,31 +489,10 @@ public:
         aov_->addItem("denoised");
         connect(aov_, &QComboBox::currentTextChanged, this, [this] { fetch_now(); });
         tb->addWidget(aov_);
-        tb->addWidget(new QLabel(" Exposure ", tb));
-        exposure_ = new QDoubleSpinBox(tb);
-        exposure_->setRange(-10, 10);
-        exposure_->setSingleStep(0.5);
-        exposure_->setDecimals(2);
-        exposure_->setToolTip("Display exposure, in stops");
-        tb->addWidget(exposure_);
-        tb->addWidget(new QLabel(" Gamma ", tb));
-        gamma_ = new QDoubleSpinBox(tb);
-        gamma_->setRange(0.1, 5);
-        gamma_->setSingleStep(0.1);
-        gamma_->setDecimals(2);
-        gamma_->setValue(1.0);
-        gamma_->setToolTip("Display gamma");
-        tb->addWidget(gamma_);
-        for (QDoubleSpinBox* s : {exposure_, gamma_})
-            connect(s, &QDoubleSpinBox::valueChanged, this, [this] {
-                exec_quiet("renderWindowEditor", QJsonObject{{"args", QJsonArray{"renderView"}}, {"edit", true}, {"exposure", exposure_->value()}, {"gamma", gamma_->value()}});
-                fetch_now();
-                update_b();
-            });
         // Colour management, as the reference's Render View has it: on shows the image through the view transform,
-        // off shows its values as they are. The view transform is this view's own, the scene's until one is chosen here:
-        // the viewports keep the scene's (colorManagementPrefs).
-        color_manage_ = new QToolButton(tb);
+        // off shows its values as they are. The view transform is the scene's, which Preferences > Color Management shows
+        // and sets too; choosing one here leaves the viewports with theirs.
+        color_manage_ = new QToolButton(cm);
         color_manage_->setText("CM");
         color_manage_->setCheckable(true);
         color_manage_->setChecked(true);
@@ -520,10 +503,12 @@ public:
             fetch_now();
             update_b();
         });
-        tb->addWidget(color_manage_);
-        view_transform_ = new QComboBox(tb);
-        view_transform_->setMinimumWidth(190);
-        view_transform_->setToolTip("The view transform the image is shown through, in this window alone. The viewports use the scene's, set in the preferences.");
+        cm->addWidget(color_manage_);
+        cm->addWidget(new QLabel(" View Transform: ", cm));
+        view_transform_ = new QComboBox(cm);
+        view_transform_->setObjectName("viewTransform");
+        view_transform_->setMinimumWidth(320);
+        view_transform_->setToolTip("The view transform the image is shown through: the same as Display and View in Preferences > Color Management. Choosing one here leaves the viewports as they are.");
         connect(view_transform_, &QComboBox::activated, this, [this](int) {
             exec("renderWindowEditor", QJsonObject{{"args", QJsonArray{"renderView"}}, {"edit", true}, {"viewTransformName", view_transform_->currentText()}});
             view_key_.clear();
@@ -531,7 +516,28 @@ public:
             fetch_now();
             update_b();
         });
-        tb->addWidget(view_transform_);
+        cm->addWidget(view_transform_);
+        cm->addWidget(new QLabel(" Exposure ", cm));
+        exposure_ = new QDoubleSpinBox(cm);
+        exposure_->setRange(-10, 10);
+        exposure_->setSingleStep(0.5);
+        exposure_->setDecimals(2);
+        exposure_->setToolTip("Display exposure, in stops");
+        cm->addWidget(exposure_);
+        cm->addWidget(new QLabel(" Gamma ", cm));
+        gamma_ = new QDoubleSpinBox(cm);
+        gamma_->setRange(0.1, 5);
+        gamma_->setSingleStep(0.1);
+        gamma_->setDecimals(2);
+        gamma_->setValue(1.0);
+        gamma_->setToolTip("Display gamma");
+        cm->addWidget(gamma_);
+        for (QDoubleSpinBox* s : {exposure_, gamma_})
+            connect(s, &QDoubleSpinBox::valueChanged, this, [this] {
+                exec_quiet("renderWindowEditor", QJsonObject{{"args", QJsonArray{"renderView"}}, {"edit", true}, {"exposure", exposure_->value()}, {"gamma", gamma_->value()}});
+                fetch_now();
+                update_b();
+            });
         tb->addSeparator();
         tb->addAction(icon("zoomFit"), "Frame the image", [this] { view_->set_fit(); });
         tb->addAction(icon("zoomOne"), "Real size, one image pixel to one screen pixel", [this] { view_->set_one(); });
