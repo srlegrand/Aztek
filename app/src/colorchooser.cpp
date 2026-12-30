@@ -2,6 +2,7 @@
 #include "host.h"
 
 #include <QButtonGroup>
+#include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
@@ -12,10 +13,13 @@
 #include <QPointer>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QSettings>
 #include <QSignalBlocker>
+#include <QSpinBox>
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <cmath>
 
 namespace az {
 
@@ -74,50 +78,126 @@ QPushButton* rgb_button(QColor* value, QWidget* parent) {
 
 } // namespace
 
+namespace {
+
+const char* const kScaleKey = "colorPicker/bytes";
+
+// Keeps the hue of a grey and the saturation of black, which the colour itself doesn't hold.
+void to_hsv(const double* rgb, double* hsv) {
+    const double hi = std::max({rgb[0], rgb[1], rgb[2]}), d = hi - std::min({rgb[0], rgb[1], rgb[2]});
+    hsv[2] = hi;
+    if (hi <= 0.0) return;
+    hsv[1] = d / hi;
+    if (d <= 0.0) return;
+    const double h = hi == rgb[0] ? (rgb[1] - rgb[2]) / d : hi == rgb[1] ? 2.0 + (rgb[2] - rgb[0]) / d : 4.0 + (rgb[0] - rgb[1]) / d;
+    hsv[0] = (h < 0.0 ? h + 6.0 : h) / 6.0;
+}
+
+void to_rgb(const double* hsv, double* rgb) {
+    for (int i = 0; i < 3; ++i) {
+        const double k = std::fmod((i == 0 ? 5.0 : i == 1 ? 3.0 : 1.0) + hsv[0] * 6.0, 6.0);
+        rgb[i] = hsv[2] * (1.0 - hsv[1] * std::clamp(std::min(k, 4.0 - k), 0.0, 1.0));
+    }
+}
+
+} // namespace
+
 ColorDialog::ColorDialog(const QColor& start, QWidget* parent, const QString& title, bool alpha) : QColorDialog(parent) {
     setWindowTitle(title);
-    // The system's own picker, where there is one, has no room for the row.
+    // The system's own picker, where there is one, has fields of its own.
     setOption(DontUseNativeDialog, true);
     setOption(ShowAlphaChannel, alpha);
     const QColor c = start.isValid() ? start.toRgb() : QColor(Qt::white);
     const double from[4] = {c.redF(), c.greenF(), c.blueF(), alpha ? c.alphaF() : 1.0};
     std::copy(from, from + 4, value_);
-
-    auto* row = new QHBoxLayout();
-    row->addWidget(new QLabel("0 to 1:", this));
-    const char* names[4] = {"Red", "Green", "Blue", "Alpha"};
-    for (int i = 0; i < (alpha ? 4 : 3); ++i) {
-        auto* f = field_[i] = new QDoubleSpinBox(this);
-        f->setObjectName(QString("colorFloat%1").arg(names[i]));
-        f->setDecimals(4);
-        f->setRange(0.0, 1.0);
-        f->setSingleStep(0.01);
-        f->setToolTip(QString("%1, from 0 to 1").arg(names[i]));
-        row->addWidget(new QLabel(QString(names[i]) + ":", this));
-        row->addWidget(f);
-        connect(f, &QDoubleSpinBox::valueChanged, this, [this, i](double v) {
-            value_[i] = v;
-            syncing_ = true;
-            setCurrentColor(color());
-            syncing_ = false;
-        });
-    }
-    row->addStretch(1);
-    // Above the buttons, the last thing in the dialog's own layout.
-    if (auto* box = qobject_cast<QBoxLayout*>(layout())) box->insertLayout(std::max(0, box->count() - 1), row);
-
+    to_hsv(value_, hsv_);
+    swap_fields(alpha);
     setCurrentColor(color());
     show_values();
     connect(this, &QColorDialog::currentColorChanged, this, [this](const QColor& now) {
         if (syncing_) return;
         // Only the channels that moved: the rest keep what 8 bits can't hold.
         const QColor mine = color();
-        const int from[4] = {mine.red(), mine.green(), mine.blue(), mine.alpha()};
+        const int was[4] = {mine.red(), mine.green(), mine.blue(), mine.alpha()};
         const int to[4] = {now.red(), now.green(), now.blue(), now.alpha()};
         for (int i = 0; i < 4; ++i)
-            if (field_[i] && to[i] != from[i]) value_[i] = to[i] / 255.0;
+            if (to[i] != was[i]) value_[i] = to[i] / 255.0;
+        to_hsv(value_, hsv_);
         show_values();
     });
+}
+
+// Qt's fields are found by the labels they belong to: hue, saturation, value, red, green, blue, alpha. Ones of our own
+// take the places of all but hue, and the list goes in the free row above HTML.
+void ColorDialog::swap_fields(bool alpha) {
+    QList<QPair<QLabel*, QSpinBox*>> theirs;
+    for (QLabel* l : findChildren<QLabel*>())
+        if (auto* s = qobject_cast<QSpinBox*>(l->buddy())) theirs.append({l, s});
+    auto* grid = theirs.size() == 7 ? qobject_cast<QGridLayout*>(theirs[0].second->parentWidget()->layout()) : nullptr;
+    if (!grid) return;
+    QWidget* box = theirs[0].second->parentWidget();
+    connect(theirs[0].second, &QSpinBox::valueChanged, this, [this](int h) {
+        if (!syncing_) hsv_[0] = h / 360.0;
+    });
+    const char* names[6] = {"Sat", "Val", "Red", "Green", "Blue", "Alpha"};
+    for (int i = 0; i < (alpha ? 6 : 5); ++i) {
+        auto [label, old] = theirs[i + 1];
+        int row = 0, col = 0, rows = 1, cols = 1;
+        grid->getItemPosition(grid->indexOf(old), &row, &col, &rows, &cols);
+        auto* f = field_[i] = new QDoubleSpinBox(box);
+        f->setObjectName(QString("color%1").arg(names[i]));
+        grid->removeWidget(old);
+        grid->addWidget(f, row, col, rows, cols);
+        QWidget::setTabOrder(old, f);
+        old->hide();
+        label->setBuddy(f);
+        connect(f, &QDoubleSpinBox::valueChanged, this, [this, i](double v) { edited(i, v / top_); });
+    }
+    auto* scale = new QComboBox(box);
+    scale->setObjectName("colorScale");
+    scale->addItems({"0 to 1.0", "0 to 255"});
+    scale->setToolTip("What the number fields run from and to");
+    auto* label = new QLabel("Range:", box);
+    label->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    grid->addWidget(label, 4, 1);
+    grid->addWidget(scale, 4, 2, 1, 3);
+    const bool bytes = QSettings().value(kScaleKey, false).toBool();
+    // As wide in both, so the dialog keeps its size.
+    set_scale(false);
+    for (QDoubleSpinBox* f : field_)
+        if (f) f->setMinimumWidth(f->sizeHint().width());
+    scale->setCurrentIndex(bytes);
+    set_scale(bytes);
+    connect(scale, &QComboBox::currentIndexChanged, this, [this](int i) {
+        QSettings().setValue(kScaleKey, i == 1);
+        set_scale(i == 1);
+        show_values();
+    });
+}
+
+void ColorDialog::set_scale(bool bytes) {
+    top_ = bytes ? 255.0 : 1.0;
+    for (QDoubleSpinBox* f : field_) {
+        if (!f) continue;
+        QSignalBlocker quiet(f);
+        f->setDecimals(bytes ? 0 : 4);
+        f->setRange(0.0, top_);
+        f->setSingleStep(bytes ? 1.0 : 0.01);
+    }
+}
+
+void ColorDialog::edited(int field, double v) {
+    if (field < 2) {
+        hsv_[field + 1] = v;
+        to_rgb(hsv_, value_);
+    } else {
+        value_[field - 2] = v;
+        if (field < 5) to_hsv(value_, hsv_);
+    }
+    syncing_ = true;
+    setCurrentColor(color());
+    syncing_ = false;
+    show_values();
 }
 
 QColor ColorDialog::color() const {
@@ -125,10 +205,12 @@ QColor ColorDialog::color() const {
 }
 
 void ColorDialog::show_values() {
-    for (int i = 0; i < 4; ++i) {
-        if (!field_[i]) continue;
+    const double now[6] = {hsv_[1], hsv_[2], value_[0], value_[1], value_[2], value_[3]};
+    for (int i = 0; i < 6; ++i) {
+        // Not the one being typed in, whose text it would rewrite.
+        if (!field_[i] || std::abs(field_[i]->value() - now[i] * top_) < 1e-9) continue;
         QSignalBlocker quiet(field_[i]);
-        field_[i]->setValue(value_[i]);
+        field_[i]->setValue(now[i] * top_);
     }
 }
 

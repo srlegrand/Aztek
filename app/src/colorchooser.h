@@ -11,8 +11,9 @@ class QWidget;
 
 namespace az {
 
-// The colour picker everything opens: Qt's, whose fields run 0 to 255, with a row of the same channels from 0 to 1.
-// Qt's rounds a colour to 8 bits, so what the row is given is kept here and read back from here.
+// The colour picker everything opens: Qt's, its number fields swapped for ones that run 0 to 1.0 or 0 to 255 as the
+// list under them says, which is remembered. Hue stays in degrees. Qt's rounds a colour to 8 bits, so what the fields
+// are given is kept here and read back from here.
 class ColorDialog : public QColorDialog {
 public:
     ColorDialog(const QColor& start, QWidget* parent, const QString& title, bool alpha = false);
@@ -22,9 +23,16 @@ public:
     double alpha() const { return value_[3]; }
 
 private:
+    void swap_fields(bool alpha);
+    void set_scale(bool bytes);
+    void edited(int field, double v);
     void show_values();
     double value_[4] = {0, 0, 0, 1};
-    QDoubleSpinBox* field_[4] = {};
+    // Hue, saturation and value, each kept where the colour no longer says it (a grey's hue, black's saturation).
+    double hsv_[3] = {0, 0, 0};
+    // Saturation, value, red, green, blue, alpha.
+    QDoubleSpinBox* field_[6] = {};
+    double top_ = 1.0;
     bool syncing_ = false;
 };
 

@@ -8105,8 +8105,9 @@ suites, `tools/check_app.sh`, `python3 tools/ci/check-mel-paths.py`, and the off
 
 ## Colour picker: 0 to 1 and 0 to 255 (#2150)
 
-Done 30/12/2026. The colour picker, wherever a colour is chosen, has a row of red, green and blue (and alpha where it is
-asked for) from 0 to 1 beside the 0 to 255 fields; both show the same colour and follow each other. A value typed from
-0 to 1 is kept as typed rather than rounded to 8 bits, and in the Attribute Editor a channel left alone keeps its value.
+Done 30/12/2026. The colour picker, wherever a colour is chosen, has a list, Range, that sets its saturation, value, red,
+green, blue and alpha fields to run 0 to 1.0 (the default) or 0 to 255; the choice is remembered. Changing it changes no
+value, a value typed from 0 to 1.0 is kept as typed rather than rounded to 8 bits, and in the Attribute Editor a channel
+left alone keeps its value.
 Difference: for a colour stored linear, both scales are of the colour as the swatch shows it, not the attribute's value.
 Checked by `app/tests/color_picker.cpp`.
