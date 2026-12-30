@@ -605,7 +605,8 @@ void MainWindow::apply_prefs() {
     int undo_len = s.value("prefs/undoQueue", 0).toInt();
     exec_quiet("undoInfo", QJsonObject{{"limit", undo_len}});
     if (time_slider_) time_slider_->set_tick_width(s.value("prefs/keyTickSize", 2).toInt());
-    time_slider_->set_ticks_shown(s.value("prefs/keyTicks", "Active").toString() != "None");
+    const QString key_ticks = s.value("prefs/keyTicks", "Active").toString();
+    time_slider_->set_show_keys(key_ticks == "None" ? "none" : key_ticks == "Selected" ? "selected" : "active");
     play_every_frame_ = s.value("prefs/playbackSpeed", "Real-time").toString() == "Play every frame";
     QString sp = s.value("prefs/playbackSpeed", "Real-time").toString();
     play_speed_ = sp == "Half" ? 0.5 : sp == "Twice" ? 2.0 : 1.0;

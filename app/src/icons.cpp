@@ -653,6 +653,17 @@ QPixmap draw(const QString& name, int size) {
         p.drawPolygon(QPolygonF({{9, 8}, {20, 16}, {9, 24}}));
         if (name == "first" || name == "last") p.drawRect(QRectF(21, 8, 3, 16));
         if (name == "prevKey" || name == "nextKey") p.drawPolygon(QPolygonF({{17, 8}, {28, 16}, {17, 24}}));
+    } else if (name == "bookmarkFlag") {
+        // A pennant on a short staff: the Time Slider's bookmark button.
+        pen_color(kInk, 1.8);
+        p.drawLine(QPointF(8, 5), QPointF(8, 27));
+        p.setBrush(QColor(240, 215, 110));
+        p.drawPolygon(QPolygonF({{9, 6}, {26, 11}, {9, 16}}));
+        pen_color(kInk, 1.4);
+        p.drawPolygon(QPolygonF({{9, 6}, {26, 11}, {9, 16}}));
+        p.setBrush(kInk);
+        p.setPen(Qt::NoPen);
+        p.drawRect(QRectF(5, 25, 6, 2));
     } else if (name == "script") {
         p.setBrush(QColor(60, 60, 60));
         p.setPen(QPen(kInk, 1.0));

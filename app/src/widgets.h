@@ -9,6 +9,7 @@
 #include <QMenu>
 #include <QPixmap>
 #include <QPointer>
+#include <QSpinBox>
 #include <QWidget>
 #include <QWidgetAction>
 #include <functional>
@@ -16,7 +17,6 @@
 class QToolButton;
 class QLabel;
 class QDoubleSpinBox;
-class QSpinBox;
 
 class QPixmap;
 
@@ -71,6 +71,22 @@ private:
     std::function<void()> run_, options_;
 };
 
+// A frame field that can show timecode (HH:MM:SS:FF) when Time Display asks for it, as the reference's fields do.
+class TimeField : public QSpinBox {
+    Q_OBJECT
+public:
+    explicit TimeField(QWidget* parent = nullptr);
+    void set_timecode(bool on, double fps = 24);
+    bool timecode() const { return timecode_; }
+protected:
+    QString textFromValue(int value) const override;
+    int valueFromText(const QString& text) const override;
+    QValidator::State validate(QString& input, int& pos) const override;
+private:
+    bool timecode_ = false;
+    double fps_ = 24;
+};
+
 class TimeSlider : public QWidget {
     Q_OBJECT
 public:
@@ -80,12 +96,23 @@ public:
     void set_range(double a, double b);
     double start() const { return start_; }
     double end() const { return end_; }
+    // The visible span can be zoomed or panned away from the playback range; double-click or Frame Playback Range
+    // puts it back.
+    double view_start() const { return view_start_; }
+    double view_end() const { return view_end_; }
+    bool zoomed() const { return zoomed_; }
+    void reset_view();
     void set_keys(const QVector<double>& k);
     void set_breakdowns(const QVector<double>& k);
     const QVector<double>& keys() const { return keys_; }
     bool has_range() const { return range_a_ != range_b_ || selecting_; }
     void set_tick_width(int w) { tick_width_ = w; update(); }
     void set_ticks_shown(bool on) { ticks_shown_ = on; update(); }
+    void set_timecode(bool on, double fps = 24) { timecode_ = on; fps_ = qMax(1.0, fps); update(); }
+    bool timecode() const { return timecode_; }
+    double fps() const { return fps_; }
+    void set_show_keys(const QString& mode);
+    QString show_keys() const { return show_keys_; }
     QString range_text() const;
     // Time Slider bookmarks: node, name, first and last frame, colour.
     struct Bookmark {
@@ -113,11 +140,19 @@ protected:
     void mousePressEvent(QMouseEvent*) override;
     void mouseMoveEvent(QMouseEvent*) override;
     void mouseReleaseEvent(QMouseEvent*) override;
+    void mouseDoubleClickEvent(QMouseEvent*) override;
+    void wheelEvent(QWheelEvent*) override;
 private:
     double frame_at(int x) const;
+    double x_of(double frame) const;
     int tick_width_ = 2;
     bool ticks_shown_ = true;
     double time_ = 1, start_ = 1, end_ = 120;
+    double view_start_ = 1, view_end_ = 120;
+    bool zoomed_ = false;
+    bool timecode_ = false;
+    double fps_ = 24;
+    QString show_keys_ = "active";
     QVector<double> keys_;
     QVector<double> breakdowns_;
     // Shift-drag selects a range (drawn red); a drag in it moves its keys.
@@ -125,6 +160,9 @@ private:
     bool selecting_ = false;
     bool moving_ = false;
     double move_from_ = 0, move_by_ = 0;
+    // Middle-drag pans the visible span.
+    bool panning_ = false;
+    double pan_from_ = 0, pan_start_ = 0, pan_end_ = 0;
     QVector<Bookmark> bookmarks_;
     // Ctrl-drag of a bookmark: which, which part (0 middle, 1 start edge, 2 stop edge), by how much.
     int bm_drag_ = -1, bm_part_ = 0;
@@ -174,10 +212,12 @@ class RangeSlider : public QWidget {
 public:
     explicit RangeSlider(QWidget* parent = nullptr);
     void set(double ast, double min, double max, double aet);
+    void set_timecode(bool on, double fps = 24) { timecode_ = on; fps_ = qMax(1.0, fps); update(); }
 signals:
     void rangeChanged(double min, double max);
     // Double-click: the playback range to the whole animation range and back.
     void toggleFullRange();
+    void contextMenuAt(QPoint global);
 protected:
     void paintEvent(QPaintEvent*) override;
     void mousePressEvent(QMouseEvent*) override;
@@ -187,9 +227,12 @@ protected:
 private:
     double frame_at(double x) const;
     double x_of(double f) const;
+    int grab_at_x(double x) const;
     double ast_ = 1, min_ = 1, max_ = 120, aet_ = 200;
     int grab_ = -1;
     double grab_at_ = 0, grab_min_ = 0, grab_max_ = 0;
+    bool timecode_ = false;
+    double fps_ = 24;
 };
 
 class CommandLine : public QWidget {

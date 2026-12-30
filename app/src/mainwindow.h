@@ -31,6 +31,7 @@ class PanelLayout;
 class ScriptEditor;
 class CommandLine;
 class TimeSlider;
+class TimeField;
 class RangeSlider;
 class Hotbox;
 class ViewportWidget;
@@ -89,6 +90,13 @@ public:
     ViewportWidget* active_view() const;
     // An editor as a floating panel that docks into the main window when dragged onto it (#184).
     Q_INVOKABLE QDockWidget* float_dockable(const QString& id, QWidget* editor, const QString& title);
+    // The Time Slider and Range Slider right-click menus, built separately from popping them up so UI checks can
+    // inspect their items without a menu loop.
+public slots:
+    QMenu* make_time_slider_menu();
+    QMenu* make_range_slider_menu();
+    void apply_time_display(const QString& mode);
+public:
 protected:
     bool eventFilter(QObject* o, QEvent* e) override;
     // On a panel's title: that panel's Undock Tab and Close Tab, rather than the list of every panel and bar (#184).
@@ -258,6 +266,7 @@ private:
     QMenu* lighting_shading_menu();
     void show_set_driven_key();
     void time_slider_menu(QPoint global);
+    void range_slider_menu(QPoint global);
     // Time Slider bookmarks: the Create Bookmark window (quick: unnamed, a random colour, at once), the Bookmark
     // Manager, and framing one (0 the one at the current frame, -1 the one before, 1 the one after).
     void create_bookmark(bool quick);
@@ -282,7 +291,7 @@ private:
     CommandLine* command_line_ = nullptr;
     TimeSlider* time_slider_ = nullptr;
     RangeSlider* range_slider_ = nullptr;
-    QSpinBox *anim_start_ = nullptr, *play_start_ = nullptr, *play_end_ = nullptr, *anim_end_ = nullptr, *current_frame_ = nullptr;
+    TimeField *anim_start_ = nullptr, *play_start_ = nullptr, *play_end_ = nullptr, *anim_end_ = nullptr, *current_frame_ = nullptr;
     QTimer* play_timer_ = nullptr;
     int play_dir_ = 1;
     // The play buttons: the one playing shows pause and stays down (#146).
@@ -345,6 +354,7 @@ private:
     bool play_every_frame_ = false;
     double play_speed_ = 1.0;
     QString loop_mode_ = "Continuous";
+    QString time_display_ = "frame";
     qint64 play_started_ms_ = 0;
     double play_started_frame_ = 1;
     QComboBox* fps_box_ = nullptr;

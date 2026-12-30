@@ -1,0 +1,364 @@
+#!/usr/bin/env python3
+"""Time Slider and Range Slider check (issue #2175), driven through the built app's embedded Qt.
+
+Usage: time_range_sliders.py build/aztek
+
+Exercises the Classic layout, transport controls, scrubbing, range dragging, right-click menus (including disabled
+entries with "Not implemented yet"), Time Display, theme propagation for Classic, custom and system-font preferences.
+Runs with QT_QPA_PLATFORM=offscreen when no window manager is available. Exits 0 when every check passes.
+"""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+BIN = os.path.abspath(sys.argv[1])
+work = Path(tempfile.mkdtemp(prefix="aztek_time_sliders_"))
+prefs = work / "prefs"
+config = work / "config/aztek/Aztek.conf"
+config.parent.mkdir(parents=True)
+config.write_text("[prefs]\ntheme=classic\nfontSize=12\n")
+themes_dir = prefs / "themes"
+themes_dir.mkdir(parents=True)
+custom = {
+    "id": "user-slider-check",
+    "name": "Slider Check",
+    "colours": {
+        "window": "#243648", "chrome": "#1c2b38", "base": "#101e2c", "alt": "#23384c",
+        "menu": "#2c4054", "button": "#3a5268", "hover": "#4a6379", "hi": "#ff2299",
+        "hitext": "#ffffff", "text": "#d8e8f5", "bright": "#ffffff", "dim": "#9ab2c6",
+        "disabled": "#62788c", "border": "#07121d", "handle": "#4a6379",
+        "light": "#688096", "shadow": "#0a1622",
+    },
+    "font": ["DejaVu Serif"],
+    "pointSize": 11,
+    "menuItalic": False,
+    "menuBold": False,
+    "fill": "flat",
+    "bevel": "single",
+    "radius": 7,
+    "border": 2,
+    "tabs": "boxed",
+    "arrows": "triangle",
+    "scrollbar": "standard",
+    "padding": 5,
+    "buttons": "soft",
+    "frames": "line",
+    "titles": "auto",
+}
+(themes_dir / "user-slider-check.json").write_text(json.dumps(custom))
+result = work / "result.json"
+driver = work / "driver.py"
+mel = work / "driver.mel"
+
+driver.write_text(r'''
+import json
+import os
+import traceback
+from PySide6 import QtCore, QtGui, QtWidgets
+from PySide6.QtGui import QAction
+from PySide6.QtTest import QTest
+import maya.mel as mel
+
+RESULT = os.environ["AZTEK_SLIDER_RESULT"]
+open(RESULT, "w").close()
+app = QtWidgets.QApplication.instance()
+failures = []
+report = {}
+menus = []
+
+def check(name, ok, detail=""):
+    if not ok:
+        failures.append(name + ((" " + str(detail)) if detail else ""))
+    with open(RESULT, "a") as f:
+        f.write(("ok   " if ok else "FAIL ") + name + ((" " + str(detail)) if detail else "") + "\n")
+
+def finish():
+    with open(RESULT, "a") as f:
+        f.write("DONE " + ("PASS" if not failures else "FAIL") + "\n")
+    app.exit(0)
+
+def mel_q(expr):
+    return mel.eval(expr + ";")
+
+def window():
+    return next(w for w in app.topLevelWidgets() if w.objectName() == "MayaWindow")
+
+def find_menu_actions(menu, out=None):
+    out = [] if out is None else out
+    for a in menu.actions():
+        out.append(a)
+        if a.menu():
+            find_menu_actions(a.menu(), out)
+    return out
+
+def pixel(widget, x, y):
+    img = widget.grab().toImage()
+    return img.pixelColor(min(max(0, x), img.width() - 1), min(max(0, y), img.height() - 1)).name().lower()
+
+def step_through(stages, i=0):
+    if i >= len(stages):
+        finish()
+        return
+    with open(RESULT, "a") as f:
+        f.write("STAGE " + stages[i].__name__ + "\n")
+    try:
+        stages[i](lambda: QtCore.QTimer.singleShot(60, lambda: step_through(stages, i + 1)))
+    except Exception:
+        failures.append("stage " + stages[i].__name__ + " exception")
+        with open(RESULT, "a") as f:
+            f.write("FAIL stage " + stages[i].__name__ + " " + traceback.format_exc() + "\n")
+        finish()
+
+def open_menu(w, method, prop, inspect, done):
+    # The slot builds the same menu the right-click handler pops; inspecting it directly avoids a modal loop under
+    # offscreen. The built menu is stored on a Q_PROPERTY so Python can inspect it.
+    try:
+        invoked = w.metaObject().invokeMethod(w, method)
+        popup = w.property(prop)
+        menus.append(popup)
+        check("menu builder " + method, bool(invoked and popup is not None))
+        if popup is not None:
+            inspect(popup)
+            popup.hide()
+    except Exception:
+        failures.append("menu exception " + traceback.format_exc())
+        with open(RESULT, "a") as f:
+            f.write("FAIL menu exception " + traceback.format_exc() + "\n")
+    QtCore.QTimer.singleShot(50, done)
+
+def layout(done):
+    w = window()
+    tr = w.findChild(QtWidgets.QWidget, "timeSliderRow")
+    rr = w.findChild(QtWidgets.QWidget, "rangeSliderRow")
+    ts = w.findChild(QtWidgets.QWidget, "timeSlider")
+    rs = w.findChild(QtWidgets.QWidget, "rangeSlider")
+    cur = w.findChild(QtWidgets.QSpinBox, "timeCurrentSpin")
+    play = w.findChild(QtWidgets.QToolBar, "playback")
+    check("rows and sliders exist", all([tr, rr, ts, rs, cur, play]))
+    children = {c.objectName(): c for c in tr.children() if isinstance(c, QtWidgets.QWidget)}
+    check("current field and transport sit left of the ruler",
+          children["timeCurrentSpin"].x() < children["playback"].x() < children["timeSlider"].x(),
+          {k: v.x() for k, v in children.items()})
+    tips = [a.toolTip() for a in play.actions()]
+    check("eight transport controls in reference order", tips == [
+        "Go to Start of Playback Range", "Step Back One Frame", "Step Back One Key",
+        "Play Backwards", "Play Forwards", "Step Forward One Key", "Step Forward One Frame",
+        "Go to End of Playback Range"], tips)
+    check("transport icons are drawn", all(not a.icon().isNull() and
+          not a.icon().pixmap(16, 16).isNull() for a in play.actions()))
+    fields = w.findChildren(QtWidgets.QSpinBox, "rangeField")
+    check("four range fields", len(fields) == 4, len(fields))
+    check("range field tooltips", [f.toolTip() for f in fields] == [
+        "Animation Start Time", "Playback Start Time", "Playback End Time", "Animation End Time"])
+    check("range field values match playbackOptions",
+          [f.value() for f in fields] == [int(float(mel_q('playbackOptions -q -ast'))),
+                                          int(float(mel_q('playbackOptions -q -min'))),
+                                          int(float(mel_q('playbackOptions -q -max'))),
+                                          int(float(mel_q('playbackOptions -q -aet')))],
+          [f.value() for f in fields])
+    rchildren = {c.objectName(): c for c in rr.children() if isinstance(c, QtWidgets.QWidget) and c.objectName()}
+    order = [(c.objectName(), c.x()) for c in rr.children()
+             if isinstance(c, QtWidgets.QWidget) and c.objectName() in
+             ("rangeSlider", "sliderBookmark", "fpsBox", "speedBox", "loopBox")]
+    check("range bar and controls in order", [o[0] for o in sorted(order, key=lambda o: o[1])] ==
+          ["rangeSlider", "sliderBookmark", "fpsBox", "speedBox", "loopBox"], order)
+    bm = w.findChild(QtWidgets.QToolButton, "sliderBookmark")
+    check("bookmark button carries a drawn icon", bm is not None and not bm.icon().isNull())
+    check("key tick and auto key controls exist",
+          w.findChild(QAction, "autoKey") is not None)
+    disabled = [x for x in w.findChildren(QtWidgets.QWidget, "sliderPropertyField")]
+    cut = w.findChild(QtWidgets.QToolButton, "sliderCutView")
+    check("unimplemented range controls present and greyed out",
+          len(disabled) == 2 and all(not x.isEnabled() and x.toolTip() == "Not implemented yet" for x in disabled)
+          and cut is not None and not cut.isEnabled() and cut.toolTip() == "Not implemented yet")
+    check("fields use theme font", cur.font() == app.font(), (cur.font().family(), app.font().family()))
+    done()
+
+def interaction(done):
+    w = window()
+    ts = w.findChild(QtWidgets.QWidget, "timeSlider")
+    rs = w.findChild(QtWidgets.QWidget, "rangeSlider")
+    cur = w.findChild(QtWidgets.QSpinBox, "timeCurrentSpin")
+    play = w.findChild(QtWidgets.QToolBar, "playback")
+    # Scrub to roughly frame 60.
+    QTest.mouseClick(ts, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(ts.width() // 2, 15))
+    t = int(float(mel_q("currentTime -q")))
+    check("scrubbing moves the current frame", 40 <= t <= 80 and cur.value() == t, (t, cur.value()))
+    play.actions()[7].trigger()  # Go to End of Playback Range
+    check("last-frame button goes to playback end",
+          abs(int(float(mel_q("currentTime -q"))) - int(float(mel_q("playbackOptions -q -max")))) <= 1)
+    play.actions()[0].trigger()  # Go to Start of Playback Range
+    check("first-frame button goes to playback start",
+          abs(int(float(mel_q("currentTime -q"))) - int(float(mel_q("playbackOptions -q -min")))) <= 1)
+    play.actions()[1].trigger()  # Step Back One Frame
+    check("step back stops playback and moves by one frame",
+          int(float(mel_q("play -q -state"))) == 0 and cur.value() == int(float(mel_q("playbackOptions -q -min"))))
+    play.actions()[6].trigger()  # Step Forward One Frame
+    check("step forward moves by one frame", cur.value() == int(float(mel_q("playbackOptions -q -min"))) + 1)
+    # Drag the range bar's left grip to a later frame.
+    before = float(mel_q("playbackOptions -q -min"))
+    left_x = 4 + (before - 1.0) / (200.0 - 1.0) * (rs.width() - 8)
+    QTest.mousePress(rs, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(int(left_x), rs.height() // 2))
+    QTest.mouseMove(rs, QtCore.QPoint(int(left_x) + 40, rs.height() // 2))
+    QTest.mouseRelease(rs, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(int(left_x) + 40, rs.height() // 2))
+    after = float(mel_q("playbackOptions -q -min"))
+    check("dragging the range grip changes minTime", after > before, (before, after))
+    QTest.mouseDClick(rs, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(rs.width() // 2, rs.height() // 2))
+    check("double-click resets the playback range to full",
+          abs(float(mel_q("playbackOptions -q -min")) - 1.0) < 0.01 and
+          abs(float(mel_q("playbackOptions -q -max")) - 200.0) < 0.01,
+          (mel_q("playbackOptions -q -min"), mel_q("playbackOptions -q -max")))
+    done()
+
+def time_menu(done):
+    w = window()
+    def inspect(popup):
+        check("Time Slider right-click menu opens", popup is not None)
+        if not popup:
+            return
+        actions = find_menu_actions(popup)
+        labels = [a.text() for a in actions]
+        expected = ["Cut", "Copy", "Paste", "Delete", "Snap", "Keys", "Tangents", "Blue Pencil",
+                    "Create Shot", "Show Key Channels", "Playback Speed", "Display Key Ticks",
+                    "Playback Looping", "Set Range To", "Time Display", "Stepped Preview", "Auto Snap",
+                    "Sound", "Playback Cache", "Playblast", "Playblast Options..."]
+        check("full Time Slider menu present", all(x in labels for x in expected),
+              [x for x in expected if x not in labels])
+        disabled = [a for a in actions if not a.isEnabled()]
+        check("missing features disabled with the required tooltip",
+              len(disabled) >= 10 and all(a.toolTip() == "Not implemented yet" for a in disabled),
+              [(a.text(), a.toolTip()) for a in disabled if a.toolTip() != "Not implemented yet"])
+    open_menu(w, "make_time_slider_menu", "timeSliderMenu", inspect, done)
+
+def range_menu(done):
+    w = window()
+    def inspect(popup):
+        check("Range Slider right-click menu opens", popup is not None)
+        if not popup:
+            return
+        labels = [a.text() for a in popup.actions()]
+        check("Range Slider menu items",
+              all(x in labels for x in ["Playback Range Fields", "Set Range To", "Frame Playback Range",
+                                        "Playback Range Lock", "Cut View"]), labels)
+        disabled = [a for a in popup.actions() if not a.isEnabled()]
+        check("Range Slider unimplemented entries greyed out",
+              len(disabled) >= 2 and all(a.toolTip() == "Not implemented yet" for a in disabled))
+    open_menu(w, "make_range_slider_menu", "rangeSliderMenu", inspect, done)
+
+def time_display(done):
+    w = window()
+    cur = w.findChild(QtWidgets.QSpinBox, "timeCurrentSpin")
+    mel.eval("currentTime 26;")
+    ok = w.metaObject().invokeMethod(w, "apply_time_display", QtCore.Qt.DirectConnection,
+                                     QtCore.Q_ARG(str, "fulltimecode"))
+    check("Time Code display applied", bool(ok) and mel_q("animDisplay -q -timeCode") == "fulltimecode" and
+          ":" in cur.text(), (cur.text(), mel_q("animDisplay -q -timeCode")))
+    def inspect(popup):
+        check("Time Slider menu still builds in timecode mode",
+              any(a.text() == "Time Display" for a in popup.actions()))
+    open_menu(w, "make_time_slider_menu", "timeSliderMenu", inspect, lambda: QtCore.QTimer.singleShot(60, restore))
+    def restore():
+        w.metaObject().invokeMethod(w, "apply_time_display", QtCore.Qt.DirectConnection,
+                                    QtCore.Q_ARG(str, "frame"))
+        check("frame display restored", mel_q("animDisplay -q -timeCode") == "frame" and
+              cur.text().isdigit(), cur.text())
+        done()
+
+def sample(w):
+    ts = w.findChild(QtWidgets.QWidget, "timeSlider")
+    rs = w.findChild(QtWidgets.QWidget, "rangeSlider")
+    cur = w.findChild(QtWidgets.QSpinBox, "timeCurrentSpin")
+    play = w.findChild(QtWidgets.QToolBar, "playback")
+    ph_x = int(8 + (cur.value() - 1) / 199.0 * (ts.width() - 16))
+    return {
+        "ts_bg": pixel(ts, ts.width() - 20, 3),
+        "ts_playhead": pixel(ts, ph_x, 20),
+        "rs_bg": pixel(rs, rs.width() - 4, 9),
+        "rs_bar": pixel(rs, 60, 9),
+        "app_base": app.palette().color(QtGui.QPalette.Base).name().lower(),
+        "field": cur.palette().color(QtGui.QPalette.Base).name().lower(),
+        "field_text": cur.palette().color(QtGui.QPalette.Text).name().lower(),
+        "font": cur.font().family(),
+        "point_size": cur.font().pointSize(),
+        "radius_rule": "border-radius: 6px" in app.styleSheet(),
+        "padding_rule": "padding: 3px 2px" in app.styleSheet(),
+    }
+
+def themes(done):
+    w = window()
+    box = w.findChild(QtWidgets.QComboBox, "themeBox")
+    def select(theme_id):
+        i = box.findData(theme_id)
+        check("theme available: " + theme_id, i >= 0)
+        box.setCurrentIndex(i)
+        box.activated.emit(i)
+        app.processEvents()
+        return sample(w)
+    report["classic"] = sample(w)
+    check("Classic time slider well", report["classic"]["ts_bg"] == "#2b2b2b", report["classic"]["ts_bg"])
+    check("Classic playhead is red",
+          int(report["classic"]["ts_playhead"][1:3], 16) > int(report["classic"]["ts_playhead"][3:5], 16) + 60,
+          report["classic"]["ts_playhead"])
+    check("Classic range bar", report["classic"]["rs_bar"] == "#969696", report["classic"]["rs_bar"])
+    check("Classic font size follows system font preference at startup", report["classic"]["point_size"] == 12,
+          report["classic"]["point_size"])
+    report["obsidian"] = select("obsidian")
+    check("obsidian theme keeps its own point size", report["obsidian"]["point_size"] == 9,
+          report["obsidian"]["point_size"])
+    check("obsidian playhead follows the accent",
+          report["obsidian"]["ts_playhead"] == "#00e5ff", report["obsidian"]["ts_playhead"])
+    check("obsidian repaints slider and fields",
+          report["obsidian"]["ts_bg"] != report["classic"]["ts_bg"] and
+          report["obsidian"]["app_base"] != report["classic"]["app_base"], report["obsidian"])
+    check("obsidian theme font applied", report["obsidian"]["font"] != report["classic"]["font"],
+          (report["obsidian"]["font"], report["classic"]["font"]))
+    report["custom"] = select("user-slider-check")
+    check("custom theme base and highlight propagate",
+          report["custom"]["ts_bg"] == "#101e2c" and report["custom"]["app_base"] == "#101e2c" and
+          report["custom"]["rs_bar"] == "#3a5268", report["custom"])
+    check("custom theme playhead follows the accent", report["custom"]["ts_playhead"] == "#ff2299",
+          report["custom"]["ts_playhead"])
+    check("custom theme font and size propagate",
+          report["custom"]["font"] == "DejaVu Serif" and report["custom"]["point_size"] == 11,
+          (report["custom"]["font"], report["custom"]["point_size"]))
+    check("custom theme QSS radius and padding propagate",
+          report["custom"]["radius_rule"] and report["custom"]["padding_rule"], report["custom"])
+    report["paper"] = select("paper")
+    check("light theme changes painted slider and fields",
+          report["paper"]["ts_bg"] != report["obsidian"]["ts_bg"] and
+          report["paper"]["app_base"] != report["obsidian"]["app_base"], report["paper"])
+    report["classic_again"] = select("classic")
+    check("switching back to Classic restores the look",
+          report["classic_again"]["ts_bg"] == report["classic"]["ts_bg"] and
+          report["classic_again"]["rs_bar"] == report["classic"]["rs_bar"] and
+          report["classic_again"]["font"] == report["classic"]["font"] and
+          report["classic_again"]["point_size"] == 12)
+    check("no check failures", not failures, failures)
+    done()
+
+stages = [layout, interaction, time_menu, range_menu, time_display, themes]
+QtCore.QTimer.singleShot(1000, lambda: step_through(stages))
+''')
+
+mel.write_text('python("exec(open(\'%s\').read())");\n' % driver.as_posix())
+env = dict(os.environ, AZTEK_SLIDER_RESULT=str(result), QT_QPA_PLATFORM="offscreen",
+           XDG_CONFIG_HOME=str(work / "config"), XDG_DATA_HOME=str(work / "data"),
+           AZTEK_PREFS=str(prefs), AZTEK_APP_DIR=str(work / "app"))
+log_path = work / "app.log"
+with open(log_path, "w") as log:
+    try:
+        subprocess.run([BIN, "--script", str(mel)], env=env, stdout=log, stderr=log, timeout=60, check=False)
+    except subprocess.TimeoutExpired:
+        pass
+try:
+    lines = result.read_text().splitlines()
+except OSError:
+    lines = []
+print("\n".join(lines))
+if not lines or lines[-1] != "DONE PASS":
+    print("app log:", (log_path.read_text())[-1500:])
+print("time_range_sliders: " + ("PASS" if lines and lines[-1] == "DONE PASS" else "FAIL") + " (" + str(work) + ")")
+sys.exit(0 if lines and lines[-1] == "DONE PASS" else 1)

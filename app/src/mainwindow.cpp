@@ -120,6 +120,15 @@ bool typing_widget(QWidget* w) {
     return qobject_cast<QLineEdit*>(w) || qobject_cast<QPlainTextEdit*>(w) || qobject_cast<QAbstractSpinBox*>(w) || qobject_cast<QComboBox*>(w);
 }
 
+// A reference control Aztek does not have yet: present, greyed out, with the required tooltip.
+QAction* unavailable(QMenu* menu, const QString& label) {
+    QAction* a = menu->addAction(label);
+    a->setEnabled(false);
+    a->setToolTip("Not implemented yet");
+    a->setStatusTip("Not implemented yet");
+    return a;
+}
+
 } // namespace
 
 MainWindow::MainWindow() {
@@ -1511,7 +1520,8 @@ public:
 protected:
     void paintEvent(QPaintEvent*) override {
         QPainter p(this);
-        const QColor c = palette().color(QPalette::Mid);
+        const QColor theme_handle = az::theme_color("handle");
+        const QColor c = theme_handle.isValid() ? theme_handle : palette().color(QPalette::Mid);
         for (int y = 3; y + 2 <= height() - 2; y += 4)
             for (int x : {2, 6}) p.fillRect(x, y, 2, 2, c);
     }
@@ -1694,13 +1704,15 @@ void MainWindow::build_bottom() {
     time_row->setObjectName("timeSliderRow");
     auto* row1 = new QHBoxLayout(time_row);
     row1->setContentsMargins(0, 0, 0, 0);
+    row1->setSpacing(0);
+    // The reference's order along the Time Slider: current-time field, the transport cluster, then the ruler.
     time_slider_ = new TimeSlider(time_row);
     time_slider_->setProperty("azControl", "timeControl1");
-    auto* current = new QSpinBox(time_row);
+    auto* current = new TimeField(time_row);
     current_frame_ = current;
-    current->setRange(-100000, 100000);
+    current->setObjectName("timeCurrentSpin");
+    current->setToolTip("Current Time");
     current->setValue(1);
-    current->setFixedWidth(64);
     connect(time_slider_, &TimeSlider::timeChanged, current, [current](double t) {
         current->blockSignals(true);
         current->setValue(int(t));
@@ -1716,7 +1728,6 @@ void MainWindow::build_bottom() {
         if (curves.isArray()) call["args"] = curves;
         exec("keyframe", call);
     });
-    row1->addWidget(time_slider_, 1);
     row1->addWidget(current);
     auto* play = new QToolBar(time_row);
     play->setObjectName("playback");
@@ -1747,17 +1758,18 @@ void MainWindow::build_bottom() {
         time_slider_->set_time(t);
     });
     // The step and range buttons stop playback first (#199).
-    play->addAction(icon("first"), "Go to start of playback range", [this] { go_to_time(time_slider_->start()); });
-    play->addAction(icon("prev"), "Step back one frame", [this] { step_time(-1); });
-    play->addAction(icon("prevKey"), "Step back one key", [this] { step_key("previous"); });
-    play_back_ = play->addAction(icon("playBack"), "Play backwards", [this] { toggle_play(-1); });
-    play_fwd_ = play->addAction(icon("play"), "Play forwards", [this] { toggle_play(1); });
+    play->addAction(icon("first"), "Go to Start of Playback Range", [this] { go_to_time(time_slider_->start()); });
+    play->addAction(icon("prev"), "Step Back One Frame", [this] { step_time(-1); });
+    play->addAction(icon("prevKey"), "Step Back One Key", [this] { step_key("previous"); });
+    play_back_ = play->addAction(icon("playBack"), "Play Backwards", [this] { toggle_play(-1); });
+    play_fwd_ = play->addAction(icon("play"), "Play Forwards", [this] { toggle_play(1); });
     play_back_->setCheckable(true);
     play_fwd_->setCheckable(true);
-    play->addAction(icon("nextKey"), "Step forward one key", [this] { step_key("next"); });
-    play->addAction(icon("next"), "Step forward one frame", [this] { step_time(1); });
-    play->addAction(icon("last"), "Go to end of playback range", [this] { go_to_time(time_slider_->end()); });
+    play->addAction(icon("nextKey"), "Step Forward One Key", [this] { step_key("next"); });
+    play->addAction(icon("next"), "Step Forward One Frame", [this] { step_time(1); });
+    play->addAction(icon("last"), "Go to End of Playback Range", [this] { go_to_time(time_slider_->end()); });
     row1->addWidget(play);
+    row1->addWidget(time_slider_, 1);
     // The sliders keep their own height, as the reference's do: a dock area left tall by an editor docked under the
     // views (the Rendering workspace's Script Editor) gives the space back rather than stretching them, and the edge
     // between them and the views doesn't drag (#312).
@@ -1767,14 +1779,18 @@ void MainWindow::build_bottom() {
     range_row->setObjectName("rangeSliderRow");
     auto* row2 = new QHBoxLayout(range_row);
     row2->setContentsMargins(0, 0, 0, 0);
-    auto field = [range_row](double val) {
-        auto* s = new QSpinBox(range_row);
-        s->setRange(-100000, 100000);
+    row2->setSpacing(0);
+    auto field = [range_row](double val, const char* tip) {
+        auto* s = new TimeField(range_row);
+        s->setObjectName("rangeField");
+        s->setToolTip(tip);
         s->setValue(int(val));
-        s->setFixedWidth(64);
         return s;
     };
-    anim_start_ = field(1), play_start_ = field(1), play_end_ = field(120), anim_end_ = field(200);
+    anim_start_ = field(1, "Animation Start Time");
+    play_start_ = field(1, "Playback Start Time");
+    play_end_ = field(120, "Playback End Time");
+    anim_end_ = field(200, "Animation End Time");
     range_slider_ = new RangeSlider(range_row);
     auto push = [this] {
         exec_quiet("playbackOptions", QJsonObject{{"animationStartTime", anim_start_->value()},
@@ -1800,25 +1816,32 @@ void MainWindow::build_bottom() {
         }
         sync_time_range();
     });
+    connect(range_slider_, &RangeSlider::contextMenuAt, this, &MainWindow::range_slider_menu);
     row2->addWidget(anim_start_);
     row2->addWidget(play_start_);
     row2->addWidget(range_slider_, 1);
-    // The bookmark icon: a click makes one, a right-click has the manager and framing.
+    // The bookmark button: a pennant with a dropdown arrow. A click on it creates a bookmark, the arrow and a
+    // right-click open the bookmark menu.
+    auto* bookmark_menu = new QMenu(range_row);
+    auto* create_bm = bookmark_menu->addAction("Create Bookmark\tAlt+T", [this] { create_bookmark(false); });
+    create_bm->setToolTip("Create a bookmark for the time or range selected on the Time Slider");
+    bookmark_menu->addAction("Bookmark Manager", [this] { bookmark_manager(); });
+    bookmark_menu->addSeparator();
+    bookmark_menu->addAction("Frame Bookmark", [this] { frame_bookmark(0); });
+    bookmark_menu->addAction("Frame Previous Bookmark", [this] { frame_bookmark(-1); });
+    bookmark_menu->addAction("Frame Next Bookmark", [this] { frame_bookmark(1); });
     auto* bookmark = new QToolButton(range_row);
-    bookmark->setText(QString::fromUtf8("\u2691"));
-    bookmark->setToolTip("Create Bookmark (Alt+T); right-click for the Bookmark Manager");
-    bookmark->setAutoRaise(true);
+    bookmark->setObjectName("sliderBookmark");
+    bookmark->setIcon(icon("bookmarkFlag", 16));
+    bookmark->setPopupMode(QToolButton::MenuButtonPopup);
+    bookmark->setToolTip("Create Bookmark (Alt+T); click the arrow for the Bookmark Manager");
+    bookmark->setMenu(bookmark_menu);
+    auto* bm_action = new QAction(icon("bookmarkFlag", 16), "Create Bookmark (Alt+T)", bookmark);
+    connect(bm_action, &QAction::triggered, this, [this] { create_bookmark(false); });
+    bookmark->setDefaultAction(bm_action);
     bookmark->setContextMenuPolicy(Qt::CustomContextMenu);
-    connect(bookmark, &QToolButton::clicked, this, [this] { create_bookmark(false); });
-    connect(bookmark, &QToolButton::customContextMenuRequested, this, [this, bookmark](const QPoint& at) {
-        QMenu m;
-        m.addAction("Create Bookmark\tAlt+T", [this] { create_bookmark(false); });
-        m.addAction("Bookmark Manager", [this] { bookmark_manager(); });
-        m.addSeparator();
-        m.addAction("Frame Bookmark", [this] { frame_bookmark(0); });
-        m.addAction("Frame Previous Bookmark", [this] { frame_bookmark(-1); });
-        m.addAction("Frame Next Bookmark", [this] { frame_bookmark(1); });
-        m.exec(bookmark->mapToGlobal(at));
+    connect(bookmark, &QToolButton::customContextMenuRequested, this, [this, bookmark_menu, bookmark](const QPoint& at) {
+        bookmark_menu->exec(bookmark->mapToGlobal(at));
     });
     row2->addWidget(bookmark);
     auto* bm_create = new QShortcut(QKeySequence("Alt+T"), this);
@@ -1834,15 +1857,18 @@ void MainWindow::build_bottom() {
     // Time units by name, as the Settings have them.
     auto* fps = new QComboBox(range_row);
     fps_box_ = fps;
+    fps->setObjectName("fpsBox");
     fps->setToolTip("Time unit");
     struct U { const char* label; double rate; };
     for (U u : {U{"Film (24 fps)", 24}, U{"PAL (25 fps)", 25}, U{"NTSC (30 fps)", 30}, U{"Show (48 fps)", 48}, U{"PAL Field (50 fps)", 50}, U{"NTSC Field (60 fps)", 60}}) fps->addItem(u.label, u.rate);
-    connect(fps, &QComboBox::activated, this, [fps](int i) {
+    connect(fps, &QComboBox::activated, this, [fps, this](int i) {
         exec("playbackOptions", QJsonObject{{"framesPerSecond", fps->itemData(i).toDouble()}});
+        time_slider_->set_timecode(time_slider_->timecode(), fps->itemData(i).toDouble());
     });
     row2->addWidget(fps);
     auto* speed = new QComboBox(range_row);
     speed_box_ = speed;
+    speed->setObjectName("speedBox");
     speed->setToolTip("Playback speed");
     speed->addItems({"Play every frame", "Real-time", "Half", "Twice"});
     speed->setCurrentText(QSettings().value("prefs/playbackSpeed", "Real-time").toString());
@@ -1852,7 +1878,8 @@ void MainWindow::build_bottom() {
     });
     row2->addWidget(speed);
     auto* loop = new QComboBox(range_row);
-    loop->setToolTip("Looping");
+    loop->setObjectName("loopBox");
+    loop->setToolTip("Playback looping");
     loop->addItems({"Once", "Oscillate", "Continuous"});
     loop->setCurrentText(QSettings().value("prefs/playbackLoop", "Continuous").toString());
     connect(loop, &QComboBox::activated, this, [this, loop](int) {
@@ -1868,8 +1895,33 @@ void MainWindow::build_bottom() {
     auto_key_->setCheckable(true);
     auto_key_->setObjectName("autoKey");
     row2->addWidget(tb);
+    // Reference controls Aztek does not have yet: present, greyed out, with the same unavailable tooltip.
+    auto* character = new QLineEdit(range_row);
+    character->setObjectName("sliderPropertyField");
+    character->setReadOnly(true);
+    character->setEnabled(false);
+    character->setText("No current character");
+    character->setFixedWidth(120);
+    character->setToolTip("Not implemented yet");
+    row2->addWidget(character);
+    auto* anim_layer = new QLineEdit(range_row);
+    anim_layer->setObjectName("sliderPropertyField");
+    anim_layer->setReadOnly(true);
+    anim_layer->setEnabled(false);
+    anim_layer->setText("No active animation layer");
+    anim_layer->setFixedWidth(130);
+    anim_layer->setToolTip("Not implemented yet");
+    row2->addWidget(anim_layer);
+    auto* cut_view = new QToolButton(range_row);
+    cut_view->setObjectName("sliderCutView");
+    cut_view->setText("Cut View");
+    cut_view->setEnabled(false);
+    cut_view->setToolTip("Not implemented yet");
+    row2->addWidget(cut_view);
     range_row->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     range_dock_->setWidget(range_row);
+    time_display_ = ask("animDisplay", QJsonObject{{"query", true}, {"queried", QJsonArray{"timeCode"}}}).toString("frame");
+    apply_time_display(time_display_);
 
     help_line_ = new QLabel(this);
     statusBar()->addWidget(help_line_, 1);
@@ -1932,6 +1984,11 @@ void MainWindow::sync_time_range() {
     }
     range_slider_->set(ast, mn, mx, aet);
     time_slider_->set_range(mn, mx);
+    const double fr = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"framesPerSecond"}}}).toDouble(24);
+    const bool field_tc = time_display_ == "fulltimecode" || time_display_ == "timecode";
+    for (TimeField* sb : {current_frame_, anim_start_, play_start_, play_end_, anim_end_}) sb->set_timecode(field_tc, fr);
+    time_slider_->set_timecode(time_display_ != "frame", fr);
+    range_slider_->set_timecode(time_display_ != "frame", fr);
 }
 
 void MainWindow::refresh_state() {
@@ -2510,37 +2567,165 @@ void MainWindow::bookmark_manager() {
     d->show();
 }
 
-void MainWindow::time_slider_menu(QPoint global) {
-    QMenu m;
+void MainWindow::apply_time_display(const QString& mode) {
+    time_display_ = mode;
+    const double fr = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"framesPerSecond"}}}).toDouble(24);
+    const bool slider_tc = mode != "frame";
+    const bool field_tc = mode == "fulltimecode" || mode == "timecode";
+    for (TimeField* sb : {current_frame_, anim_start_, play_start_, play_end_, anim_end_}) sb->set_timecode(field_tc, fr);
+    time_slider_->set_timecode(slider_tc, fr);
+    range_slider_->set_timecode(slider_tc, fr);
+    exec_quiet("animDisplay", QJsonObject{{"edit", true}, {"timeCode", mode}});
+}
+
+QMenu* MainWindow::make_time_slider_menu() {
+    auto* m = new QMenu(this);
     QString range = time_slider_->has_range() ? time_slider_->range_text() : QString::number(time_slider_->time());
     auto keyed = [range](const QString& command, QJsonObject call = QJsonObject()) {
         call["time"] = range;
         return [command, call] { exec(command, call); };
     };
-    m.addAction("Cut", keyed("cutKey"));
-    m.addAction("Copy", keyed("copyKey"));
-    m.addAction("Paste", [this] { exec("pasteKey", QJsonObject{{"time", time_slider_->time()}, {"option", "merge"}}); });
-    m.addAction("Delete", keyed("cutKey", QJsonObject{{"clear", true}}));
-    m.addSeparator();
-    m.addAction("Snap", keyed("snapKey"));
-    m.addAction("Convert to Breakdown", keyed("keyframe", QJsonObject{{"edit", true}, {"breakdown", true}}));
-    m.addAction("Convert to Key", keyed("keyframe", QJsonObject{{"edit", true}, {"breakdown", false}}));
-    m.addSeparator();
-    auto* weight = m.addMenu("Display Key Ticks")->addAction("Show Layer Weight");
+    m->addAction("Cut", keyed("cutKey"))->setToolTip("Cut the keys in the range");
+    m->addAction("Copy", keyed("copyKey"))->setToolTip("Copy the keys in the range");
+    QMenu* paste = m->addMenu("Paste");
+    paste->addAction("Paste", [this] { exec("pasteKey", QJsonObject{{"time", time_slider_->time()}, {"option", "merge"}}); })
+        ->setToolTip("Paste the copied keys at the current time or into the range");
+    paste->addAction("Paste Connect", keyed("pasteKey", QJsonObject{{"option", "merge"}, {"connect", true}}))
+        ->setToolTip("Paste the copied keys, offset to join the existing curve");
+    m->addAction("Delete", keyed("cutKey", QJsonObject{{"clear", true}}))->setToolTip("Delete the keys in the range");
+    m->addSeparator();
+    m->addAction("Snap", keyed("snapKey"))->setToolTip("Move the keys in the range onto whole frames");
+    QMenu* keys = m->addMenu("Keys");
+    keys->addAction("Convert to Key", keyed("keyframe", QJsonObject{{"edit", true}, {"breakdown", false}}));
+    keys->addAction("Convert to Breakdown", keyed("keyframe", QJsonObject{{"edit", true}, {"breakdown", true}}));
+    const QString from = QString::number(time_slider_->time()) + ":";
+    keys->addAction("Add Inbetween", [this, from] {
+        exec("keyframe", QJsonObject{{"edit", true}, {"time", from}, {"relative", true}, {"timeChange", 1}, {"option", "over"}});
+    });
+    keys->addAction("Remove Inbetween", [this, from] {
+        exec("keyframe", QJsonObject{{"edit", true}, {"time", from}, {"relative", true}, {"timeChange", -1}, {"option", "over"}});
+    });
+    QMenu* tan = m->addMenu("Tangents");
+    for (const char* t : {"Spline", "Linear", "Clamped", "Stepped", "Flat", "Plateau", "Auto"}) {
+        const QString label(t);
+        const QString type = label.toLower();
+        tan->addAction(label, keyed("keyTangent", QJsonObject{{"inTangentType", type == "stepped" ? "clamped" : type},
+                                                              {"outTangentType", type == "stepped" ? "step" : type}}));
+    }
+    QMenu* pencil = m->addMenu("Blue Pencil");
+    for (const char* label : {"Insert Blue Pencil Frame", "Duplicate Blue Pencil Frame", "Delete Blue Pencil Frame"})
+        unavailable(pencil, label);
+    pencil->addSeparator();
+    for (const char* label : {"Cut Blue Pencil Frame", "Copy Blue Pencil Frame", "Paste Blue Pencil Frame"})
+        unavailable(pencil, label);
+    pencil->addSeparator();
+    unavailable(pencil, "Clear Blue Pencil Frame");
+    pencil->addSeparator();
+    QMenu* display = pencil->addMenu("Display Frames");
+    for (const char* label : {"Always", "Active Selection", "Off"}) unavailable(display, label);
+    m->addAction("Create Shot", [this] { mel_action("createShotViaTimelineSelection;"); })
+        ->setToolTip("Create a shot from the timeline selection");
+    auto* channels = m->addAction("Show Key Channels");
+    channels->setCheckable(true);
+    channels->setChecked(ask("optionVar", QJsonObject{{"args", QJsonArray{"timeSliderShowKeyChannels"}}, {"query", true}}).toInt() != 0);
+    connect(channels, &QAction::toggled, this, [](bool on) {
+        mel_action(QString("optionVar -intValue timeSliderShowKeyChannels %1;").arg(on ? 1 : 0));
+    });
+    m->addSeparator();
+
+    QMenu* speed_menu = m->addMenu("Playback Speed");
+    const double pbs = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"playbackSpeed"}}}).toDouble(1);
+    const double max_pbs = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"maxPlaybackSpeed"}}}).toDouble(0);
+    struct Speed { const char* label; double speed; double max; };
+    for (Speed s : {Speed{"Real-time", 1, 0}, Speed{"Play Every Frame, Free", 0, 0}, Speed{"Play Every Frame, Max Real-time", 0, 1}}) {
+        QAction* a = speed_menu->addAction(s.label, [this, s] {
+            exec("playbackOptions", QJsonObject{{"playbackSpeed", s.speed}, {"maxPlaybackSpeed", s.max}});
+        });
+        a->setCheckable(true);
+        a->setChecked(qFuzzyCompare(pbs, s.speed) && qFuzzyCompare(max_pbs, s.max));
+    }
+
+    const QString shown_keys = ask("timeControl", QJsonObject{{"query", true}, {"queried", QJsonArray{"showKeys"}}}).toString("active");
+    QMenu* tick_menu = m->addMenu("Display Key Ticks");
+    struct Tick { const char* label; QString mode; };
+    for (Tick t : {Tick{"Active", "active"}, Tick{"Channel Box", "selected"}, Tick{"None", "none"}}) {
+        QAction* a = tick_menu->addAction(t.label, [this, t] {
+            exec("timeControl", QJsonObject{{"edit", true}, {"showKeys", t.mode}});
+            Host::get()->poke();
+        });
+        a->setCheckable(true);
+        a->setChecked(shown_keys == t.mode);
+    }
+    tick_menu->addSeparator();
+    const QString filter = ask("timeControl", QJsonObject{{"query", true}, {"queried", QJsonArray{"animLayerFilterOptions"}}}).toString("allAffecting");
+    for (auto [label, value] : {std::pair{"From Anim Layer Editor", "animLayerEditor"}, {"All Affecting", "allAffecting"}, {"Active", "active"}}) {
+        QAction* a = tick_menu->addAction(label, [this, value] {
+            exec("timeControl", QJsonObject{{"edit", true}, {"animLayerFilterOptions", value}});
+        });
+        a->setCheckable(true);
+        a->setChecked(filter == value);
+    }
+    unavailable(tick_menu, "Selected");
+    unavailable(tick_menu, "Active and Selected");
+    tick_menu->addSeparator();
+    auto* weight = tick_menu->addAction("Show Anim Layer Weight");
     weight->setCheckable(true);
     weight->setChecked(ask("timeControl", QJsonObject{{"query", true}, {"animLayerShowWeight", true}}).toBool());
     connect(weight, &QAction::toggled, this, [](bool on) {
         exec("timeControl", QJsonObject{{"edit", true}, {"animLayerShowWeight", on}});
     });
-    QMenu* tan = m.addMenu("Tangents");
-    for (const char* t : {"auto", "spline", "clamped", "linear", "flat", "step", "plateau"}) {
-        QString label = QString(t);
-        label[0] = label[0].toUpper();
-        tan->addAction(label, keyed("keyTangent", QJsonObject{{"inTangentType", t == QString("step") ? "clamped" : t}, {"outTangentType", t}}));
+
+    const QString loop = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"loop"}}}).toString("continuous");
+    QMenu* loop_menu = m->addMenu("Playback Looping");
+    for (const char* mode : {"Once", "Oscillate", "Continuous"}) {
+        QAction* a = loop_menu->addAction(mode, [this, mode] {
+            exec("playbackOptions", QJsonObject{{"edit", true}, {"loop", QString(mode).toLower()}});
+            QSettings().setValue("prefs/playbackLoop", mode);
+            loop_mode_ = mode;
+        });
+        a->setCheckable(true);
+        a->setChecked(loop == QString(mode).toLower());
     }
+
+    QMenu* set_range = m->addMenu("Set Range To");
+    set_range->addAction("Start/End", [this] {
+        exec_quiet("playbackOptions", QJsonObject{{"minTime", anim_start_->value()}, {"maxTime", anim_end_->value()}});
+        sync_time_range();
+    })->setToolTip("The range the scene was saved with");
+    set_range->addAction("Min/Max", [this] { mel_action("setPlaybackRangeToMinMax;"); })
+        ->setToolTip("The first and last keys in the scene");
+    set_range->addAction("Selected", [this] {
+        const QJsonArray a = ask("timeControl", QJsonObject{{"query", true}, {"queried", QJsonArray{"rangeArray"}}}).toArray();
+        if (a.size() < 2) return;
+        exec_quiet("playbackOptions", QJsonObject{{"minTime", a[0].toDouble()}, {"maxTime", a[1].toDouble() - 1}});
+        sync_time_range();
+    })->setToolTip("The range highlighted on the time slider");
+    set_range->addAction("Enabled Clips", [this] { mel_action("setPlaybackRangeToEnabledClips;"); });
+    set_range->addAction("Sound", [this] { mel_action("setPlaybackRangeToSound;"); });
+    unavailable(set_range, "Preferences");
+
+    QMenu* display_menu = m->addMenu("Time Display");
+    for (auto [label, mode] : {std::pair{"Frame", "frame"}, {"Time Code", "fulltimecode"},
+                              {"Time Code on Slider and Playback Range", "timecode"}}) {
+        QAction* a = display_menu->addAction(label, [this, mode] { apply_time_display(mode); });
+        a->setCheckable(true);
+        a->setChecked(time_display_ == mode);
+    }
+
+    auto* stepped = m->addAction("Stepped Preview");
+    stepped->setCheckable(true);
+    stepped->setChecked(ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"blockingAnim"}}}).toBool());
+    connect(stepped, &QAction::toggled, this, [](bool on) { exec("playbackOptions", QJsonObject{{"edit", true}, {"blockingAnim", on}}); });
+    auto* auto_snap = m->addAction("Auto Snap");
+    auto_snap->setCheckable(true);
+    auto_snap->setChecked(ask("optionVar", QJsonObject{{"args", QJsonArray{"scaleKeyAutoSnap"}}, {"query", true}}).toInt() != 0);
+    connect(auto_snap, &QAction::toggled, this, [](bool on) {
+        mel_action(QString("optionVar -intValue scaleKeyAutoSnap %1;").arg(on ? 1 : 0));
+    });
+    m->addSeparator();
+
     // Sound: which audio node's waveform shows, and importing one.
-    m.addSeparator();
-    QMenu* snd = m.addMenu("Sound");
+    QMenu* snd = m->addMenu("Sound");
     QString shown = ask("timeControl", QJsonObject{{"query", true}, {"queried", QJsonArray{"sound"}}}).toString();
     QAction* none = snd->addAction("None", [this] { exec("timeControl", QJsonObject{{"sound", ""}}); time_slider_->update(); });
     none->setCheckable(true);
@@ -2561,7 +2746,62 @@ void MainWindow::time_slider_menu(QPoint global) {
             time_slider_->update();
         });
     });
-    m.exec(global);
+    m->addSeparator();
+    QMenu* cache = m->addMenu("Playback Cache");
+    for (const char* label : {"Enable Playback Cache", "Disable Playback Cache", "Playback Cache Settings...", "Delete Playback Cache"})
+        unavailable(cache, label);
+    m->addAction("Playblast", [this] {
+        QJsonObject c = OptionsDialog::saved("playblast");
+        if (!c.contains("viewer")) c["viewer"] = true;
+        if (!c.contains("filename")) c["forceOverwrite"] = true;
+        exec("playblast", c);
+    })->setToolTip("Make a quick preview movie of the playback range");
+    m->addAction("Playblast Options...", [this] { OptionsDialog::open("playblast", "Playblast"); })
+        ->setToolTip("Playblast options");
+    setProperty("timeSliderMenu", QVariant::fromValue(static_cast<QObject*>(m)));
+    return m;
+}
+
+void MainWindow::time_slider_menu(QPoint global) {
+    QMenu* m = make_time_slider_menu();
+    m->exec(global);
+    m->deleteLater();
+}
+
+QMenu* MainWindow::make_range_slider_menu() {
+    auto* m = new QMenu(this);
+    auto* fields = m->addAction("Playback Range Fields");
+    fields->setCheckable(true);
+    fields->setChecked(play_start_->isVisible() && play_end_->isVisible());
+    connect(fields, &QAction::toggled, this, [this](bool on) {
+        play_start_->setVisible(on);
+        play_end_->setVisible(on);
+    });
+    QMenu* set_range = m->addMenu("Set Range To");
+    set_range->addAction("Start/End", [this] {
+        exec_quiet("playbackOptions", QJsonObject{{"minTime", anim_start_->value()}, {"maxTime", anim_end_->value()}});
+        sync_time_range();
+    });
+    set_range->addAction("Min/Max", [this] { mel_action("setPlaybackRangeToMinMax;"); });
+    set_range->addAction("Selected", [this] {
+        const QJsonArray a = ask("timeControl", QJsonObject{{"query", true}, {"queried", QJsonArray{"rangeArray"}}}).toArray();
+        if (a.size() < 2) return;
+        exec_quiet("playbackOptions", QJsonObject{{"minTime", a[0].toDouble()}, {"maxTime", a[1].toDouble() - 1}});
+        sync_time_range();
+    });
+    m->addSeparator();
+    auto* frame_range = m->addAction("Frame Playback Range", [this] { time_slider_->reset_view(); });
+    frame_range->setToolTip("Reset the Time Slider's zoom to the playback range");
+    unavailable(m, "Playback Range Lock");
+    unavailable(m, "Cut View");
+    setProperty("rangeSliderMenu", QVariant::fromValue(static_cast<QObject*>(m)));
+    return m;
+}
+
+void MainWindow::range_slider_menu(QPoint global) {
+    QMenu* m = make_range_slider_menu();
+    m->exec(global);
+    m->deleteLater();
 }
 
 void MainWindow::show_tool_settings() {
