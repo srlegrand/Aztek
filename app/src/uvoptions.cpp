@@ -486,6 +486,7 @@ QJsonObject uv_mapping_saved_call(const QString& kind, bool only_if_saved) {
         call["insertBeforeDeformers"] = savedBool(s, "insertBeforeDeformers", true);
         add_uv_set("uvSet1");
     }
+    call["constructionHistory"] = ask("constructionHistory", QJsonObject{{"query", true}}).toBool();
     return call;
 }
 
@@ -1109,9 +1110,7 @@ bool open_uv_mapping_options(QWidget* parent, const QString& kind, const QPoint&
 bool uv_open_mapping_options_for_command(QWidget* parent, const QString& command, const QString& title,
                                          const QJsonObject& fixed, const QPoint& at) {
     QString kind;
-    if (const UvMappingDef* d = uv_mapping_def(command)) {
-        kind = d->kind;
-    } else if (command == "polyAutoProjection") {
+    if (command == "polyAutoProjection") {
         kind = "auto";
     } else if (command == "polyContourProjection") {
         kind = "contour";

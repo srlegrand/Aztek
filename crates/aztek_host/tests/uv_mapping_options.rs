@@ -8,6 +8,22 @@ fn ok(c: &mut Core, src: &str) -> serde_json::Value {
     c.mel_checked(src).unwrap_or_else(|e| panic!("{src}: {e}"))
 }
 
+fn find_item(c: &mut Core, parent: &str, label: &str) -> String {
+    let items = ok(c, &format!("menuItem -query -itemArray {parent};"));
+    for it in items.as_array().unwrap() {
+        let name = it.as_str().unwrap();
+        if ok(c, &format!("menuItem -query -label {name};")).as_str() == Some(label) {
+            return name.to_string();
+        }
+    }
+    panic!("{parent}: no item labelled {label}");
+}
+
+fn item_command(c: &mut Core, parent: &str, label: &str) -> String {
+    let name = find_item(c, parent, label);
+    ok(c, &format!("menuItem -query -command {name};")).as_str().unwrap_or("").to_string()
+}
+
 #[test]
 fn automatic_and_contour_projections_make_the_chosen_uv_set() {
     let mut c = Core::new();
@@ -118,6 +134,29 @@ fn every_uv_projection_entry_point_has_a_defined_runtime_name() {
     assert_eq!(ok(&mut c, "size(`ls -type polyPlanarProj`);"), json!(1));
     ok(&mut c, "source contextPolyToolsMM; menu uvProjAxisMM; contextPolyToolsMappingMM;");
     assert_eq!(ok(&mut c, "exists polyProjectionDirectionCommand;"), json!(1));
+    let mapping_menu = find_item(&mut c, "uvProjAxisMM", "Mapping");
+    for (label, command) in [
+        ("Planar Mapping X", "cpmmToFaces(); eval(polyProjectionDirectionCommand(\"x\")); setToolTo ShowManips"),
+        ("Planar Mapping", "UVPlanarProjection"),
+        ("Cylindrical Mapping", "cpmmToFaces(); UVCylindricProjection; setToolTo ShowManips"),
+        ("Spherical Mapping", "cpmmToFaces(); UVSphericalProjection; setToolTo ShowManips"),
+        ("Automatic Mapping", "UVAutomaticProjection"),
+        ("Planar Mapping Options", "UVPlanarProjectionOptions"),
+        ("Cylindrical Mapping Options", "UVCylindricProjectionOptions"),
+        ("Spherical Mapping Options", "UVSphericalProjectionOptions"),
+        ("Automatic Mapping Options", "UVAutomaticProjectionOptions"),
+    ] {
+        assert_eq!(item_command(&mut c, &mapping_menu, label), command, "{label}");
+    }
+    ok(&mut c, "menu uvPolyTexMenu; PolyTextureMenu(\"uvPolyTexMenu\", 0, \"ls -sl\");");
+    for (label, command) in [
+        ("Planar Mapping", "UVPlanarProjection"),
+        ("Cylindrical Mapping", "UVCylindricProjection"),
+        ("Spherical Mapping", "UVSphericalProjection"),
+        ("Automatic Mapping", "UVAutomaticProjection"),
+    ] {
+        assert_eq!(item_command(&mut c, "uvPolyTexMenu", label), command, "PolyTextureMenu {label}");
+    }
 }
 
 #[test]
@@ -134,20 +173,12 @@ fn central_projection_helpers_run_with_construction_history() {
         json!("polyProjection -ch 0 -type Planar -md y")
     );
     ok(&mut c, "constructionHistory -state 1;");
-    assert!(ok(&mut c, r#"eval("polyProjectionTypeCommand(\"Cylindrical\")");"#)
-        .as_str()
-        .unwrap()
-        .contains("-type Cylindrical"));
-    for helper in [
-        r#"polyProjectionDirectionCommand(\"x\")"#,
-        r#"polyProjectionTypeCommand(\"Cylindrical\")"#,
-        r#"polyProjectionTypeCommand(\"Spherical\")"#,
-    ] {
-        let cmd = ok(&mut c, &format!("eval(\"{helper}\");"));
-        assert!(cmd.as_str().unwrap().starts_with("polyProjection"), "{helper}: {cmd}");
-        ok(&mut c, &format!("eval(\"{}\");", cmd.as_str().unwrap()));
-    }
+    let cmd = ok(&mut c, r#"eval("polyProjectionDirectionCommand(\"z\")");"#);
+    assert_eq!(cmd.as_str().unwrap(), "polyProjection -ch 1 -type Planar -md z");
+    ok(&mut c, &format!("eval(\"{}\");", cmd.as_str().unwrap()));
     for call in [
+        "polyProjection -ch 1 -type cylindrical -sf on;",
+        "polyProjection -ch 1 -type spherical -sf on;",
         "polyAutoProjection -planes 6 -optimize 1 -insertBeforeDeformers 1 -projectBothDirections 0 -layout 2 -layoutMethod 0 -scaleMode 1 -percentageSpace 0.2 -createNewMap 0;",
         "polyContourProjection -ch 1 -m 0 -s0 0 -s1 0 -s2 0 -s3 0 -o0 0 -o1 0 -o2 0 -o3 0 -udc off -cm 0 -ibd on;",
         "polyProjection -ch 1 -type planar -md n -kir 1 -ibd on;",

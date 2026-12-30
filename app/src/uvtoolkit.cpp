@@ -269,10 +269,21 @@ void UvEditor::assign_checker() {
     Host::get()->poke();
 }
 
-// Camera-based: the central planar-through-camera projection.
-void UvEditor::camera_projection() {
-    uv_run_mapping_name("UVCameraBasedProjection", canvas_->targets(), [this](const QString& c, const QJsonObject& call) {
-        run(c, call);
+// The central UV mapping runtime command and option window, on this editor's canvas targets.
+void UvEditor::run_mapping_name(const QString& name) {
+    QPointer<UvEditor> self(this);
+    uv_run_mapping_name(name, canvas_->targets(), [self](const QString& c, const QJsonObject& call) {
+        if (!self) return;
+        self->run(c, call);
+        Host::get()->poke();
+    });
+}
+
+void UvEditor::open_mapping_options(const QString& kind) {
+    QPointer<UvEditor> self(this);
+    open_uv_mapping_options(this, kind, QPoint(), [self](const QString& c, const QJsonObject& call) {
+        if (!self) return;
+        self->run(c, call);
         Host::get()->poke();
     });
 }
@@ -754,24 +765,8 @@ QWidget* UvEditor::build_menu_bar() {
         for (const QString& m : canvas_->mesh_paths()) out.append(m);
         return out;
     };
-    auto mappingOptions = [this](const QString& kind) {
-        QPointer<UvEditor> self(this);
-        auto runner = [self](const QString& c, const QJsonObject& call) {
-            if (!self) return;
-            self->run(c, call);
-            Host::get()->poke();
-        };
-        return [this, kind, runner] { open_uv_mapping_options(this, kind, QPoint(), runner); };
-    };
-    auto mappingRun = [this](const QString& name) {
-        QPointer<UvEditor> self(this);
-        auto runner = [self](const QString& c, const QJsonObject& call) {
-            if (!self) return;
-            self->run(c, call);
-            Host::get()->poke();
-        };
-        return [this, name, runner] { uv_run_mapping_name(name, canvas_->targets(), runner); };
-    };
+    auto mappingOptions = [this](const QString& kind) { return [this, kind] { open_mapping_options(kind); }; };
+    auto mappingRun = [this](const QString& name) { return [this, name] { run_mapping_name(name); }; };
 
     // ---------------- Edit ----------------
     UvMenu* edit = menu("Edit");
@@ -1580,24 +1575,8 @@ QWidget* UvEditor::build_toolkit() {
         }
         return g;
     };
-    auto mappingOptions = [this](const QString& kind) {
-        QPointer<UvEditor> self(this);
-        auto runner = [self](const QString& c, const QJsonObject& call) {
-            if (!self) return;
-            self->run(c, call);
-            Host::get()->poke();
-        };
-        return [this, kind, runner] { open_uv_mapping_options(this, kind, QPoint(), runner); };
-    };
-    auto mappingRun = [this](const QString& name) {
-        QPointer<UvEditor> self(this);
-        auto runner = [self](const QString& c, const QJsonObject& call) {
-            if (!self) return;
-            self->run(c, call);
-            Host::get()->poke();
-        };
-        return [this, name, runner] { uv_run_mapping_name(name, canvas_->targets(), runner); };
-    };
+    auto mappingOptions = [this](const QString& kind) { return [this, kind] { open_mapping_options(kind); }; };
+    auto mappingRun = [this](const QString& name) { return [this, name] { run_mapping_name(name); }; };
     auto cmd = [this](const QString& c, const QJsonObject& call = QJsonObject()) {
         return [this, c, call] {
             run(c, call);
