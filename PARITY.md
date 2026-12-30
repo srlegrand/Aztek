@@ -7990,3 +7990,23 @@ Verified by `crates/aztek_host/tests/uv_projection_widgets.rs` (13 tests), the e
 Screenshots: `docs/issues/2155-planar-mapping.png`, `2155-planar-transform.png`, `2155-planar-rotation-rings.png`,
 `2155-cylindrical-mapping.png`, `2155-spherical-mapping.png`, and `2155-automatic-3.png` through
 `2155-automatic-12.png`.
+
+## Central UV mapping entry points (30/12/2026)
+
+Issue #2167. The shelves (both the default UV Editing set and the earlier set), the UV menu, the polygon marking
+menu's Mapping submenu, the script-built Create UVs and marking menus, the UV editor's Create menu, the UV Toolkit's
+Create fold and the UV right-click menus all use the same seven runtime command names and their `Options` names:
+`UVPlanarProjection`, `UVAutomaticProjection`, `UVCylindricProjection`, `UVSphericalProjection`,
+`UVCameraBasedProjection`, `UVNormalBasedProjection` and `UVContourStretchProjection`. Each name runs one central
+command (`polyProjection`, `polyAutoProjection` or `polyContourProjection`) with the option window's saved settings
+and the current `constructionHistory` state, and each `Options` name opens the matching window through
+`open_uv_mapping_options`. Previously only `UVContourStretchProjection` existed, and the other entry points carried
+their own hard-coded flag lists or built separate MEL option boxes. The axis-specific planar and type-specific
+cylindrical/spherical marking-menu entries now use the shared `polyProjectionDirectionCommand` and
+`polyProjectionTypeCommand` procedures, and the UV Toolkit's middle and right click on Planar uses the central planar
+command instead of temporarily changing an optionVar. The option window's Apply action builds its command from the
+same saved-settings reader the plain buttons use, so a saved option box applies to both.
+
+Verified by `crates/aztek_host/tests/uv_mapping_options.rs` (7 tests), the other UV host suites,
+`tools/check_app.sh`, `tools/ui_checks/uv_mapping_options.py` and `tools/ui_checks/uv_projection_widgets.py` against
+the built app.

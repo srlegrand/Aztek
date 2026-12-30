@@ -1,7 +1,7 @@
-//! UV mapping option windows' commands: automatic and contour projections create the chosen UV set, and the Auto Seams
-//! options' flags are accepted by the command.
+//! UV mapping option windows' commands, the central projection helpers and the runtime names shared by shelves,
+//! menus and the UV Toolkit.
 
-use aztek_host::Core;
+use aztek_host::{runtime_names, Core};
 use serde_json::json;
 
 fn ok(c: &mut Core, src: &str) -> serde_json::Value {
@@ -76,4 +76,87 @@ fn auto_seams_hard_edges_method_selects_only_hard_edges() {
     ok(&mut c, "u3dAutoSeam -seams \"select\" -method \"hardEdges\" -splitShells 0 box.f[*];");
     assert_eq!(ok(&mut c, "getEdges;"), json!(["box.e[0]"]));
     assert_eq!(ok(&mut c, "selectMode -q;"), json!("edge"));
+}
+
+#[test]
+fn every_uv_projection_entry_point_has_a_defined_runtime_name() {
+    let mut c = Core::new();
+    let table = runtime_names::table();
+    let names: Vec<&str> = table.as_array().unwrap().iter().map(|x| x["name"].as_str().unwrap()).collect();
+    for base in [
+        "UVPlanarProjection",
+        "UVAutomaticProjection",
+        "UVCylindricProjection",
+        "UVSphericalProjection",
+        "UVCameraBasedProjection",
+        "UVNormalBasedProjection",
+        "UVContourStretchProjection",
+    ] {
+        let options = format!("{base}Options");
+        assert!(names.contains(&base), "{base} is not in runtimeNames");
+        assert!(names.contains(&options.as_str()), "{options} is not in runtimeNames");
+        assert_eq!(ok(&mut c, &format!("exists {base};")), json!(1));
+        assert_eq!(ok(&mut c, &format!("exists {options};")), json!(1));
+        assert_eq!(ok(&mut c, &format!("azMenuCall(\"{base}\");")), json!(format!("{base};")));
+        assert_eq!(ok(&mut c, &format!("azMenuCall(\"{options}\");")), json!(format!("{options};")));
+    }
+    // The script-built menus, shelf and UV Toolkit all resolve their projection names.
+    ok(&mut c, "window uvProjMenuWin; menu uvProjMenu; ModelingUVMenu(\"uvProjMenu\");");
+    ok(&mut c, "menu uvProjCreateMenu; PolygonsCreateUVsMenu(\"uvProjCreateMenu\");");
+    ok(&mut c, "menu uvProjMM; setParent -menu uvProjMM; contextPolyToolsUVMappingMM;");
+    ok(&mut c, "columnLayout uvProjTkCol; string $tk = uvTkBuildCreateOptions(\"uvProjTkCol\");");
+    ok(&mut c, "columnLayout uvProjShelfCol; shelf_UVEditing;");
+    assert_eq!(
+        ok(&mut c, "menuItem -query -command planarProjectionItem;"),
+        json!("UVPlanarProjection;")
+    );
+    assert_eq!(
+        ok(&mut c, "menuItem -query -command autoProjectionOptItem;"),
+        json!("UVAutomaticProjectionOptions;")
+    );
+    ok(&mut c, "polyCube -n box; select -r box.f[*]; uvTkDoPlanarProjection(2);");
+    assert_eq!(ok(&mut c, "size(`ls -type polyPlanarProj`);"), json!(1));
+    ok(&mut c, "source contextPolyToolsMM; menu uvProjAxisMM; contextPolyToolsMappingMM;");
+    assert_eq!(ok(&mut c, "exists polyProjectionDirectionCommand;"), json!(1));
+}
+
+#[test]
+fn central_projection_helpers_run_with_construction_history() {
+    let mut c = Core::new();
+    ok(&mut c, "source performPolyProjectionArgList; polyCube -n box; select -r box.f[*];");
+    assert_eq!(
+        ok(&mut c, r#"eval("polyProjectionDirectionCommand(\"x\")");"#),
+        json!("polyProjection -ch 1 -type Planar -md x")
+    );
+    ok(&mut c, "constructionHistory -state 0;");
+    assert_eq!(
+        ok(&mut c, r#"eval("polyProjectionDirectionCommand(\"y\")");"#),
+        json!("polyProjection -ch 0 -type Planar -md y")
+    );
+    ok(&mut c, "constructionHistory -state 1;");
+    assert!(ok(&mut c, r#"eval("polyProjectionTypeCommand(\"Cylindrical\")");"#)
+        .as_str()
+        .unwrap()
+        .contains("-type Cylindrical"));
+    for helper in [
+        r#"polyProjectionDirectionCommand(\"x\")"#,
+        r#"polyProjectionTypeCommand(\"Cylindrical\")"#,
+        r#"polyProjectionTypeCommand(\"Spherical\")"#,
+    ] {
+        let cmd = ok(&mut c, &format!("eval(\"{helper}\");"));
+        assert!(cmd.as_str().unwrap().starts_with("polyProjection"), "{helper}: {cmd}");
+        ok(&mut c, &format!("eval(\"{}\");", cmd.as_str().unwrap()));
+    }
+    for call in [
+        "polyAutoProjection -planes 6 -optimize 1 -insertBeforeDeformers 1 -projectBothDirections 0 -layout 2 -layoutMethod 0 -scaleMode 1 -percentageSpace 0.2 -createNewMap 0;",
+        "polyContourProjection -ch 1 -m 0 -s0 0 -s1 0 -s2 0 -s3 0 -o0 0 -o1 0 -o2 0 -o3 0 -udc off -cm 0 -ibd on;",
+        "polyProjection -ch 1 -type planar -md n -kir 1 -ibd on;",
+        "polyProjection -ch 1 -type planar -md c -cam persp -ibd on;",
+    ] {
+        ok(&mut c, call);
+    }
+    assert_eq!(ok(&mut c, "size(`ls -type polyCylProj`);"), json!(1));
+    assert_eq!(ok(&mut c, "size(`ls -type polySphProj`);"), json!(1));
+    assert_eq!(ok(&mut c, "size(`ls -type polyAutoProj`);"), json!(1));
+    assert_eq!(ok(&mut c, "size(`ls -type polyContourProj`);"), json!(1));
 }

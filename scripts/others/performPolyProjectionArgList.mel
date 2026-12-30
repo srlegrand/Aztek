@@ -84,6 +84,19 @@ proc string polyProjectionCommand(string $p, int $forceCreate, string $uvSetName
     return $cmd;
 }
 
+// The central command for a planar projection along a named axis, with the current construction-history state.
+// Used by the marking menu's axis-specific entries instead of a separate flag list for each axis.
+global proc string polyProjectionDirectionCommand(string $md)
+{
+    return "polyProjection -ch " + `constructionHistory` + " -type Planar -md " + $md;
+}
+
+// The central command for a cylindrical or spherical projection, with the optionVars' settings and -ch.
+global proc string polyProjectionTypeCommand(string $type)
+{
+    return polyProjectionCommand($type, 0, "");
+}
+
 // Puts the faces in a new set shaded with the default polygon texture. Returns the sets -e -fe command run, or "".
 proc string polyProjectionShade(string $targets[])
 {
