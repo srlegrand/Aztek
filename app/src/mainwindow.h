@@ -306,7 +306,6 @@ private:
     QWidget *hierarchy_masks_ = nullptr, *object_masks_widget_ = nullptr, *component_masks_widget_ = nullptr;
     QSet<QString> snap_on_;
     // Editor holding J: a view gets discreteHold, a UV Editor gets step_snap_hold; nothing else is touched.
-    QPointer<QWidget> step_snap_target_;
     QPointer<ViewportWidget> step_snap_view_;
     QPointer<UvEditor> step_snap_uv_;
     QList<QAction*> snap_actions_;

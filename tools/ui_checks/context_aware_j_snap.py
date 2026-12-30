@@ -66,11 +66,22 @@ def j_down(target=None):
 def j_up(target=None):
     QTest.keyRelease(target or app().focusWidget() or main_win(), QtCore.Qt.Key_J)
     wait(160)
+def tool_dock():
+    return next(w for w in app().allWidgets() if isinstance(w, QtWidgets.QDockWidget) and w.objectName() == "toolDock")
 def transform_controls():
-    dock = next(w for w in app().allWidgets() if isinstance(w, QtWidgets.QDockWidget) and w.objectName() == "toolDock")
+    dock = tool_dock()
     mode = visible(dock, QtWidgets.QComboBox, "stepSnapMode")
     size = visible(dock, QtWidgets.QDoubleSpinBox, "stepSnapSize")
     return mode, size
+def switch_workspace(name, box, dock):
+    idx = box.findText(name)
+    if idx < 0:
+        return False
+    box.setCurrentIndex(idx)
+    box.activated.emit(idx)
+    wait(260)
+    dock.show(); dock.raise_(); wait(140)
+    return True
 def uv_controls():
     wins = [w for w in app().topLevelWidgets() if w.windowTitle() == "UV Editor" and w.isVisible()]
     if not wins:
@@ -134,7 +145,9 @@ def main():
         cmds.select("jBox", replace=True)
         wait(200)
         v = view()
-        dock = next(w for w in app().allWidgets() if isinstance(w, QtWidgets.QDockWidget) and w.objectName() == "toolDock")
+        dock = tool_dock()
+        main = main_win()
+        box = main.findChild(QtWidgets.QComboBox, "workspaceBox")
         dock.show(); dock.raise_(); wait(200)
         v.setFocus(); QTest.keyClick(v, QtCore.Qt.Key_W); wait(180)
         mode, size = transform_controls()
@@ -238,6 +251,42 @@ def main():
         check("J release restores Scale Step Snap Off and disabled", mode.currentText() == "Off" and not size.isEnabled(),
               (mode.currentText(), size.value()))
 
+        # Docked non-viewport editors share the main window: J over them must not arm the active viewport.
+        def check_docked_editor(ws, dock_id, child_name):
+            check(ws + " workspace available", switch_workspace(ws, box, dock))
+            edock = next((w for w in main.findChildren(QtWidgets.QDockWidget, dock_id) if w.isVisible()), None)
+            check(dock_id + " docked in the main window", edock is not None and not edock.isFloating())
+            target = edock.findChild(QtWidgets.QWidget, child_name) if edock else None
+            if target is None and edock:
+                target = edock.widget()
+            check(ws + " editor widget present", target is not None)
+            if target is None:
+                return
+            v = view()
+            v.setFocus(); QTest.keyClick(v, QtCore.Qt.Key_W); wait(120)
+            pointer_at(target)
+            j_down()
+            check("J over docked " + ws + " leaves viewport Step Snap Off",
+                  mode.currentText() == "Off" and not size.isEnabled() and manip_flags() == [False, False, False],
+                  (mode.currentText(), size.value(), manip_flags()))
+            t0 = translation()
+            middle_drag(view(), 67, 29)
+            t1 = translation()
+            moved = [abs(b - a) for a, b in zip(t0, t1)]
+            check("J over docked " + ws + " does not step viewport drags",
+                  max(moved) > 0.05 and not all(multiple_of(d, 1.0) for d in moved if abs(d) > 1e-6), (t0, t1))
+            j_up()
+            check("J release over docked " + ws + " leaves viewport Step Snap Off",
+                  mode.currentText() == "Off" and not size.isEnabled())
+
+        check_docked_editor("Animation", "workspace_graphEditor", "graphCanvas")
+        check_docked_editor("Rendering - Expert", "workspace_renderView", "renderImage")
+        check_docked_editor("Rendering - Standard", "workspace_scriptEditor", "scriptEditor")
+        check_docked_editor("Rigging", "workspace_nodeEditor", "nodeEditor")
+        check("General workspace available", switch_workspace("General", box, dock))
+        v = view()
+        v.setFocus(); QTest.keyClick(v, QtCore.Qt.Key_W); wait(180)
+
         # UV Editor: J belongs to its own contexts and dedicated controls, with no viewport leakage.
         mel.eval("UVEditor;")
         wait(320)
@@ -266,6 +315,55 @@ def main():
               all(not u[k].isEnabled() for k in ("moveStep", "rotStep", "scaleStep")) and
               uv_snap_flags() == [False, False, False],
               [(k, u[k].text()) for k in ("moveMode", "rotMode", "scaleMode")])
+
+        # The main window has the keyboard while a raised UV Editor overlaps it: stacking order, not activeWindow,
+        # decides which editor J belongs to.
+        view().setFocus()
+        main_win().activateWindow(); wait(100)
+        uv_win.raise_(); app().processEvents(); wait(100)
+        check("main window active while the UV Editor is raised over it",
+              app().activeWindow() is main_win() and uv_win.geometry().intersects(main_win().geometry()))
+        pointer_at(canvas); j_down()
+        check("J over raised UV Editor follows stacking order rather than activeWindow",
+              all(u[k].text() == "On" for k in ("moveMode", "rotMode", "scaleMode")) and
+              uv_snap_flags() == [True, True, True] and mode.currentText() == "Off" and
+              manip_flags() == [False, False, False],
+              ([(k, u[k].text()) for k in ("moveMode", "rotMode", "scaleMode")], uv_snap_flags()))
+        j_up()
+        check("release restores the raised UV Editor",
+              all(u[k].text() == "Off" for k in ("moveMode", "rotMode", "scaleMode")) and
+              uv_snap_flags() == [False, False, False])
+
+        # Press in one editor, move the pointer to the other and release: the first is restored, the second untouched.
+        main.raise_(); main.activateWindow(); wait(100)
+        pointer_at(view()); j_down()
+        check("viewport press arms only the viewport",
+              mode.currentText() == "Relative" and all(u[k].text() == "Off" for k in ("moveMode", "rotMode", "scaleMode")))
+        pointer_at(canvas); j_up()
+        check("viewport press released over UV restores viewport and leaves UV untouched",
+              mode.currentText() == "Off" and not size.isEnabled() and
+              all(u[k].text() == "Off" for k in ("moveMode", "rotMode", "scaleMode")) and
+              uv_snap_flags() == [False, False, False] and manip_flags() == [False, False, False])
+        cmds.selectMode("object")
+        cmds.select("jBox", replace=True); wait(120)
+        mel.eval("MoveTool;")
+        v = view()
+        v.setFocus(); QTest.keyClick(v, QtCore.Qt.Key_W); wait(120)
+        t_a = translation()
+        middle_drag(view(), 70, 30, offset=(0, -60))
+        t_b = translation()
+        moved = [abs(b - a) for a, b in zip(t_a, t_b)]
+        check("viewport drag is free after release over UV",
+              max(moved) > 0.05 and not all(multiple_of(d, 1.0) for d in moved if abs(d) > 1e-6), (t_a, t_b))
+        uv_win.raise_(); app().processEvents(); wait(80)
+        pointer_at(canvas); j_down()
+        check("UV press arms only the UV Editor",
+              all(u[k].text() == "On" for k in ("moveMode", "rotMode", "scaleMode")) and mode.currentText() == "Off")
+        pointer_at(view()); j_up()
+        check("UV press released over viewport restores UV and leaves viewport untouched",
+              all(u[k].text() == "Off" for k in ("moveMode", "rotMode", "scaleMode")) and
+              uv_snap_flags() == [False, False, False] and mode.currentText() == "Off" and
+              not size.isEnabled() and manip_flags() == [False, False, False])
 
         # A persistent UV Rotate step snap survives a J hold and release.
         cmds.texRotateContext("texRotateContext", e=True, snap=True); wait(160)

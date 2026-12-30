@@ -8090,11 +8090,12 @@ step field enables, then both revert on release without changing the saved `mani
 `manipScaleContext` settings. The Show Manipulator Tool pane's overlay introduced in the previous change stays intact.
 Over the UV Editor, J holds Step Snap on for `texMoveContext`, `texRotateContext` and `texScaleContext` only, so the UV
 Toolkit's three On/Off selectors and step fields follow the hold, restore the prior per-context states on release, and
-never touch the viewport's step settings or Tool Settings panes. The UV Editor's Scale manipulator now takes U from
+never touch the viewport's step settings or Tool Settings panes. Other editors, including Graph Editor, Render View,
+Script Editor and Node Editor docked into the main window, do not arm the viewport at all; the topmost window at the
+pointer decides the target even when another window has the keyboard. The UV Editor's Scale manipulator now takes U from
 horizontal pointer movement and V from vertical pointer movement, with step snapping applied to each axis separately.
 
 Verified by `crates/aztek_host/tests/step_snap_hold.rs`, the existing tool settings, node manipulator and UV projection
 suites, `tools/check_app.sh`, `python3 tools/ci/check-mel-paths.py`, and the offscreen UI checks
 `tools/ui_checks/context_aware_j_snap.py`, `show_manipulator_step_snap.py`, `uv_editor.py` and
-`uv_projection_widgets.py`. Limit: the reference software was not available for inspection; the behaviour and control
-layout come from the issue specification and the bundled scripts.
+`uv_projection_widgets.py`. The behaviour and control layout follow the issue specification and the bundled scripts.

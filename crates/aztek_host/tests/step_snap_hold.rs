@@ -92,10 +92,28 @@ fn saved_step_settings_win_over_the_j_fallback_and_survive_the_hold() {
     let d = drag(Handle::Axis(0), DVec3::ZERO, &["box"]);
     vp.discrete_hold = true;
     let by = vp.drag_call(&d, d.start + DVec2::new(170.0, 40.0), 1.0).unwrap().1["by"][0].as_f64().unwrap();
-    assert!(is_multiple(by, 0.0, 2.5), "saved Move step wins while J is held: {by}");
+    assert!(by.abs() > 1e-6 && is_multiple(by, 0.0, 2.5), "saved Move step wins while J is held: {by}");
     vp.discrete_hold = false;
     assert_eq!(vp.step_move, 2.5);
     assert_eq!(c.exec("manipMoveContext", json!({"query": true, "queried": ["snap"], "args": ["Move"]})).unwrap(), json!(true));
+
+    let mut vp = view(Tool::Rotate);
+    vp.axis_mode = "gimbal".into();
+    vp.step_rotate = 30.0;
+    vp.discrete_hold = true;
+    vp.update_frame(&mut c.s);
+    let d = drag(Handle::Axis(1), DVec3::ZERO, &["box"]);
+    let deg = vp.drag_call(&d, d.start + DVec2::new(140.0, 60.0), 1.0).unwrap().1["by"][1].as_f64().unwrap().to_degrees();
+    assert!(deg.abs() > 1e-6 && multiple_of(deg, 30.0), "saved Rotate step wins while J is held: {deg}");
+
+    let mut vp = view(Tool::Scale);
+    vp.step_scale = 0.5;
+    vp.discrete_hold = true;
+    vp.update_frame(&mut c.s);
+    let d = drag(Handle::Axis(0), DVec3::ZERO, &["box"]);
+    let f = vp.drag_call(&d, d.start + DVec2::new(110.0, 0.0), 1.0).unwrap().1["by"][0].as_f64().unwrap();
+    assert!((f - 1.0).abs() > 1e-6 && multiple_of(f, 0.5), "saved Scale step wins while J is held: {f}");
+    assert_eq!(c.exec("manipRotateContext", json!({"query": true, "queried": ["snapValue"], "args": ["Rotate"]})).unwrap().as_f64(), Some(30.0));
     assert_eq!(c.exec("manipMoveContext", json!({"query": true, "queried": ["snapValue"], "args": ["Move"]})).unwrap(), json!(2.5));
     assert_eq!(c.exec("manipRotateContext", json!({"query": true, "queried": ["snapValue"], "args": ["Rotate"]})).unwrap().as_f64(), Some(30.0));
     assert_eq!(c.exec("manipScaleContext", json!({"query": true, "queried": ["snapValue"], "args": ["Scale"]})).unwrap().as_f64(), Some(0.5));
