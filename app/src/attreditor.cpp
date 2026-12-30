@@ -2871,7 +2871,8 @@ QWidget* light_filters_widget(const QString& light, const QString& type, QWidget
     h->addWidget(list, 1);
     const QString plug = light + ".aiFilters";
     QList<QPair<int, QString>> conn;
-    for (int k = 0; k < 32; ++k) {
+    for (const QJsonValue& e : ask("getAttr", QJsonObject{{"args", QJsonArray{plug}}, {"multiIndices", true}}).toArray()) {
+        const int k = e.toInt();
         const QString src = ask("connectionInfo", QJsonObject{{"args", QJsonArray{QString("%1[%2]").arg(plug).arg(k)}}, {"sourceFromDestination", true}}).toString();
         if (src.isEmpty()) continue;
         const QString node = src.section('.', 0, 0);

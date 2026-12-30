@@ -398,11 +398,7 @@ fn fill_common(g: &mut Graph, shape: NodeId, l: &mut Light, scene: &mut Scene) {
 /// The nodes a light's aiFilters connects, in the order of its elements.
 pub fn filter_nodes(g: &Graph, shape: NodeId) -> Vec<NodeId> {
     let Some(p) = super::network::attr(g, shape, "aiFilters") else { return Vec::new() };
-    let mut idx = g.existing_elements(&p);
-    idx.extend(0..64);
-    idx.sort_unstable();
-    idx.dedup();
-    idx.into_iter().filter_map(|k| g.source(&crate::plug::PlugRef::element(shape, p.attr, k))).map(|s| s.node).collect()
+    g.existing_elements(&p).into_iter().filter_map(|k| g.source(&crate::plug::PlugRef::element(shape, p.attr, k))).map(|s| s.node).collect()
 }
 
 /// A light's filters, those its type takes: decays and blockers.

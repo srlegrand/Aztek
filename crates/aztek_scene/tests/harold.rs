@@ -2004,3 +2004,34 @@ connectAttr \"aiSkyDomeLight1.iog\" \":defaultLightSet.dsm\" -na;\n").unwrap();
     assert_eq!(dome.filters.len(), 1, "a dome takes no decay: {:?}", dome.filters);
     assert!(matches!(dome.filters[0], LightFilter::Blocker { .. }));
 }
+
+/// An area light's exposure and samples are the ones every light has: one attribute for each name and short name, a
+/// number, set by the names files use.
+#[test]
+fn an_area_light_has_one_exposure_and_one_samples() {
+    let mut s = scene();
+    run(&mut s, "shadingNode", json!({"args": ["areaLight"], "asLight": true}));
+    let ty = aztek_scene::node::types::find("areaLight").unwrap();
+    for (long, short) in [("aiExposure", "ai_exposure"), ("aiSamples", "ai_samples")] {
+        let of: Vec<_> = ty.attrs.iter().filter(|a| [&a.name, &a.short_name].iter().any(|n| *n == long || *n == short)).map(|a| a.name.as_str()).collect();
+        assert_eq!(of, [long]);
+        set(&mut s, &format!("areaLightShape1.{short}"), json!(3));
+        assert_eq!(run(&mut s, "getAttr", json!({"args": [format!("areaLightShape1.{long}")]})).as_f64(), Some(3.0), "{short}");
+    }
+}
+
+/// A light's filters are read from whatever elements are connected, however far along, and getAttr -multiIndices, which
+/// the Attribute Editor lists them by, gives the same ones.
+#[test]
+fn light_filters_past_any_fixed_count_are_read() {
+    let mut s = scene();
+    run(&mut s, "pointLight", json!({}));
+    for (n, k) in [("nearDecay", 3), ("midDecay", 40), ("farDecay", 100)] {
+        run(&mut s, "createNode", json!({"args": ["aiLightDecay"], "name": n}));
+        run(&mut s, "connectAttr", json!({"args": [format!("{n}.message"), format!("pointLightShape1.aiFilters[{k}]")]}));
+    }
+    assert_eq!(run(&mut s, "getAttr", json!({"args": ["pointLightShape1.aiFilters"], "multiIndices": true})), json!([3, 40, 100]));
+    let id = s.graph.find("pointLightShape1").unwrap().unwrap();
+    let names: Vec<_> = harold::lights::filter_nodes(&s.graph, id).into_iter().map(|n| s.graph.node(n).unwrap().name().to_string()).collect();
+    assert_eq!(names, ["nearDecay", "midDecay", "farDecay"]);
+}
