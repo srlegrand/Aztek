@@ -1873,19 +1873,17 @@ void MainWindow::build_bottom() {
     speed->addItems({"Play every frame", "Real-time", "Half", "Twice"});
     speed->setCurrentText(QSettings().value("prefs/playbackSpeed", "Real-time").toString());
     connect(speed, &QComboBox::activated, this, [this, speed](int) {
-        QSettings().setValue("prefs/playbackSpeed", speed->currentText());
-        apply_prefs();
+        const QString sp = speed->currentText();
+        set_playback_speed(sp == "Play every frame" ? "Play Every Frame, Free" : sp);
     });
     row2->addWidget(speed);
     auto* loop = new QComboBox(range_row);
+    loop_box_ = loop;
     loop->setObjectName("loopBox");
     loop->setToolTip("Playback looping");
     loop->addItems({"Once", "Oscillate", "Continuous"});
     loop->setCurrentText(QSettings().value("prefs/playbackLoop", "Continuous").toString());
-    connect(loop, &QComboBox::activated, this, [this, loop](int) {
-        QSettings().setValue("prefs/playbackLoop", loop->currentText());
-        loop_mode_ = loop->currentText();
-    });
+    connect(loop, &QComboBox::activated, this, [this, loop](int) { set_loop_mode(loop->currentText()); });
     row2->addWidget(loop);
     auto* tb = new QToolBar(range_row);
     tb->setIconSize(QSize(16, 16));
@@ -1920,6 +1918,9 @@ void MainWindow::build_bottom() {
     row2->addWidget(cut_view);
     range_row->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     range_dock_->setWidget(range_row);
+    const bool fields_visible = QSettings().value("prefs/rangePlaybackFields", true).toBool();
+    play_start_->setVisible(fields_visible);
+    play_end_->setVisible(fields_visible);
     time_display_ = ask("animDisplay", QJsonObject{{"query", true}, {"queried", QJsonArray{"timeCode"}}}).toString("frame");
     apply_time_display(time_display_);
 
@@ -1956,17 +1957,19 @@ void MainWindow::stop_play() {
 
 void MainWindow::show_play_state() {
     const bool on = play_timer_ && play_timer_->isActive();
-    for (auto [a, dir, name, tip] : {std::tuple{play_fwd_, 1, "play", "Play forwards"}, std::tuple{play_back_, -1, "playBack", "Play backwards"}}) {
+    for (auto [a, dir, name, tip] : {std::tuple{play_fwd_, 1, "play", "Play Forwards"}, std::tuple{play_back_, -1, "playBack", "Play Backwards"}}) {
         if (!a) continue;
         const bool playing = on && play_dir_ == dir;
         a->setChecked(playing);
         a->setIcon(icon(playing ? "pause" : name));
-        a->setText(playing ? "Stop playback" : tip);
+        a->setText(playing ? "Stop Playback" : tip);
         a->setToolTip(a->text());
     }
 }
 
 void MainWindow::sync_time_range() {
+    const QString scene_display = ask("animDisplay", QJsonObject{{"query", true}, {"queried", QJsonArray{"timeCode"}}}).toString("frame");
+    if (scene_display != time_display_) apply_time_display(scene_display);
     if (fps_box_) {
         double fr = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"framesPerSecond"}}}).toDouble(24);
         int i = fps_box_->findData(fr);
@@ -1975,6 +1978,30 @@ void MainWindow::sync_time_range() {
     auto q = [](const char* flag) {
         return ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{flag}}}).toDouble();
     };
+    auto qs = [](const char* flag) {
+        return ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{flag}}}).toString();
+    };
+    const QString loop = qs("loop");
+    if (!loop.isEmpty()) {
+        QString label = loop;
+        label[0] = label[0].toUpper();
+        if (loop_box_ && loop_box_->currentText() != label) {
+            const QSignalBlocker block(loop_box_);
+            loop_box_->setCurrentText(label);
+        }
+        if (loop_mode_ != label) {
+            loop_mode_ = label;
+            QSettings().setValue("prefs/playbackLoop", label);
+        }
+    }
+    const QString pref_speed = QSettings().value("prefs/playbackSpeed", "Real-time").toString();
+    if (speed_box_ && pref_speed != "Half" && pref_speed != "Twice") {
+        const QString label = q("playbackSpeed") < 0.5 ? "Play every frame" : "Real-time";
+        if (speed_box_->currentText() != label) {
+            const QSignalBlocker block(speed_box_);
+            speed_box_->setCurrentText(label);
+        }
+    }
     double ast = q("animationStartTime"), mn = q("minTime"), mx = q("maxTime"), aet = q("animationEndTime");
     for (auto [sb, val] : {std::pair{anim_start_, ast}, {play_start_, mn}, {play_end_, mx}, {anim_end_, aet}}) {
         if (sb->hasFocus()) continue;
@@ -2567,6 +2594,43 @@ void MainWindow::bookmark_manager() {
     d->show();
 }
 
+// One path for playback speed from both the Range Slider's combo and the Time Slider's menu, so the option, the
+// preference and the UI never disagree.
+void MainWindow::set_playback_speed(const QString& mode) {
+    double speed = 1, max_speed = 0;
+    QString pref = "Real-time";
+    if (mode == "Play Every Frame, Free") {
+        speed = 0;
+        max_speed = 0;
+        pref = "Play every frame";
+    } else if (mode == "Play Every Frame, Max Real-time") {
+        speed = 0;
+        max_speed = 1;
+        pref = "Play every frame";
+    } else if (mode == "Half" || mode == "Twice") {
+        pref = mode;
+    }
+    exec("playbackOptions", QJsonObject{{"playbackSpeed", speed}, {"maxPlaybackSpeed", max_speed}});
+    QSettings().setValue("prefs/playbackSpeed", pref);
+    if (speed_box_) {
+        const QSignalBlocker block(speed_box_);
+        speed_box_->setCurrentText(pref);
+    }
+    apply_prefs();
+}
+
+// One path for looping from both the combo and the menu, also keeping the timer's loop mode in step.
+void MainWindow::set_loop_mode(const QString& mode) {
+    const QString lower = mode.toLower();
+    exec("playbackOptions", QJsonObject{{"edit", true}, {"loop", lower}});
+    QSettings().setValue("prefs/playbackLoop", mode);
+    loop_mode_ = mode;
+    if (loop_box_) {
+        const QSignalBlocker block(loop_box_);
+        loop_box_->setCurrentText(mode);
+    }
+}
+
 void MainWindow::apply_time_display(const QString& mode) {
     time_display_ = mode;
     const double fr = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"framesPerSecond"}}}).toDouble(24);
@@ -2638,9 +2702,7 @@ QMenu* MainWindow::make_time_slider_menu() {
     const double max_pbs = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"maxPlaybackSpeed"}}}).toDouble(0);
     struct Speed { const char* label; double speed; double max; };
     for (Speed s : {Speed{"Real-time", 1, 0}, Speed{"Play Every Frame, Free", 0, 0}, Speed{"Play Every Frame, Max Real-time", 0, 1}}) {
-        QAction* a = speed_menu->addAction(s.label, [this, s] {
-            exec("playbackOptions", QJsonObject{{"playbackSpeed", s.speed}, {"maxPlaybackSpeed", s.max}});
-        });
+        QAction* a = speed_menu->addAction(s.label, [this, s] { set_playback_speed(s.label); });
         a->setCheckable(true);
         a->setChecked(qFuzzyCompare(pbs, s.speed) && qFuzzyCompare(max_pbs, s.max));
     }
@@ -2651,6 +2713,7 @@ QMenu* MainWindow::make_time_slider_menu() {
     for (Tick t : {Tick{"Active", "active"}, Tick{"Channel Box", "selected"}, Tick{"None", "none"}}) {
         QAction* a = tick_menu->addAction(t.label, [this, t] {
             exec("timeControl", QJsonObject{{"edit", true}, {"showKeys", t.mode}});
+            QSettings().setValue("prefs/keyTicks", t.mode == "none" ? "None" : t.mode == "selected" ? "Selected" : "Active");
             Host::get()->poke();
         });
         a->setCheckable(true);
@@ -2678,11 +2741,7 @@ QMenu* MainWindow::make_time_slider_menu() {
     const QString loop = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"loop"}}}).toString("continuous");
     QMenu* loop_menu = m->addMenu("Playback Looping");
     for (const char* mode : {"Once", "Oscillate", "Continuous"}) {
-        QAction* a = loop_menu->addAction(mode, [this, mode] {
-            exec("playbackOptions", QJsonObject{{"edit", true}, {"loop", QString(mode).toLower()}});
-            QSettings().setValue("prefs/playbackLoop", mode);
-            loop_mode_ = mode;
-        });
+        QAction* a = loop_menu->addAction(mode, [this, mode] { set_loop_mode(mode); });
         a->setCheckable(true);
         a->setChecked(loop == QString(mode).toLower());
     }
@@ -2758,7 +2817,7 @@ QMenu* MainWindow::make_time_slider_menu() {
     })->setToolTip("Make a quick preview movie of the playback range");
     m->addAction("Playblast Options...", [this] { OptionsDialog::open("playblast", "Playblast"); })
         ->setToolTip("Playblast options");
-    setProperty("timeSliderMenu", QVariant::fromValue(static_cast<QObject*>(m)));
+    time_slider_menu_ = m;
     return m;
 }
 
@@ -2776,6 +2835,7 @@ QMenu* MainWindow::make_range_slider_menu() {
     connect(fields, &QAction::toggled, this, [this](bool on) {
         play_start_->setVisible(on);
         play_end_->setVisible(on);
+        QSettings().setValue("prefs/rangePlaybackFields", on);
     });
     QMenu* set_range = m->addMenu("Set Range To");
     set_range->addAction("Start/End", [this] {
@@ -2794,7 +2854,7 @@ QMenu* MainWindow::make_range_slider_menu() {
     frame_range->setToolTip("Reset the Time Slider's zoom to the playback range");
     unavailable(m, "Playback Range Lock");
     unavailable(m, "Cut View");
-    setProperty("rangeSliderMenu", QVariant::fromValue(static_cast<QObject*>(m)));
+    range_slider_menu_ = m;
     return m;
 }
 

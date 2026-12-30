@@ -82,7 +82,9 @@ protected:
     QString textFromValue(int value) const override;
     int valueFromText(const QString& text) const override;
     QValidator::State validate(QString& input, int& pos) const override;
+    void changeEvent(QEvent* e) override;
 private:
+    void resize_for_mode();
     bool timecode_ = false;
     double fps_ = 24;
 };
@@ -92,7 +94,7 @@ class TimeSlider : public QWidget {
 public:
     explicit TimeSlider(QWidget* parent = nullptr);
     double time() const { return time_; }
-    void set_time(double t);
+    void set_time(double t, bool clamp_to_view = true);
     void set_range(double a, double b);
     double start() const { return start_; }
     double end() const { return end_; }
@@ -173,6 +175,7 @@ private:
     QString waveform_ = "top", path_ = "timeControl1";
     int tick_span_ = 1;
     bool global_time_ = true, snap_ = true, enabled_ = true;
+    void cancel_drag();
     void fire(const char* flag);
 protected:
     bool event(QEvent* e) override;

@@ -1321,7 +1321,7 @@ void MainWindow::toggle_view_flag(const QString& key) {
 void MainWindow::go_to_time(double t) {
     // Playing on, the next tick would put the time back where the clock says it should be.
     if (play_timer_ && play_timer_->isActive()) stop_play();
-    time_slider_->set_time(t);
+    time_slider_->set_time(t, false);
 }
 
 void MainWindow::step_time(int by) {

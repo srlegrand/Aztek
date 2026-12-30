@@ -60,7 +60,7 @@ import traceback
 from PySide6 import QtCore, QtGui, QtWidgets
 from PySide6.QtGui import QAction
 from PySide6.QtTest import QTest
-import maya.mel as mel
+import aztek.mel as mel
 
 RESULT = os.environ["AZTEK_SLIDER_RESULT"]
 open(RESULT, "w").close()
@@ -84,7 +84,7 @@ def mel_q(expr):
     return mel.eval(expr + ";")
 
 def window():
-    return next(w for w in app.topLevelWidgets() if w.objectName() == "MayaWindow")
+    return next(w for w in app.topLevelWidgets() if w.metaObject().className() == "az::MainWindow")
 
 def find_menu_actions(menu, out=None):
     out = [] if out is None else out
@@ -159,7 +159,6 @@ def layout(done):
                                           int(float(mel_q('playbackOptions -q -max'))),
                                           int(float(mel_q('playbackOptions -q -aet')))],
           [f.value() for f in fields])
-    rchildren = {c.objectName(): c for c in rr.children() if isinstance(c, QtWidgets.QWidget) and c.objectName()}
     order = [(c.objectName(), c.x()) for c in rr.children()
              if isinstance(c, QtWidgets.QWidget) and c.objectName() in
              ("rangeSlider", "sliderBookmark", "fpsBox", "speedBox", "loopBox")]
@@ -247,6 +246,97 @@ def range_menu(done):
         check("Range Slider unimplemented entries greyed out",
               len(disabled) >= 2 and all(a.toolTip() == "Not implemented yet" for a in disabled))
     open_menu(w, "make_range_slider_menu", "rangeSliderMenu", inspect, done)
+
+def find_action(popup, label, parent_label=None):
+    acts = find_menu_actions(popup)
+    if parent_label is None:
+        return next((a for a in acts if a.text() == label), None)
+    parent = next((a for a in acts if a.text() == parent_label), None)
+    return next((a for a in parent.menu().actions() if a.text() == label), None) if parent and parent.menu() else None
+
+def options_sync(done):
+    w = window()
+    ts = w.findChild(QtWidgets.QWidget, "timeSlider")
+    loop = w.findChild(QtWidgets.QComboBox, "loopBox")
+    speed = w.findChild(QtWidgets.QComboBox, "speedBox")
+    settings = QtCore.QSettings()
+    # Loop combo writes the host, the preference and the menu check state.
+    loop.setCurrentText("Once")
+    loop.activated.emit(loop.currentIndex())
+    check("loop combo sets playbackOptions and preference",
+          mel_q("playbackOptions -q -loop").lower() == "once" and settings.value("prefs/playbackLoop") == "Once")
+    def check_loop_menu(popup):
+        once = find_action(popup, "Once", "Playback Looping")
+        check("loop menu follows the combo", once is not None and once.isChecked())
+        continuous = find_action(popup, "Continuous", "Playback Looping")
+        if continuous:
+            continuous.trigger()
+    open_menu(w, "make_time_slider_menu", "timeSliderMenu", check_loop_menu, lambda: QtCore.QTimer.singleShot(60, loop_menu_done))
+    def loop_menu_done():
+        check("loop menu action updates combo and host",
+              loop.currentText() == "Continuous" and mel_q("playbackOptions -q -loop").lower() == "continuous"
+              and settings.value("prefs/playbackLoop") == "Continuous",
+              (loop.currentText(), mel_q("playbackOptions -q -loop")))
+        # Speed combo writes playbackOptions, preference and menu check state.
+        speed.setCurrentText("Play every frame")
+        speed.activated.emit(speed.currentIndex())
+        check("speed combo sets playbackOptions and preference",
+              float(mel_q("playbackOptions -q -playbackSpeed")) == 0 and
+              settings.value("prefs/playbackSpeed") == "Play every frame")
+        def check_speed_menu(popup):
+            free = find_action(popup, "Play Every Frame, Free", "Playback Speed")
+            check("speed menu follows the combo", free is not None and free.isChecked())
+            realtime = find_action(popup, "Real-time", "Playback Speed")
+            if realtime:
+                realtime.trigger()
+        open_menu(w, "make_time_slider_menu", "timeSliderMenu", check_speed_menu, lambda: QtCore.QTimer.singleShot(60, speed_menu_done))
+    def speed_menu_done():
+        check("speed menu action updates combo and host",
+              speed.currentText() == "Real-time" and float(mel_q("playbackOptions -q -playbackSpeed")) == 1
+              and settings.value("prefs/playbackSpeed") == "Real-time",
+              (speed.currentText(), mel_q("playbackOptions -q -playbackSpeed")))
+        # Key tick menu updates the host's showKeys and the key-tick preference.
+        def key_ticks_menu(popup):
+            none = find_action(popup, "None", "Display Key Ticks")
+            if none:
+                none.trigger()
+        open_menu(w, "make_time_slider_menu", "timeSliderMenu", key_ticks_menu, lambda: QtCore.QTimer.singleShot(60, ticks_done))
+    def ticks_done():
+        check("key tick menu reaches host and preference",
+              mel_q("timeControl -q -showKeys") == "none" and settings.value("prefs/keyTicks") == "None",
+              (mel_q("timeControl -q -showKeys"), settings.value("prefs/keyTicks")))
+        def restore_ticks(popup):
+            mel.eval("timeControl -edit -showKeys active;")
+            settings.setValue("prefs/keyTicks", "Active")
+        open_menu(w, "make_time_slider_menu", "timeSliderMenu", restore_ticks, lambda: QtCore.QTimer.singleShot(60, ticks_restored))
+    def ticks_restored():
+        check("key ticks restored to Active", mel_q("timeControl -q -showKeys") == "active")
+        done()
+
+def view_zoom_pan(done):
+    w = window()
+    ts = w.findChild(QtWidgets.QWidget, "timeSlider")
+    before = ts.grab().toImage().copy()
+    pos = QtCore.QPointF(ts.width() // 2, 15.0)
+    gpos = QtCore.QPointF(ts.mapToGlobal(QtCore.QPoint(int(pos.x()), int(pos.y()))))
+    ev = QtGui.QWheelEvent(pos, gpos, QtCore.QPoint(0, 0), QtCore.QPoint(0, 120),
+                           QtCore.Qt.NoButton, QtCore.Qt.NoModifier, QtCore.Qt.ScrollUpdate, False)
+    QtWidgets.QApplication.sendEvent(ts, ev)
+    app.processEvents()
+    zoomed = ts.grab().toImage().copy()
+    check("wheel zooms the Time Slider ruler",
+          any(zoomed.pixel(x, 18) != before.pixel(x, 18) for x in range(20, ts.width() - 20, 5)))
+    QTest.mousePress(ts, QtCore.Qt.MiddleButton, QtCore.Qt.NoModifier, QtCore.QPoint(420, 15))
+    QTest.mouseMove(ts, QtCore.QPoint(620, 15))
+    QTest.mouseRelease(ts, QtCore.Qt.MiddleButton, QtCore.Qt.NoModifier, QtCore.QPoint(620, 15))
+    app.processEvents()
+    panned = ts.grab().toImage().copy()
+    check("middle-drag pans the Time Slider ruler",
+          any(panned.pixel(x, 18) != zoomed.pixel(x, 18) for x in range(20, ts.width() - 20, 5)))
+    QTest.mouseDClick(ts, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(ts.width() // 2, 15))
+    app.processEvents()
+    check("double-click resets the Time Slider view", ts.grab().toImage() == before)
+    done()
 
 def time_display(done):
     w = window()
@@ -339,7 +429,7 @@ def themes(done):
     check("no check failures", not failures, failures)
     done()
 
-stages = [layout, interaction, time_menu, range_menu, time_display, themes]
+stages = [layout, interaction, time_menu, range_menu, options_sync, view_zoom_pan, time_display, themes]
 QtCore.QTimer.singleShot(1000, lambda: step_through(stages))
 ''')
 

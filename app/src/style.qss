@@ -103,9 +103,10 @@ QSpinBox#timeCurrentSpin, QSpinBox#rangeField { background: @base; color: @text;
 QSpinBox#timeCurrentSpin::up-button, QSpinBox#timeCurrentSpin::down-button, QSpinBox#rangeField::up-button, QSpinBox#rangeField::down-button { width: 8px; background: @button; border: none; }
 QComboBox#fpsBox, QComboBox#speedBox, QComboBox#loopBox { background: @button; color: @text; border: 1px solid @border; border-radius: 0px; padding: 0px 10px 0px 4px; min-height: 18px; }
 QComboBox#fpsBox::drop-down, QComboBox#speedBox::drop-down, QComboBox#loopBox::drop-down { border: none; width: 12px; }
-QToolButton#sliderBookmark { background: @button; color: @text; border: 1px solid @border; border-radius: 0px; padding: 0px 1px; margin: 0px; min-width: 20px; max-width: 20px; min-height: 18px; max-height: 18px; }
+QToolButton#sliderBookmark { background: @button; color: @text; border: 1px solid @border; border-radius: 0px; padding: 0px 1px; margin: 0px; min-width: 32px; max-width: 32px; min-height: 18px; max-height: 18px; }
 QToolButton#sliderBookmark:hover { background: @hover; }
 QToolButton#sliderBookmark::menu-indicator { image: none; width: 0px; }
+QToolButton#sliderBookmark::menu-button { width: 10px; }
 QToolButton#sliderCutView { background: @button; color: @disabled; border: 1px solid @border; padding: 0px 2px; }
 QLineEdit#sliderPropertyField { background: @alt; color: @disabled; border: 1px solid @border; border-radius: 0px; padding: 0px 3px; }
 QWidget#timeSlider, QWidget#rangeSlider { background: @base; }

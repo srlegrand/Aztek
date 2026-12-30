@@ -6,6 +6,7 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QMainWindow>
+#include <QMenu>
 #include <QPointer>
 #include <QSet>
 #include <functional>
@@ -16,7 +17,6 @@ class QDockWidget;
 class QKeyEvent;
 class QLabel;
 class QLineEdit;
-class QMenu;
 class QTabWidget;
 class QToolBar;
 class QToolButton;
@@ -58,7 +58,12 @@ QJsonObject tool_options(const QString& tool);
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
+    Q_PROPERTY(QMenu* timeSliderMenu READ timeSliderMenu CONSTANT)
+    Q_PROPERTY(QMenu* rangeSliderMenu READ rangeSliderMenu CONSTANT)
 public:
+    // The right-click menus currently built, null once they are destroyed.
+    QMenu* timeSliderMenu() const { return time_slider_menu_; }
+    QMenu* rangeSliderMenu() const { return range_slider_menu_; }
     /// File > New Scene's options: the units a new scene starts in.
     void new_scene_options();
     /// Adds the reference's shelf files to the shelf bar, skipping the ones already there by name. Returns how many.
@@ -267,6 +272,8 @@ private:
     void show_set_driven_key();
     void time_slider_menu(QPoint global);
     void range_slider_menu(QPoint global);
+    void set_playback_speed(const QString& mode);
+    void set_loop_mode(const QString& mode);
     // Time Slider bookmarks: the Create Bookmark window (quick: unnamed, a random colour, at once), the Bookmark
     // Manager, and framing one (0 the one at the current frame, -1 the one before, 1 the one after).
     void create_bookmark(bool quick);
@@ -359,6 +366,9 @@ private:
     double play_started_frame_ = 1;
     QComboBox* fps_box_ = nullptr;
     QComboBox* speed_box_ = nullptr;
+    QComboBox* loop_box_ = nullptr;
+    QPointer<QMenu> time_slider_menu_;
+    QPointer<QMenu> range_slider_menu_;
     double last_full_min_ = 0, last_full_max_ = 0;
     QAction* history_button_ = nullptr;
     QDockWidget* outliner_dock_ = nullptr;

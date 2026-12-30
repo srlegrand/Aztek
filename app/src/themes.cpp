@@ -1233,7 +1233,8 @@ QString slider_skin(const Theme& t) {
     s += "QSpinBox#timeCurrentSpin, QSpinBox#rangeField { background: @field; color: @fieldtext; border: " + bw + " solid @border; border-radius: " + r + "; padding: " + pad + " 2px; min-height: 18px; }\n";
     s += "QSpinBox#timeCurrentSpin::up-button, QSpinBox#timeCurrentSpin::down-button, QSpinBox#rangeField::up-button, QSpinBox#rangeField::down-button { width: 8px; background: @button; border: none; }\n";
     s += "QComboBox#fpsBox, QComboBox#speedBox, QComboBox#loopBox { background: @button; color: @text; border: " + bw + " solid @border; border-radius: " + r + "; padding: " + pad + " 10px " + pad + " 4px; min-height: 18px; }\n";
-    s += "QToolButton#sliderBookmark { background: @button; color: @text; border: " + bw + " solid @border; border-radius: " + r + "; padding: " + pad + "; min-width: 20px; max-width: 20px; min-height: 18px; max-height: 18px; }\n";
+    s += "QToolButton#sliderBookmark { background: @button; color: @text; border: " + bw + " solid @border; border-radius: " + r + "; padding: " + pad + "; min-width: 32px; max-width: 32px; min-height: 18px; max-height: 18px; }\n";
+    s += "QToolButton#sliderBookmark::menu-button { width: 10px; }\n";
     s += "QToolButton#sliderBookmark:hover { background: @hover; }\n";
     s += "QToolButton#sliderCutView, QLineEdit#sliderPropertyField { background: @alt; color: @disabled; border: " + bw + " solid @border; border-radius: " + r + "; }\n";
     s += "QWidget#timeSlider, QWidget#rangeSlider { background: @base; }\n";
