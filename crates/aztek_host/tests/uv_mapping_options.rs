@@ -95,6 +95,16 @@ fn auto_seams_hard_edges_method_selects_only_hard_edges() {
 }
 
 #[test]
+fn camera_based_projection_follows_the_active_view_camera() {
+    let mut c = Core::new();
+    ok(&mut c, "polyCube -n a; polyCube -n b; lookThru front;");
+    assert_eq!(ok(&mut c, "lookThru -q;"), json!("front"));
+    ok(&mut c, "polyProjection -type planar -md c -cam front a.f[*];");
+    ok(&mut c, "polyProjection -type planar -md c -cam persp b.f[*];");
+    assert_ne!(ok(&mut c, "polyEditUV -q a.map[*];"), ok(&mut c, "polyEditUV -q b.map[*];"));
+}
+
+#[test]
 fn every_uv_projection_entry_point_has_a_defined_runtime_name() {
     let mut c = Core::new();
     let table = runtime_names::table();

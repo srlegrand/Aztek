@@ -8004,10 +8004,12 @@ command (`polyProjection`, `polyAutoProjection` or `polyContourProjection`) with
 through `open_uv_mapping_options`. Previously only `UVContourStretchProjection` existed, and the other entry points
 carried their own hard-coded flag lists, optionVars or separate MEL option boxes. The axis-specific planar X/Y/Z
 marking-menu entries keep the shared `polyProjectionDirectionCommand` procedure, and the UV Toolkit's middle and right
-click on Planar uses that central planar command instead of temporarily changing an optionVar. The option window's
-Apply action builds its command from the same saved-settings reader the plain buttons use, so a saved option box
-applies to both.
+click on Planar uses that central planar command instead of temporarily changing an optionVar. The UV Toolkit's
+Best Plane button is the one intentional exception: it calls `polyProjection -type planar -md b` directly, with no
+option box. Camera mode resolves the active view camera on every call, so with fresh preferences the plain action
+matches the option window on the same faces. The option window's Apply action builds its command from the same
+saved-settings reader the plain buttons use, so a saved option box applies to both.
 
-Verified by `crates/aztek_host/tests/uv_mapping_options.rs` (7 tests), the other UV host suites,
+Verified by `crates/aztek_host/tests/uv_mapping_options.rs` (8 tests), the other UV host suites,
 `tools/check_app.sh`, `tools/ui_checks/uv_mapping_options.py` and `tools/ui_checks/uv_projection_widgets.py` against
 the built app.

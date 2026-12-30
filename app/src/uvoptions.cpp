@@ -417,11 +417,12 @@ const UvMappingDef* uv_mapping_def(const QString& name) {
 }
 
 // The call an option window builds from its saved settings. With only_if_saved, an untouched window contributes no
-// flags, so the plain command keeps its own defaults (Best plane for Planar, for example).
+// flags, so the plain command keeps its own defaults (Best plane for Planar, for example). Camera mode resolves the
+// current view camera even with fresh preferences, so the plain action matches the option window on the same faces.
 QJsonObject uv_mapping_saved_call(const QString& kind, bool only_if_saved) {
     QSettings s;
     s.beginGroup("uvMappingOptions/" + kind);
-    if (only_if_saved && s.childKeys().isEmpty()) return {};
+    if (only_if_saved && s.childKeys().isEmpty() && kind != "camera") return {};
     QJsonObject call;
     const bool create = savedBool(s, "createNewMap", false);
     auto add_uv_set = [&](const QString& fallback) {

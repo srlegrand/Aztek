@@ -2,13 +2,6 @@
 // option-box command; the UV-set entries create, copy, select, rename and remove sets, and the per-instance submenu keeps
 // its own actions. An entry whose host procedure is absent warns instead of breaking the menu.
 
-proc string _polyCreateUVCommand(string $procedure, string $kind, string $selectCmd, int $option)
-{
-    string $mode = $option ? "1" : "0";
-    return "if (`exists " + $procedure + "`) " + $procedure + " \"1\" {\"" + $mode + "\", \"" + $kind + "\", \""
-        + $selectCmd + "\", \"0\"} \"\"; else warning \"The " + $procedure + " procedure is not in this build.\";";
-}
-
 proc string _polyCreateUVSetCommand(string $procedure, string $selectCmd, int $option)
 {
     string $mode = $option ? "1" : "0";
@@ -16,7 +9,7 @@ proc string _polyCreateUVSetCommand(string $procedure, string $selectCmd, int $o
         + "\", \"0\"} \"\"; else warning \"The " + $procedure + " procedure is not in this build.\";";
 }
 
-proc _polyCreateMapping(string $menu, string $label, string $kind, string $selectCmd, string $itemName)
+proc _polyCreateMapping(string $menu, string $label, string $kind, string $itemName)
 {
     setParent -menu $menu;
     string $rtc = "";
@@ -43,15 +36,15 @@ global proc PolygonsCreateTextureMenu(string $parent, int $creator, string $sele
     if (`menu -query -numberOfItems $parent` != 0)
         return;
 
-    _polyCreateMapping($parent, "Planar Mapping", "Planar", $selectCmd, "planarMappingItem");
-    _polyCreateMapping($parent, "Cylindrical Mapping", "Cylindrical", $selectCmd, "cylindricMappingItem");
-    _polyCreateMapping($parent, "Spherical Mapping", "Spherical", $selectCmd, "sphericMappingItem");
+    _polyCreateMapping($parent, "Planar Mapping", "Planar", "planarMappingItem");
+    _polyCreateMapping($parent, "Cylindrical Mapping", "Cylindrical", "cylindricMappingItem");
+    _polyCreateMapping($parent, "Spherical Mapping", "Spherical", "sphericMappingItem");
 
     menuItem -label "Automatic Mapping" -enableCommandRepeat true -command (azMenuCall("UVAutomaticProjection"));
     menuItem -optionBox true -enableCommandRepeat false -command (azMenuCall("UVAutomaticProjectionOptions"));
 
-    _polyCreateMapping($parent, "Camera Based Mapping", "camera", $selectCmd, "cameraProjectionItem");
-    _polyCreateMapping($parent, "Contour Stretch Mapping", "Contour", $selectCmd, "contourMappingItem");
+    _polyCreateMapping($parent, "Camera Based Mapping", "camera", "cameraProjectionItem");
+    _polyCreateMapping($parent, "Contour Stretch Mapping", "Contour", "contourMappingItem");
 
     menuItem -label "Best Plane Texturing" -enableCommandRepeat true
         -command "if (`exists BestPlaneTexturingTool`) BestPlaneTexturingTool; else warning \"Best Plane texturing is not in this build.\";"
