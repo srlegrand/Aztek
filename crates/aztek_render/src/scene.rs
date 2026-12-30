@@ -144,6 +144,15 @@ pub struct Options {
     pub texture_max_memory_mb: usize,
     /// What camera rays that meet nothing see, where no sky dome is.
     pub background: Vec3,
+    /// What runs on the finished beauty, in order.
+    #[serde(default)]
+    pub imagers: Vec<crate::imager::Imager>,
+    /// AOVs rendered only because an imager needs them: not written.
+    #[serde(default)]
+    pub imager_aovs: Vec<String>,
+    /// AOVs filtered otherwise than by `filter`: (AOV, filter, width), from the filter each AOV's output names.
+    #[serde(default)]
+    pub aov_filters: Vec<(String, FilterKind, f32)>,
 }
 
 impl Default for Options {
@@ -190,6 +199,9 @@ impl Default for Options {
             light_groups: vec!["default".into()],
             texture_max_memory_mb: 4096,
             background: Vec3::ZERO,
+            imagers: Vec::new(),
+            imager_aovs: Vec::new(),
+            aov_filters: Vec::new(),
         }
     }
 }
@@ -251,6 +263,16 @@ impl Scene {
         self.bake_attributes.resize_with(self.materials.len(), Vec::new);
         self.geo.build();
         self.bounds = self.geo.bounds();
+        // Gobos' slides: their images, from the cache.
+        for l in &mut self.lights {
+            for f in &mut l.filters {
+                if let crate::lights::LightFilter::Gobo(g) = f {
+                    if g.image.is_none() {
+                        g.image = g.source.as_ref().and_then(|k| self.textures.image(&k.path, k.space));
+                    }
+                }
+            }
+        }
         // Mesh lights' tables need the hierarchy's instances in place.
         for i in 0..self.lights.len() {
             if let Shape::Mesh { inst, tris, .. } = &self.lights[i].shape {

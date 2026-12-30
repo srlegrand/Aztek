@@ -89,7 +89,7 @@ fn with_background(harold_usd: bool) -> String {
     let sky = s.run("createNode", json!({"args": ["aiSky"]})).unwrap();
     let sky = sky.as_str().unwrap().to_string();
     s.run("setAttr", json!({"args": [format!("{sky}.color"), 0.25, 0.5, 1.0], "type": "double3"})).unwrap();
-    s.run("connectAttr", json!({"args": [format!("{sky}.message"), "defaultHaroldRenderOptions.aiBackground[0]"], "force": true})).unwrap();
+    s.run("connectAttr", json!({"args": [format!("{sky}.outColor"), "defaultHaroldRenderOptions.background"], "force": true})).unwrap();
     let out = temp(if harold_usd { "bg_on.usda" } else { "bg_off.usda" });
     s.run("mayaUSDExport", json!({"file": out, "haroldUsd": harold_usd})).unwrap();
     std::fs::read_to_string(out).unwrap()

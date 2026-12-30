@@ -362,6 +362,7 @@ dependencies = [
  "half",
  "hw-skymodel",
  "image",
+ "libloading",
  "log",
  "ocio",
  "rayon",

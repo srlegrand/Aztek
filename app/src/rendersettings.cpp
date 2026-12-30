@@ -416,7 +416,7 @@ private:
         bcut->setToolTip("Stop using this background; the node stays");
         connect(bcut, &QPushButton::clicked, this, [this] {
             QString n = background_node();
-            if (!n.isEmpty()) exec("disconnectAttr", QJsonObject{{"args", QJsonArray{n + ".message", QString(kOpt) + ".aiBackground[0]"}}});
+            if (!n.isEmpty()) exec("disconnectAttr", QJsonObject{{"args", QJsonArray{n + ".outColor", QString(kOpt) + ".background"}}});
         });
         auto* brow = new QHBoxLayout();
         brow->addWidget(background_, 1);
@@ -462,8 +462,11 @@ private:
                     I{"Ignore motion blur", "ignoreMotionBlur"}, I{"Ignore depth of field", "ignoreDof"}, I{"Ignore SSS", "ignoreSss"}, I{"Ignore smoothing", "ignoreSmoothing"}})
             tick(f, i.label, o + "." + i.attr);
 
-        f = frame(v, body, "Denoiser", false);
-        tick(f, "Denoise the beauty", o + ".denoiseBeauty");
+        // The imagers run on the beauty, top first: the denoiser is one of them.
+        f = frame(v, body, "Imagers", true);
+        auto* stack = make_imager_stack(body);
+        stack->setMinimumHeight(360);
+        f->addRow(stack);
         v->addStretch(1);
         return body;
     }
@@ -499,7 +502,12 @@ private:
             for (QListWidgetItem* it : available_->selectedItems()) {
                 QString name = it->text();
                 QString node = exec("createNode", QJsonObject{{"args", QJsonArray{"aiAOV"}}, {"name", "aiAOV_" + name}}).toString();
-                if (!node.isEmpty()) set(node + ".name", name);
+                if (node.isEmpty()) continue;
+                set(node + ".name", name);
+                // As the reference makes an AOV: in the options' list, written through the default driver and filter.
+                exec("connectAttr", QJsonObject{{"args", QJsonArray{node + ".message", QString(kOpt) + ".aovList"}}, {"nextAvailable", true}});
+                exec("connectAttr", QJsonObject{{"args", QJsonArray{QString(kDriver) + ".message", node + ".outputs[0].driver"}}});
+                exec("connectAttr", QJsonObject{{"args", QJsonArray{QString(kFilter) + ".message", node + ".outputs[0].filter"}}});
             }
         };
         auto deactivate = [this] {
@@ -569,7 +577,7 @@ private:
     }
 
     QString background_node() const {
-        QJsonArray c = ask("listConnections", QJsonObject{{"args", QJsonArray{QString(kOpt) + ".aiBackground"}}, {"source", true}, {"destination", false}}).toArray();
+        QJsonArray c = ask("listConnections", QJsonObject{{"args", QJsonArray{QString(kOpt) + ".background"}}, {"source", true}, {"destination", false}}).toArray();
         return c.isEmpty() ? QString() : c.at(0).toString();
     }
 

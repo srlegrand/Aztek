@@ -23,6 +23,33 @@ fn world(g: &Graph, id: NodeId) -> Mat4 {
 }
 
 /// The shader feeding the dome colour: an image, or an Arnold physical sky.
+/// The visible light portals: each a quad two units across in its transform's XY, light going through along -Z.
+fn portal_quads(g: &mut crate::graph::Graph) -> Vec<aztek_render::lights::PortalQuad> {
+    let ids: Vec<NodeId> = g.nodes().into_iter().filter(|&id| g.node(id).is_some_and(|n| n.ty().name == crate::lights::PORTAL)).collect();
+    let mut out = Vec::new();
+    for id in ids {
+        if !super::visible(g, id) {
+            continue;
+        }
+        let w = world(g, id);
+        let corner = w.transform_point3(Vec3::new(-1.0, -1.0, 0.0));
+        let u = w.transform_point3(Vec3::new(1.0, -1.0, 0.0)) - corner;
+        let v = w.transform_point3(Vec3::new(-1.0, 1.0, 0.0)) - corner;
+        let n = w.transform_vector3(-Vec3::Z).normalize_or_zero();
+        if u.cross(v).length_squared() > 0.0 && n != Vec3::ZERO {
+            out.push(aztek_render::lights::PortalQuad { corner, u, v, n });
+        }
+    }
+    out
+}
+
+/// The aiPhysicalSky giving a sky dome its colour, if one does.
+fn sky_node(g: &crate::graph::Graph, dome: NodeId) -> Option<NodeId> {
+    let p = super::network::attr(g, dome, "color")?;
+    let n = g.source(&p)?.node;
+    (g.node(n)?.ty().name == "aiPhysicalSky").then_some(n)
+}
+
 fn dome_source(
     mb: &mut MatBuilder,
     id: NodeId,
@@ -55,9 +82,9 @@ fn dome_source(
                 // Hosek-Wilkie's RGB data set accepts a solar elevation in 0..90 degrees.
                 let model_elevation = elevation_deg.min(180.0 - elevation_deg).to_radians();
                 let azimuth = (get_f(g, n, "azimuth", 90.0) as f32).to_radians();
-                // Maya/Harold Y-up: azimuth 0 is north (-Z), increasing east (+X).
+                // As the reference's renderer places it (measured): azimuth 0 towards +X, 90 towards +Z.
                 let altitude = elevation_deg.min(180.0 - elevation_deg).to_radians();
-                let sun_direction = Vec3::new(azimuth.sin() * altitude.cos(), altitude.sin(), -azimuth.cos() * altitude.cos());
+                let sun_direction = Vec3::new(azimuth.cos() * altitude.cos(), altitude.sin(), azimuth.sin() * altitude.cos());
                 let params = aztek_render::physical_sky::PhysicalSkyParams {
                     elevation: model_elevation,
                     turbidity: get_f(g, n, "turbidity", 3.0).clamp(1.0, 10.0) as f32,
@@ -68,14 +95,7 @@ fn dome_source(
                     enabled: get_b(g, n, "enableSky", true),
                 };
                 match aztek_render::physical_sky::PhysicalSky::new(params) {
-                    Ok(sky) => {
-                        let warning = if get_b(g, n, "enableSun", true) {
-                            Some(format!("{node_name}: aiPhysicalSky solar disk is not implemented yet; atmospheric sky is rendered"))
-                        } else {
-                            None
-                        };
-                        (Some(Arc::new(sky)), Some(params), warning)
-                    }
+                    Ok(sky) => (Some(Arc::new(sky)), Some(params), None),
                     Err(err) => (None, None, Some(format!("{node_name}: aiPhysicalSky parameters are invalid: {err}"))),
                 }
             };
@@ -93,8 +113,9 @@ fn dome_source(
 
 pub fn translate(mb: &mut MatBuilder, scene: &mut Scene, warnings: &mut Vec<String>) -> Vec<(Light, NodeId)> {
     let mut out = Vec::new();
-    let physical = mb.nb.g.find(super::settings::OPTIONS).ok().flatten().is_some_and(|o| get_b(mb.nb.g, o, "physicalLights", false));
+    let physical = mb.nb.g.find(super::settings::OPTIONS).ok().flatten().is_some_and(|o| get_b(mb.nb.g, o, "physicalLights", true));
     let shapes = crate::lights::all_shapes(mb.nb.g);
+    let portals = portal_quads(mb.nb.g);
     for shape in shapes {
         if !super::visible(mb.nb.g, shape) {
             continue;
@@ -110,7 +131,9 @@ pub fn translate(mb: &mut MatBuilder, scene: &mut Scene, warnings: &mut Vec<Stri
         let color = get_v(g, shape, "color", Vec3::ONE) * intensity * 2f32.powf(exposure);
         let radius = get_f(g, shape, "aiRadius", 0.0) as f32;
         let normalize = get_b(g, shape, "aiNormalize", true) && get_b(g, shape, "normalize", true);
-        // The reference's six lights light as the viewport lights them, unless physical lights are asked for.
+        // The reference's six lights light in physical units by default, as the reference's renderer lights them
+        // (measured against kick within 1% for directional, point, spot and area lights). With physicalLights off they
+        // light as the viewport does instead.
         if !physical && !ty.starts_with("ai") {
             if let Some(sl) = crate::lights::scene_light(g, shape) {
                 let angle = get_f(g, shape, "aiAngle", 0.0) as f32;
@@ -188,7 +211,44 @@ pub fn translate(mb: &mut MatBuilder, scene: &mut Scene, warnings: &mut Vec<Stri
                 );
                 fill_common(g, shape, &mut l, scene);
                 l.camera = get_f(g, shape, "camera", 1.0) as f32;
+                l.transmission = get_f(g, shape, "transmission", 1.0) as f32;
+                // The scene's light portals, for the dome's portal mode (interior only unless the file says).
+                let mode = get_f(g, shape, "portalMode", 1.0).clamp(0.0, 2.0) as u8;
+                if mode > 0 && !portals.is_empty() {
+                    l.portals = Some(Arc::new(aztek_render::lights::Portals::new(mode, portals.clone())));
+                }
+                // The physical sky's sun: a distant light of the sky's elevation and size beside the dome, lit and
+                // seen as the dome is. Its irradiance is the reference renderer's (measured), times the sun's tint,
+                // the sky's intensity and the dome's own.
+                let sun = match (&l.shape, sky_node(g, shape)) {
+                    (Shape::Dome { physical_sky: Some(sky), physical_sky_params: Some(params), .. }, Some(n)) if get_b(g, n, "enableSun", true) => {
+                        let size = (get_f(g, n, "sunSize", aztek_render::physical_sky::SUN_SIZE as f64) as f32).clamp(1e-3, 180.0);
+                        let tint = get_v(g, n, "sunTint", Vec3::ONE).max(Vec3::ZERO);
+                        let color = sky.sun_irradiance(params.elevation, params.turbidity) * tint * params.intensity * dome_color;
+                        let dir = (r * params.sun_direction).normalize_or_zero();
+                        let mut s = Light::new(&format!("{name}_sun"), Shape::Distant { dir, cos_half: (size.to_radians() * 0.5).cos() }, color);
+                        s.samples = l.samples;
+                        s.cast_shadows = l.cast_shadows;
+                        s.shadow_color = l.shadow_color;
+                        s.shadow_density = l.shadow_density;
+                        s.diffuse = l.diffuse;
+                        s.specular = l.specular;
+                        s.sss = l.sss;
+                        s.transmission = l.transmission;
+                        s.volume = l.volume;
+                        s.max_bounces = l.max_bounces;
+                        s.group = l.group;
+                        s.camera = l.camera;
+                        // Part of the sky: it comes in by the same portals.
+                        s.portals = l.portals.clone();
+                        (color.max_element() > 0.0).then_some(s)
+                    }
+                    _ => None,
+                };
                 out.push((l, shape));
+                if let Some(s) = sun {
+                    out.push((s, shape));
+                }
                 continue;
             }
             "aiPhotometricLight" => {
@@ -238,29 +298,34 @@ pub fn translate(mb: &mut MatBuilder, scene: &mut Scene, warnings: &mut Vec<Stri
             Shape::Cylinder { a, b, radius } => std::f32::consts::TAU * radius * (*b - *a).length(),
             _ => 1.0,
         };
-		// Harold: Arnold-compatible exposure, measured in photographic stops.
-		let exposure = if ty == "aiAreaLight" {
-			get_f(g, shape, "ai_exposure", 0.0)
-		} else {
-			0.0
-		};
-
-		let exposed_color = color * 2.0_f32.powf(exposure as f32);
-
-		let c = if matches!(
-			shape_of,
-			Shape::Quad { .. } | Shape::Disk { .. } | Shape::Cylinder { .. }
-		) && normalize {
-			exposed_color / area.max(1e-6)
-		} else {
-			exposed_color
-		};
+        // `color` holds the exposure already (aiExposure, short name ai_exposure): normalised, spread over the area.
+        let c = if matches!(shape_of, Shape::Quad { .. } | Shape::Disk { .. } | Shape::Cylinder { .. }) && normalize { color / area.max(1e-6) } else { color };
         let mut l = Light::new(&name, shape_of, c);
         fill_common(g, shape, &mut l, scene);
-        if ty == "areaLight" || ty == "aiAreaLight" {
-            l.camera = get_f(g, shape, "camera", 0.0) as f32;
+        // Seen by the camera: aiCamera, as the reference names it on its area and point lights, off by default.
+        if matches!(ty.as_str(), "areaLight" | "aiAreaLight" | "pointLight") {
+            l.camera = get_f(g, shape, "aiCamera", 0.0) as f32;
+            if ty == "aiAreaLight" {
+                l.camera = l.camera.max(get_f(g, shape, "camera", 0.0) as f32);
+            }
         }
         out.push((l, shape));
+    }
+    // Gobo slides: their files found as the materials' are.
+    for (l, _) in &mut out {
+        for f in &mut l.filters {
+            if let aztek_render::lights::LightFilter::Gobo(gobo) = f {
+                if let Some(key) = &mut gobo.source {
+                    match crate::shading::resolve_texture(&key.path, mb.nb.scene_path.as_deref(), mb.nb.project.as_deref()) {
+                        Some(p) => key.path = p.display().to_string(),
+                        None => {
+                            warnings.push(format!("gobo texture {} could not be resolved", key.path));
+                            gobo.source = None;
+                        }
+                    }
+                }
+            }
+        }
     }
     out
 }
@@ -308,11 +373,8 @@ pub fn viewport_light(sl: &crate::lights::SceneLight, name: &str, radius: f32, a
 }
 
 fn fill_common(g: &mut Graph, shape: NodeId, l: &mut Light, scene: &mut Scene) {
-	// Accept both Maya's Arnold spelling and Aztek's existing spelling.
-	let default_samples = get_f(g, shape, "aiSamples", 1.0);
-	let samples = get_f(g, shape, "ai_samples", default_samples);
-
-	l.samples = samples.max(1.0) as u32;
+    // aiSamples, which files name by its short name ai_samples.
+    l.samples = get_f(g, shape, "aiSamples", 1.0).max(0.0) as u32;
     l.cast_shadows = get_b(g, shape, "aiCastShadows", true);
     l.shadow_color = get_v(g, shape, "shadowColor", Vec3::ZERO);
     l.shadow_density = get_f(g, shape, "aiShadowDensity", 1.0) as f32;
@@ -321,12 +383,126 @@ fn fill_common(g: &mut Graph, shape: NodeId, l: &mut Light, scene: &mut Scene) {
     l.diffuse = get_f(g, shape, "aiDiffuse", 1.0) as f32 * if emit_d { 1.0 } else { 0.0 };
     l.specular = get_f(g, shape, "aiSpecular", 1.0) as f32 * if emit_s { 1.0 } else { 0.0 };
     l.sss = get_f(g, shape, "aiSss", 1.0) as f32;
-    l.transmission = get_f(g, shape, "aiTransmission", 1.0) as f32;
+    // Seen through glass: as the reference's renderer, off by default on the lights the reference gives the setting
+    // (point, area and volume lights); the others, which it doesn't give it, always are.
+    let ty = g.node(shape).map(|n| n.ty().name.clone()).unwrap_or_default();
+    l.transmission = if matches!(ty.as_str(), "pointLight" | "areaLight" | "aiAreaLight" | "volumeLight") { get_f(g, shape, "aiTransmission", 0.0) as f32 } else { 1.0 };
     l.volume = get_f(g, shape, "aiVolume", 1.0) as f32;
     l.max_bounces = get_f(g, shape, "aiMaxBounces", 999.0).max(0.0) as u32;
     l.decay = if get_f(g, shape, "aiDecayType", 1.0) as i64 == 0 { 0.0 } else { 2.0 };
     let group = get_s(g, shape, "aiAov");
     l.group = scene.group_index(&group);
+    l.filters = filters(g, shape, &ty);
+}
+
+/// The nodes a light's aiFilters connects, in the order of its elements.
+pub fn filter_nodes(g: &Graph, shape: NodeId) -> Vec<NodeId> {
+    let Some(p) = super::network::attr(g, shape, "aiFilters") else { return Vec::new() };
+    let mut idx = g.existing_elements(&p);
+    idx.extend(0..64);
+    idx.sort_unstable();
+    idx.dedup();
+    idx.into_iter().filter_map(|k| g.source(&crate::plug::PlugRef::element(shape, p.attr, k))).map(|s| s.node).collect()
+}
+
+/// A light's filters, those its type takes: decays and blockers.
+fn filters(g: &mut Graph, shape: NodeId, ty: &str) -> Vec<aztek_render::lights::LightFilter> {
+    use aztek_render::lights::{Barndoor, BlockerShape, ConeFrame, Gobo, LightFilter};
+    let takes = crate::harold_nodes::light_filter_types(ty);
+    let mut out = Vec::new();
+    // A spot light's cone for its gobo and barn doors: its own axes, out to the cone's outer edge (cone angle plus
+    // penumbra; measured with no penumbra).
+    let cone = {
+        let m = world(g, shape);
+        let half = get_f(g, shape, "coneAngle", 40_f64.to_radians()) as f32 * 0.5 + (get_f(g, shape, "penumbraAngle", 0.0) as f32).max(0.0);
+        ConeFrame {
+            right: m.x_axis.truncate().normalize_or_zero(),
+            up: m.y_axis.truncate().normalize_or_zero(),
+            fwd: -m.z_axis.truncate().normalize_or_zero(),
+            tan_half: half.min(1.55).tan(),
+        }
+    };
+    for f in filter_nodes(g, shape) {
+        let fty = g.node(f).map(|n| n.ty().name.clone()).unwrap_or_default();
+        if !takes.contains(&fty.as_str()) {
+            continue;
+        }
+        let span = |g: &mut Graph, on: &str, a: &str, b: &str| get_b(g, f, on, false).then(|| (get_f(g, f, a, 0.0) as f32, get_f(g, f, b, 0.0) as f32));
+        match fty.as_str() {
+            "aiLightDecay" => {
+                let near = span(g, "useNearAtten", "nearStart", "nearEnd");
+                let far = span(g, "useFarAtten", "farStart", "farEnd");
+                if near.is_some() || far.is_some() {
+                    out.push(LightFilter::Decay { near, far });
+                }
+            }
+            "aiGobo" => {
+                // The slide: a file texture's image (its path resolved with the rest of the lights), or its colour.
+                let src = super::network::attr(g, f, "slidemap").and_then(|p| g.source(&p)).map(|s| s.node);
+                let file = src.filter(|&n| g.node(n).is_some_and(|x| x.ty().name == "file"));
+                let source = file.map(|n| aztek_render::texture::TextureKey { path: get_s(g, n, "fileTextureName"), space: aztek_render::texture::ColorSpace::parse(&get_s(g, n, "colorSpace")) });
+                let default_color = file.map_or(Vec3::splat(0.5), |n| get_v(g, n, "defaultColor", Vec3::splat(0.5)));
+                let rotate = super::network::attr(g, f, "rotate")
+                    .and_then(|p| g.value(&crate::plug::PlugRef::element(f, p.attr, 0)).ok())
+                    .and_then(|v| v.scalar())
+                    .unwrap_or(0.0) as f32;
+                let offset = get_v(g, f, "offset", Vec3::ZERO);
+                out.push(LightFilter::Gobo(Box::new(Gobo {
+                    frame: cone,
+                    color: get_v(g, f, "slidemap", Vec3::ONE),
+                    source,
+                    image: None,
+                    default_color,
+                    rotate,
+                    offset: glam::Vec2::new(offset.x, offset.y),
+                    scale: glam::Vec2::new(get_f(g, f, "sscale", 1.0) as f32, get_f(g, f, "tscale", 1.0) as f32),
+                    density: get_f(g, f, "density", 0.0) as f32,
+                    mode: get_f(g, f, "filterMode", 0.0).clamp(0.0, 4.0) as u8,
+                    wrap: [get_f(g, f, "swrap", 2.0).clamp(0.0, 4.0) as u8, get_f(g, f, "twrap", 2.0).clamp(0.0, 4.0) as u8],
+                })));
+            }
+            "aiBarndoor" => {
+                let flap = |g: &mut Graph, side: &str, a: &str, b: &str, da: f64, db: f64| {
+                    (
+                        get_f(g, f, &format!("barndoor{side}{a}"), da) as f32,
+                        get_f(g, f, &format!("barndoor{side}{b}"), db) as f32,
+                        get_f(g, f, &format!("barndoor{side}Edge"), 0.0) as f32,
+                    )
+                };
+                out.push(LightFilter::Barndoor(Barndoor {
+                    frame: cone,
+                    top: flap(g, "Top", "Left", "Right", 0.0, 0.0),
+                    right: flap(g, "Right", "Top", "Bottom", 1.0, 1.0),
+                    bottom: flap(g, "Bottom", "Left", "Right", 1.0, 1.0),
+                    left: flap(g, "Left", "Top", "Bottom", 0.0, 0.0),
+                }));
+            }
+            "aiLightBlocker" => {
+                let m = world(g, f);
+                if m.determinant().abs() < 1e-12 {
+                    continue;
+                }
+                let shape = match get_f(g, f, "geometryType", 0.0) as i64 {
+                    1 => BlockerShape::Sphere,
+                    2 => BlockerShape::Plane,
+                    3 => BlockerShape::Cylinder,
+                    _ => BlockerShape::Box,
+                };
+                out.push(LightFilter::Blocker {
+                    shape,
+                    to_local: m.inverse(),
+                    density: get_f(g, f, "density", 0.0) as f32,
+                    roundness: get_f(g, f, "roundness", 0.0) as f32,
+                    width_edge: get_f(g, f, "widthEdge", 0.0) as f32,
+                    height_edge: get_f(g, f, "heightEdge", 0.0) as f32,
+                    ramp: get_f(g, f, "ramp", 0.0) as f32,
+                    ramp_axis: get_f(g, f, "rampAxis", 0.0).clamp(0.0, 2.0) as u8,
+                });
+            }
+            _ => {}
+        }
+    }
+    out
 }
 
 /// Surfaces that glow are lights too: each instance with an emitting material gets a mesh light over the triangles of

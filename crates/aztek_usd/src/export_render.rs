@@ -86,9 +86,8 @@ const BACKGROUNDS: &[(&str, &str, &[Param])] = &[
 
 /// The node the options' Background (Legacy) plug takes, if there is one.
 fn background_node(g: &mut Graph, options: NodeId) -> Option<NodeId> {
-    let attr = g.node(options)?.ty().attr_index("aiBackground")? as i32;
-    let slot = PlugRef::new(options, attr);
-    (0..4).find_map(|k| g.source(&PlugRef::element(options, attr, k))).or_else(|| g.source(&slot)).map(|p| p.node)
+    let attr = g.node(options)?.ty().attr_index("background")? as i32;
+    g.source(&PlugRef::new(options, attr)).map(|p| p.node)
 }
 
 /// Writes /Render/Settings, and the background it names. Only with `haroldUsd`: the reference's USD reader is what takes them.

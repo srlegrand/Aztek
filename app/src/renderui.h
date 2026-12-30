@@ -30,6 +30,8 @@ void create_background();
 
 // rendersettings.cpp
 void show_render_settings(QWidget* parent);
+// imagers.cpp: the imager stack, in Render Settings and the Render View.
+QWidget* make_imager_stack(QWidget* parent);
 // rendertotexture.cpp
 void show_render_to_texture(QWidget* parent);
 

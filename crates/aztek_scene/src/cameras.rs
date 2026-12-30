@@ -34,7 +34,7 @@ pub const DEPTH_NAME: usize = Shape::COUNT + 11;
 pub const MASK_NAME: usize = Shape::COUNT + 12;
 pub const HOME_COMMAND: usize = Shape::COUNT + 13;
 /// Past the ones named here, up to this flag, are plain stored values.
-pub const STARTUP: usize = Shape::COUNT + 65;
+pub const STARTUP: usize = Shape::COUNT + 72;
 
 fn short_bool(name: &str, short: &str, value: bool) -> crate::plug::AttrDef {
     crate::plug::AttrDef { short_name: short.into(), flags: flags::INPUT | flags::STORABLE, ..bool_attr(name, value, "") }
@@ -193,6 +193,9 @@ pub fn register_types() {
                 short_bool("shakeOverscanEnabled", "soe", false),
                 stored(float_attr_short("stereoHorizontalImageTranslate", "hit", 0.0, "Stereo image translate across.", None, None)),
                 short_bool("stereoHorizontalImageTranslateEnabled", "hte", false),
+                // The gate mask: what the view shows outside the gate, in this colour at this opacity.
+                stored(float_attr_short("displayGateMaskOpacity", "dgo", 0.7, "How opaque the gate mask is.", Some(0.0), Some(1.0))),
+                crate::harold_nodes::c("displayGateMaskColor", "dgc", [0.5, 0.5, 0.5], flags::INPUT | flags::STORABLE),
                 // Not an attribute of the reference's: its startup flag is internal. Hidden, cleared by camera -e -sc off.
                 crate::plug::AttrDef { flags: flags::INPUT | flags::HIDDEN | flags::UNIQUE, ..short_bool("aztekStartupCamera", "azsc", false) },
                 // The image planes attached to it: each one's message.

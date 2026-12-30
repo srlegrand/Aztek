@@ -92,10 +92,20 @@ pub const ATTR_ALIASES: &[AttrAlias] = &[
     alias("aiSkyDomeLight", "sc", "color", Compound::Colour, Scope::Any, false),
     // The sky's output colour.
     alias("aiPhysicalSky", "out", "outColor", Compound::Colour, Scope::Any, false),
-    // Background (Legacy): the options node's background plug takes a node's message. Harold's `background` is the colour
-    // the render shows where nothing is hit, so only a connection to it is taken for the node.
-    alias("aiOptions", "background", "aiBackground", Compound::None, Scope::Connection, true),
+    // Background (Legacy): the options node's background plug, which takes a node's message in the reference. Harold's
+    // `background` is a colour plug that takes the node's output colour (connection_source).
+    alias("aiOptions", "bkg", "background", Compound::None, Scope::Connection, false),
 ];
+
+/// Harold's source attribute for a connection a reference file makes, given the plug it goes into (Harold's names) and its
+/// source attribute (already through attr_path). The reference connects a node's message to the options' background
+/// plug; Harold's background is a colour, so the node's outColor goes there.
+pub fn connection_source<'a>(dst_type: &str, dst_attr: &str, src_attr: &'a str) -> std::borrow::Cow<'a, str> {
+    if dst_type == "aiOptions" && dst_attr == "background" && matches!(src_attr, "message" | "msg") {
+        return std::borrow::Cow::Borrowed("outColor");
+    }
+    std::borrow::Cow::Borrowed(src_attr)
+}
 
 /// Harold's name for one attribute name of a node type as the reference's file gives it, without an index. Any other name
 /// comes back as it is, so Harold's own names and Maya's keep working. `in_connection` says the name is in a connectAttr.
@@ -110,6 +120,14 @@ pub fn attr_name<'a>(node_type: &str, name: &'a str, in_connection: bool) -> std
                     return std::borrow::Cow::Owned(format!("{}{}", a.harold, ["R", "G", "B"][k]));
                 }
             }
+        }
+    }
+    // A shader's output: the reference calls outColor `out` on its ai nodes (`aiStandard15.out`), with channels outr, outg
+    // and outb. Only where the node type has no `out` of its own.
+    if let Some(k) = ["out", "outr", "outg", "outb"].iter().position(|o| *o == name) {
+        let own = crate::node::types::find(node_type).is_some_and(|t| t.attr_index("out").is_some());
+        if node_type.starts_with("ai") && !own {
+            return std::borrow::Cow::Borrowed(["outColor", "outColorR", "outColorG", "outColorB"][k]);
         }
     }
     std::borrow::Cow::Borrowed(name)
@@ -158,16 +176,35 @@ mod tests {
         assert_eq!(attr_name("aiPhysicalSky", "out", true), "outColor");
         assert_eq!(attr_name("aiPhysicalSky", "outr", true), "outColorR");
         assert_eq!(attr_name("aiPhysicalSky", "turbidity", true), "turbidity");
-        assert_eq!(attr_name("aiStandardSurface", "out", true), "out");
+    }
+
+    #[test]
+    fn an_ai_shaders_out_is_its_output_colour() {
+        assert_eq!(attr_name("aiStandardSurface", "out", true), "outColor");
+        assert_eq!(attr_name("aiStandardSurface", "outg", false), "outColorG");
+        assert_eq!(attr_path("aiFlat", "out", true), "outColor");
+        // Not on the reference's other nodes.
+        assert_eq!(attr_name("standardSurface", "out", true), "out");
+        assert_eq!(attr_name("polyCube", "out", true), "out");
     }
 
     #[test]
     fn the_background_plug_is_a_connection_only() {
-        assert_eq!(attr_path("aiOptions", "background", true), "aiBackground[0]");
-        assert_eq!(attr_path("aiOptions", "background[1]", true), "aiBackground[1]");
+        assert_eq!(attr_path("aiOptions", "background", true), "background");
+        assert_eq!(attr_path("aiOptions", "bkg", true), "background");
         // A value given to it is Harold's colour.
         assert_eq!(attr_path("aiOptions", "background", false), "background");
+        assert_eq!(attr_path("aiOptions", "bkg", false), "bkg");
         assert_eq!(attr_path("aiOptions", "atmosphere", true), "atmosphere");
+    }
+
+    #[test]
+    fn the_backgrounds_message_becomes_its_output_colour() {
+        assert_eq!(connection_source("aiOptions", "background", "message"), "outColor");
+        assert_eq!(connection_source("aiOptions", "background", "msg"), "outColor");
+        assert_eq!(connection_source("aiOptions", "background", "outColor"), "outColor");
+        assert_eq!(connection_source("aiOptions", "drivers[0]", "msg"), "msg");
+        assert_eq!(connection_source("aiSkyDomeLight", "background", "msg"), "msg");
     }
 
     #[test]
