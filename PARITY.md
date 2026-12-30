@@ -8153,10 +8153,11 @@ has the names of the reference's default one, with Display P3 and two high dynam
 has the reference's legacy names. Their tone curves and matrices are worked out from published formulas
 (`tools/ocio/`), none taken from the reference's tables. ACES 0.7, which the reference doesn't list either, shows
 through ACES 1.0: greys are within 0.013, strong colours differ. After another config, names it hasn't got give way to its
-own. Display and View are the view transform in the Render View, on a row under the menu with Exposure and Gamma: changing either changes both.
+own. Display and View are the view transform in the Render View, at the right of a row under the menu: changing either changes both.
+Its Enable Color Management is on the Display tab beside the Imagers one.
 A view transform chosen in the Render View no longer changes the viewports, which keep the one they had until one is
 chosen in the preferences; it is kept in a hidden attribute of the scene's globals. Nor does it start an interactive
-render again or read textures again. `renderWindowEditor -viewTransformName`, `colorManagementPrefs -configFileInUse`.
+render again, however it is changed (undo and scripts too), or read textures again. `renderWindowEditor -viewTransformName`, `colorManagementPrefs -configFileInUse`.
 Differences: in the reference the Render View's choice is its own and the preferences don't show it. Not there yet:
 `modelEditor -viewTransformName`, one for each viewport; the output transforms, file rules and policy files on the page.
 Checked by `crates/aztek_scene/tests/harold.rs` and `crates/aztek_host/tests/color_prefs.rs`.

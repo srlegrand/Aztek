@@ -105,6 +105,21 @@ pub fn view_transform(g: &mut Graph) -> String {
     if s.display.is_empty() || s.view.is_empty() { s.view_transform } else { format!("{} ({})", s.view, s.display) }
 }
 
+/// Whether a change to a node is only to how pictures are shown: the view transform the scene's globals name, or the one
+/// the viewports keep. Nothing is rendered differently for it.
+pub fn only_shown(g: &Graph, n: &crate::node::Node, change: crate::graph::Change) -> bool {
+    use crate::graph::Change;
+    if n.name() != GLOBALS {
+        return false;
+    }
+    match change {
+        // The attribute that holds the viewports' is added the first time.
+        Change::Attrs => true,
+        Change::Value => g.changed_plug().is_some_and(|p| ["viewTransformName", "displayName", "viewName", VIEWPORTS].iter().any(|a| n.ty().attr_index(a) == Some(p.attr as usize))),
+        _ => false,
+    }
+}
+
 fn kept_by_viewports(g: &mut Graph) -> String {
     let Some(n) = g.find(GLOBALS).ok().flatten() else { return String::new() };
     if g.node(n).is_some_and(|x| x.ty().attr_index(VIEWPORTS).is_some()) { get_s(g, n, VIEWPORTS) } else { String::new() }

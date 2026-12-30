@@ -77,8 +77,11 @@ pub struct State {
     /// The imagers as they are now, when only they changed since the render started: run on its film in place of the
     /// ones it was started with, so an interactive render isn't restarted for a grade.
     pub live_imagers: Option<Vec<aztek_render::imager::Imager>>,
-    /// Set by a graph listener on any change other than to an imager or to the options' list of them.
+    /// Set by a graph listener on any change other than to an imager, to the options' list of them or to the view
+    /// transform.
     pub other_change: Arc<std::sync::atomic::AtomicBool>,
+    /// Set by the same listener when the view transform changed: how the picture is shown, not what is rendered.
+    pub view_change: Arc<std::sync::atomic::AtomicBool>,
     pub listener: Option<i32>,
     /// Counts imager chains run without a restart, so the render view knows to fetch the image again.
     pub imager_generation: u64,
@@ -91,12 +94,14 @@ impl State {
     }
 }
 
-/// Whether a change touches only imagers: an imager node, or the options' imagers list. Selection changes count as none.
+/// Whether a change touches only imagers (an imager node, or the options' imagers list) or only the view transform.
+/// Selection changes count as none.
 fn listen_for_other_changes(s: &mut Session) {
     if s.extras.harold.listener.is_some() {
         return;
     }
     let flag = s.extras.harold.other_change.clone();
+    let view = s.extras.harold.view_change.clone();
     let id = s.graph.add_listener(
         Arc::new(move |g: &crate::graph::Graph, change: crate::graph::Change, id: crate::plug::NodeId| {
             if matches!(change, crate::graph::Change::Selection) {
@@ -106,6 +111,10 @@ fn listen_for_other_changes(s: &mut Session) {
                 flag.store(true, std::sync::atomic::Ordering::Relaxed);
                 return;
             };
+            if crate::color_mgt::only_shown(g, n, change) {
+                view.store(true, std::sync::atomic::Ordering::Relaxed);
+                return;
+            }
             let imager = n.ty().name.starts_with("aiImager");
             let slot = n.name() == settings::OPTIONS && g.changed_plug().is_some_and(|p| n.ty().attr_index("imagers") == Some(p.attr as usize));
             if !imager && !slot {
@@ -165,6 +174,7 @@ pub fn start(s: &mut Session, req: Request, interactive: bool) -> Result<(), Str
     st.job = Some(Render::start(Arc::new(scene), JobOptions { preview: interactive, threads }));
     st.made_from = made_from;
     st.other_change.store(false, std::sync::atomic::Ordering::Relaxed);
+    st.view_change.store(false, std::sync::atomic::Ordering::Relaxed);
     Ok(())
 }
 
@@ -202,7 +212,8 @@ pub fn view_options(text: &str) -> (Option<f32>, Option<f32>) {
 }
 
 /// For the render view's poll: restarts an interactive render when the scene or the frame changed. True if it did.
-/// When only imagers changed, the render, interactive or finished, goes through them again without restarting.
+/// When only imagers changed, the render, interactive or finished, goes through them again without restarting; when
+/// only the view transform did, it goes on as it is.
 pub fn tick(s: &mut Session) -> bool {
     let now = (s.graph.scene_version(), time_key(s));
     if now == s.extras.harold.made_from {
@@ -223,7 +234,8 @@ pub fn tick(s: &mut Session) -> bool {
 }
 
 /// When only imagers changed since the render started, and the film has every AOV they need: the new chain is run on
-/// the render as it goes, with no restart. False when the render has to start again.
+/// the render as it goes, with no restart. Nor is there one when only the view transform changed. False when the render
+/// has to start again.
 fn regrade(s: &mut Session) -> bool {
     use std::sync::atomic::Ordering;
     if s.extras.harold.other_change.load(Ordering::Relaxed) || s.extras.harold.job.is_none() {
@@ -232,14 +244,15 @@ fn regrade(s: &mut Session) -> bool {
     let mut warnings = Vec::new();
     let now = settings::current_imagers(&mut s.graph, &mut warnings);
     let st = &mut s.extras.harold;
+    let view = st.view_change.swap(false, Ordering::Relaxed);
     let Some(job) = st.job.as_ref() else { return false };
     let film_aovs = job.aov_names();
     if !aztek_render::imager::needed_aovs(&now).iter().all(|n| film_aovs.iter().any(|a| a == n)) {
         return false;
     }
-    // Nothing an imager reads changed: something the listener didn't hear did, so start again.
+    // Nothing an imager reads changed: the view transform did, or else something the listener didn't hear, so start again.
     if st.imagers() == Some(&now) {
-        return false;
+        return view;
     }
     st.live_imagers = Some(now);
     st.imager_generation += 1;
@@ -620,20 +633,6 @@ fn render_settings(s: &mut Session, a: &Args) -> CmdResult {
     Ok(json!([one(frame(common.start))]))
 }
 
-/// Makes a change to how pictures are shown and not to how they are made, such as the view transform: an interactive
-/// render goes on through it.
-pub fn display_change<T>(s: &mut Session, change: impl FnOnce(&mut Session) -> T) -> T {
-    use std::sync::atomic::Ordering;
-    let before = s.graph.scene_version();
-    let other = s.extras.harold.other_change.load(Ordering::Relaxed);
-    let r = change(s);
-    if s.extras.harold.made_from.0 == before {
-        s.extras.harold.made_from.0 = s.graph.scene_version();
-    }
-    s.extras.harold.other_change.store(other, Ordering::Relaxed);
-    r
-}
-
 fn render_window_editor(s: &mut Session, a: &Args) -> CmdResult {
     let query = a.bool("query");
     if let Some(p) = a.get("writeImage").and_then(Value::as_str) {
@@ -664,7 +663,7 @@ fn render_window_editor(s: &mut Session, a: &Args) -> CmdResult {
         s.extras.harold.display_raw = !a.bool("colorManage");
     }
     if let Some(name) = a.get("viewTransformName").and_then(Value::as_str).filter(|_| !query) {
-        display_change(s, |s| crate::color_mgt::choose_in_render_view(s, name))?;
+        crate::color_mgt::choose_in_render_view(s, name)?;
     }
     if query {
         let q = crate::system_cmds::q_one(a).unwrap_or_default();

@@ -2064,6 +2064,20 @@ fn a_view_transform_chosen_in_the_render_view_leaves_the_viewports_theirs() {
     commands::tick(&mut s);
     set_view(&mut s, PLAIN);
     assert!(!commands::tick(&mut s), "the render goes on");
+    // Undone, done again, and by name or by attribute, with something evaluated between: still only how it is shown.
+    s.undo();
+    assert!(!commands::tick(&mut s), "undone");
+    s.redo();
+    assert!(!commands::tick(&mut s), "redone");
+    set(&mut s, "defaultColorMgtGlobals.viewName", json!("Raw"));
+    set(&mut s, "defaultColorMgtGlobals.viewTransformName", json!("Raw (sRGB)"));
+    assert!(!commands::tick(&mut s), "set by attribute");
+    set_view(&mut s, PLAIN);
+    set(&mut s, "perspShape.focalLength", json!(40.0));
+    assert!(commands::tick(&mut s), "another change with it does start it again");
+    set_view(&mut s, "Raw (sRGB)");
+    set_view(&mut s, PLAIN);
+    assert!(!commands::tick(&mut s), "and the render that made goes on too");
     let plain = shown(&mut s);
     assert!((plain - aces).abs() > 0.02, "{plain} {aces}");
     assert_eq!((q(&mut s), viewports(&mut s)), (json!(PLAIN), aces));

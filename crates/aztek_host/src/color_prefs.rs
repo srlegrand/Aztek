@@ -272,15 +272,6 @@ fn query(s: &mut Session, a: &Args, key: &str) -> CmdResult {
 }
 
 fn command(s: &mut Session, a: &Args) -> CmdResult {
-    // The view transform alone doesn't change what is rendered.
-    const SHOWN: &[&str] = &["edit", "viewTransformName", "displayName", "viewName", "popupOnError", "inhibitEvents"];
-    if !a.bool("query") && a.flags.keys().all(|k| SHOWN.contains(&k.as_str())) {
-        return aztek_scene::harold::commands::display_change(s, |s| run(s, a));
-    }
-    run(s, a)
-}
-
-fn run(s: &mut Session, a: &Args) -> CmdResult {
     if a.bool("query") {
         let asked: Vec<String> = a.get("queried").and_then(Value::as_array).map(|q| q.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default();
         let key = asked.into_iter().find(|k| k != "outputTarget").or_else(|| a.flags.keys().find(|k| !matches!(k.as_str(), "query" | "queried" | "outputTarget")).cloned());
