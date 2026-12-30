@@ -835,7 +835,9 @@ fn j_hold_steps_planar_move_and_scale_handles() {
     drag_role(&mut c, &vp, "uniform_scale_nw", DVec2::new(-45.0, -35.0));
     let (w2, h2) = (num(&mut c, "polyPlanarProj1.projectionWidth"), num(&mut c, "polyPlanarProj1.projectionHeight"));
     assert!((w2 - w1).abs() > 1e-4 && (h2 - h0).abs() > 1e-4, "{w1}->{w2} {h0}->{h2}");
-    assert!(multiple_of(w2, w1, 0.5) && multiple_of(h2, h0, 0.5), "{w1}->{w2} {h0}->{h2}");
+    let ratio_step = 0.5 / w1.max(h0);
+    assert!(multiple_of(w2 / w1, 1.0, ratio_step) && multiple_of(h2 / h0, 1.0, ratio_step), "{w1}->{w2} {h0}->{h2}");
+    assert!(((w2 / w1) - (h2 / h0)).abs() < 1e-6, "uniform corner keeps width and height proportional: {w1}->{w2} {h0}->{h2}");
     vp.discrete_hold = false;
     let cx2 = num(&mut c, "polyPlanarProj1.projectionCenterX");
     drag_role(&mut c, &vp, "move_x", DVec2::new(37.0, 0.0));
@@ -902,4 +904,82 @@ fn show_manip_ctx_discrete_flags_drive_views_and_share_context_names() {
     c.exec("showManipCtx", json!({"edit": true, "args": ["ShowManips"], "toggleIncSnap": true}))
         .unwrap();
     assert_eq!(show_manip_q(&mut c, "incSnap", "showManip3D"), json!([3]));
+}
+
+#[test]
+fn mel_inc_snap_kind_pairs_turn_on_and_off() {
+    let mut c = Core::new();
+    ok(&mut c, "showManipCtx -edit -incSnap 1 1 ShowManips;");
+    assert_eq!(show_manip_q(&mut c, "incSnap", "ShowManips"), json!([1]));
+    ok(&mut c, "showManipCtx -edit -incSnap 1 0 ShowManips;");
+    assert_eq!(show_manip_q(&mut c, "incSnap", "ShowManips"), json!([]), "-incSnap 1 0 turns move snapping off");
+    ok(&mut c, "showManipCtx -edit -incSnapRelative 1 0 ShowManips;");
+    assert_eq!(show_manip_q(&mut c, "incSnapRelative", "ShowManips"), json!([2, 3]));
+    ok(&mut c, "showManipCtx -edit -incSnap 2 true ShowManips;");
+    assert_eq!(show_manip_q(&mut c, "incSnap", "ShowManips"), json!([2]));
+    ok(&mut c, "showManipCtx -edit -incSnap 2 false ShowManips;");
+    assert_eq!(show_manip_q(&mut c, "incSnap", "ShowManips"), json!([]));
+    ok(&mut c, "showManipCtx -edit -incSnapValue 1 3.5 ShowManips;");
+    assert_eq!(show_manip_q(&mut c, "incSnapValue", "ShowManips"), json!([3.5, 10.0, 1.0]));
+}
+
+#[test]
+fn spherical_vertical_sweep_uses_an_angle_step_not_a_linear_scale_step() {
+    let mut c = Core::new();
+    let mut vp = view();
+    ok(&mut c, "polySphere -n ball; select -r ball.f[*];");
+    c.exec("polyProjection", json!({"type": "spherical", "mapDirection": "y"})).unwrap();
+    ok(&mut c, "select -r ball;");
+    vp.show_manip_step[1] = DiscreteStep { on: true, relative: true, step: 30.0 };
+    vp.show_manip_step[2] = DiscreteStep { on: true, relative: true, step: 5.0 };
+    let v0 = num(&mut c, "polySphProj1.projectionScaleV");
+    drag_role(&mut c, &vp, "vertical_sweep_top", DVec2::new(0.0, 40.0));
+    let v1 = num(&mut c, "polySphProj1.projectionScaleV");
+    assert!((v1 - v0).abs() > 1e-4 && multiple_of(v1, v0, 30.0), "vertical sweep {v0} -> {v1} snapped in 30 degree steps");
+    let v2 = num(&mut c, "polySphProj1.projectionScaleV");
+    drag_role(&mut c, &vp, "sweep_corner_ne", DVec2::new(30.0, -70.0));
+    let v3 = num(&mut c, "polySphProj1.projectionScaleV");
+    assert!((v3 - v2).abs() > 1e-4 && multiple_of(v3, v2, 30.0), "corner vertical sweep {v2} -> {v3} snapped in 30 degree steps");
+}
+
+#[test]
+fn plain_transform_and_world_move_arrows_follow_discrete_move() {
+    let mut c = Core::new();
+    let mut vp = view();
+    ok(&mut c, "spaceLocator -n loc;");
+    vp.show_manip_step[0] = DiscreteStep { on: true, relative: true, step: 2.0 };
+    vp.show_manip_step[2] = DiscreteStep { on: false, relative: true, step: 7.0 };
+    let y0 = num(&mut c, "loc.translateY");
+    drag_role(&mut c, &vp, "translateY", DVec2::new(0.0, 50.0));
+    let y1 = num(&mut c, "loc.translateY");
+    assert!((y1 - y0).abs() > 1e-4 && multiple_of(y1, y0, 2.0), "plain transform move arrow: {y0} -> {y1}");
+    // A world-axis move arrow on a move-family node follows Discrete Move too.
+    ok(&mut c, "polyCube -n box; select -r box.f[1]; polyExtrudeFacet; select -r polyExtrudeFace1;");
+    c.node_manip.world = true;
+    let x0 = num(&mut c, "polyExtrudeFace1.translateX");
+    drag_role(&mut c, &vp, "translateX", DVec2::new(55.0, 0.0));
+    let x1 = num(&mut c, "polyExtrudeFace1.translateX");
+    assert!((x1 - x0).abs() > 1e-4 && multiple_of(x1, x0, 2.0), "world-axis move arrow: {x0} -> {x1}");
+}
+
+#[test]
+fn configured_steps_follow_the_current_linear_and_angular_units() {
+    let mut c = Core::new();
+    let mut vp = view();
+    ok(&mut c, "currentUnit -l mm; spaceLocator -n loc;");
+    vp.show_manip_step[0] = DiscreteStep { on: true, relative: true, step: 2.0 };
+    let y0 = num(&mut c, "loc.translateY");
+    drag_role(&mut c, &vp, "translateY", DVec2::new(0.0, 8.0));
+    let y1 = num(&mut c, "loc.translateY");
+    assert!((y1 - y0).abs() > 1e-4 && multiple_of(y1, y0, 2.0), "2 mm step in stored cm: {y0} -> {y1}");
+    assert!((y1 - y0).abs() < 20.0, "2 mm is not 2 cm: {y0} -> {y1}");
+    ok(&mut c, "currentUnit -l cm -a rad; polySphere -n ball; select -r ball.f[*];");
+    c.exec("polyProjection", json!({"type": "spherical", "mapDirection": "y"})).unwrap();
+    ok(&mut c, "select -r ball;");
+    vp.show_manip_step[1] = DiscreteStep { on: true, relative: true, step: 0.5 };
+    let v0 = num(&mut c, "polySphProj1.projectionScaleV");
+    drag_role(&mut c, &vp, "vertical_sweep_top", DVec2::new(0.0, 40.0));
+    let v1 = num(&mut c, "polySphProj1.projectionScaleV");
+    assert!((v1 - v0).abs() > 1e-4 && multiple_of(v1, v0, 0.5), "0.5 rad step: {v0} -> {v1}");
+    ok(&mut c, "currentUnit -a deg;");
 }

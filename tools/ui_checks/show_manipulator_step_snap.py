@@ -68,6 +68,22 @@ def mouse(kind, pos, button=QtCore.Qt.LeftButton):
         ev = QtGui.QMouseEvent(QtCore.QEvent.MouseButtonRelease, local, glob, button, QtCore.Qt.NoButton, QtCore.Qt.NoModifier)
     QtWidgets.QApplication.sendEvent(v, ev)
     wait(40)
+def click(pos):
+    mouse(0, pos)
+    mouse(2, pos)
+    wait(120)
+def click_role(role):
+    h = handle(info(), role)
+    if h is None:
+        check("handle " + role + " exists for click", False)
+        return False
+    click(h["screenLogical"])
+    return True
+def label_visible(w):
+    im = w.grab().toImage()
+    lum = [0.2126 * im.pixelColor(x, y).red() + 0.7152 * im.pixelColor(x, y).green() + 0.0722 * im.pixelColor(x, y).blue()
+           for y in range(0, im.height(), 2) for x in range(0, im.width(), 2)]
+    return (max(lum) - min(lum) >= 30) if lum else False, (round(min(lum)), round(max(lum))) if lum else None
 def drag_role(role, by, steps=4):
     h = handle(info(), role)
     if h is None:
@@ -90,6 +106,16 @@ def widget(pane, cls, name):
     return None
 def ctx_q(flag, ctx="ShowManips"):
     return mel.eval('showManipCtx -query -%s %s' % (flag, ctx))
+def inc_snap_kinds():
+    v = ctx_q("incSnap")
+    if isinstance(v, str):
+        try:
+            return list(json.loads(v))
+        except ValueError:
+            return [int(x) for x in v.strip("[] ").split(",") if x.strip()]
+    if isinstance(v, (list, tuple)):
+        return [int(x) for x in v]
+    return []
 def shot(name):
     if not SHOTS:
         return
@@ -144,8 +170,12 @@ def main():
                    if w.objectName() in ("showManipLockSelection", "showManipOptions") or w.text() in ("Reset", "Help")]
         check("missing controls are present", len(missing) >= 4, [w.objectName() or w.text() for w in missing])
         for w in missing:
-            check("greyed out with tooltip: " + (w.objectName() or w.text()),
+            name = w.objectName() or w.text()
+            check("greyed out with tooltip: " + name,
                   not w.isEnabled() and w.toolTip() == "Not implemented yet", w.toolTip())
+            if isinstance(w, QtWidgets.QPushButton):
+                legible, lum = label_visible(w)
+                check("disabled button label legible in Classic: " + name, legible, lum)
 
         # Theme propagation at startup and on runtime switches.
         box = next((w for w in app().allWidgets() if w.objectName() == "themeBox"), None)
@@ -184,16 +214,30 @@ def main():
                       snap["check"] != snap["field"] or snap["fieldText"] != snap["field"], snap)
                 check(theme + ": missing controls still greyed out with tooltip",
                       all(not w.isEnabled() and w.toolTip() == "Not implemented yet" for w in missing))
+                for w in missing:
+                    if isinstance(w, QtWidgets.QPushButton):
+                        legible, lum = label_visible(w)
+                        check(theme + ": disabled button label legible: " + w.text(), legible, lum)
                 if theme == "Classic":
                     shot("2176-show-manip-classic")
                 elif theme == "Kovacs":
                     shot("2176-show-manip-kovacs")
             if "Classic" in snapshots and "Macintosh" in snapshots:
                 a, b = snapshots["Classic"], snapshots["Macintosh"]
-                check("theme switch changes palette or frame styling",
-                      a["window"] != b["window"] or a["field"] != b["field"] or a["fold"] != b["fold"] or a["appStyle"] != b["appStyle"],
+                check("theme switch changes palette and fonts",
+                      a["window"] != b["window"] and a["field"] != b["field"] and a["check"] != b["check"] and a["font"] != b["font"],
                       (a, b))
             check("returning to Classic restores the palette", snapshots.get("Classic") == first_classic)
+
+        # incSnapUI controls which of the three settings folds are shown, as in the reference software.
+        mel.eval("showManipCtx -edit -incSnapUI 2 ShowManips;")
+        wait(200)
+        shown = [b.text() for b in pane.findChildren(QtWidgets.QToolButton) if b.objectName() == "foldHead" and b.isVisible()]
+        check("incSnapUI hides Move and Scale folds and keeps Rotate", shown == ["Rotate Settings", "General"], shown)
+        mel.eval("showManipCtx -edit -incSnapUI 1 2 3 ShowManips;")
+        wait(200)
+        shown = [b.text() for b in pane.findChildren(QtWidgets.QToolButton) if b.objectName() == "foldHead" and b.isVisible()]
+        check("incSnapUI restores all three folds", shown[:3] == ["Move Settings", "Rotate Settings", "Scale Settings"], shown)
 
         # The controls drive showManipCtx and the views' step settings.
         name, disc, rel, step = rows[0]
@@ -216,7 +260,22 @@ def main():
         check("turning Discrete Move off clears incSnap", 1 not in (ctx_q("incSnap") or []), ctx_q("incSnap"))
         check("controls disable again", not rel.isEnabled() and not step.isEnabled())
 
+        def j_overlay(what, expected):
+            mel.eval("DiscreteRotatePress;")
+            wait(160)
+            check(what + ": J checks all three Discrete boxes", all(r[1].isChecked() for r in rows))
+            check(what + ": J enables Relative and Step Size on all three",
+                  all(r[2].isEnabled() and r[3].isEnabled() for r in rows))
+            saved = inc_snap_kinds()
+            check(what + ": J leaves saved incSnap untouched", [k in saved for k in (1, 2, 3)] == expected, saved)
+            mel.eval("DiscreteRotateRelease;")
+            wait(160)
+            check(what + ": J release restores Discrete boxes", [r[1].isChecked() for r in rows] == expected)
+            check(what + ": J release restores enabled controls",
+                  [(r[2].isEnabled(), r[3].isEnabled()) for r in rows] == [(e, e) for e in expected])
+
         # J held (the DiscreteRotatePress/Release runtime commands bound to J) snaps the projection handles.
+        j_overlay("clean pane", [False, False, False])
         cx0 = cmds.getAttr("polyPlanarProj1.projectionCenterX")
         drag_role("move_x", (59, 0))
         cx1 = cmds.getAttr("polyPlanarProj1.projectionCenterX")
@@ -236,7 +295,7 @@ def main():
         check("J released frees the handle again",
               abs(cx5 - cx4) > 1e-4 and not multiple_of(cx5, cx4, 1.0), (cx4, cx5))
 
-        # Discrete Move checkbox alone (no J) steps the same handle.
+        # Discrete Move checkbox alone (no J) steps the same handle, and J overlays it without losing it.
         disc.setChecked(True)
         step.setValue(2.0)
         wait(180)
@@ -245,7 +304,42 @@ def main():
         cx7 = cmds.getAttr("polyPlanarProj1.projectionCenterX")
         check("Discrete Move checkbox steps the projection move handle",
               rel.isChecked() and abs(cx7 - cx6) > 1e-4 and multiple_of(cx7, cx6, 2.0), (cx6, cx7))
+        j_overlay("Discrete Move already checked", [True, False, False])
         disc.setChecked(False)
+        step.setValue(1.0)
+        wait(120)
+
+        # Discrete Scale steps the mapping widget's scale handle.
+        _, scale_disc, _, scale_step = rows[2]
+        scale_disc.setChecked(True)
+        scale_step.setValue(2.0)
+        wait(180)
+        w0 = cmds.getAttr("polyPlanarProj1.projectionWidth")
+        drag_role("u_scale_right", (50, 0))
+        w1 = cmds.getAttr("polyPlanarProj1.projectionWidth")
+        check("Discrete Scale checkbox steps the projection scale handle",
+              abs(w1 - w0) > 1e-4 and multiple_of(w1, w0, 2.0), (w0, w1))
+        scale_disc.setChecked(False)
+        scale_step.setValue(1.0)
+        wait(120)
+
+        # Discrete Rotate steps the transform mode's rotation ring.
+        _, rot_disc, _, rot_step = rows[1]
+        rot_disc.setChecked(True)
+        rot_step.setValue(30.0)
+        wait(180)
+        check("red T switches to the transform manipulator", click_role("toggle_mode"))
+        wait(150)
+        check("rotation circle opens local rings", click_role("rotation_circle"))
+        wait(150)
+        r0 = cmds.getAttr("polyPlanarProj1.rotateY")
+        drag_role("rotate_y", (48, -18))
+        r1 = cmds.getAttr("polyPlanarProj1.rotateY")
+        check("Discrete Rotate checkbox steps the rotation ring in 30 degree increments",
+              abs(r1 - r0) > 1e-4 and multiple_of(r1, r0, 30.0), (r0, r1))
+        click_role("toggle_mode")
+        rot_disc.setChecked(False)
+        rot_step.setValue(10.0)
         wait(120)
 
         check("no check failures", not failures, failures)

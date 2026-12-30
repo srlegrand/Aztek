@@ -727,9 +727,13 @@ fn acts(kind: &str, flag: &str) -> bool {
 fn set_kind_list(props: &mut Map<String, Value>, flag: &str, v: &Value) {
     let prev: Vec<i64> = props.get(flag).and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_i64).collect()).unwrap_or_default();
     let kinds: Vec<i64> = if let Some(arr) = v.as_array() {
-        if arr.len() == 2 && arr[1].is_boolean() {
-            let k = arr[0].as_i64().unwrap_or(0);
-            let on = arr[1].as_bool().unwrap_or(false);
+        // MEL passes `-incSnap 1 #1` as [1, 1] or [1, 0], and JSON from the pane as [1, true].
+        if arr.len() == 2
+            && arr[0].as_i64().is_some_and(|k| (1..=3).contains(&k))
+            && (arr[1].is_boolean() || arr[1].as_i64().is_some_and(|x| x == 0 || x == 1))
+        {
+            let k = arr[0].as_i64().unwrap();
+            let on = arr[1].as_bool().unwrap_or_else(|| arr[1].as_i64() == Some(1));
             (1..=3).filter(|x| if *x == k { on } else { prev.contains(x) }).collect()
         } else if arr.iter().any(Value::is_boolean) {
             (1..=3).filter(|k| arr.get((k - 1) as usize).and_then(Value::as_bool).unwrap_or(false)).collect()

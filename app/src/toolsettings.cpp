@@ -1309,9 +1309,10 @@ QWidget* ToolSettings::build_showmanip_page() {
         row.step->setToolTip("Size of each discrete step");
         form->addRow("Step Size:", row.step);
         const int kind = i + 1;
-        auto enable_row = [row] {
-            row.relative->setEnabled(row.discrete->isChecked());
-            row.step->setEnabled(row.discrete->isChecked());
+        auto enable_row = [this, row] {
+            const bool on = row.discrete->isChecked() || discrete_hold_;
+            row.relative->setEnabled(on);
+            row.step->setEnabled(on);
         };
         connect(row.discrete, &QCheckBox::toggled, this, [kind, enable_row, ctx_set](bool on) {
             enable_row();
@@ -1337,11 +1338,18 @@ QWidget* ToolSettings::build_showmanip_page() {
     options->setToolTip("Not implemented yet");
     form->addRow("", options);
     auto* hint = new QLabel("Hold J while dragging to snap the handles in steps.", w);
+    showmanip_hint_ = hint;
     hint->setObjectName("showManipHint");
     hint->setWordWrap(true);
     page->addWidget(hint);
     page->addStretch(1);
     return scroll;
+}
+
+void ToolSettings::set_discrete_hold(bool on) {
+    if (discrete_hold_ == on) return;
+    discrete_hold_ = on;
+    if (tool_ == "showManip") refresh_showmanip();
 }
 
 void ToolSettings::refresh_showmanip() {
@@ -1357,14 +1365,17 @@ void ToolSettings::refresh_showmanip() {
         const int kind = i + 1;
         auto& row = showmanip_rows_[i];
         const bool shown = ui.isEmpty() || ui.contains(kind);
+        const bool on = snap.contains(kind) || discrete_hold_;
         row.head->setVisible(shown);
         row.body->setVisible(shown && row.head->isChecked());
-        row.discrete->setChecked(snap.contains(kind));
+        row.discrete->setChecked(on);
         row.relative->setChecked(rel.contains(kind));
-        row.relative->setEnabled(row.discrete->isChecked());
-        row.step->setEnabled(row.discrete->isChecked());
+        row.relative->setEnabled(on);
+        row.step->setEnabled(on);
         if (vals.size() > i && !row.step->hasFocus()) row.step->setValue(vals[i].toDouble());
     }
+    if (showmanip_hint_)
+        showmanip_hint_->setText(discrete_hold_ ? "J held: step snapping is active." : "Hold J while dragging to snap the handles in steps.");
     loading_ = false;
 }
 

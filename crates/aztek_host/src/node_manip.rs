@@ -1697,13 +1697,11 @@ impl StepKind {
             StepKind::Scale => 2,
         }
     }
-    /// J held with no step configured: one current linear unit for Move/Scale, 15 degrees for Rotate.
-    fn fallback(self) -> f64 {
-        match self {
-            StepKind::Move | StepKind::Scale => 1.0 * aztek_ops::units::cm_per_unit(),
-            StepKind::Rotate => 15.0,
-        }
-    }
+}
+
+/// J held with no step configured: one current linear unit for linear handles, 15 degrees for angular ones.
+fn fallback_step(angular: bool) -> f64 {
+    if angular { 15.0 } else { 1.0 }
 }
 
 fn step_kind(h: &Handle) -> StepKind {
@@ -1713,12 +1711,19 @@ fn step_kind(h: &Handle) -> StepKind {
         Drive::Along { .. } => {
             if angular_attr(&h.attr) {
                 StepKind::Rotate
-            } else if h.attr.starts_with("projectionCenter")
-                || h.role.starts_with("move_")
-                || matches!(h.attr.as_str(), "localTranslate" | "translate" | "mirrorPosition" | "falloffCenter" | "poleVector" | "centerOfInterest" | "handleTranslate")
+            } else if h.role.starts_with("move_")
+                || h.attr.starts_with("projectionCenter")
+                || h.attr.starts_with("translate")
+                || h.attr.starts_with("localTranslate")
+                || h.attr.starts_with("poleVector")
+                || h.attr.starts_with("falloffCenter")
+                || h.attr.starts_with("cutPlaneCenter")
+                || matches!(h.attr.as_str(), "mirrorPosition" | "centerOfInterest" | "handleTranslate")
             {
                 StepKind::Move
             } else {
+                // Sizes, lengths and radii: width, height, depth, radius, falloffRadius, length,
+                // maximumDisplacement, dropoffDistance, projectionWidth, projectionHeight and the like.
                 StepKind::Scale
             }
         }
@@ -1727,17 +1732,18 @@ fn step_kind(h: &Handle) -> StepKind {
 }
 
 fn angular_attr(attr: &str) -> bool {
-    matches!(attr, "projectionHorizontalSweep" | "startAngle" | "endAngle" | "twist" | "wedgeAngle")
+    matches!(attr, "projectionHorizontalSweep" | "projectionScaleV" | "startAngle" | "endAngle" | "twist" | "wedgeAngle" | "cutPlaneRotateX" | "cutPlaneRotateY" | "cutPlaneRotateZ")
 }
 
-/// The active step in stored units (radians for angular attributes), or None when snapping is off.
+/// The active step in stored units (cm for linear attributes, radians for angular ones), or None when snapping is off.
+/// The configured step is in the current linear unit or in degrees, as shown in the Tool Settings pane.
 fn active_step(vp: &Viewport, kind: StepKind, angular: bool) -> Option<(f64, bool)> {
     let cfg = vp.show_manip_step[kind.index()];
     if !cfg.on && !vp.discrete_hold {
         return None;
     }
-    let step = if cfg.step > 0.0 { cfg.step } else { kind.fallback() };
-    let step = if angular { step.to_radians() } else { step };
+    let user_step = if cfg.step > 0.0 { cfg.step } else { fallback_step(angular) };
+    let step = if angular { user_step * aztek_ops::units::rad_per_unit() } else { user_step * aztek_ops::units::cm_per_unit() };
     (step > 0.0).then_some((step, cfg.relative))
 }
 
@@ -1812,19 +1818,18 @@ fn eval_drive(vp: &Viewport, g: &Grab, px: DVec2, dpr: f64) -> Option<Write> {
         Drive::UniformCorner { centre, start_w, start_h, kind } => {
             let c = screen.project(*centre)?;
             let d0 = (g.start - c).length();
-            let ratio = if d0 > 6.0 * dpr {
+            let mut ratio = if d0 > 6.0 * dpr {
                 ((px - c).length() / d0).clamp(0.02, 100.0)
             } else {
                 let dir = (g.start - c).normalize_or_zero();
                 (1.0 + delta.dot(dir).max(-40.0 * dpr) / (80.0 * dpr)).clamp(0.02, 100.0)
             };
-            let mut w = start_w * ratio;
-            let mut h = start_h * ratio;
             if let Some((step, rel)) = active_step(vp, StepKind::Scale, false) {
-                w = quantize(w, *start_w, step, rel).max(1e-4);
-                h = quantize(h, *start_h, step, rel).max(1e-4);
+                // One snapped ratio keeps width and height proportional, as an unsnapped corner drag does.
+                let step_ratio = step / start_w.max(*start_h).max(1e-6);
+                ratio = quantize(ratio, 1.0, step_ratio, rel).max(1e-4 / start_w.max(*start_h).max(1e-6));
             }
-            Some(pair_write(&g.node, *kind, w, h))
+            Some(pair_write(&g.node, *kind, start_w * ratio, start_h * ratio))
         }
         Drive::CornerPair { start_a, start_b, per_px_a, per_px_b, min_a, max_a, min_b, max_b, kind } => {
             let mut a = start_a + delta.x * per_px_a;
@@ -1833,7 +1838,8 @@ fn eval_drive(vp: &Viewport, g: &Grab, px: DVec2, dpr: f64) -> Option<Write> {
             }
             let a = a.clamp(*min_a, *max_a);
             let mut b = start_b - delta.y * per_px_b;
-            if let Some((step, rel)) = active_step(vp, StepKind::Scale, false) {
+            let spherical = *kind == PairKind::Spherical;
+            if let Some((step, rel)) = active_step(vp, if spherical { StepKind::Rotate } else { StepKind::Scale }, spherical) {
                 b = quantize(b, *start_b, step, rel);
             }
             let b = b.clamp(*min_b, *max_b);

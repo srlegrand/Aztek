@@ -50,6 +50,10 @@ private:
     QWidget* build_transform_page();
     QWidget* build_showmanip_page();
     void refresh_showmanip();
+public:
+    // J held: show the discrete-step overlay on the Show Manipulator Tool pane without changing saved settings.
+    void set_discrete_hold(bool on);
+private:
     QWidget* build_paint_page();
     QWidget* build_joint_page();
     void push_joint_settings();
@@ -95,6 +99,8 @@ private:
         QDoubleSpinBox* step = nullptr;
     };
     ShowManipRow showmanip_rows_[3];
+    QLabel* showmanip_hint_ = nullptr;
+    bool discrete_hold_ = false;
     QWidget* paint_page_ = nullptr;
     QWidget* joint_page_ = nullptr;
     QWidget* ik_page_ = nullptr;
