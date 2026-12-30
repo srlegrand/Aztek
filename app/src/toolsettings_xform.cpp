@@ -449,8 +449,13 @@ void ToolSettings::refresh_transform() {
         if (!step_size_->hasFocus()) step_size_->setValue(step);
         // A saved Step Snap on arms the views from the page too, so restored options reach them without waiting on
         // the context's view queue. A saved Off leaves any Preferences step alone and the held-J overlay on
-        // discreteHold.
-        if (saved_snap) emit stepSnap(step_key_for(tool_), saved_step);
+        // discreteHold. A step set in Preferences owns the views until the user changes the page's own controls, so
+        // a refresh never puts the saved context step back over it.
+        if (saved_snap) {
+            QSettings prefs;
+            const QString pref_key = tool_ == "rotate" ? "prefs/stepRotate" : tool_ == "scale" ? "prefs/stepScale" : "prefs/stepMove";
+            if (prefs.value(pref_key, 0.0).toDouble() <= 0.0) emit stepSnap(step_key_for(tool_), saved_step);
+        }
         for (const auto& [box, flag] : checks_) {
             QJsonValue v = ctx_get(flag);
             // Prevent Negative Scale starts on.

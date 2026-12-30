@@ -181,11 +181,11 @@ void MainWindow::set_step_snap_hold(bool on) {
         for (QWidget* w = under; w; w = w->parentWidget()) {
             if (!uv) uv = qobject_cast<UvEditor*>(w);
             if (!vp) vp = qobject_cast<ViewportWidget*>(w);
-            // Workspace editors docked into the main window keep their dock name, so a Graph Editor or Render View
-            // cannot fall through to the active viewport when J is held over it.
+            // Workspace editors docked into the main window keep their dock name, so a Graph Editor, Render View
+            // or the dock chrome around the UV Editor cannot fall through to the active viewport when J is held
+            // over it. The UV Editor's own widget is found in this loop first and handled below.
             if (auto* dock = qobject_cast<QDockWidget*>(w)) {
-                const QString name = dock->objectName();
-                if (name.startsWith("workspace_") && name != "workspace_uvEditor") other_editor = true;
+                if (dock->objectName().startsWith("workspace_")) other_editor = true;
             }
         }
         if (uv) {

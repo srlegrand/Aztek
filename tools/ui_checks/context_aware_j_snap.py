@@ -83,21 +83,51 @@ def switch_workspace(name, box, dock):
     dock.show(); dock.raise_(); wait(140)
     return True
 def uv_controls():
-    wins = [w for w in app().topLevelWidgets() if w.windowTitle() == "UV Editor" and w.isVisible()]
-    if not wins:
-        return {}, None, None
-    win = wins[0]
+    # The UV Editor can be a floating window or docked in a workspace; find the editor widget in either.
+    ed = next((w for w in app().allWidgets() if w.objectName() == "uvEditor" and w.isVisible()), None)
+    if ed is None:
+        return {}, None, None, None
     out = {
-        "moveMode": win.findChild(QtWidgets.QLineEdit, "uvTkMoveSnapMode"),
-        "moveStep": win.findChild(QtWidgets.QDoubleSpinBox, "uvTkMoveStep"),
-        "rotMode": win.findChild(QtWidgets.QLineEdit, "uvTkRotateSnapMode"),
-        "rotStep": win.findChild(QtWidgets.QDoubleSpinBox, "uvTkRotateStep"),
-        "scaleMode": win.findChild(QtWidgets.QLineEdit, "uvTkScaleSnapMode"),
-        "scaleStep": win.findChild(QtWidgets.QDoubleSpinBox, "uvTkScaleStep"),
+        "moveMode": ed.findChild(QtWidgets.QLineEdit, "uvTkMoveSnapMode"),
+        "moveStep": ed.findChild(QtWidgets.QDoubleSpinBox, "uvTkMoveStep"),
+        "rotMode": ed.findChild(QtWidgets.QLineEdit, "uvTkRotateSnapMode"),
+        "rotStep": ed.findChild(QtWidgets.QDoubleSpinBox, "uvTkRotateStep"),
+        "scaleMode": ed.findChild(QtWidgets.QLineEdit, "uvTkScaleSnapMode"),
+        "scaleStep": ed.findChild(QtWidgets.QDoubleSpinBox, "uvTkScaleStep"),
     }
-    canvas = win.findChild(QtWidgets.QWidget, "uvCanvas")
-    # Keep the window wrapper alive: dropping it can release the whole editor on some Qt builds.
-    return out, canvas, win
+    canvas = ed.findChild(QtWidgets.QWidget, "uvCanvas")
+    # Keep the widget and window wrappers alive: dropping them can release the editor on some Qt builds.
+    return out, canvas, ed.window(), ed
+def preferences_spin(dialog, page_name, label_prefix):
+    cats = dialog.findChild(QtWidgets.QListWidget)
+    if cats is None:
+        return None
+    for i in range(cats.count()):
+        if cats.item(i).text() == page_name:
+            cats.setCurrentRow(i); wait(80)
+            break
+    pages = dialog.findChild(QtWidgets.QStackedWidget)
+    if pages is None:
+        return None
+    for form in pages.currentWidget().findChildren(QtWidgets.QFormLayout):
+        for r in range(form.rowCount()):
+            li = form.itemAt(r, QtWidgets.QFormLayout.LabelRole)
+            fi = form.itemAt(r, QtWidgets.QFormLayout.FieldRole)
+            if li and li.widget() and fi and fi.widget() and li.widget().text().startswith(label_prefix):
+                return fi.widget()
+    return None
+def open_preferences():
+    mel.eval("PreferencesWindow;")
+    wait(350)
+    return next((w for w in app().topLevelWidgets()
+                 if isinstance(w, QtWidgets.QDialog) and w.windowTitle() == "Preferences" and w.isVisible()), None)
+def save_preferences(dialog):
+    box = dialog.findChild(QtWidgets.QDialogButtonBox)
+    if box is None:
+        dialog.reject()
+        return
+    box.button(QtWidgets.QDialogButtonBox.Save).click()
+    wait(250)
 def uv_snap_flags():
     return [bool(cmds.texMoveContext("texMoveContext", q=True, snap=True)),
             bool(cmds.texRotateContext("texRotateContext", q=True, snap=True)),
@@ -171,7 +201,7 @@ def main():
               mode.currentText() == "Relative" and size.isEnabled() and abs(size.value() - 1.0) < 1e-6,
               (mode.currentText(), size.value(), size.isEnabled()))
         check("J over viewport leaves saved manipMoveContext snap off", manip_flags() == [False, False, False], manip_flags())
-        u_early, _, _ = uv_controls()
+        u_early, _, _, _ = uv_controls()
         check("J over viewport does not touch UV contexts",
               all(not f for f in uv_snap_flags()) and
               all(u_early[k].text() == "Off" for k in ("moveMode", "rotMode", "scaleMode") if k in u_early),
@@ -327,6 +357,31 @@ def main():
         check("Move Tool Settings Step Snap Relative arms the drag without J",
               max(moved) > 0.05 and all(multiple_of(d, 2.5) for d in moved if abs(d) > 1e-6), (s0, s1))
         cmds.undo(); wait(100)
+
+        # A step set in Preferences owns the views: refreshing Tool Settings must not put the saved context step
+        # (2.5) back over the Preferences step (3).
+        pref_dlg = open_preferences()
+        pref_spin = preferences_spin(pref_dlg, "Snapping", "Move step") if pref_dlg is not None else None
+        check("Preferences Snapping Move step field present", pref_spin is not None)
+        if pref_spin is not None:
+            pref_spin.setValue(3.0); wait(80)
+            save_preferences(pref_dlg)
+            reset_box()
+            p0 = translation(); left_drag_at(move_handle(), 80, 0); p1 = translation()
+            moved = [abs(b - a) for a, b in zip(p0, p1)]
+            check("Preferences Move step stays armed over the saved context step",
+                  max(moved) > 0.05 and all(multiple_of(d, 3.0, 0.02) for d in moved if abs(d) > 1e-6), (p0, p1))
+            cmds.undo(); wait(100)
+            pref_dlg = open_preferences()
+            pref_spin = preferences_spin(pref_dlg, "Snapping", "Move step") if pref_dlg is not None else None
+            if pref_spin is not None:
+                pref_spin.setValue(0.0); wait(80)
+            if pref_dlg is not None:
+                save_preferences(pref_dlg)
+            reset_box()
+        elif pref_dlg is not None:
+            pref_dlg.reject()
+
         mode.setCurrentIndex(0); mode.activated.emit(0); wait(200)
         check("Move Step Snap Off disables the field", mode.currentText() == "Off" and not size.isEnabled())
         cmds.select("jBox", replace=True); wait(80)
@@ -394,7 +449,7 @@ def main():
         mel.eval("UVEditor;")
         wait(320)
         cmds.polyCube(name="jUvBox"); cmds.select("jUvBox.map[0:3]", replace=True); wait(250)
-        u, canvas, uv_win = uv_controls()
+        u, canvas, uv_win, uv_ed = uv_controls()
         check("UV Editor and its toolkit controls are open", canvas is not None and all(u.values()), list(u))
         if canvas is None or not all(u.values()):
             log("DONE FAIL"); os._exit(1)
@@ -531,6 +586,42 @@ def main():
         exp = expected_scaled(before, factor, 1.0)
         check("UV Scale horizontal drag changes U only with step snap", all_near(after, exp, 2e-3), (before, after, exp))
         cmds.texScaleContext("texScaleContext", e=True, snap=False, snapValue=1.0); wait(160)
+
+        # Docked UV Editor in the UV Editing workspace: J over its canvas arms the UV contexts only; J over the
+        # dock's own chrome arms neither editor (no viewport leakage).
+        check("UV Editing workspace available", switch_workspace("UV Editing", box, dock))
+        u_dock = next((w for w in main.findChildren(QtWidgets.QDockWidget, "workspace_uvEditor") if w.isVisible()), None)
+        check("UV Editor docked in the UV Editing workspace", u_dock is not None and not u_dock.isFloating())
+        u3, dcanvas, _, duv = uv_controls()
+        check("docked UV Editor toolkit controls present", dcanvas is not None and all(u3.values()), list(u3))
+        if u_dock is not None and dcanvas is not None:
+            cmds.manipMoveContext("Move", e=True, snap=False, snapRelative=True, snapValue=1.0); wait(160)
+            # A point on the dock title bar, outside the UV canvas.
+            title_pt = u_dock.mapToGlobal(QtCore.QPoint(u_dock.width() // 2, 6))
+            v = view(); v.setFocus(); wait(60)
+            QtGui.QCursor.setPos(title_pt); app().processEvents(); wait(60)
+            j_down()
+            check("J over docked UV Editor chrome arms neither viewport nor UV Editor",
+                  mode.currentText() == "Off" and not size.isEnabled() and manip_flags() == [False, False, False] and
+                  uv_snap_flags() == [False, False, False],
+                  (mode.currentText(), size.value(), manip_flags(), uv_snap_flags()))
+            j_up()
+            # A point on the docked canvas: J arms the UV contexts only.
+            dcanvas.setFocus(); wait(80)
+            dpt = dcanvas.mapToGlobal(QtCore.QPoint(dcanvas.width() // 2, dcanvas.height() // 2))
+            QtGui.QCursor.setPos(dpt); app().processEvents(); wait(60)
+            j_down()
+            check("J over docked UV Editor canvas arms the UV contexts only",
+                  all(u3[k].text() == "On" for k in ("moveMode", "rotMode", "scaleMode")) and
+                  uv_snap_flags() == [True, True, True] and
+                  mode.currentText() == "Off" and not size.isEnabled() and manip_flags() == [False, False, False],
+                  (uv_snap_flags(), mode.currentText(), manip_flags()))
+            j_up()
+            check("J release over docked UV Editor restores its controls and contexts",
+                  all(u3[k].text() == "Off" for k in ("moveMode", "rotMode", "scaleMode")) and
+                  all(not u3[k].isEnabled() for k in ("moveStep", "rotStep", "scaleStep")) and
+                  uv_snap_flags() == [False, False, False],
+                  [(k, u3[k].text()) for k in ("moveMode", "rotMode", "scaleMode")])
 
         check("no check failures", not failures, failures)
     except Exception:
