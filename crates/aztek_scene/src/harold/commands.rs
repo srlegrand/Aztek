@@ -718,12 +718,6 @@ struct BakeTarget {
     is_head: bool,
 }
 
-impl BakeTarget {
-    fn pair(&self) -> (String, u32, String, u32) {
-        (self.source_uv.clone(), self.source_index, self.uv_set.clone(), self.uv_set_index)
-    }
-}
-
 fn push_parts(out: &mut Vec<String>, s: &str) {
     for part in s.split(|c: char| c == ',' || c.is_whitespace()) {
         if !part.is_empty() {

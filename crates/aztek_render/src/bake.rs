@@ -618,6 +618,9 @@ struct BandResult {
     pass_pixels: Vec<Vec<Vec4>>,
     covered: Vec<bool>,
     overlaps: u64,
+    /// Path samples traced in this band, inspected by tests.
+    #[allow(dead_code)]
+    traces: u64,
 }
 
 fn prepare_bands<'a>(scene: &'a Scene, request: &'a BakeRequest, objects: &[&'a BakeObject], passes: &'a [ResolvedPass]) -> Result<BandSetup<'a>, String> {
@@ -819,6 +822,7 @@ fn bake_band(setup: &BandSetup<'_>, band_start: u32, rows: u32, cancel: Option<&
     let tracer = Tracer::new(setup.scene);
     let min_samples = setup.aa.min(setup.samples);
     let threshold = setup.request.adaptive_threshold;
+    let mut traces = 0u64;
     for local_y in 0..rows {
         if cancelled(cancel) {
             return Ok(None);
@@ -892,6 +896,7 @@ fn bake_band(setup: &BandSetup<'_>, band_start: u32, rows: u32, cancel: Option<&
                     Transparency::Coverage,
                 );
                 film.add(at, &out, 1.0, d);
+                traces += 1;
                 let count = s + 1;
                 if threshold > 0.0 && count >= min_samples && count % 2 == 0 && film.error(at) < threshold {
                     break;
@@ -939,7 +944,7 @@ fn bake_band(setup: &BandSetup<'_>, band_start: u32, rows: u32, cancel: Option<&
     }
     let overlaps = overlap.iter().filter(|&&x| x).count() as u64;
     let covered = covered.iter().map(|&c| c > 0).collect();
-    Ok(Some(BandResult { band_start, rows, pass_pixels, covered, overlaps }))
+    Ok(Some(BandResult { band_start, rows, pass_pixels, covered, overlaps, traces }))
 }
 
 fn bake_bands<F>(setup: &BandSetup<'_>, cancel: Option<&AtomicBool>, progress: Option<&AtomicU64>, mut notify: Option<&mut dyn FnMut(u64)>, mut on_band: F) -> Result<bool, String>
@@ -1287,7 +1292,9 @@ fn fill_padding(pixels: &mut [Vec4], covered: &[bool], width: u32, height: u32, 
 /// Run a bake and write one file per pass per object plus a `bake.json` manifest in each object's folder.
 pub fn bake(scene: &Scene, request: &BakeRequest) -> Result<BakeResult, String> {
     let status = Mutex::new(BakeStatus::default());
-    bake_with(scene, request, None, &status, Instant::now(), 0, request.objects.len() as u32, 0, None, true)
+    let mut manifests = HashMap::new();
+    let mut exrs = HashSet::new();
+    bake_with(scene, request, None, &status, Instant::now(), 0, request.objects.len() as u32, 0, None, true, &mut manifests, &mut exrs)
 }
 
 /// Run a bake whose objects need more than one translated scene. Each group is a scene and the objects of it to bake;
@@ -1312,12 +1319,14 @@ fn bake_groups_with(
     let mut combined = BakeResult::default();
     let mut object_base = 0u32;
     let mut texel_base = 0u64;
+    let mut merged_manifests: HashMap<PathBuf, serde_json::Value> = HashMap::new();
+    let mut merged_exrs: HashSet<PathBuf> = HashSet::new();
     for (i, (scene, request)) in groups.iter().enumerate() {
         if cancelled(cancel) {
             break;
         }
         let last = i + 1 == groups.len();
-        let mut result = bake_with(scene, request, cancel, status, started, object_base, object_total, texel_base, Some(texel_total), last)?;
+        let mut result = bake_with(scene, request, cancel, status, started, object_base, object_total, texel_base, Some(texel_total), last, &mut merged_manifests, &mut merged_exrs)?;
         let passes = resolve_passes(scene, request)?;
         object_base += request.objects.len() as u32;
         texel_base += request.objects.len() as u64 * passes.len() as u64 * request.width.max(1) as u64 * request.height.max(1) as u64;
@@ -1349,6 +1358,8 @@ fn bake_with(
     texel_base: u64,
     texel_total: Option<u64>,
     finish: bool,
+    merged_manifests: &mut HashMap<PathBuf, serde_json::Value>,
+    merged_exrs: &mut HashSet<PathBuf>,
 ) -> Result<BakeResult, String> {
     let passes = resolve_passes(scene, request)?;
     if request.merge_passes {
@@ -1487,7 +1498,8 @@ fn bake_with(
                 .iter()
                 .map(|p| ExrLayer { pass: &p.pass, pixels: &p.pixels, channels: p.channels })
                 .collect();
-            write_exr_layers(&path, baked.width, baked.height, &layers, depth == BitDepth::Sixteen, true, true)?;
+            let append = !merged_exrs.insert(path.clone());
+            write_exr_layers(&path, baked.width, baked.height, &layers, depth == BitDepth::Sixteen, true, append)?;
             if !result.files.contains(&path) {
                 result.files.push(path.clone());
             }
@@ -1569,9 +1581,8 @@ fn bake_with(
         if let Some(parent) = manifest_path.parent() {
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
-        let merged_manifest = if manifest_path.is_file() {
-            let old: serde_json::Value = serde_json::from_slice(&std::fs::read(&manifest_path).map_err(|e| e.to_string())?).unwrap_or_default();
-            let mut out = old;
+        let merged_manifest = if let Some(old) = merged_manifests.get(&manifest_path) {
+            let mut out = old.clone();
             let mut list = out["passes"].as_array().cloned().unwrap_or_default();
             for pass in manifest["passes"].as_array().into_iter().flatten() {
                 if let Some(existing) = list.iter_mut().find(|p| p["pass"] == pass["pass"]) {
@@ -1592,6 +1603,7 @@ fn bake_with(
         } else {
             manifest
         };
+        merged_manifests.insert(manifest_path.clone(), merged_manifest.clone());
         std::fs::write(&manifest_path, serde_json::to_vec_pretty(&merged_manifest).map_err(|e| e.to_string())?)
             .map_err(|e| e.to_string())?;
         if !result.manifests.contains(&manifest_path) {
@@ -2714,6 +2726,240 @@ mod tests {
         assert_eq!(std::fs::read(&result.files[0]).unwrap(), std::fs::read(&result2.files[0]).unwrap());
         let _ = std::fs::remove_dir_all(&dir);
         let _ = std::fs::remove_dir_all(&dir2);
+    }
+
+    fn bake_trace_count(scene: &Scene, request: &BakeRequest, object: &BakeObject) -> u64 {
+        let passes = resolve_passes(scene, request).unwrap();
+        let setup = prepare_bands(scene, request, &[object], &passes).unwrap();
+        (0..setup.height)
+            .step_by(64)
+            .map(|start| bake_band(&setup, start, 64.min(setup.height - start), None).unwrap().unwrap().traces)
+            .sum()
+    }
+
+    #[test]
+    fn aa_budget_is_shared_jittered_and_deterministic() {
+        let mut scene = Scene::new(Options::default());
+        scene.geo.meshes.push(Arc::new(plane_mesh()));
+        let checker = scene.network.add(Node::Checker {
+            c1: Input::Const(Vec3::new(0.9, 0.1, 0.1)),
+            c2: Input::Const(Vec3::new(0.1, 0.1, 0.9)),
+            contrast: 1.0,
+            place: Place2d::default(),
+            uv: None,
+        });
+        let m = scene.add_material("checker", Material::Flat { color: Input::Link(checker, Out::Rgb), opacity: Input::c(1.0) });
+        scene.geo.instances.push(Instance::new("target", 0, Mat4::IDENTITY, vec![m]));
+        scene.prepare();
+        let dir_a = temp_dir("aa-serial");
+        let dir_b = temp_dir("aa-threaded");
+        let dir_c = temp_dir("aa-stream");
+        let dir_d = temp_dir("aa-full");
+        let mut r = request(8, 8);
+        r.samples = 8;
+        r.aa = 4;
+        r.format = BakeFormat::Exr;
+        r.depth = BitDepth::Sixteen;
+        let traces = bake_trace_count(&scene, &r, &r.objects[0]);
+        assert!(traces > 0 && traces <= 64 * r.samples as u64, "shared budget exceeded: {traces}");
+        assert!(traces < 64u64 * r.aa as u64 * r.aa as u64 * r.samples as u64, "AA multiplied the budget: {traces}");
+        let scene = Arc::new(scene);
+        let baked = bake_object(&scene, &r, &r.objects[0]).unwrap();
+        let distinct: std::collections::HashSet<_> = baked.pixels.iter().map(|p| p.x.to_bits()).collect();
+        assert!(distinct.len() > 1, "jittered subpixels must vary across the checker: {distinct:?}");
+        assert!(baked.pixels.iter().all(|p| (p.w - 1.0).abs() < 1e-4), "coverage alpha preserved");
+        r.output_folder = dir_a.clone();
+        let mut serial = Bake::start(scene.clone(), r.clone(), 1);
+        serial.wait();
+        let serial_files = serial.result().unwrap().unwrap().files;
+        r.output_folder = dir_b.clone();
+        let mut threaded = Bake::start(scene.clone(), r.clone(), 4);
+        threaded.wait();
+        let threaded_files = threaded.result().unwrap().unwrap().files;
+        assert_eq!(std::fs::read(&serial_files[0]).unwrap(), std::fs::read(&threaded_files[0]).unwrap());
+        let mut stream = r.clone();
+        stream.stream_threshold = 1;
+        stream.output_folder = dir_c.clone();
+        let streamed = bake(&scene, &stream).unwrap();
+        let mut full = r.clone();
+        full.output_folder = dir_d.clone();
+        let buffered = bake(&scene, &full).unwrap();
+        assert_eq!(std::fs::read(&streamed.files[0]).unwrap(), std::fs::read(&buffered.files[0]).unwrap());
+        assert_eq!(std::fs::read(&serial_files[0]).unwrap(), std::fs::read(&streamed.files[0]).unwrap());
+        for d in [&dir_a, &dir_b, &dir_c, &dir_d] {
+            let _ = std::fs::remove_dir_all(d);
+        }
+    }
+
+    #[test]
+    fn adaptive_stopping_uses_the_film_error() {
+        let mut scene = Scene::new(Options::default());
+        scene.geo.meshes.push(Arc::new(plane_mesh()));
+        let m = scene.add_material("emissive", flat(Vec3::new(0.4, 0.5, 0.6)));
+        scene.geo.instances.push(Instance::new("target", 0, Mat4::IDENTITY, vec![m]));
+        scene.prepare();
+        let mut r = request(8, 8);
+        r.samples = 16;
+        r.adaptive_threshold = 0.01;
+        let adaptive = bake_trace_count(&scene, &r, &r.objects[0]);
+        r.adaptive_threshold = 0.0;
+        let full = bake_trace_count(&scene, &r, &r.objects[0]);
+        assert_eq!(full, 64 * 16, "no adaptation uses the full budget");
+        assert!(adaptive <= 64 * 4, "flat texels stop early via Film::error: {adaptive}");
+        r.adaptive_threshold = 0.01;
+        let baked = bake_object(&scene, &r, &r.objects[0]).unwrap();
+        assert!((baked.pixels[0].x - 0.4).abs() < 1e-4 && (baked.pixels[0].w - 1.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn beauty_is_optional_with_merged_exr_and_streaming() {
+        let scene = attr_plane();
+        let dir = temp_dir("no-beauty");
+        let mut r = request(4, 4);
+        r.passes = vec![
+            BakePassSpec::aov("N"),
+            BakePassSpec::aov("Z"),
+            BakePassSpec::aov("A"),
+            BakePassSpec::attribute("baseColor"),
+        ];
+        r.merge_passes = true;
+        r.output_folder = dir.clone();
+        let result = bake(&scene, &r).unwrap();
+        assert_eq!(result.files.len(), 1);
+        let (_, _, channels) = read_exr_channels(&result.files[0]);
+        let names: Vec<&str> = channels.iter().map(|c| c.0.as_str()).collect();
+        for expected in ["N.R", "N.G", "N.B", "Z", "A", "baseColor.R", "baseColor.G", "baseColor.B"] {
+            assert!(names.contains(&expected), "missing {expected} in {names:?}");
+        }
+        assert!(!names.contains(&"R"), "first remaining pass must be prefixed: {names:?}");
+        let manifest: serde_json::Value = serde_json::from_slice(&std::fs::read(&result.manifests[0]).unwrap()).unwrap();
+        assert_eq!(manifest["passes"][0]["channels"], serde_json::json!(["N.R", "N.G", "N.B"]));
+        assert!(!result.files.iter().any(|f| f.file_name().unwrap().to_string_lossy().contains("beauty")));
+
+        // Streaming without beauty, including the A AOV, matches buffered output.
+        let mut stream = r.clone();
+        stream.merge_passes = false;
+        stream.stream_threshold = 1;
+        stream.output_folder = dir.join("stream");
+        let mut full = stream.clone();
+        full.stream_threshold = 1024 * 1024;
+        full.output_folder = dir.join("full");
+        let a = bake(&scene, &stream).unwrap();
+        let b = bake(&scene, &full).unwrap();
+        assert_eq!(a.files.len(), 4);
+        for (x, y) in a.files.iter().zip(b.files.iter()) {
+            assert_eq!(x.file_name(), y.file_name());
+            assert_eq!(std::fs::read(x).unwrap(), std::fs::read(y).unwrap());
+        }
+        assert!(bake(&scene, &BakeRequest { passes: Vec::new(), ..r.clone() }).is_err(), "empty pass list fails");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn source_uv_drives_shading_and_consolidated_units_share_one_image() {
+        let mut a = plane_mesh();
+        let mut b = plane_mesh();
+        // Two non-overlapping target islands in one shared UV square.
+        a.uvs = vec![
+            glam::Vec2::new(0.0, 0.0), glam::Vec2::new(0.5, 0.0),
+            glam::Vec2::new(0.5, 1.0), glam::Vec2::new(0.0, 1.0),
+        ];
+        b.uvs = vec![
+            glam::Vec2::new(0.5, 0.0), glam::Vec2::new(1.0, 0.0),
+            glam::Vec2::new(1.0, 1.0), glam::Vec2::new(0.5, 1.0),
+        ];
+        // Both objects shade through the full source layout, independent of their target island.
+        let source = vec![
+            glam::Vec2::new(0.0, 0.0), glam::Vec2::new(1.0, 0.0),
+            glam::Vec2::new(1.0, 1.0), glam::Vec2::new(0.0, 1.0),
+        ];
+        a.source_uvs = source.clone();
+        b.source_uvs = source;
+        a.build();
+        b.build();
+        let mut scene = Scene::new(Options::default());
+        scene.geo.meshes.push(Arc::new(a));
+        scene.geo.meshes.push(Arc::new(b));
+        let checker = scene.network.add(Node::Checker {
+            c1: Input::Const(Vec3::new(1.0, 0.0, 0.0)),
+            c2: Input::Const(Vec3::new(0.0, 1.0, 0.0)),
+            contrast: 1.0,
+            place: Place2d::default(),
+            uv: None,
+        });
+        let m = scene.add_material("checker", Material::Flat { color: Input::Link(checker, Out::Rgb), opacity: Input::c(1.0) });
+        scene.geo.instances.push(Instance::new("head", 0, Mat4::IDENTITY, vec![m]));
+        scene.geo.instances.push(Instance::new("child", 1, Mat4::IDENTITY, vec![m]));
+        scene.prepare();
+        let dir = temp_dir("consolidated");
+        let mut r = request(8, 8);
+        r.output_folder = dir.clone();
+        let mut oa = BakeObject::new(0);
+        let mut ob = BakeObject::new(1);
+        oa.group = 7;
+        ob.group = 7;
+        r.objects = vec![oa, ob];
+        let result = bake(&scene, &r).unwrap();
+        assert_eq!(result.files.len(), 1, "head and children share one image: {:?}", result.files);
+        assert_eq!(result.manifests.len(), 1);
+        let manifest: serde_json::Value = serde_json::from_slice(&std::fs::read(&result.manifests[0]).unwrap()).unwrap();
+        assert_eq!(manifest["object"]["consolidated"], serde_json::json!(true));
+        assert_eq!(manifest["object"]["objects"].as_array().unwrap().len(), 2);
+        let (_, _, px) = read_exr(&result.files[0]);
+        // Left island source u sweeps 0..1, so both checker halves appear there.
+        let mut red = false;
+        let mut green = false;
+        for y in 0..8 {
+            for x in 0..4 {
+                let p = px[y * 8 + x];
+                red |= p[0] > 0.9 && p[1] < 0.1;
+                green |= p[1] > 0.9 && p[0] < 0.1;
+            }
+        }
+        assert!(red && green, "shading must follow source UVs, not the target island: red={red} green={green}");
+        assert!(px[0][3] > 0.9 && px[7][3] > 0.9, "both islands are covered");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn uv_link_layer_is_sampled_by_file_node() {
+        let dir = temp_dir("uv-link");
+        let red = dir.join("red.png");
+        let green = dir.join("green.png");
+        write_png(&red, [65535, 0, 0, 65535], 8);
+        write_png(&green, [0, 65535, 0, 65535], 8);
+        let mut mesh = plane_mesh();
+        // Named UV layer slot 0 (the linked map3): lower-left quarter of the texel space.
+        mesh.uv_layers = vec![("map3".into(), vec![
+            glam::Vec2::new(0.0, 0.0), glam::Vec2::new(0.1, 0.0),
+            glam::Vec2::new(0.1, 0.1), glam::Vec2::new(0.0, 0.1),
+        ])];
+        let mut scene = Scene::new(Options::default());
+        scene.geo.meshes.push(Arc::new(mesh));
+        let tex = file_node(&mut scene, &green);
+        let layer = scene.network.add(Node::UvLayer(0));
+        let green_input = scene.network.add(Node::File {
+            tex: std::sync::Arc::new(TexHandle::new(TextureKey { path: green.display().to_string(), space: ColorSpace::Raw }, scene.textures.clone())),
+            place: Place2d::default(),
+            uv: Some(Input::Link(layer, Out::Rgb)),
+            default: Vec3::ZERO,
+            gain: Vec3::ONE,
+            offset: Vec3::ZERO,
+            alpha_gain: 1.0,
+            alpha_offset: 0.0,
+            invert: false,
+            alpha_is_luminance: false,
+            exposure: 0.0,
+        });
+        let _ = red;
+        let _ = tex;
+        let m = scene.add_material("linked", Material::Flat { color: Input::Link(green_input, Out::Rgb), opacity: Input::c(1.0) });
+        scene.geo.instances.push(Instance::new("target", 0, Mat4::IDENTITY, vec![m]));
+        scene.prepare();
+        let r = request(1, 1);
+        let baked = bake_object(&scene, &r, &r.objects[0]).unwrap();
+        assert!(baked.pixels[0].y > 0.9 && baked.pixels[0].x < 0.1, "linked layer wins: {:?}", baked.pixels[0]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     fn temp_dir(name: &str) -> PathBuf {
