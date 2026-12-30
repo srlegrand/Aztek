@@ -3190,7 +3190,9 @@ void add_light_filters(QVBoxLayout* v, QWidget* parent, const QString& owner, co
 void ae_render_tree(QVBoxLayout* v, QWidget* parent, const QList<AeBox>& boxes, const QHash<QString, QJsonObject>& by, QSet<QString>& used,
                     const QString& style, const QString& owner, const QString& node, const QString& node_type) {
     // A light's Harold attributes: its visibility ones go under Visibility, its filters in the Harold section.
-    const bool light = by.contains("aiFilters");
+    // By the node's type: aiFilters is a hidden attribute, so it is not among those shown.
+    static const QSet<QString> lights{"ambientLight", "directionalLight", "pointLight", "spotLight", "areaLight", "volumeLight"};
+    const bool light = lights.contains(node_type);
     static const QStringList visibility = QString(kLightVisibility).split(' ');
     for (const AeBox& b : boxes) {
         if (b.title == "Harold" || b.title == "Visibility") {
@@ -3880,6 +3882,8 @@ void AttributeEditor::refresh() {
         // The sky dome has its own camera and transmission; the aiCamera and aiTransmission every light carries here
         // mean nothing on it and are not shown, as the reference's dome has neither.
         if (node_type == "aiSkyDomeLight") used << "aiCamera" << "aiTransmission";
+        // Nor have the reference's spot and directional lights.
+        if (node_type == "spotLight" || node_type == "directionalLight") used << "aiCamera" << "aiTransmission";
         if (tree_layout) {
             // Attributes the reference's template suppresses never reach Extra Attributes.
             static const QStringList xfSuppressed{"rotationInterpolation", "pivotOrient", "intermediateObject", "specifiedManipLocation",
