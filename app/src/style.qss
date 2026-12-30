@@ -101,6 +101,8 @@ QToolBar#playback QToolButton:checked, QToolBar#playback QToolButton:pressed { b
 QToolBar#playback QToolButton:disabled { background: transparent; }
 QSpinBox#timeCurrentSpin, QSpinBox#rangeField { background: @base; color: @text; border: 1px solid @border; border-radius: 0px; padding: 0px 1px; min-height: 18px; }
 QSpinBox#timeCurrentSpin::up-button, QSpinBox#timeCurrentSpin::down-button, QSpinBox#rangeField::up-button, QSpinBox#rangeField::down-button { width: 8px; background: @button; border: none; }
+QSpinBox#rangeValueEdit { background: @base; color: @text; border: 2px solid @hi; border-radius: 0px; padding: 0px 2px; }
+QSpinBox#rangeValueEdit::up-button, QSpinBox#rangeValueEdit::down-button { width: 0px; border: none; }
 QComboBox#fpsBox, QComboBox#speedBox, QComboBox#loopBox { background: @button; color: @text; border: 1px solid @border; border-radius: 0px; padding: 0px 10px 0px 4px; min-height: 18px; }
 QToolButton#sliderBookmark { background: transparent; color: @text; border: none; border-radius: 0px; padding: 0px; margin: 0px; min-width: 22px; max-width: 22px; min-height: 20px; max-height: 20px; }
 QToolButton#sliderBookmark:hover { background: @hover; }

@@ -272,7 +272,6 @@ private:
     void show_set_driven_key();
     void time_slider_menu(QPoint global);
     void range_slider_menu(QPoint global);
-    void show_range_playback_fields(bool on);
     void set_playback_speed(const QString& mode);
     void set_loop_mode(const QString& mode);
     // Time Slider bookmarks: the Create Bookmark window (quick: unnamed, a random colour, at once), the Bookmark
@@ -299,7 +298,9 @@ private:
     CommandLine* command_line_ = nullptr;
     TimeSlider* time_slider_ = nullptr;
     RangeSlider* range_slider_ = nullptr;
-    TimeField *anim_start_ = nullptr, *play_start_ = nullptr, *play_end_ = nullptr, *anim_end_ = nullptr, *current_frame_ = nullptr;
+    TimeField *anim_start_ = nullptr, *anim_end_ = nullptr, *current_frame_ = nullptr;
+    // Host-synced playback range backing values, edited on the Range Slider bar rather than extra fields.
+    double play_min_ = 1, play_max_ = 120;
     QTimer* play_timer_ = nullptr;
     int play_dir_ = 1;
     // The play buttons: the one playing shows pause and stays down (#146).
@@ -371,7 +372,6 @@ private:
     QComboBox* loop_box_ = nullptr;
     QPointer<QMenu> time_slider_menu_;
     QPointer<QMenu> range_slider_menu_;
-    double last_full_min_ = 0, last_full_max_ = 0;
     QAction* history_button_ = nullptr;
     QDockWidget* outliner_dock_ = nullptr;
     QDockWidget* channel_dock_ = nullptr;

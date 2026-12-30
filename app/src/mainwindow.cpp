@@ -1724,9 +1724,9 @@ void MainWindow::build_bottom() {
     time_slider_->setProperty("azControl", "timeControl1");
     auto* right_controls = new QWidget(time_row);
     right_controls->setObjectName("timeSliderControls");
-    right_controls->setFixedHeight(26);
+    right_controls->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     auto* right_row = new QHBoxLayout(right_controls);
-    right_row->setContentsMargins(0, 0, 0, 6);
+    right_row->setContentsMargins(0, 0, 0, 0);
     right_row->setSpacing(35);
     auto* current = new TimeField(right_controls);
     current_frame_ = current;
@@ -1796,7 +1796,7 @@ void MainWindow::build_bottom() {
     right_row->addWidget(play);
     row1->addWidget(time_slider_, 1);
     row1->addSpacing(9);
-    row1->addWidget(right_controls, 0, Qt::AlignBottom);
+    row1->addWidget(right_controls, 0, Qt::AlignVCenter);
     row1->addSpacing(8);
     // The sliders keep their own height, as the reference's do: a dock area left tall by an editor docked under the
     // views (the Rendering workspace's Script Editor) gives the space back rather than stretching them, and the edge
@@ -1815,39 +1815,23 @@ void MainWindow::build_bottom() {
         s->setValue(int(val));
         return s;
     };
+    // Only the two outer animation-start and animation-end fields show, as in the reference software. The playback
+    // range stays as internal backing values for host sync and is edited on the bar itself.
     anim_start_ = field(1, "Animation Start Time");
-    play_start_ = field(1, "Playback Start Time");
-    play_end_ = field(120, "Playback End Time");
     anim_end_ = field(200, "Animation End Time");
     anim_start_->set_base_width(51);
-    play_start_->set_base_width(51);
-    play_end_->set_base_width(51);
     anim_end_->set_base_width(51);
-    play_start_->setVisible(false);
-    play_end_->setVisible(false);
     range_slider_ = new RangeSlider(range_row);
     auto push = [this] {
         exec_quiet("playbackOptions", QJsonObject{{"animationStartTime", anim_start_->value()},
-                                                  {"minTime", play_start_->value()},
-                                                  {"maxTime", play_end_->value()},
+                                                  {"minTime", play_min_},
+                                                  {"maxTime", play_max_},
                                                   {"animationEndTime", anim_end_->value()}});
         sync_time_range();
     };
-    for (QSpinBox* sb : {anim_start_, play_start_, play_end_, anim_end_}) connect(sb, &QSpinBox::editingFinished, this, push);
+    for (QSpinBox* sb : {anim_start_, anim_end_}) connect(sb, &QSpinBox::editingFinished, this, push);
     connect(range_slider_, &RangeSlider::rangeChanged, this, [this](double a, double b) {
         exec_quiet("playbackOptions", QJsonObject{{"minTime", a}, {"maxTime", b}});
-        sync_time_range();
-    });
-    connect(range_slider_, &RangeSlider::toggleFullRange, this, [this] {
-        double mn = play_start_->value(), mx = play_end_->value();
-        bool full = mn == anim_start_->value() && mx == anim_end_->value();
-        if (full && last_full_max_ > last_full_min_) {
-            exec_quiet("playbackOptions", QJsonObject{{"minTime", last_full_min_}, {"maxTime", last_full_max_}});
-        } else {
-            last_full_min_ = mn;
-            last_full_max_ = mx;
-            exec_quiet("playbackOptions", QJsonObject{{"minTime", anim_start_->value()}, {"maxTime", anim_end_->value()}});
-        }
         sync_time_range();
     });
     connect(range_slider_, &RangeSlider::contextMenuAt, this, &MainWindow::range_slider_menu);
@@ -2010,7 +1994,6 @@ void MainWindow::build_bottom() {
     row2->addSpacing(6);
     range_row->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     range_dock_->setWidget(range_row);
-    show_range_playback_fields(QSettings().value("prefs/rangePlaybackFields", false).toBool());
     time_display_ = ask("animDisplay", QJsonObject{{"query", true}, {"queried", QJsonArray{"timeCode"}}}).toString("frame");
     apply_time_display(time_display_);
 
@@ -2123,7 +2106,9 @@ void MainWindow::sync_time_range() {
         speed_box_->setCurrentText(speed_label);
     }
     double ast = q("animationStartTime"), mn = q("minTime"), mx = q("maxTime"), aet = q("animationEndTime");
-    for (auto [sb, val] : {std::pair{anim_start_, ast}, {play_start_, mn}, {play_end_, mx}, {anim_end_, aet}}) {
+    play_min_ = mn;
+    play_max_ = mx;
+    for (auto [sb, val] : {std::pair{anim_start_, ast}, {anim_end_, aet}}) {
         if (sb->hasFocus()) continue;
         sb->blockSignals(true);
         sb->setValue(int(val));
@@ -2133,7 +2118,7 @@ void MainWindow::sync_time_range() {
     time_slider_->set_range(mn, mx);
     const double fr = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"framesPerSecond"}}}).toDouble(24);
     const bool field_tc = time_display_ == "fulltimecode" || time_display_ == "timecode";
-    for (TimeField* sb : {current_frame_, anim_start_, play_start_, play_end_, anim_end_}) sb->set_timecode(field_tc, fr);
+    for (TimeField* sb : {current_frame_, anim_start_, anim_end_}) sb->set_timecode(field_tc, fr);
     time_slider_->set_timecode(time_display_ != "frame", fr);
     range_slider_->set_timecode(time_display_ != "frame", fr);
 }
@@ -2753,7 +2738,7 @@ void MainWindow::apply_time_display(const QString& mode) {
     const double fr = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"framesPerSecond"}}}).toDouble(24);
     const bool slider_tc = mode != "frame";
     const bool field_tc = mode == "fulltimecode" || mode == "timecode";
-    for (TimeField* sb : {current_frame_, anim_start_, play_start_, play_end_, anim_end_}) sb->set_timecode(field_tc, fr);
+    for (TimeField* sb : {current_frame_, anim_start_, anim_end_}) sb->set_timecode(field_tc, fr);
     time_slider_->set_timecode(slider_tc, fr);
     range_slider_->set_timecode(slider_tc, fr);
     exec_quiet("animDisplay", QJsonObject{{"edit", true}, {"timeCode", mode}});
@@ -2938,22 +2923,6 @@ QMenu* MainWindow::make_time_slider_menu() {
     return m;
 }
 
-void MainWindow::show_range_playback_fields(bool on) {
-    if (!range_dock_ || !play_start_ || !play_end_) return;
-    QWidget* host = range_dock_->widget();
-    auto* row = host ? qobject_cast<QHBoxLayout*>(host->layout()) : nullptr;
-    if (!row) return;
-    if (on) {
-        if (row->indexOf(play_start_) < 0) row->insertWidget(2, play_start_);
-        if (row->indexOf(play_end_) < 0) row->insertWidget(4, play_end_);
-    } else {
-        row->removeWidget(play_start_);
-        row->removeWidget(play_end_);
-    }
-    play_start_->setVisible(on);
-    play_end_->setVisible(on);
-}
-
 void MainWindow::time_slider_menu(QPoint global) {
     QMenu* m = make_time_slider_menu();
     m->exec(global);
@@ -2962,13 +2931,6 @@ void MainWindow::time_slider_menu(QPoint global) {
 
 QMenu* MainWindow::make_range_slider_menu() {
     auto* m = new QMenu(this);
-    auto* fields = m->addAction("Playback Range Fields");
-    fields->setCheckable(true);
-    fields->setChecked(play_start_->isVisible() && play_end_->isVisible());
-    connect(fields, &QAction::toggled, this, [this](bool on) {
-        show_range_playback_fields(on);
-        QSettings().setValue("prefs/rangePlaybackFields", on);
-    });
     QMenu* set_range = m->addMenu("Set Range To");
     set_range->addAction("Start/End", [this] {
         exec_quiet("playbackOptions", QJsonObject{{"minTime", anim_start_->value()}, {"maxTime", anim_end_->value()}});

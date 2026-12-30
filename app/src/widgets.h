@@ -8,6 +8,7 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QPixmap>
+#include <QRectF>
 #include <QPointer>
 #include <QSpinBox>
 #include <QWidget>
@@ -219,19 +220,22 @@ class RangeSlider : public QWidget {
 public:
     explicit RangeSlider(QWidget* parent = nullptr);
     void set(double ast, double min, double max, double aet);
-    void set_timecode(bool on, double fps = 24) { timecode_ = on; fps_ = qMax(1.0, fps); update(); }
+    void set_timecode(bool on, double fps = 24);
 signals:
     void rangeChanged(double min, double max);
-    // Double-click: the playback range to the whole animation range and back.
-    void toggleFullRange();
     void contextMenuAt(QPoint global);
 protected:
     void paintEvent(QPaintEvent*) override;
     void mousePressEvent(QMouseEvent*) override;
     void mouseMoveEvent(QMouseEvent*) override;
     void mouseReleaseEvent(QMouseEvent*) override;
-    void mouseDoubleClickEvent(QMouseEvent*) override { emit toggleFullRange(); }
+    void mouseDoubleClickEvent(QMouseEvent*) override;
+    bool eventFilter(QObject* o, QEvent* e) override;
 private:
+    QRectF label_rect(bool start) const;
+    void open_editor(bool start);
+    void commit_editor();
+    void cancel_editor();
     double frame_at(double x) const;
     double x_of(double f) const;
     int grab_at_x(double x) const;
@@ -240,6 +244,8 @@ private:
     double grab_at_ = 0, grab_min_ = 0, grab_max_ = 0;
     bool timecode_ = false;
     double fps_ = 24;
+    TimeField* editor_ = nullptr;
+    bool editing_ = false, editing_start_ = false;
 };
 
 class CommandLine : public QWidget {

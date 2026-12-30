@@ -651,7 +651,8 @@ QValidator::State TimeField::validate(QString& input, int& pos) const {
 }
 
 TimeSlider::TimeSlider(QWidget* parent) : QWidget(parent) {
-    setMinimumHeight(46);
+    // The reference's ruler is compact: the numbered label row and tick band share one 34 px row.
+    setFixedHeight(34);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     setObjectName("timeSlider");
     setMouseTracking(true);
@@ -830,24 +831,21 @@ void TimeSlider::paintEvent(QPaintEvent*) {
     const bool classic = az::classic_theme();
     const QColor well = bg_color_.isValid() ? bg_color_ : token("base", colors, QPalette::Base);
     const QColor border = token("border", colors, QPalette::Shadow);
-    const QColor text_col = fg_color_.isValid() ? fg_color_ : token("text", colors, QPalette::Text);
     const QColor dim_col = token("dim", colors, QPalette::Mid);
-    const QColor play_col = cur_color_.isValid() ? cur_color_ : (classic ? QColor(220, 55, 55) : token("hi", colors, QPalette::Highlight));
-    const QColor key_col = classic ? QColor(204, 40, 40) : token("hi", colors, QPalette::Highlight);
-    const QColor breakdown_col = classic ? QColor(60, 190, 80) : token("section", colors, QPalette::Highlight);
+    const QColor box_col = token("alt", colors, QPalette::AlternateBase);
+    const QColor bright_col = token("bright", colors, QPalette::BrightText);
     const QColor wave_col = classic ? QColor(90, 150, 125) : token("hi", colors, QPalette::Highlight);
+    // Key ticks keep fixed colours in every theme: red for keys, light green for breakdowns.
+    const QColor key_col(204, 40, 40);
+    const QColor breakdown_col(170, 198, 122);
     p.fillRect(rect(), enabled_ ? well : token("window", colors, QPalette::Window));
+    p.setPen(border);
+    p.drawLine(QPointF(0, height() - 0.5), QPointF(width(), height() - 0.5));
     const double w = width();
     const double span = view_end_ - view_start_;
     const int bm_h = 6;
-    const int top_h = 14;
-    const int bottom_h = 0;
-    const int ruler_top = top_h;
-    const int ruler_bottom = height() - bottom_h;
-    const int tick_bottom = ruler_bottom - 1;
+    const int tick_bottom = height() - 1;
     const bool show_keys = ticks_shown_ && show_keys_ != "none";
-    // The reference's ruler has a numbered band above the dark well and a thin grid band below it.
-    if (enabled_) p.fillRect(QRectF(0, 0, w, top_h), token("window", colors, QPalette::Window));
 
     // The sound timeControl shows: its waveform behind the ticks, a column per pixel, the part -waveform asks for.
     {
@@ -855,18 +853,18 @@ void TimeSlider::paintEvent(QPaintEvent*) {
         QColor wc = wave_col;
         if (!enabled_) wc = token("disabled", colors, QPalette::Text, QPalette::Disabled);
         else wc.setAlpha(170);
-        draw_waveform(p, peaks, QRectF(0, ruler_top + 2, w, ruler_bottom - ruler_top - 4), waveform_, wc);
+        draw_waveform(p, peaks, QRectF(0, 14, w, height() - 15), waveform_, wc);
     }
     // The range selected with Shift-drag, red in Classic.
     if (range_a_ != range_b_) {
         double a = x_of(qMin(range_a_, range_b_) + move_by_);
         double b = x_of(qMax(range_a_, range_b_) + move_by_);
-        QColor c = classic ? QColor(200, 60, 60, 110) : play_col;
+        QColor c = classic ? QColor(200, 60, 60, 110) : token("hi", colors, QPalette::Highlight);
         c.setAlpha(enabled_ ? 90 : 40);
-        p.fillRect(QRectF(a, ruler_top, b - a, ruler_bottom - ruler_top), c);
+        p.fillRect(QRectF(a, 0, b - a, height()), c);
         p.setPen(QPen(c, 1));
-        p.drawLine(QPointF(a, ruler_top), QPointF(a, ruler_bottom));
-        p.drawLine(QPointF(b, ruler_top), QPointF(b, ruler_bottom));
+        p.drawLine(QPointF(a, 0), QPointF(a, height()));
+        p.drawLine(QPointF(b, 0), QPointF(b, height()));
     }
     // Bookmarks: a band of each one's colour along the top, its frames lightly tinted below.
     if (bookmarks_shown)
@@ -880,9 +878,9 @@ void TimeSlider::paintEvent(QPaintEvent*) {
             QColor c = enabled_ ? b.color : QColor(g, g, g);
             p.fillRect(QRectF(a, 0, z - a, bm_h), c);
             c.setAlpha(35);
-            p.fillRect(QRectF(a, bm_h, z - a, ruler_bottom - bm_h), c);
+            p.fillRect(QRectF(a, bm_h, z - a, height() - bm_h), c);
         }
-    // Ruler ticks and frame labels: -tickSpan sets the spacing of the numbered major ticks.
+    // Ruler labels and major ticks: -tickSpan sets the spacing of the numbered major ticks.
     const double min_px = timecode_ ? 64.0 : 20.0;
     double step = 1;
     for (int s : {1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000,
@@ -895,55 +893,48 @@ void TimeSlider::paintEvent(QPaintEvent*) {
     double step_d = step;
     if (tick_span_ > 1) step_d = std::min(1e9, double(tick_span_) * std::max(1.0, std::ceil(step_d / double(tick_span_))));
     QFont f = font();
-    f.setPointSizeF(qMax(6.5, f.pointSizeF() - 1));
+    f.setPointSizeF(qMax(6.0, f.pointSizeF() - 2));
     p.setFont(f);
     const QFontMetrics fm = p.fontMetrics();
     const QString cur_label = frame_label(time_, timecode_, fps_);
     const double current = x_of(time_);
-    const int labelWidth = fm.horizontalAdvance(cur_label);
     const bool visible = time_ >= view_start_ && time_ <= view_end_;
-    const double cur_label_x = current + 4 + labelWidth <= width() - 2 ? current + 4 : current - 4 - labelWidth;
-    const QColor label_col = enabled_ ? text_col : token("disabled", colors, QPalette::Text, QPalette::Disabled);
-    const QColor tick_col = enabled_ ? dim_col : label_col;
+    const QColor tick_col = enabled_ ? dim_col : token("disabled", colors, QPalette::Text, QPalette::Disabled);
+    // The playhead is a lighter shaded column over the current frame; labels and ticks stay legible over it.
+    const double box_w = qBound(9.0, w / qMax(1.0, span), 16.0);
+    double box_left = current - box_w * 0.5;
+    if (visible) {
+        QColor box = box_col;
+        if (!enabled_) box = token("disabled", colors, QPalette::Text, QPalette::Disabled);
+        else if (box == well) box = well.lighter(125);
+        box_left = qBound(0.0, box_left, std::max(0.0, w - box_w));
+        p.fillRect(QRectF(box_left, 0, box_w, height()), box);
+    }
+    const int label_baseline = fm.ascent() + 1;
+    const int tick_top = qMin(height() - 4, fm.height() + 1);
     p.setPen(tick_col);
-    // Major ticks and labels step by step_d; single-frame ticks appear only when there is room for them, so a wide
-    // zoomed-out view never loops over a million frames on a repaint.
     for (double m = std::ceil(view_start_ / step_d) * step_d; m <= view_end_; m += step_d) {
         const double x = x_of(m);
-        p.drawLine(QPointF(x, 0), QPointF(x, height()));
-        if (!visible || std::abs(m - std::round(time_)) > 0.5) {
-            const QString text = frame_label(m, timecode_, fps_);
-            const int tw = fm.horizontalAdvance(text);
-            if (!visible || x + 3 + tw < cur_label_x - 2 || x > cur_label_x + labelWidth + 2)
-                p.drawText(QPointF(x + 3, fm.ascent() + 1), text);
-        }
+        p.drawLine(QPointF(x, tick_top), QPointF(x, tick_bottom));
+        p.drawText(QPointF(x + 3, label_baseline), frame_label(m, timecode_, fps_));
     }
-    if (w / span >= 4) {
-        const int from = int(std::ceil(view_start_)), to = int(std::floor(view_end_));
-        for (int fr = from; fr <= to; ++fr) {
-            const double x = x_of(fr);
-            p.drawLine(QPointF(x, ruler_top), QPointF(x, ruler_bottom));
-        }
-    }
-    // Key ticks at the bottom of the well: red for keys, green for breakdowns.
+    // Key ticks span the whole Time Slider height: red for keys, light green for breakdowns, in every theme.
     if (show_keys && enabled_)
         for (double k : keys_) {
             if (k < view_start_ || k > view_end_) continue;
             const double kx = x_of(k);
             const double kw = std::max(1, tick_width_);
-            p.fillRect(QRectF(kx - kw * 0.5, tick_bottom - 9, kw, 9), breakdowns_.contains(k) ? breakdown_col : key_col);
+            p.fillRect(QRectF(kx - kw * 0.5, 0, kw, height()), breakdowns_.contains(k) ? breakdown_col : key_col);
         }
-    // The playhead sits over the ruler and ticks, with a small flag at the top so it stays legible when zoomed in.
+    // The current frame number sits in the lower row inside the shaded column, clear of the ruler labels above.
     if (visible) {
-        QColor pc = enabled_ ? play_col : token("disabled", colors, QPalette::Text, QPalette::Disabled);
-        const double marker = qBound(2.0, w / span, 4.0);
-        p.fillRect(QRectF(current - marker / 2, ruler_top, marker, ruler_bottom - ruler_top), pc);
-        p.setPen(pc);
-        p.drawPolygon(QPolygonF({QPointF(current - 4, ruler_top), QPointF(current + 4, ruler_top), QPointF(current, ruler_top + 6)}));
-        p.drawText(QPointF(cur_label_x, ruler_top + fm.ascent() + 1), cur_label);
+        p.setPen(enabled_ ? bright_col : token("disabled", colors, QPalette::Text, QPalette::Disabled));
+        const double tw = fm.horizontalAdvance(cur_label);
+        double tx = box_left + (box_w - tw) * 0.5;
+        tx = qBound(2.0, tx, std::max(2.0, w - tw - 2.0));
+        const double ty = height() - fm.descent() - 3;
+        p.drawText(QPointF(tx, ty), cur_label);
     }
-    p.setPen(border);
-    p.drawLine(QPointF(0, height() - 0.5), QPointF(width(), height() - 0.5));
 }
 
 void TimeSlider::cancel_drag() {
@@ -1145,17 +1136,43 @@ void SoundStrip::mouseReleaseEvent(QMouseEvent* e) {
 // ---------------------------------------------------------------------------------------------------------------------
 // Range slider
 
+namespace {
+QFont range_label_font(const QFont& base) {
+    QFont f = base;
+    f.setPointSizeF(qMax(6.5, f.pointSizeF() - 1));
+    return f;
+}
+} // namespace
+
 RangeSlider::RangeSlider(QWidget* parent) : QWidget(parent) {
     setMinimumHeight(29);
     setMinimumWidth(70);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     setObjectName("rangeSlider");
     setMouseTracking(true);
+    editor_ = new TimeField(this);
+    editor_->setObjectName("rangeValueEdit");
+    editor_->setButtonSymbols(QAbstractSpinBox::NoButtons);
+    editor_->setAlignment(Qt::AlignCenter);
+    editor_->setFixedHeight(24);
+    editor_->hide();
+    connect(editor_, &QSpinBox::editingFinished, this, &RangeSlider::commit_editor);
+    editor_->installEventFilter(this);
+    if (QLineEdit* edit = editor_->findChild<QLineEdit*>()) edit->installEventFilter(this);
 }
 
 void RangeSlider::set(double ast, double min, double max, double aet) {
     if (ast == ast_ && min == min_ && max == max_ && aet == aet_) return;
     ast_ = ast, min_ = min, max_ = max, aet_ = qMax(ast + 1, aet);
+    update();
+}
+
+void RangeSlider::set_timecode(bool on, double fps) {
+    fps = qMax(1.0, fps);
+    if (timecode_ == on && qFuzzyCompare(fps_, fps)) return;
+    timecode_ = on;
+    fps_ = fps;
+    if (editor_) editor_->set_timecode(on, fps);
     update();
 }
 
@@ -1170,6 +1187,82 @@ double RangeSlider::frame_at(double x) const {
 int RangeSlider::grab_at_x(double x) const {
     const double a = x_of(min_), b = x_of(max_);
     return std::abs(x - a) < 8 ? 0 : std::abs(x - b) < 8 ? 1 : (x > a && x < b ? 2 : -1);
+}
+
+QRectF RangeSlider::label_rect(bool start) const {
+    const QFontMetrics fm(range_label_font(font()));
+    const double a = qBound(0.0, x_of(min_), double(width()));
+    const double b = qBound(0.0, x_of(max_), double(width()));
+    const double bar_y = 7.0, bar_h = std::max(1.0, height() - 9.0), gw = 10.0;
+    const QString text = frame_label(start ? min_ : max_, timecode_, fps_);
+    const int tw = fm.horizontalAdvance(text);
+    if (b - a >= 48) {
+        const double x = start ? a + gw + 4 : b - gw - 4 - tw;
+        return QRectF(x, bar_y, tw, bar_h);
+    }
+    // A narrow bar shows one combined label; the nearer half edits its own end.
+    const double mid = (a + b) * 0.5;
+    return QRectF(start ? a : mid, bar_y, std::max(1.0, (b - a) * 0.5), bar_h);
+}
+
+void RangeSlider::open_editor(bool start) {
+    if (!editor_) return;
+    if (editing_) commit_editor();
+    editing_ = true;
+    editing_start_ = start;
+    const double val = start ? min_ : max_;
+    editor_->set_timecode(timecode_, fps_);
+    editor_->setValue(int(std::llround(val)));
+    const QFontMetrics fm(range_label_font(font()));
+    const int w = qMax(38, fm.horizontalAdvance(frame_label(val, timecode_, fps_)) + 26);
+    const double a = qBound(0.0, x_of(min_), double(width()));
+    const double b = qBound(0.0, x_of(max_), double(width()));
+    const int x = start ? int(a + 12) : int(b - w + 10);
+    const int cx = std::clamp(x, 0, std::max(0, width() - w));
+    editor_->setFixedSize(w, 24);
+    editor_->move(cx, std::max(0, (height() - 24) / 2));
+    editor_->show();
+    editor_->raise();
+    editor_->setFocus(Qt::MouseFocusReason);
+    editor_->selectAll();
+    if (QLineEdit* edit = editor_->findChild<QLineEdit*>()) edit->selectAll();
+    update();
+}
+
+void RangeSlider::commit_editor() {
+    if (!editing_) return;
+    editing_ = false;
+    const int value = editor_ ? editor_->value() : int(editing_start_ ? min_ : max_);
+    if (editor_) editor_->hide();
+    double mn = min_, mx = max_;
+    if (editing_start_)
+        mn = std::clamp(double(value), ast_, std::max(ast_, mx - 1.0));
+    else
+        mx = std::clamp(double(value), mn + 1.0, std::max(mn + 1.0, aet_));
+    if (mn != min_ || mx != max_) {
+        min_ = mn;
+        max_ = mx;
+        update();
+        emit rangeChanged(min_, max_);
+    } else {
+        update();
+    }
+}
+
+void RangeSlider::cancel_editor() {
+    if (!editing_) return;
+    editing_ = false;
+    if (editor_) editor_->hide();
+    update();
+}
+
+bool RangeSlider::eventFilter(QObject* o, QEvent* e) {
+    if (editor_ && (o == editor_ || o == editor_->findChild<QLineEdit*>()) && e->type() == QEvent::KeyPress &&
+        static_cast<QKeyEvent*>(e)->key() == Qt::Key_Escape) {
+        cancel_editor();
+        return true;
+    }
+    return QWidget::eventFilter(o, e);
 }
 
 void RangeSlider::paintEvent(QPaintEvent*) {
@@ -1208,18 +1301,19 @@ void RangeSlider::paintEvent(QPaintEvent*) {
     p.drawRect(QRectF(a, bar.y(), gw, bar.height()));
     p.setBrush(grab_ == 1 || grab_ == 2 ? hi : grip);
     p.drawRect(QRectF(b - gw, bar.y(), gw, bar.height()));
-    QFont f = font();
-    f.setPointSizeF(qMax(6.5, f.pointSizeF() - 1));
+    const QFont f = range_label_font(font());
     p.setFont(f);
     p.setPen(label);
     const QString start_label = frame_label(min_, timecode_, fps_);
     const QString end_label = frame_label(max_, timecode_, fps_);
     if (b - a >= 48) {
-        p.drawText(QRectF(a + gw + 4, bar.y(), b - a - 2 * gw - 8, bar.height()),
-                   Qt::AlignVCenter | Qt::AlignLeft, start_label);
-        p.drawText(QRectF(a + gw + 4, bar.y(), b - a - 2 * gw - 8, bar.height()),
-                   Qt::AlignVCenter | Qt::AlignRight, end_label);
-    } else {
+        if (!(editing_ && editing_start_))
+            p.drawText(QRectF(a + gw + 4, bar.y(), b - a - 2 * gw - 8, bar.height()),
+                       Qt::AlignVCenter | Qt::AlignLeft, start_label);
+        if (!(editing_ && !editing_start_))
+            p.drawText(QRectF(a + gw + 4, bar.y(), b - a - 2 * gw - 8, bar.height()),
+                       Qt::AlignVCenter | Qt::AlignRight, end_label);
+    } else if (!editing_) {
         p.drawText(bar, Qt::AlignVCenter | Qt::AlignCenter, QString("%1 - %2").arg(start_label, end_label));
     }
     p.setPen(edge);
@@ -1227,6 +1321,7 @@ void RangeSlider::paintEvent(QPaintEvent*) {
 }
 
 void RangeSlider::mousePressEvent(QMouseEvent* e) {
+    if (editing_) commit_editor();
     if (e->button() == Qt::RightButton) {
         grab_ = -1;
         unsetCursor();
@@ -1269,6 +1364,26 @@ void RangeSlider::mouseMoveEvent(QMouseEvent* e) {
 void RangeSlider::mouseReleaseEvent(QMouseEvent*) {
     grab_ = -1;
     unsetCursor();
+}
+
+void RangeSlider::mouseDoubleClickEvent(QMouseEvent* e) {
+    if (e->button() != Qt::LeftButton) {
+        QWidget::mouseDoubleClickEvent(e);
+        return;
+    }
+    if (editing_) commit_editor();
+    const double a = qBound(0.0, x_of(min_), double(width()));
+    const double b = qBound(0.0, x_of(max_), double(width()));
+    const QPointF pos = e->position();
+    if (b - a < 48) {
+        if (pos.x() >= a - 4 && pos.x() <= b + 4) open_editor(pos.x() < (a + b) * 0.5);
+        return;
+    }
+    if (label_rect(true).adjusted(-5, -6, 5, 6).contains(pos)) {
+        open_editor(true);
+        return;
+    }
+    if (label_rect(false).adjusted(-5, -6, 5, 6).contains(pos)) open_editor(false);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
