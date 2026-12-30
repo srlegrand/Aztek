@@ -1,0 +1,365 @@
+#!/usr/bin/env python3
+"""Pointer-context J hold-to-snap check (issue #2184).
+
+Usage: context_aware_j_snap.py build/aztek [shots dir]
+
+Runs the app under the offscreen Qt platform, puts the pointer over the viewport and over the UV Editor, presses and
+releases J through the real hotkey path, and checks the active drag stepping, the Move/Rotate/Scale Tool Settings
+controls, the UV Toolkit's dedicated controls, restoration of saved settings and isolation between editors.
+"""
+import os
+import subprocess
+import sys
+import tempfile
+
+BIN = os.path.abspath(sys.argv[1])
+SHOTS = os.path.abspath(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2] else None
+if SHOTS:
+    os.makedirs(SHOTS, exist_ok=True)
+
+work = tempfile.mkdtemp(prefix="aztek_j_snap_")
+result = os.path.join(work, "result.txt")
+driver = os.path.join(work, "driver.py")
+mel = os.path.join(work, "driver.mel")
+
+DRIVER = r'''
+import os, math, traceback
+from PySide6 import QtCore, QtGui, QtWidgets
+from PySide6.QtTest import QTest
+import aztek.cmds as cmds
+import aztek.mel as mel
+
+RESULT = os.environ["J_SNAP_RESULT"]
+SHOTS = os.environ.get("J_SNAP_SHOTS", "")
+failures = []
+def log(s):
+    open(RESULT, "a").write(str(s) + "\n")
+def check(what, ok, detail=""):
+    log(("ok   " if ok else "FAIL ") + what + ((" " + str(detail)) if detail != "" else ""))
+    if not ok:
+        failures.append(what)
+    return ok
+def app():
+    return QtWidgets.QApplication.instance()
+def wait(ms=160):
+    QTest.qWait(ms)
+def main_win():
+    return next(w for w in app().topLevelWidgets() if w.inherits("az::MainWindow"))
+def view():
+    return next(w for w in app().allWidgets() if w.isVisible() and w.inherits("az::ViewportWidget"))
+def visible(parent, cls, name):
+    return next((w for w in parent.findChildren(cls, name) if w.isVisible()), None)
+def pointer_at(w, local=None):
+    if local is None:
+        local = QtCore.QPoint(w.width() // 2, w.height() // 2)
+    pt = w.mapToGlobal(local)
+    QtGui.QCursor.setPos(pt)
+    app().processEvents()
+    # The offscreen platform has no widgetAt backend; the app walks the visible widget tree itself.
+    return pt, w.isVisible() and w.rect().contains(local), w.metaObject().className()
+def shot(name):
+    if SHOTS:
+        (app().activeWindow() or main_win()).grab().save(os.path.join(SHOTS, name + ".png"))
+def j_down(target=None):
+    QTest.keyPress(target or app().focusWidget() or main_win(), QtCore.Qt.Key_J)
+    wait(160)
+def j_up(target=None):
+    QTest.keyRelease(target or app().focusWidget() or main_win(), QtCore.Qt.Key_J)
+    wait(160)
+def transform_controls():
+    dock = next(w for w in app().allWidgets() if isinstance(w, QtWidgets.QDockWidget) and w.objectName() == "toolDock")
+    mode = visible(dock, QtWidgets.QComboBox, "stepSnapMode")
+    size = visible(dock, QtWidgets.QDoubleSpinBox, "stepSnapSize")
+    return mode, size
+def uv_controls():
+    wins = [w for w in app().topLevelWidgets() if w.windowTitle() == "UV Editor" and w.isVisible()]
+    if not wins:
+        return {}, None, None
+    win = wins[0]
+    out = {
+        "moveMode": win.findChild(QtWidgets.QLineEdit, "uvTkMoveSnapMode"),
+        "moveStep": win.findChild(QtWidgets.QDoubleSpinBox, "uvTkMoveStep"),
+        "rotMode": win.findChild(QtWidgets.QLineEdit, "uvTkRotateSnapMode"),
+        "rotStep": win.findChild(QtWidgets.QDoubleSpinBox, "uvTkRotateStep"),
+        "scaleMode": win.findChild(QtWidgets.QLineEdit, "uvTkScaleSnapMode"),
+        "scaleStep": win.findChild(QtWidgets.QDoubleSpinBox, "uvTkScaleStep"),
+    }
+    canvas = win.findChild(QtWidgets.QWidget, "uvCanvas")
+    # Keep the window wrapper alive: dropping it can release the whole editor on some Qt builds.
+    return out, canvas, win
+def uv_snap_flags():
+    return [bool(cmds.texMoveContext("texMoveContext", q=True, snap=True)),
+            bool(cmds.texRotateContext("texRotateContext", q=True, snap=True)),
+            bool(cmds.texScaleContext("texScaleContext", q=True, snap=True))]
+def manip_flags():
+    return [bool(cmds.manipMoveContext("Move", q=True, snap=True)),
+            bool(cmds.manipRotateContext("Rotate", q=True, snap=True)),
+            bool(cmds.manipScaleContext("Scale", q=True, snap=True))]
+def middle_drag(v, dx, dy, offset=None):
+    v = view()
+    start = QtCore.QPoint(v.width() // 2, v.height() // 2) + QtCore.QPoint(*(offset or (0, 0)))
+    end = start + QtCore.QPoint(dx, dy)
+    QTest.mousePress(v, QtCore.Qt.MiddleButton, pos=start); wait(40)
+    QTest.mouseMove(v, end); wait(40)
+    QTest.mouseRelease(v, QtCore.Qt.MiddleButton, pos=end); wait(170)
+def middle_arc(v):
+    v = view()
+    c = QtCore.QPoint(v.width() // 2, v.height() // 2)
+    pts = [c + QtCore.QPoint(-200, 0), c + QtCore.QPoint(-140, -140), c + QtCore.QPoint(0, -200), c + QtCore.QPoint(140, -140)]
+    QTest.mousePress(v, QtCore.Qt.MiddleButton, pos=pts[0]); wait(40)
+    for p in pts[1:]:
+        QTest.mouseMove(v, p); wait(40)
+    QTest.mouseRelease(v, QtCore.Qt.MiddleButton, pos=pts[-1]); wait(170)
+def multiple_of(v, step, tol=2e-4):
+    return abs(v / step - round(v / step)) < tol
+def translation():
+    return cmds.xform("jBox", q=True, ws=True, t=True)
+def rotation():
+    return [cmds.getAttr("jBox.rotate" + a) for a in "XYZ"]
+def matrix():
+    return cmds.xform("jBox", q=True, ws=True, matrix=True)
+def rot_angle_deg(m0, m1):
+    a = [m0[0:3], m0[4:7], m0[8:11]]
+    b = [m1[0:3], m1[4:7], m1[8:11]]
+    tr = sum(a[r][c] * b[r][c] for r in range(3) for c in range(3))
+    return math.degrees(math.acos(max(-1.0, min(1.0, (tr - 1.0) / 2.0))))
+def scale():
+    return [cmds.getAttr("jBox.scale" + a) for a in "XYZ"]
+
+def main():
+    try:
+        cmds.file(new=True, force=True)
+        cmds.currentUnit(linear="cm")
+        cmds.polyCube(name="jBox")
+        cmds.select("jBox", replace=True)
+        wait(200)
+        v = view()
+        dock = next(w for w in app().allWidgets() if isinstance(w, QtWidgets.QDockWidget) and w.objectName() == "toolDock")
+        dock.show(); dock.raise_(); wait(200)
+        v.setFocus(); QTest.keyClick(v, QtCore.Qt.Key_W); wait(180)
+        mode, size = transform_controls()
+        check("Tool Settings step-snap controls present", mode is not None and size is not None)
+        if mode is None or size is None:
+            log("DONE FAIL"); os._exit(1)
+        pt, under_ok, under_name = pointer_at(v)
+        check("pointer over viewport resolves to the view", under_ok, under_name)
+
+        # Move tool: J drives both the drag and the Move Tool Settings step-snap controls.
+        check("Move Step Snap starts Off and disabled", mode.currentText() == "Off" and not size.isEnabled(),
+              (mode.currentText(), size.value(), size.isEnabled()))
+        t0 = translation()
+        middle_drag(v, 70, 30)
+        t1 = translation()
+        moved = [abs(b - a) for a, b in zip(t0, t1)]
+        check("Move drag without J is free", max(moved) > 0.05 and
+              not all(multiple_of(d, 1.0) for d in moved if abs(d) > 1e-6), (t0, t1))
+        pointer_at(v); j_down()
+        check("J over viewport sets Move Step Snap to Relative 1.0",
+              mode.currentText() == "Relative" and size.isEnabled() and abs(size.value() - 1.0) < 1e-6,
+              (mode.currentText(), size.value(), size.isEnabled()))
+        check("J over viewport leaves saved manipMoveContext snap off", manip_flags() == [False, False, False], manip_flags())
+        u_early, _, _ = uv_controls()
+        check("J over viewport does not touch UV contexts",
+              all(not f for f in uv_snap_flags()) and
+              all(u_early[k].text() == "Off" for k in ("moveMode", "rotMode", "scaleMode") if k in u_early),
+              uv_snap_flags())
+        shot("2184-j-viewport-move")
+        t2 = translation()
+        middle_drag(v, 70, 30)
+        t3 = translation()
+        moved = [abs(b - a) for a, b in zip(t2, t3)]
+        check("J steps the viewport Move drag in 1 unit",
+              max(moved) > 0.05 and all(multiple_of(d, 1.0) for d in moved if abs(d) > 1e-6), (t2, t3))
+        j_up()
+        check("J release restores Move Step Snap Off and disabled", mode.currentText() == "Off" and not size.isEnabled(),
+              (mode.currentText(), size.value(), size.isEnabled()))
+        t4 = translation()
+        middle_drag(v, 53, 17)
+        t5 = translation()
+        moved = [abs(b - a) for a, b in zip(t4, t5)]
+        check("Move drag after J release is free again", max(moved) > 0.05 and
+              not all(multiple_of(d, 1.0) for d in moved if abs(d) > 1e-6), (t4, t5))
+
+        # A saved step size stays intact through the hold and wins over the J fallback.
+        cmds.manipMoveContext("Move", e=True, snap=True, snapValue=2.5); wait(180)
+        check("saved Move step shows in Tool Settings", mode.currentText() == "Relative" and abs(size.value() - 2.5) < 1e-6,
+              (mode.currentText(), size.value()))
+        pointer_at(v); j_down()
+        check("J keeps saved Move step 2.5", mode.currentText() == "Relative" and abs(size.value() - 2.5) < 1e-6,
+              (mode.currentText(), size.value()))
+        t6 = translation()
+        middle_drag(v, 70, 30)
+        t7 = translation()
+        moved = [abs(b - a) for a, b in zip(t6, t7)]
+        check("saved Move step 2.5 drives the J stepped drag",
+              max(moved) > 0.05 and all(multiple_of(d, 2.5) for d in moved if abs(d) > 1e-6), (t6, t7))
+        j_up()
+        check("J release leaves persistent Move step 2.5",
+              mode.currentText() == "Relative" and abs(size.value() - 2.5) < 1e-6 and size.isEnabled() and
+              cmds.manipMoveContext("Move", q=True, snap=True) is True, (mode.currentText(), size.value()))
+        cmds.manipMoveContext("Move", e=True, snap=False, snapValue=1.0); wait(180)
+
+        # Rotate tool: J steps the drag in 15 degrees and the Tool Settings section follows it.
+        v.setFocus(); QTest.keyClick(v, QtCore.Qt.Key_E); wait(180)
+        check("Rotate Step Snap starts Off and disabled", mode.currentText() == "Off" and not size.isEnabled(),
+              (mode.currentText(), size.value()))
+        m_free0 = matrix()
+        middle_arc(v)
+        ang_free = rot_angle_deg(m_free0, matrix())
+        check("Rotate drag without J is free", ang_free > 1.0 and not multiple_of(ang_free, 15.0, 0.02), ang_free)
+        pointer_at(v); j_down()
+        check("J over viewport sets Rotate Step Snap to Relative 15.0",
+              mode.currentText() == "Relative" and size.isEnabled() and abs(size.value() - 15.0) < 1e-6,
+              (mode.currentText(), size.value()))
+        m0 = matrix()
+        middle_arc(v)
+        ang = rot_angle_deg(m0, matrix())
+        check("J steps the viewport Rotate drag in 15 degrees",
+              ang > 1.0 and abs(ang / 15.0 - round(ang / 15.0)) < 0.01, ang)
+        j_up()
+        check("J release restores Rotate Step Snap Off and disabled", mode.currentText() == "Off" and not size.isEnabled(),
+              (mode.currentText(), size.value()))
+
+        # Scale tool: J steps the drag by 1.0 and the Tool Settings section follows it.
+        v.setFocus(); QTest.keyClick(v, QtCore.Qt.Key_R); wait(180)
+        check("Scale Step Snap starts Off and disabled", mode.currentText() == "Off" and not size.isEnabled(),
+              (mode.currentText(), size.value()))
+        pointer_at(v); j_down()
+        check("J over viewport sets Scale Step Snap to Relative 1.0",
+              mode.currentText() == "Relative" and size.isEnabled() and abs(size.value() - 1.0) < 1e-6,
+              (mode.currentText(), size.value()))
+        s0 = scale()
+        middle_drag(v, 90, 0)
+        s1 = scale()
+        changed = [abs(b - a) for a, b in zip(s0, s1) if abs(b - a) > 1e-4]
+        check("J steps the viewport Scale drag in 1 unit",
+              bool(changed) and all(multiple_of(d, 1.0) for d in changed), (s0, s1))
+        j_up()
+        check("J release restores Scale Step Snap Off and disabled", mode.currentText() == "Off" and not size.isEnabled(),
+              (mode.currentText(), size.value()))
+
+        # UV Editor: J belongs to its own contexts and dedicated controls, with no viewport leakage.
+        mel.eval("UVEditor;")
+        wait(320)
+        cmds.polyCube(name="jUvBox"); cmds.select("jUvBox.map[0:3]", replace=True); wait(250)
+        u, canvas, uv_win = uv_controls()
+        check("UV Editor and its toolkit controls are open", canvas is not None and all(u.values()), list(u))
+        if canvas is None or not all(u.values()):
+            log("DONE FAIL"); os._exit(1)
+        pt, under_ok, under_name = pointer_at(canvas)
+        check("pointer over UV canvas resolves to the canvas", under_ok, under_name)
+        check("UV step snaps start Off", uv_snap_flags() == [False, False, False], uv_snap_flags())
+        j_down()
+        check("J over UV Editor turns on all three dedicated Step Snap selectors",
+              all(u[k].text() == "On" for k in ("moveMode", "rotMode", "scaleMode")) and
+              all(u[k].isEnabled() for k in ("moveStep", "rotStep", "scaleStep")),
+              [(k, u[k].text() if hasattr(u[k], "text") else u[k].value()) for k in u])
+        check("J over UV Editor turns on the UV contexts only",
+              uv_snap_flags() == [True, True, True] and manip_flags() == [False, False, False],
+              (uv_snap_flags(), manip_flags()))
+        check("J over UV Editor leaves viewport Tool Settings step controls untouched",
+              mode.currentText() == "Off" and not size.isEnabled(), (mode.currentText(), size.value()))
+        shot("2184-j-uv-editor")
+        j_up()
+        check("J release restores UV Toolkit selectors and UV contexts",
+              all(u[k].text() == "Off" for k in ("moveMode", "rotMode", "scaleMode")) and
+              all(not u[k].isEnabled() for k in ("moveStep", "rotStep", "scaleStep")) and
+              uv_snap_flags() == [False, False, False],
+              [(k, u[k].text()) for k in ("moveMode", "rotMode", "scaleMode")])
+
+        # A persistent UV Rotate step snap survives a J hold and release.
+        cmds.texRotateContext("texRotateContext", e=True, snap=True); wait(160)
+        pointer_at(canvas); j_down()
+        check("J overlays persistent UV Rotate step snap",
+              u["rotMode"].text() == "On" and u["rotStep"].isEnabled() and uv_snap_flags() == [True, True, True])
+        j_up()
+        check("J release restores persistent UV Rotate step snap",
+              u["moveMode"].text() == "Off" and u["rotMode"].text() == "On" and u["scaleMode"].text() == "Off" and
+              not u["moveStep"].isEnabled() and u["rotStep"].isEnabled() and not u["scaleStep"].isEnabled() and
+              uv_snap_flags() == [False, True, False], uv_snap_flags())
+        cmds.texRotateContext("texRotateContext", e=True, snap=False); wait(160)
+
+        # UV Scale tool: vertical pointer movement drives V, horizontal drives U, each with step snapping.
+        cmds.texScaleContext("texScaleContext", e=True, snap=True, snapValue=0.5); wait(160)
+        cmds.polyCube(name="jUvScale"); cmds.select("jUvScale.map[0:3]", replace=True); wait(250)
+        canvas.setFocus(); QTest.keyClick(canvas, QtCore.Qt.Key_R); wait(100)
+        w, h = canvas.width(), canvas.height(); sc = min(w, h) * 0.85
+        def uv_screen(a, b):
+            return QtCore.QPoint(int(round(w / 2 + (a - 0.5) * sc)), int(round(h / 2 - (b - 0.5) * sc)))
+        def uvs(mesh, n=4):
+            return [tuple(cmds.polyEditUV("%s.map[%d]" % (mesh, i), q=True)) for i in range(n)]
+        def canvas_drag(from_pt, to_pt):
+            QTest.mousePress(canvas, QtCore.Qt.LeftButton, pos=from_pt); wait(40)
+            drag_ev = QtGui.QMouseEvent(QtCore.QEvent.MouseMove, QtCore.QPointF(to_pt),
+                                        QtCore.QPointF(canvas.mapToGlobal(to_pt)),
+                                        QtCore.Qt.NoButton, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier)
+            QtWidgets.QApplication.sendEvent(canvas, drag_ev); wait(50)
+            QTest.mouseRelease(canvas, QtCore.Qt.LeftButton, pos=to_pt); wait(160)
+        def expected_scaled(before, fu, fv):
+            return [(round(0.5 + fu * (p[0] - 0.5), 4), round(0.5 + fv * (p[1] - 0.5), 4)) for p in before]
+        def all_near(a, b, tol=2e-3):
+            return all(abs(x[0] - y[0]) < tol and abs(x[1] - y[1]) < tol for x, y in zip(a, b))
+        def set_manual_pivot(a, b):
+            canvas.setFocus(); QTest.keyClick(canvas, QtCore.Qt.Key_D); wait(60)
+            QTest.mouseClick(canvas, QtCore.Qt.LeftButton, pos=uv_screen(a, b)); wait(80)
+            QTest.keyClick(canvas, QtCore.Qt.Key_D); wait(60)
+        factor = round(1.0 + math.floor((math.exp(30 * 0.01) - 1.0) / 0.5 + 0.5) * 0.5, 4)
+        center = uv_screen(0.5, 0.5)
+        set_manual_pivot(0.5, 0.5)
+        before = uvs("jUvScale")
+        canvas_drag(center, center + QtCore.QPoint(0, -30))
+        after = uvs("jUvScale")
+        exp = expected_scaled(before, 1.0, factor)
+        check("UV Scale vertical drag changes V only with step snap", all_near(after, exp, 2e-3), (before, after, exp))
+        # The Y handle sits above the pivot: dragging it vertically changes V, horizontal does not.
+        y_handle = center + QtCore.QPoint(0, -20)
+        before = uvs("jUvScale")
+        canvas_drag(y_handle, y_handle + QtCore.QPoint(0, -30))
+        after = uvs("jUvScale")
+        exp = expected_scaled(before, 1.0, factor)
+        check("UV Scale Y handle vertical drag changes V with step snap", all_near(after, exp, 2e-3), (before, after, exp))
+        before = uvs("jUvScale")
+        canvas_drag(y_handle, y_handle + QtCore.QPoint(30, 0))
+        after = uvs("jUvScale")
+        check("UV Scale Y handle horizontal drag leaves UVs alone", all_near(after, before, 2e-3), (before, after))
+        # Horizontal movement on the centre handle changes U only.
+        set_manual_pivot(0.5, 0.5)
+        before = uvs("jUvScale")
+        canvas_drag(center, center + QtCore.QPoint(30, 0))
+        after = uvs("jUvScale")
+        exp = expected_scaled(before, factor, 1.0)
+        check("UV Scale horizontal drag changes U only with step snap", all_near(after, exp, 2e-3), (before, after, exp))
+        cmds.texScaleContext("texScaleContext", e=True, snap=False, snapValue=1.0); wait(160)
+
+        check("no check failures", not failures, failures)
+    except Exception:
+        log("FAIL exception\n" + traceback.format_exc())
+        failures.append("exception")
+    log("DONE PASS" if not failures else "DONE FAIL")
+    os._exit(0)
+
+QtCore.QTimer.singleShot(900, main)
+'''
+
+open(driver, "w").write(DRIVER)
+open(mel, "w").write('''python("exec(open('%s').read())");
+''' % driver.replace("\\", "/"))
+env = dict(os.environ, J_SNAP_RESULT=result, QT_QPA_PLATFORM="offscreen")
+if SHOTS:
+    env["J_SNAP_SHOTS"] = SHOTS
+env["XDG_CONFIG_HOME"] = os.path.join(work, "config")
+env["XDG_DATA_HOME"] = os.path.join(work, "data")
+log_path = os.path.join(work, "app.log")
+with open(log_path, "w") as log:
+    try:
+        subprocess.run([BIN, "--script", mel], env=env, stdout=log, stderr=log, timeout=180, check=False)
+    except subprocess.TimeoutExpired:
+        pass
+try:
+    lines = open(result).read().splitlines()
+except OSError:
+    lines = []
+ok = bool(lines) and lines[-1] == "DONE PASS" and "FAIL" not in "\n".join(lines)
+print("\n".join(lines) if lines else open(log_path).read()[-4000:])
+print("context_aware_j_snap: " + ("PASS" if ok else "FAIL") + " (" + work + ")")
+sys.exit(0 if ok else 1)

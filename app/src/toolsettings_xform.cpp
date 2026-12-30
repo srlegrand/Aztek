@@ -279,11 +279,14 @@ QWidget* ToolSettings::build_transform_page() {
     form->addRow("", custom_row_);
 
     step_mode_ = new QComboBox(w);
+    step_mode_->setObjectName("stepSnapMode");
     step_mode_->addItems({"Off", "Relative", "Absolute"});
     step_size_ = new QDoubleSpinBox(w);
+    step_size_->setObjectName("stepSnapSize");
     step_size_->setRange(0.001, 100000);
     step_size_->setDecimals(3);
     auto apply_step = [this] {
+        if (loading_) return;
         int m = step_mode_->currentIndex();
         step_size_->setEnabled(m != 0);
         ctx_set("snapRelative", m != 2);
@@ -423,11 +426,16 @@ void ToolSettings::refresh_transform() {
         }
         int at = axis_->findData(ctx_get("mode").toInt());
         if (at >= 0) axis_->setCurrentIndex(at);
-        bool snap = ctx_get("snap").toBool();
+        bool snap = discrete_hold_ || ctx_get("snap").toBool();
         bool rel = ctx_get("snapRelative").isNull() || ctx_get("snapRelative").toBool();
+        // While J is held, show the step the drag actually uses: the saved step when Step Snap is on, or the
+        // held-J default (1 unit for Move/Scale, 15 degrees for Rotate). Saved settings are not written.
+        double step = discrete_hold_ && !ctx_get("snap").toBool()
+            ? (tool_ == "rotate" ? 15.0 : 1.0)
+            : ctx_get("snapValue").toDouble(1.0);
         step_mode_->setCurrentIndex(!snap ? 0 : rel ? 1 : 2);
         step_size_->setEnabled(snap);
-        if (!step_size_->hasFocus()) step_size_->setValue(ctx_get("snapValue").toDouble(1.0));
+        if (!step_size_->hasFocus()) step_size_->setValue(step);
         for (const auto& [box, flag] : checks_) {
             QJsonValue v = ctx_get(flag);
             // Prevent Negative Scale starts on.

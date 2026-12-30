@@ -1350,6 +1350,7 @@ void ToolSettings::set_discrete_hold(bool on) {
     if (discrete_hold_ == on) return;
     discrete_hold_ = on;
     if (tool_ == "showManip") refresh_showmanip();
+    else if (stack_->currentWidget() == transform_page_) refresh_transform();
 }
 
 void ToolSettings::refresh_showmanip() {
