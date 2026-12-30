@@ -2,12 +2,12 @@
 //! them, as the reference's renderer runs its own: a colour correction, a denoiser (Open Image Denoise) and lens effects
 //! (vignetting and bloom).
 //!
-//! The colour correction was measured against the reference's renderer (29/12/2026): luminance with fixed weights;
+//! The colour correction was measured against the reference's renderer: luminance with fixed weights;
 //! each of shadows, midtones and highlights is graded on the input and the three blended by weights of that luminance;
 //! the whole image is graded after them. A grade is saturation about the luminance, contrast about 0.18, gamma, gain,
 //! then offset, contrast and gamma leaving values at or below zero as they are.
 //!
-//! The lens effects were measured against the reference's renderer (30/12/2026); see `LensEffects`.
+//! The lens effects were measured against the reference's renderer; see `LensEffects`.
 
 use glam::{Vec3, Vec4};
 use rayon::prelude::*;
@@ -95,7 +95,7 @@ impl ColorCorrect {
     }
 }
 
-/// What a lens does to the image, as the reference's lens effects imager does it (measured 30/12/2026).
+/// What a lens does to the image, as the reference's lens effects imager does it, as measured.
 ///
 /// Bloom first: a pixel whose luminance (`LUMA`) is above the threshold spreads its whole colour, nothing taken off,
 /// over its neighbours, by the strength and the tint; one at or below it spreads nothing. The spread is a base blur

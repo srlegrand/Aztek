@@ -463,7 +463,7 @@ mod tests {
 /// The cell noise patterns, in the order of the reference's renderer's `pattern` enum.
 pub const CELL_PATTERNS: &[&str] = &["noise1", "noise2", "cell1", "cell2", "worley1", "worley2", "alligator"];
 
-// What follows is the reference renderer's cell noise as measured through kick (29/12/2026), exactly where it does not
+// What follows is the reference renderer's cell noise as measured through kick, exactly where it does not
 // depend on its random numbers, and with the same distributions where it does:
 // - One feature point per unit cell, at the cell's lowest corner plus `randomness` times a random offset in [0, 1) on
 //   each axis. With `time` each offset runs at 2 a unit of time in a random direction per axis, turning back at the

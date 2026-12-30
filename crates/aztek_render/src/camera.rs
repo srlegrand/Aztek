@@ -267,7 +267,7 @@ mod tests {
         assert!((fov.to_degrees() - 54.43).abs() < 0.1, "{}", fov.to_degrees());
     }
 
-    /// Cameras as the reference hands them to its renderer (29/12/2026): (case, camera, image aspect, half extent,
+    /// Cameras as the reference hands them to its renderer: (case, camera, image aspect, half extent,
     /// centre), the extents at unit distance for perspective cameras and in scene units for orthographic ones.
     #[test]
     fn frames_as_the_reference_does() {

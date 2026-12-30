@@ -514,7 +514,7 @@ fn settings_table() -> Vec<(&'static str, &'static str, Vec<AttrDef>)> {
             ],
         ),
         // aiAOV, aiAOVDriver and aiAOVFilter carry the reference's attributes under its long and short names (listed
-        // from it, 29/12/2026), so a file's AOVs, drivers and filters load and save as they are.
+        // from it), so a file's AOVs, drivers and filters load and save as they are.
         ("aiAOV", "One output beside the beauty: its name, data type and which light group or lobe it holds; each of its outputs a driver and a filter.", vec![
             b("enabled", "aoven", true),
             s("name", "aovn", ""),

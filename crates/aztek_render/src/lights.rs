@@ -233,7 +233,7 @@ pub enum BlockerShape {
     Cylinder,
 }
 
-/// A light filter, as the reference's renderer has them (measured against kick on 29/12/2026).
+/// A light filter, as the reference's renderer has them (measured against kick).
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
 pub enum LightFilter {
     /// Near and far attenuation by the distance from the light: a smoothstep up from `near.0` to `near.1`, down from
@@ -251,8 +251,8 @@ pub enum LightFilter {
     Barndoor(Barndoor),
 }
 
-/// Where a point lies across a spot light's cone, as its gobo and barn doors take it (measured against kick on
-/// 30/12/2026): s from 0 on the light's -X side to 1 on its +X side and t from 0 on its +Y side to 1 on its -Y side,
+/// Where a point lies across a spot light's cone, as its gobo and barn doors take it (measured against kick):
+/// s from 0 on the light's -X side to 1 on its +X side and t from 0 on its +Y side to 1 on its -Y side,
 /// flat across the cone, 0 and 1 where the cone's edge is. None behind the light.
 #[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug)]
 pub struct ConeFrame {
@@ -483,7 +483,7 @@ pub struct PortalQuad {
     pub n: Vec3,
 }
 
-/// The light portals of a dome, as the reference's renderer uses them (measured 29/12/2026): with `mode` 1, interior
+/// The light portals of a dome, as the reference's renderer uses them (measured): with `mode` 1, interior
 /// only, the dome lights a surface only through portals, along their direction, and the camera still sees it; with 2,
 /// interior and exterior, it lights as with no portals, the portals only help find it; with 0 or no portals they are
 /// not used.
@@ -1440,7 +1440,7 @@ mod portal_tests {
 mod filter_tests {
     use super::*;
 
-    /// The kick measurements of 29/12/2026: a point light over a matte floor, filtered against unfiltered.
+    /// The kick measurements: a point light over a matte floor, filtered against unfiltered.
     #[test]
     fn decay_is_a_smoothstep_between_start_and_end() {
         let near = LightFilter::Decay { near: Some((2.0, 6.0)), far: None };

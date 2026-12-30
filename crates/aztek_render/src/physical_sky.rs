@@ -9,7 +9,7 @@
 //! is a distant light of its own (`sun_irradiance`), which the scene adds
 //! beside the dome, so that it is sampled as the small bright disk it is.
 //!
-//! As measured against the reference's renderer (29/12/2026, its physical_sky
+//! As measured against the reference's renderer (its physical_sky
 //! through kick at several elevations, turbidities and directions): it shows
 //! the model's linear Rec.709 radiance converted into the rendering space and
 //! divided by UNITS, the same for every channel within half a percent. Below
@@ -28,7 +28,7 @@ pub const SUN_SIZE: f32 = 0.51;
 
 /// Elevations of SUN_TABLE's columns, degrees.
 const SUN_ELEVATIONS: [f32; 29] = [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 10.0, 12.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 75.0, 80.0, 90.0];
-/// The reference renderer's sun, measured 29/12/2026: irradiance in linear Rec.709 for turbidity 1 to 10 (rows) at
+/// The reference renderer's sun, as measured: irradiance in linear Rec.709 for turbidity 1 to 10 (rows) at
 /// SUN_ELEVATIONS (columns), for its disk of 0.51 degrees at intensity 1. A low sun is outside Rec.709, so some blues are
 /// below zero: they come back positive in a wider rendering space.
 #[rustfmt::skip]
