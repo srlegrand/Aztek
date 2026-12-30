@@ -576,7 +576,7 @@ void MainWindow::apply_prefs() {
     };
     bar("statusLine", "uiStatusLine");
     bar("shelf", "uiShelf");
-    bar("toolbox", "uiToolbox");
+    bar("toolboxDock", "uiToolbox");
     bar("TimeSlider", "uiTimeSlider");
     bar("RangeSlider", "uiRangeSlider");
     bar("commandLine", "uiCommandLine");

@@ -140,6 +140,7 @@ MainWindow::MainWindow() {
     setDockOptions(QMainWindow::AnimatedDocks | QMainWindow::AllowTabbedDocks | QMainWindow::AllowNestedDocks);
     // The bottom right goes to the Time and Range Sliders, which run the window's width as the reference's do.
     setCorner(Qt::BottomRightCorner, Qt::BottomDockWidgetArea);
+    setCorner(Qt::BottomLeftCorner, Qt::BottomDockWidgetArea);
     setCorner(Qt::TopRightCorner, Qt::RightDockWidgetArea);
 
     panels_ = new PanelLayout(this);
@@ -1442,7 +1443,15 @@ void MainWindow::build_toolbox() {
     tb->setProperty("azControl", "ToolBox");
     tb->setMovable(false);
     tb->setIconSize(QSize(26, 26));
-    addToolBar(Qt::LeftToolBarArea, tb);
+    // A dock on the left rather than a full-height left tool bar: the bottom-left corner then lets the Time and
+    // Range Sliders run the window's full width under it, as the reference's do.
+    toolbox_dock_ = new QDockWidget("Toolbox", this);
+    toolbox_dock_->setObjectName("toolboxDock");
+    toolbox_dock_->setTitleBarWidget(new QWidget(toolbox_dock_));
+    toolbox_dock_->setFeatures(QDockWidget::NoDockWidgetFeatures);
+    toolbox_dock_->setAllowedAreas(Qt::LeftDockWidgetArea);
+    toolbox_dock_->setWidget(tb);
+    addDockWidget(Qt::LeftDockWidgetArea, toolbox_dock_);
     auto* tools = new QActionGroup(this);
     struct T { const char* id; const char* ic; const char* tip; };
     for (T t : {T{"select", "select", "Select Tool (Q)"}, T{"lasso", "lasso", "Lasso Tool"}, T{"paintSelect", "paintSelect", "Paint Selection Tool"},
@@ -1510,12 +1519,12 @@ public:
     static constexpr QDockWidget::DockWidgetFeatures features =
         QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable | QDockWidget::DockWidgetVerticalTitleBar;
     explicit SliderGrip(QWidget* parent) : QWidget(parent) {
-        setFixedWidth(10);
+        setFixedWidth(16);
         setCursor(Qt::SizeAllCursor);
         setToolTip("Drag to move, or off the window to float; double-click to dock");
     }
-    QSize sizeHint() const override { return {10, 10}; }
-    QSize minimumSizeHint() const override { return {10, 10}; }
+    QSize sizeHint() const override { return {16, 16}; }
+    QSize minimumSizeHint() const override { return {16, 16}; }
 
 protected:
     void paintEvent(QPaintEvent*) override {
@@ -1523,7 +1532,7 @@ protected:
         const QColor theme_handle = az::theme_color("handle");
         const QColor c = theme_handle.isValid() ? theme_handle : palette().color(QPalette::Mid);
         for (int y = 3; y + 2 <= height() - 2; y += 4)
-            for (int x : {2, 6}) p.fillRect(x, y, 2, 2, c);
+            for (int x : {3, 7}) p.fillRect(x, y, 2, 2, c);
     }
 };
 
@@ -1585,9 +1594,7 @@ void MainWindow::toggle_side(bool left, QToolButton* handle) {
                 folded << d;
                 if (d->isVisible()) raised << d;
             }
-        if (left)
-            for (QToolBar* t : findChildren<QToolBar*>())
-                if (toolBarArea(t) == Qt::LeftToolBarArea && !t->isHidden()) folded << t;
+        if (left && toolbox_dock_ && toolbox_dock_->isVisible()) folded << toolbox_dock_;
         for (QWidget* w : folded) w->hide();
     } else {
         for (QWidget* w : folded)
@@ -1705,7 +1712,8 @@ void MainWindow::build_bottom() {
     auto* row1 = new QHBoxLayout(time_row);
     row1->setContentsMargins(0, 0, 0, 0);
     row1->setSpacing(0);
-    // The reference's order along the Time Slider: current-time field, the transport cluster, then the ruler.
+    // The reference's order along the Time Slider: the ruler across the left, then the current-time field and the
+    // eight transport buttons at the right edge.
     time_slider_ = new TimeSlider(time_row);
     time_slider_->setProperty("azControl", "timeControl1");
     auto* current = new TimeField(time_row);
@@ -1713,6 +1721,7 @@ void MainWindow::build_bottom() {
     current->setObjectName("timeCurrentSpin");
     current->setToolTip("Current Time");
     current->setValue(1);
+    current->setFixedSize(51, 20);
     connect(time_slider_, &TimeSlider::timeChanged, current, [current](double t) {
         current->blockSignals(true);
         current->setValue(int(t));
@@ -1728,10 +1737,13 @@ void MainWindow::build_bottom() {
         if (curves.isArray()) call["args"] = curves;
         exec("keyframe", call);
     });
-    row1->addWidget(current);
     auto* play = new QToolBar(time_row);
     play->setObjectName("playback");
     play->setIconSize(QSize(16, 16));
+    play->setFixedHeight(20);
+    play->layout()->setSpacing(9);
+    play->layout()->setContentsMargins(0, 0, 0, 0);
+    play->setContentsMargins(0, 0, 0, 0);
     play_timer_ = new QTimer(this);
     play_timer_->setInterval(1000 / 24);
     connect(play_timer_, &QTimer::timeout, this, [this] {
@@ -1768,8 +1780,12 @@ void MainWindow::build_bottom() {
     play->addAction(icon("nextKey"), "Step Forward One Key", [this] { step_key("next"); });
     play->addAction(icon("next"), "Step Forward One Frame", [this] { step_time(1); });
     play->addAction(icon("last"), "Go to End of Playback Range", [this] { go_to_time(time_slider_->end()); });
-    row1->addWidget(play);
     row1->addWidget(time_slider_, 1);
+    row1->addSpacing(9);
+    row1->addWidget(current);
+    row1->addSpacing(35);
+    row1->addWidget(play);
+    row1->addSpacing(10);
     // The sliders keep their own height, as the reference's do: a dock area left tall by an editor docked under the
     // views (the Rendering workspace's Script Editor) gives the space back rather than stretching them, and the edge
     // between them and the views doesn't drag (#312).
@@ -1791,6 +1807,10 @@ void MainWindow::build_bottom() {
     play_start_ = field(1, "Playback Start Time");
     play_end_ = field(120, "Playback End Time");
     anim_end_ = field(200, "Animation End Time");
+    anim_start_->setFixedSize(56, 20);
+    anim_end_->setFixedSize(50, 20);
+    play_start_->setVisible(false);
+    play_end_->setVisible(false);
     range_slider_ = new RangeSlider(range_row);
     auto push = [this] {
         exec_quiet("playbackOptions", QJsonObject{{"animationStartTime", anim_start_->value()},
@@ -1817,9 +1837,21 @@ void MainWindow::build_bottom() {
         sync_time_range();
     });
     connect(range_slider_, &RangeSlider::contextMenuAt, this, &MainWindow::range_slider_menu);
+    auto separator = [range_row, row2] {
+        auto* s = new QFrame(range_row);
+        s->setObjectName("sliderSeparator");
+        s->setFrameShape(QFrame::VLine);
+        s->setFixedWidth(2);
+        row2->addWidget(s);
+    };
     row2->addWidget(anim_start_);
-    row2->addWidget(play_start_);
+    row2->addSpacing(8);
     row2->addWidget(range_slider_, 1);
+    row2->addSpacing(12);
+    row2->addWidget(anim_end_);
+    row2->addSpacing(38);
+    separator();
+    row2->addSpacing(8);
     // The bookmark button: a pennant with a dropdown arrow. A click on it creates a bookmark, the arrow and a
     // right-click open the bookmark menu.
     auto* bookmark_menu = new QMenu(range_row);
@@ -1843,7 +1875,11 @@ void MainWindow::build_bottom() {
     connect(bookmark, &QToolButton::customContextMenuRequested, this, [this, bookmark_menu, bookmark](const QPoint& at) {
         bookmark_menu->exec(bookmark->mapToGlobal(at));
     });
+    bookmark->setFixedSize(22, 20);
     row2->addWidget(bookmark);
+    row2->addSpacing(8);
+    separator();
+    row2->addSpacing(6);
     auto* bm_create = new QShortcut(QKeySequence("Alt+T"), this);
     connect(bm_create, &QShortcut::activated, this, [this] { create_bookmark(false); });
     auto* bm_quick = new QShortcut(QKeySequence("Alt+Shift+T"), this);
@@ -1853,40 +1889,75 @@ void MainWindow::build_bottom() {
         Host::get()->poke();
     });
     row2->addWidget(play_end_);
-    row2->addWidget(anim_end_);
+    // Character and animation-layer selectors, and the unavailable controls at the right edge.
+    auto* character = new QLineEdit(range_row);
+    character->setObjectName("sliderPropertyField");
+    character->setReadOnly(true);
+    character->setEnabled(false);
+    character->setText("No Character Set");
+    character->setFixedSize(130, 20);
+    character->setToolTip("Not implemented yet");
+    row2->addWidget(character);
+    row2->addSpacing(10);
+    auto* anim_layer = new QLineEdit(range_row);
+    anim_layer->setObjectName("sliderPropertyField");
+    anim_layer->setReadOnly(true);
+    anim_layer->setEnabled(false);
+    anim_layer->setText("No Anim Layer");
+    anim_layer->setFixedSize(130, 20);
+    anim_layer->setToolTip("Not implemented yet");
+    row2->addWidget(anim_layer);
+    row2->addSpacing(11);
+    separator();
+    row2->addSpacing(21);
     // Time units by name, as the Settings have them.
     auto* fps = new QComboBox(range_row);
     fps_box_ = fps;
     fps->setObjectName("fpsBox");
     fps->setToolTip("Time unit");
     struct U { const char* label; double rate; };
-    for (U u : {U{"Film (24 fps)", 24}, U{"PAL (25 fps)", 25}, U{"NTSC (30 fps)", 30}, U{"Show (48 fps)", 48}, U{"PAL Field (50 fps)", 50}, U{"NTSC Field (60 fps)", 60}}) fps->addItem(u.label, u.rate);
+    for (U u : {U{"24 fps", 24}, U{"25 fps", 25}, U{"30 fps", 30}, U{"48 fps", 48}, U{"50 fps", 50}, U{"60 fps", 60}}) fps->addItem(u.label, u.rate);
+    fps->setFixedSize(100, 20);
     connect(fps, &QComboBox::activated, this, [fps, this](int i) {
         exec("playbackOptions", QJsonObject{{"framesPerSecond", fps->itemData(i).toDouble()}});
         time_slider_->set_timecode(time_slider_->timecode(), fps->itemData(i).toDouble());
     });
     row2->addWidget(fps);
+    row2->addSpacing(13);
+    auto* loop_button = new QToolButton(range_row);
+    loop_button->setObjectName("sliderLoopButton");
+    loop_button->setIcon(icon("insertLoop", 14));
+    loop_button->setFixedSize(20, 20);
+    loop_button->setToolTip("Playback looping");
+    connect(loop_button, &QToolButton::clicked, this, [this] {
+        const int next = (loop_box_->currentIndex() + 1) % loop_box_->count();
+        set_loop_mode(loop_box_->itemText(next));
+    });
+    row2->addWidget(loop_button);
+    row2->addSpacing(6);
     auto* speed = new QComboBox(range_row);
     speed_box_ = speed;
     speed->setObjectName("speedBox");
     speed->setToolTip("Playback speed");
     speed->addItems({"Play every frame", "Real-time", "Half", "Twice"});
     speed->setCurrentText(QSettings().value("prefs/playbackSpeed", "Real-time").toString());
+    speed->setVisible(false);
     connect(speed, &QComboBox::activated, this, [this, speed](int) {
         const QString sp = speed->currentText();
         set_playback_speed(sp == "Play every frame" ? "Play Every Frame, Free" : sp);
     });
-    row2->addWidget(speed);
     auto* loop = new QComboBox(range_row);
     loop_box_ = loop;
     loop->setObjectName("loopBox");
     loop->setToolTip("Playback looping");
     loop->addItems({"Once", "Oscillate", "Continuous"});
     loop->setCurrentText(QSettings().value("prefs/playbackLoop", "Continuous").toString());
+    loop->setVisible(false);
     connect(loop, &QComboBox::activated, this, [this, loop](int) { set_loop_mode(loop->currentText()); });
-    row2->addWidget(loop);
     auto* tb = new QToolBar(range_row);
-    tb->setIconSize(QSize(16, 16));
+    tb->setIconSize(QSize(14, 14));
+    tb->setFixedSize(20, 20);
+    tb->setContentsMargins(0, 0, 0, 0);
     auto_key_ = tb->addAction(icon("autokey"), "Auto keyframe toggle", [this](bool on) {
         exec("autoKeyframe", QJsonObject{{"state", on}});
     });
@@ -1894,31 +1965,29 @@ void MainWindow::build_bottom() {
     auto_key_->setObjectName("autoKey");
     row2->addWidget(tb);
     // Reference controls Aztek does not have yet: present, greyed out, with the same unavailable tooltip.
-    auto* character = new QLineEdit(range_row);
-    character->setObjectName("sliderPropertyField");
-    character->setReadOnly(true);
-    character->setEnabled(false);
-    character->setText("No current character");
-    character->setFixedWidth(120);
-    character->setToolTip("Not implemented yet");
-    row2->addWidget(character);
-    auto* anim_layer = new QLineEdit(range_row);
-    anim_layer->setObjectName("sliderPropertyField");
-    anim_layer->setReadOnly(true);
-    anim_layer->setEnabled(false);
-    anim_layer->setText("No active animation layer");
-    anim_layer->setFixedWidth(130);
-    anim_layer->setToolTip("Not implemented yet");
-    row2->addWidget(anim_layer);
-    auto* cut_view = new QToolButton(range_row);
-    cut_view->setObjectName("sliderCutView");
-    cut_view->setText("Cut View");
-    cut_view->setEnabled(false);
-    cut_view->setToolTip("Not implemented yet");
-    row2->addWidget(cut_view);
+    auto unavailable_button = [range_row, row2](const char* name, const char* ico = nullptr) {
+        auto* b = new QToolButton(range_row);
+        b->setObjectName(name);
+        if (ico) b->setIcon(icon(ico, 14));
+        b->setFixedSize(20, 20);
+        b->setEnabled(false);
+        b->setToolTip("Not implemented yet");
+        row2->addWidget(b);
+        return b;
+    };
+    unavailable_button("sliderCutView");
+    row2->addSpacing(36);
+    separator();
+    row2->addSpacing(24);
+    unavailable_button("sliderSound");
+    row2->addSpacing(6);
+    unavailable_button("sliderClock", "cache");
+    row2->addSpacing(6);
+    unavailable_button("sliderRightButton", "options");
+    row2->addSpacing(6);
     range_row->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     range_dock_->setWidget(range_row);
-    const bool fields_visible = QSettings().value("prefs/rangePlaybackFields", true).toBool();
+    const bool fields_visible = QSettings().value("prefs/rangePlaybackFields", false).toBool();
     play_start_->setVisible(fields_visible);
     play_end_->setVisible(fields_visible);
     time_display_ = ask("animDisplay", QJsonObject{{"query", true}, {"queried", QJsonArray{"timeCode"}}}).toString("frame");
@@ -2833,8 +2902,18 @@ QMenu* MainWindow::make_range_slider_menu() {
     fields->setCheckable(true);
     fields->setChecked(play_start_->isVisible() && play_end_->isVisible());
     connect(fields, &QAction::toggled, this, [this](bool on) {
-        play_start_->setVisible(on);
-        play_end_->setVisible(on);
+        auto* row = qobject_cast<QHBoxLayout*>(range_dock_->widget()->layout());
+        if (row) {
+            if (on) {
+                row->insertWidget(2, play_start_);
+                row->insertWidget(4, play_end_);
+            } else {
+                row->removeWidget(play_start_);
+                row->removeWidget(play_end_);
+            }
+            play_start_->setVisible(on);
+            play_end_->setVisible(on);
+        }
         QSettings().setValue("prefs/rangePlaybackFields", on);
     });
     QMenu* set_range = m->addMenu("Set Range To");

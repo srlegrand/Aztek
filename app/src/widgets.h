@@ -103,6 +103,8 @@ public:
     double view_start() const { return view_start_; }
     double view_end() const { return view_end_; }
     bool zoomed() const { return zoomed_; }
+    Q_INVOKABLE double viewStart() const { return view_start_; }
+    Q_INVOKABLE double viewEnd() const { return view_end_; }
     void reset_view();
     void set_keys(const QVector<double>& k);
     void set_breakdowns(const QVector<double>& k);

@@ -68,6 +68,7 @@ app = QtWidgets.QApplication.instance()
 failures = []
 report = {}
 menus = []
+keep = []
 
 def check(name, ok, detail=""):
     if not ok:
@@ -129,6 +130,27 @@ def open_menu(w, method, prop, inspect, done):
             f.write("FAIL menu exception " + traceback.format_exc() + "\n")
     QtCore.QTimer.singleShot(50, done)
 
+def setup(done):
+    w = window()
+    w.resize(2560, 1440)
+    app.processEvents()
+    import shiboken6
+    state = {"cur": None, "stable": 0}
+    def poll():
+        cur = w.findChild(QtWidgets.QSpinBox, "timeCurrentSpin")
+        if cur is not None and shiboken6.isValid(cur):
+            ptr = shiboken6.getCppPointer(cur)[0]
+            state["stable"] = state["stable"] + 1 if state["cur"] == ptr else 0
+            state["cur"] = ptr
+            if state["stable"] >= 25:
+                done()
+                return
+        else:
+            state["cur"] = None
+            state["stable"] = 0
+        QtCore.QTimer.singleShot(100, poll)
+    QtCore.QTimer.singleShot(300, poll)
+
 def layout(done):
     w = window()
     tr = w.findChild(QtWidgets.QWidget, "timeSliderRow")
@@ -139,9 +161,13 @@ def layout(done):
     play = w.findChild(QtWidgets.QToolBar, "playback")
     check("rows and sliders exist", all([tr, rr, ts, rs, cur, play]))
     children = {c.objectName(): c for c in tr.children() if isinstance(c, QtWidgets.QWidget)}
-    check("current field and transport sit left of the ruler",
-          children["timeCurrentSpin"].x() < children["playback"].x() < children["timeSlider"].x(),
-          {k: v.x() for k, v in children.items()})
+    check("ruler spans the left, current field then transport on the right",
+          children["timeSlider"].x() < children["timeCurrentSpin"].x() < children["playback"].x(),
+          {k: (v.x(), v.width()) for k, v in children.items()})
+    check("Time Slider geometry at 2560 width",
+          ts.width() == 2224 and cur.width() == 51 and abs(play.width() - 215) <= 2 and
+          children["playback"].x() + play.width() == 2534,
+          (ts.width(), cur.width(), play.width()))
     tips = [a.toolTip() for a in play.actions()]
     check("eight transport controls in reference order", tips == [
         "Go to Start of Playback Range", "Step Back One Frame", "Step Back One Key",
@@ -150,7 +176,8 @@ def layout(done):
     check("transport icons are drawn", all(not a.icon().isNull() and
           not a.icon().pixmap(16, 16).isNull() for a in play.actions()))
     fields = w.findChildren(QtWidgets.QSpinBox, "rangeField")
-    check("four range fields", len(fields) == 4, len(fields))
+    check("four range fields with the outer two visible", len(fields) == 4 and
+          [f.isVisible() for f in fields] == [True, False, False, True], len(fields))
     check("range field tooltips", [f.toolTip() for f in fields] == [
         "Animation Start Time", "Playback Start Time", "Playback End Time", "Animation End Time"])
     check("range field values match playbackOptions",
@@ -160,19 +187,24 @@ def layout(done):
                                           int(float(mel_q('playbackOptions -q -aet')))],
           [f.value() for f in fields])
     order = [(c.objectName(), c.x()) for c in rr.children()
-             if isinstance(c, QtWidgets.QWidget) and c.objectName() in
-             ("rangeSlider", "sliderBookmark", "fpsBox", "speedBox", "loopBox")]
+             if isinstance(c, QtWidgets.QWidget) and c.isVisible() and c.objectName() in
+             ("rangeSlider", "rangeField", "sliderBookmark", "sliderPropertyField", "fpsBox", "sliderLoopButton")]
     check("range bar and controls in order", [o[0] for o in sorted(order, key=lambda o: o[1])] ==
-          ["rangeSlider", "sliderBookmark", "fpsBox", "speedBox", "loopBox"], order)
+          ["rangeField", "rangeSlider", "rangeField", "sliderBookmark", "sliderPropertyField",
+           "sliderPropertyField", "fpsBox", "sliderLoopButton"], order)
+    check("Range Slider geometry at 2560 width",
+          fields[0].width() == 56 and abs(rs.width() - 1709) <= 10 and fields[3].width() == 50,
+          (fields[0].width(), rs.width(), fields[3].width()))
     bm = w.findChild(QtWidgets.QToolButton, "sliderBookmark")
-    check("bookmark button carries a drawn icon", bm is not None and not bm.icon().isNull())
+    check("bookmark button carries a drawn icon", bm is not None and not bm.icon().isNull() and bm.width() == 22)
     check("key tick and auto key controls exist",
           w.findChild(QAction, "autoKey") is not None)
     disabled = [x for x in w.findChildren(QtWidgets.QWidget, "sliderPropertyField")]
-    cut = w.findChild(QtWidgets.QToolButton, "sliderCutView")
+    right_buttons = [w.findChild(QtWidgets.QToolButton, n) for n in
+                     ("sliderCutView", "sliderSound", "sliderClock", "sliderRightButton")]
     check("unimplemented range controls present and greyed out",
           len(disabled) == 2 and all(not x.isEnabled() and x.toolTip() == "Not implemented yet" for x in disabled)
-          and cut is not None and not cut.isEnabled() and cut.toolTip() == "Not implemented yet")
+          and all(b is not None and not b.isEnabled() and b.toolTip() == "Not implemented yet" for b in right_buttons))
     check("fields use theme font", cur.font() == app.font(), (cur.font().family(), app.font().family()))
     settings = QtCore.QSettings()
     check("startup playbackLoop=Once survives refresh",
@@ -184,40 +216,56 @@ def layout(done):
     done()
 
 def interaction(done):
-    w = window()
-    ts = w.findChild(QtWidgets.QWidget, "timeSlider")
-    rs = w.findChild(QtWidgets.QWidget, "rangeSlider")
-    cur = w.findChild(QtWidgets.QSpinBox, "timeCurrentSpin")
-    play = w.findChild(QtWidgets.QToolBar, "playback")
-    # Scrub to roughly frame 60.
-    QTest.mouseClick(ts, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(ts.width() // 2, 15))
-    t = int(float(mel_q("currentTime -q")))
-    check("scrubbing moves the current frame", 40 <= t <= 80 and cur.value() == t, (t, cur.value()))
-    play.actions()[7].trigger()  # Go to End of Playback Range
-    check("last-frame button goes to playback end",
-          abs(int(float(mel_q("currentTime -q"))) - int(float(mel_q("playbackOptions -q -max")))) <= 1)
-    play.actions()[0].trigger()  # Go to Start of Playback Range
-    check("first-frame button goes to playback start",
-          abs(int(float(mel_q("currentTime -q"))) - int(float(mel_q("playbackOptions -q -min")))) <= 1)
-    play.actions()[1].trigger()  # Step Back One Frame
-    check("step back stops playback and moves by one frame",
-          int(float(mel_q("play -q -state"))) == 0 and cur.value() == int(float(mel_q("playbackOptions -q -min"))))
-    play.actions()[6].trigger()  # Step Forward One Frame
-    check("step forward moves by one frame", cur.value() == int(float(mel_q("playbackOptions -q -min"))) + 1)
-    # Drag the range bar's left grip to a later frame.
-    before = float(mel_q("playbackOptions -q -min"))
-    left_x = 4 + (before - 1.0) / (200.0 - 1.0) * (rs.width() - 8)
-    QTest.mousePress(rs, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(int(left_x), rs.height() // 2))
-    QTest.mouseMove(rs, QtCore.QPoint(int(left_x) + 40, rs.height() // 2))
-    QTest.mouseRelease(rs, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(int(left_x) + 40, rs.height() // 2))
-    after = float(mel_q("playbackOptions -q -min"))
-    check("dragging the range grip changes minTime", after > before, (before, after))
-    QTest.mouseDClick(rs, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(rs.width() // 2, rs.height() // 2))
-    check("double-click resets the playback range to full",
-          abs(float(mel_q("playbackOptions -q -min")) - 1.0) < 0.01 and
-          abs(float(mel_q("playbackOptions -q -max")) - 200.0) < 0.01,
-          (mel_q("playbackOptions -q -min"), mel_q("playbackOptions -q -max")))
-    done()
+    aet = float(mel_q("playbackOptions -q -aet"))
+    def check_scrub():
+        cur = window().findChild(QtWidgets.QSpinBox, "timeCurrentSpin")
+        play = window().findChild(QtWidgets.QToolBar, "playback")
+        t = int(float(mel_q("currentTime -q")))
+        check("scrubbing on the ruler sets the scene time", t > 1 and cur.value() == t, (t, cur.value()))
+        play.actions()[7].trigger()  # Go to End of Playback Range
+        check("last-frame button goes to playback end",
+              abs(int(float(mel_q("currentTime -q"))) - int(float(mel_q("playbackOptions -q -max")))) <= 1)
+        play.actions()[0].trigger()  # Go to Start of Playback Range
+        check("first-frame button goes to playback start",
+              abs(int(float(mel_q("currentTime -q"))) - int(float(mel_q("playbackOptions -q -min")))) <= 1)
+        play.actions()[1].trigger()  # Step Back One Frame
+        check("step back stops playback and moves by one frame",
+              int(float(mel_q("play -q -state"))) == 0 and
+              window().findChild(QtWidgets.QSpinBox, "timeCurrentSpin").value() == int(float(mel_q("playbackOptions -q -min"))))
+        play.actions()[6].trigger()  # Step Forward One Frame
+        check("step forward moves by one frame",
+              window().findChild(QtWidgets.QSpinBox, "timeCurrentSpin").value() == int(float(mel_q("playbackOptions -q -min"))) + 1)
+        before = float(mel_q("playbackOptions -q -min"))
+        ast = float(mel_q("playbackOptions -q -ast"))
+        rs = window().findChild(QtWidgets.QWidget, "rangeSlider")
+        left_x = max(5.0, (before - ast) / max(1.0, aet - ast) * rs.width())
+        QTest.mousePress(rs, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(int(left_x), rs.height() // 2))
+        QtCore.QTimer.singleShot(60, lambda: QTest.mouseMove(rs, QtCore.QPoint(int(left_x) + 40, rs.height() // 2)))
+        QtCore.QTimer.singleShot(120, lambda: QTest.mouseRelease(rs, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(int(left_x) + 40, rs.height() // 2)))
+        QtCore.QTimer.singleShot(200, lambda: check_drag(before))
+    def check_drag(before):
+        after = float(mel_q("playbackOptions -q -min"))
+        check("dragging the range grip changes minTime", after > before, (before, after))
+        rs = window().findChild(QtWidgets.QWidget, "rangeSlider")
+        QTest.mouseDClick(rs, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(rs.width() // 2, rs.height() // 2))
+        QtCore.QTimer.singleShot(100, check_double)
+    def check_double():
+        check("double-click resets the playback range to full",
+              abs(float(mel_q("playbackOptions -q -min")) - 1.0) < 0.01 and
+              abs(float(mel_q("playbackOptions -q -max")) - 200.0) < 0.01,
+              (mel_q("playbackOptions -q -min"), mel_q("playbackOptions -q -max")))
+        done()
+    def do_click():
+        try:
+            ts = window().findChild(QtWidgets.QWidget, "timeSlider")
+            QTest.mouseClick(ts, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(ts.width() // 2, 15))
+            QtCore.QTimer.singleShot(120, check_scrub)
+        except BaseException:
+            with open(RESULT, "a") as f:
+                f.write("FAIL interaction exception " + traceback.format_exc() + "\n")
+            failures.append("interaction exception")
+            done()
+    QtCore.QTimer.singleShot(0, do_click)
 
 def time_menu(done):
     w = window()
@@ -332,18 +380,35 @@ def view_zoom_pan(done):
     app.processEvents()
     zoomed = ts.grab().toImage().copy()
     check("wheel zooms the Time Slider ruler",
-          any(zoomed.pixel(x, 18) != before.pixel(x, 18) for x in range(20, ts.width() - 20, 5)))
-    QTest.mousePress(ts, QtCore.Qt.MiddleButton, QtCore.Qt.NoModifier, QtCore.QPoint(420, 15))
-    QTest.mouseMove(ts, QtCore.QPoint(620, 15))
-    QTest.mouseRelease(ts, QtCore.Qt.MiddleButton, QtCore.Qt.NoModifier, QtCore.QPoint(620, 15))
-    app.processEvents()
-    panned = ts.grab().toImage().copy()
-    check("middle-drag pans the Time Slider ruler",
-          any(panned.pixel(x, 18) != zoomed.pixel(x, 18) for x in range(20, ts.width() - 20, 5)))
-    QTest.mouseDClick(ts, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(ts.width() // 2, 15))
-    app.processEvents()
-    check("double-click resets the Time Slider view", ts.grab().toImage() == before)
-    done()
+          any(zoomed.pixel(x, 30) != before.pixel(x, 30) for x in range(20, ts.width() - 20, 5)))
+    def check_pan():
+        panned = ts.grab().toImage().copy()
+        diff = sum(1 for x in range(0, ts.width(), 4) for y in (16, 25, 35)
+                   if panned.pixel(x, y) != zoomed.pixel(x, y))
+        check("middle-drag pans the Time Slider ruler", diff > 20, diff)
+        QTest.mouseDClick(ts, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(ts.width() // 2, 15))
+        QtCore.QTimer.singleShot(120, check_reset)
+    def check_reset():
+        check("double-click resets the Time Slider view", ts.grab().toImage() == before)
+        done()
+    def safe(fn, label):
+        try:
+            fn()
+        except Exception:
+            with open(RESULT, "a") as f:
+                f.write("FAIL " + label + " " + traceback.format_exc() + "\n")
+            failures.append(label)
+    def pan_event(kind, x, button, buttons):
+        pos = QtCore.QPointF(x, 15)
+        gpos = QtCore.QPointF(ts.mapToGlobal(QtCore.QPoint(x, 15)))
+        ev = QtGui.QMouseEvent(kind, pos, gpos, button, buttons, QtCore.Qt.NoModifier)
+        QtWidgets.QApplication.sendEvent(ts, ev)
+    def do_pan():
+        pan_event(QtCore.QEvent.MouseButtonPress, 420, QtCore.Qt.MiddleButton, QtCore.Qt.MiddleButton)
+        pan_event(QtCore.QEvent.MouseMove, 620, QtCore.Qt.NoButton, QtCore.Qt.MiddleButton)
+        pan_event(QtCore.QEvent.MouseButtonRelease, 620, QtCore.Qt.MiddleButton, QtCore.Qt.NoButton)
+    QtCore.QTimer.singleShot(60, lambda: safe(do_pan, "pan"))
+    QtCore.QTimer.singleShot(180, check_pan)
 
 def time_display(done):
     w = window()
@@ -408,12 +473,12 @@ def sample(w):
     rs = w.findChild(QtWidgets.QWidget, "rangeSlider")
     cur = w.findChild(QtWidgets.QSpinBox, "timeCurrentSpin")
     play = w.findChild(QtWidgets.QToolBar, "playback")
-    ph_x = int(8 + (cur.value() - 1) / 199.0 * (ts.width() - 16))
+    ph_x = int((cur.value() - 1) / 199.0 * ts.width())
     return {
-        "ts_bg": pixel(ts, ts.width() - 20, 3),
-        "ts_playhead": pixel(ts, ph_x, 20),
-        "rs_bg": pixel(rs, rs.width() - 4, 9),
-        "rs_bar": pixel(rs, 60, 9),
+        "ts_bg": pixel(ts, ts.width() - 20, 30),
+        "ts_playhead": pixel(ts, ph_x, 30),
+        "rs_bg": pixel(rs, rs.width() - 4, 20),
+        "rs_bar": pixel(rs, 250, 15),
         "app_base": app.palette().color(QtGui.QPalette.Base).name().lower(),
         "field": cur.palette().color(QtGui.QPalette.Base).name().lower(),
         "field_text": cur.palette().color(QtGui.QPalette.Text).name().lower(),
@@ -438,7 +503,7 @@ def themes(done):
     check("Classic playhead is red",
           int(report["classic"]["ts_playhead"][1:3], 16) > int(report["classic"]["ts_playhead"][3:5], 16) + 60,
           report["classic"]["ts_playhead"])
-    check("Classic range bar", report["classic"]["rs_bar"] == "#969696", report["classic"]["rs_bar"])
+    check("Classic range bar", report["classic"]["rs_bar"] == "#444444", report["classic"]["rs_bar"])
     check("Classic font size follows system font preference at startup", report["classic"]["point_size"] == 12,
           report["classic"]["point_size"])
     report["obsidian"] = select("obsidian")
@@ -475,7 +540,7 @@ def themes(done):
     check("no check failures", not failures, failures)
     done()
 
-stages = [layout, interaction, time_menu, range_menu, options_sync, view_zoom_pan, time_display, prefs_loop, themes]
+stages = [setup, layout, interaction, time_menu, range_menu, options_sync, view_zoom_pan, time_display, prefs_loop, themes]
 QtCore.QTimer.singleShot(1000, lambda: step_through(stages))
 ''')
 

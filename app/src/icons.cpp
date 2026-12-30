@@ -657,13 +657,16 @@ QPixmap draw(const QString& name, int size) {
         // A pennant on a short staff: the Time Slider's bookmark button.
         pen_color(kInk, 1.8);
         p.drawLine(QPointF(8, 5), QPointF(8, 27));
-        p.setBrush(QColor(240, 215, 110));
+        p.setBrush(kOrange);
         p.drawPolygon(QPolygonF({{9, 6}, {26, 11}, {9, 16}}));
         pen_color(kInk, 1.4);
         p.drawPolygon(QPolygonF({{9, 6}, {26, 11}, {9, 16}}));
         p.setBrush(kInk);
         p.setPen(Qt::NoPen);
         p.drawRect(QRectF(5, 25, 6, 2));
+        pen_color(QColor(255, 255, 255), 1.8);
+        p.drawLine(QPointF(19, 7), QPointF(19, 13));
+        p.drawLine(QPointF(16, 10), QPointF(22, 10));
     } else if (name == "script") {
         p.setBrush(QColor(60, 60, 60));
         p.setPen(QPen(kInk, 1.0));

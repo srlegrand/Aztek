@@ -308,6 +308,7 @@ private:
     QLabel* help_line_ = nullptr;
     ToolSettings* tool_settings_ = nullptr;
     QDockWidget* tool_dock_ = nullptr;
+    QDockWidget* toolbox_dock_ = nullptr;
     QString menu_set_ = "Modeling";
     QToolButton* menu_set_button_ = nullptr;
     QList<QMenu*> set_menus_;
