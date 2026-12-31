@@ -404,11 +404,16 @@ impl ViewRender {
         let finish = self.unfinished();
         let job = self.job.as_ref()?;
         // Read before the image, which then holds at least that much.
-        let st = job.status();
-        let (image, pass) = (st.image, st.pass);
-        let (w, h, mut px) = job.image("RGBA")?;
+        let image = job.status().image;
         let all: Vec<_> = job.scene().options.imagers.iter().filter(|i| self.runs(i)).cloned().collect();
+        // Lens effects take a pass that is over: the film has buckets of the next one by now.
+        let finished = job.finished_pass();
+        let pass = finished.as_ref().map_or(0, |p| p.pass);
         let quick: Vec<_> = all.iter().filter(|i| !is_denoiser(i) && (pass > 0 || !i.whole_passes())).cloned().collect();
+        let (w, h, mut px) = match &finished {
+            Some(p) if quick.iter().any(|i| i.whole_passes()) => job.pass_image(p, "RGBA")?,
+            _ => job.image("RGBA")?,
+        };
         if finish {
             let guide = |name: &str| job.image(name).map(|x| x.2);
             let (mut whole, albedo, normal) = (px.clone(), guide("albedo"), guide("N"));

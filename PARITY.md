@@ -8280,8 +8280,8 @@ light against the same area light, and mesh lights in mirrors and rough metal) a
 
 An `aiImagerLensEffects` ran on every bucket of a render in progress, so a stray bright pixel flashed as a large glow. It
 now runs when a pass is over, in the Render View and in a viewport Harold renders: the first pass shows without it, and the
-picture is then renewed once a pass. The glow's wide blurs kept a running sum along each line, which held the rounding of
+picture is then renewed once a pass, from the image kept as the pass ended, whatever the next has added since. The glow's wide blurs kept a running sum along each line, which held the rounding of
 a very bright pixel to the end of the line and drew stripes; they take nothing off their sums now.
 In an atmosphere, a ray that leaves the scene now and then made such a pixel, billions of times too bright: the weight of a
 point of the fog came from a tangent past the right angle. It comes from where the point is now.
-Checked by `imager.rs`'s and `fog.rs`'s own tests and `lens_effects_wait_for_a_whole_pass` in `crates/aztek_scene/tests/harold.rs`.
+Checked by `imager.rs`'s and `fog.rs`'s own tests and `lens_effects_wait_for_a_whole_pass` and `a_late_look_at_a_pass_shows_that_pass` in `crates/aztek_scene/tests/harold.rs`.

@@ -3233,3 +3233,84 @@ fn lens_effects_wait_for_a_whole_pass() {
     assert!(pictures > 0);
     v.stop(&mut s);
 }
+
+/// The picture of a pass is that pass's, however late it is first asked for: with buckets of the next pass in the film
+/// already it was made from a mix of both, and stayed so. In the render view, a file written of it, and a view.
+#[test]
+fn a_late_look_at_a_pass_shows_that_pass() {
+    use aztek_scene::harold::commands;
+    use aztek_scene::harold::viewport::ViewRender;
+    use glam::{DMat4, DVec3};
+    let mut s = scene();
+    run(&mut s, "polySphere", json!({"radius": 3}));
+    run(&mut s, "pointLight", json!({"position": [6.0, 9.0, 12.0], "intensity": 1000.0}));
+    set(&mut s, "defaultResolution.width", json!(640));
+    set(&mut s, "defaultResolution.height", json!(480));
+    set(&mut s, "defaultHaroldRenderOptions.AASamples", json!(6));
+    run(&mut s, "createNode", json!({"args": ["aiImagerLensEffects"], "name": "lens"}));
+    set(&mut s, "lens.vignetting", json!(1));
+    run(&mut s, "connectAttr", json!({"args": ["lens.message", "defaultHaroldRenderOptions.imagers[0]"]}));
+    let end = std::time::Instant::now() + Duration::from_secs(100);
+
+    fn job(s: &Session) -> &aztek_render::render::Render {
+        s.extras.harold.job.as_ref().unwrap()
+    }
+    // Held in the second pass, `late` once its buckets show in the film; tried again when it was over by then. The first
+    // to finish are empty ones, so counting them wouldn't do.
+    let look = |s: &mut Session, late: bool| loop {
+        assert!(std::time::Instant::now() < end, "never held in the second pass");
+        run(s, "hrender", json!({"ipr": "start", "camera": "persp"}));
+        while job(s).status().pass == 0 {}
+        let live = |s: &Session| job(s).image("RGBA").unwrap().2;
+        if late {
+            let whole = job(s).pass_image(&job(s).finished_pass().unwrap(), "RGBA").unwrap().2;
+            while live(s) == whole && !job(s).is_done() {}
+        }
+        job(s).pause(true);
+        std::thread::sleep(Duration::from_millis(30));
+        if job(s).status().pass != 1 {
+            continue;
+        }
+        let px = commands::image(s, "RGBA", None).unwrap().2;
+        let file = std::env::temp_dir().join(format!("late_look_{}_{late}.png", std::process::id()));
+        let files = commands::write_current(s, file.to_str().unwrap()).unwrap();
+        // The beauty's; the other layers go through no imager.
+        let written = std::fs::read(&file).unwrap();
+        for f in files {
+            std::fs::remove_file(f).unwrap();
+        }
+        return (px, written, live(s));
+    };
+    let (early, early_file, _) = look(&mut s, false);
+    let (late, late_file, film) = look(&mut s, true);
+    let kept = job(&s);
+    assert!(film != kept.pass_image(&kept.finished_pass().unwrap(), "RGBA").unwrap().2, "the film has buckets of the second pass");
+    assert!(early == late, "{} pixels differ", early.iter().zip(&late).filter(|(a, b)| a != b).count());
+    assert!(early_file == late_file, "and a file written then");
+    run(&mut s, "hrender", json!({"ipr": "stop"}));
+
+    // Of many buckets, as a view on the screen is.
+    let mut f = framing(DVec3::new(0.0, 0.0, 10.0), DMat4::perspective_infinite_reverse_rh(0.7, 2.0, 0.1));
+    (f.width, f.height) = (640, 320);
+    // Looked at from the second pass's start to its end, by how long one takes: some of the looks come between its buckets.
+    let look = |s: &mut Session, wait: Duration| {
+        let mut v = ViewRender::new(s);
+        v.update(s, &f).unwrap();
+        while v.status().contains("pass 1 ") {}
+        let began = std::time::Instant::now();
+        while v.status().contains("pass 2 ") && began.elapsed() < wait {}
+        let took = began.elapsed();
+        v.set_paused(true);
+        std::thread::sleep(Duration::from_millis(30));
+        let held = v.status().contains("pass 2 ");
+        let px = v.take_image();
+        v.stop(s);
+        (took, held.then(|| px.unwrap().2))
+    };
+    let whole = look(&mut s, Duration::from_secs(60)).0;
+    let looks: Vec<_> = (0..8).filter_map(|k| Some((k, look(&mut s, whole * k / 8).1?))).collect();
+    assert!(looks.len() > 2, "held {} times in the second pass", looks.len());
+    for (k, px) in &looks {
+        assert!(*px == looks[0].1, "{} pixels differ in the view {k} eighths into the pass", px.iter().zip(&looks[0].1).filter(|(a, b)| a != b).count());
+    }
+}
