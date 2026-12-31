@@ -8208,7 +8208,8 @@ A barn door among a spot light's Light Filters greys out the light's own barn do
 read.
 
 `shadingConnection -connectionState` and the Attribute Editor's Ignore when Rendering (on an attribute's name and map
-button, where something is connected): Harold renders the attribute at its default while the connection stays. Where it
+button, where something is connected): Harold renders the attribute at its default while the connection stays, and what
+the attribute drives through other nodes computes from that default for the render alone. Where it
 differs from the reference: it works on lights too, where the reference leaves the connection on; the default is
 Aztek's own (the reference's renderer has its node's, white for a lambert's colour); an attribute with nothing connected is
 refused, where the reference takes it silently; and it is saved in a hidden attribute of Aztek's, so the reference's own

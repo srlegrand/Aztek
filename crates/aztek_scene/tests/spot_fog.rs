@@ -247,3 +247,50 @@ fn an_ignored_connection_is_not_rendered() {
     set(&mut s, "spotLightShape1.color", json!([0.5, 0.5, 0.5]));
     assert_eq!(translated(&mut s).lights[0].color, Vec3::splat(50.0));
 }
+
+/// An ignored connection further up: what is downstream of it renders from the default too, and the scene itself computes
+/// as it did.
+#[test]
+fn what_an_ignored_connection_drives_renders_without_it() {
+    let mut s = beam();
+    for n in ["driver", "mid"] {
+        run(&mut s, "createNode", json!({"args": ["multiplyDivide"], "name": n}));
+    }
+    run(&mut s, "connectAttr", json!({"args": ["mid.output", "spotLightShape1.color"]}));
+    assert_eq!(translated(&mut s).lights[0].color, Vec3::ZERO, "mid's own input");
+    set(&mut s, "driver.input1", json!([0.25, 0.5, 0.75]));
+    run(&mut s, "connectAttr", json!({"args": ["driver.output", "mid.input1"]}));
+    let driven = Vec3::new(25.0, 50.0, 75.0);
+    assert!((translated(&mut s).lights[0].color - driven).length() < 1e-3);
+
+    let turn = |s: &mut Session, plug: &str, on: bool| run(s, "shadingConnection", json!({"args": [plug], "edit": true, "connectionState": on}));
+    turn(&mut s, "mid.input1", false);
+    let state = |s: &mut Session| {
+        let g = &mut s.graph;
+        let plugs = ["mid.input1", "mid.output", "spotLightShape1.color"].map(|n| g.plug(n).unwrap());
+        // Stored as well as computed: nothing is left over from the render.
+        let stored = plugs.map(|p| format!("{:?}", g.peek(&p)));
+        (g.connections(), stored, plugs.map(|p| format!("{:?}", g.value(&p).unwrap())))
+    };
+    s.graph.evaluate();
+    let before = state(&mut s);
+    for _ in 0..2 {
+        assert_eq!(translated(&mut s).lights[0].color, Vec3::ZERO, "ignored");
+        assert_eq!(state(&mut s), before);
+    }
+    // The connection still carries what changes above it.
+    set(&mut s, "driver.input1", json!([1.0, 0.5, 0.75]));
+    let mid = s.graph.plug("mid.outputX").unwrap();
+    assert_eq!(s.graph.value(&mid).unwrap().scalar(), Some(1.0));
+    set(&mut s, "driver.input1", json!([0.25, 0.5, 0.75]));
+    turn(&mut s, "mid.input1", true);
+    assert!((translated(&mut s).lights[0].color - driven).length() < 1e-3, "on again");
+
+    // One channel of it.
+    run(&mut s, "disconnectAttr", json!({"args": ["driver.output", "mid.input1"]}));
+    set(&mut s, "mid.input1", json!([0.5, 0.5, 0.5]));
+    run(&mut s, "connectAttr", json!({"args": ["driver.outputX", "mid.input1X"]}));
+    turn(&mut s, "mid.input1X", false);
+    assert!((translated(&mut s).lights[0].color - Vec3::new(0.0, 50.0, 50.0)).length() < 1e-3);
+    assert_eq!(s.graph.value(&mid).unwrap().scalar(), Some(0.25));
+}

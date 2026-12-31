@@ -356,10 +356,15 @@ fn shader_table(mb: &mut materials::MatBuilder, shape: NodeId) -> (Vec<u32>, Vec
 /// Builds the renderer's scene from the session at its current frame.
 pub fn translate(s: &mut Session, tr: &mut Translator, req: &Request) -> Result<(Scene, settings::Common), String> {
     // Ignore when Rendering: these connections aren't there while the render reads the scene.
-    s.graph.render_ignores = crate::shading_connection::ignored(&s.graph);
-    let out = translate_scene(s, tr, req);
-    s.graph.render_ignores.clear();
-    out
+    let ignored = crate::shading_connection::ignored(&s.graph);
+    if ignored.is_empty() {
+        return translate_scene(s, tr, req);
+    }
+    let taken = s.graph.take_out_inputs(ignored);
+    // They go back whatever happens in between: a scene must not lose connections to a render that failed.
+    let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| translate_scene(s, tr, req)));
+    s.graph.put_back_inputs(taken);
+    out.unwrap_or_else(|e| std::panic::resume_unwind(e))
 }
 
 fn translate_scene(s: &mut Session, tr: &mut Translator, req: &Request) -> Result<(Scene, settings::Common), String> {
