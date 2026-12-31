@@ -334,7 +334,16 @@ impl<'a, const GROUPS: bool> Tracer<'a, GROUPS> {
                     Vec3::ONE
                 } else {
                     let from = offset(sp.p, sp.ng, ls.wi.dot(sp.ng) > 0.0);
-                    let t = self.transmittance(from, ls.wi, ls.dist, time, sampler.rng());
+                    // A mesh light is in the way of its own rays: aimed at the sampled point from where the ray starts, so
+                    // that it stops short of it however far the start was pushed off the surface.
+                    let (wi, dist) = if ls.mesh.is_some() {
+                        let to = sp.p + ls.wi * ls.dist - from;
+                        let d = to.length();
+                        (to / d.max(1e-12), d)
+                    } else {
+                        (ls.wi, ls.dist)
+                    };
+                    let t = self.transmittance(from, wi, dist, time, sampler.rng());
                     // Shadow colour and density: what's blocked comes back tinted.
                     let blocked = (Vec3::ONE - t) * light.shadow_density;
                     Vec3::ONE - blocked + blocked * light.shadow_color

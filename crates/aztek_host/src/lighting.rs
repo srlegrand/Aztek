@@ -167,16 +167,18 @@ pub fn gpu_light(l: &SceneLight, view: &DMat4) -> GpuLight {
             }
         }
         Kind::Area => {
-            let (u, v) = (vw.x_axis.truncate(), vw.y_axis.truncate());
-            out.a = f4(u, 0.0);
+            let (u, v, radius) = l.emitter_sides();
+            let (u, v) = (view.transform_vector3(u), view.transform_vector3(v));
+            out.a = f4(u, radius as f32);
             out.b = f4(v, 0.0);
             // u and v are half its sides. x: what its radiance takes of the colour, spread over the area when the light
             // is normalised, as Harold's (the Realtime shader's radiance has no pi in it, so one the gain took out goes back).
-            // y: the nearest-point light's scale when it isn't normalised.
+            // y: the nearest-point light's scale. z: a cylinder, which has only that; its radius is in a's w.
             let area = 4.0 * u.cross(v).length() as f32;
             let pi = if l.physical { std::f32::consts::PI } else { 1.0 };
             out.params[0] = if l.by_area { pi } else { pi / area.max(1e-6) };
-            out.params[1] = l.area_scale(u, v) as f32;
+            out.params[1] = l.area_scale() as f32;
+            out.params[2] = (l.emitter == lights::Emitter::Cylinder) as i32 as f32;
         }
         Kind::Volume => {
             let to_unit = vw.inverse().transpose();

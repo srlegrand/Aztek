@@ -129,6 +129,8 @@ impl<const GROUPS: bool> Tracer<'_, GROUPS> {
             };
             // Emission met by a BSDF sample: weighted against sampling it as a mesh light.
             if bsdf.emission.max_element() > 0.0 {
+                // A mesh light's falloff, as its samples take it. What the camera sees of it is the first hit's, without.
+                let falloff = inst.light.map_or(1.0, |li| s.lights[li as usize].surface_decay(h.t));
                 let w = match inst.light {
                     Some(li) if !prev.delta => {
                         let l = &s.lights[li as usize];
@@ -137,7 +139,7 @@ impl<const GROUPS: bool> Tracer<'_, GROUPS> {
                     }
                     _ => 1.0,
                 };
-                let v = throughput * bsdf.emission * w;
+                let v = throughput * bsdf.emission * (w * falloff);
                 sum += v;
                 if GROUPS {
                     groups[0] += v;

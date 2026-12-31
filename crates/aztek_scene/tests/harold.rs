@@ -2642,3 +2642,70 @@ fn harold_bake_consolidated_compartments_with_standalone_objects() {
     assert!(s.run("haroldBake", json!({"aa": 2, "objects": "pCube1", "width": 2, "height": 2})).is_err());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A 2 by 3 plane 4 above the origin, as the surface of an aiMeshLight of intensity 12.
+fn plane_light(s: &mut Session) {
+    run(s, "polyPlane", json!({"name": "glow", "width": 2.0, "height": 3.0, "subdivisionsX": 1, "subdivisionsY": 1}));
+    run(s, "move", json!({"args": [0.0, 4.0, 0.0, "glow"], "absolute": true}));
+    run(s, "createNode", json!({"args": ["transform"], "name": "ml"}));
+    run(s, "createNode", json!({"args": ["aiMeshLight"], "name": "mlShape", "parent": "ml"}));
+    run(s, "connectAttr", json!({"args": ["glowShape.outMesh", "mlShape.inMesh"]}));
+    set(s, "mlShape.intensity", json!(12.0));
+}
+
+/// The mesh of a mesh light is translated with the light's own glowing material, its light spread over the mesh's area in
+/// the scene unless aiNormalize is off.
+#[test]
+fn a_mesh_lights_surface_glows_with_its_light() {
+    let mut s = scene();
+    plane_light(&mut s);
+    let emission = |s: &mut Session| {
+        let scene = translated(s);
+        assert_eq!(scene.materials.len(), scene.material_names.len());
+        let inst = scene.geo.instances.iter().find(|i| i.name.contains("glow")).expect("the plane");
+        let m = inst.shaders[0] as usize;
+        assert_eq!(scene.material_names[m], "mlShape_emission");
+        let aztek_render::shader::Material::Standard(st) = &scene.materials[m] else { panic!("a standard surface") };
+        assert!(matches!(st.emission, aztek_render::shader::Input::Const(v) if v.x == 1.0));
+        let aztek_render::shader::Input::Const(c) = st.emission_color else { panic!("a constant colour") };
+        c.x
+    };
+    let near = |got: f32, want: f32, what: &str| assert!((got - want).abs() < 1e-4, "{what}: {got}, not {want}");
+    near(emission(&mut s), 2.0, "12 over an area of 6");
+    set(&mut s, "glow.scaleX", json!(2.0));
+    near(emission(&mut s), 1.0, "over 12");
+    set(&mut s, "mlShape.aiNormalize", json!(false));
+    near(emission(&mut s), 12.0, "not normalised");
+    set(&mut s, "mlShape.aiExposure", json!(1.0));
+    near(emission(&mut s), 24.0, "a stop up");
+}
+
+/// A mesh light over a floor renders as an area light of the same size and place does, with falloff and without: the
+/// light its samples carry and the light a bounce finds on it fall off alike.
+#[test]
+fn a_flat_mesh_light_renders_as_the_same_area_light() {
+    for decay in [1, 0] {
+        let shot = |mesh: bool| {
+            let mut s = scene();
+            run(&mut s, "polyPlane", json!({"name": "floor", "width": 60.0, "height": 60.0}));
+            let light = if mesh {
+                plane_light(&mut s);
+                "mlShape"
+            } else {
+                run(&mut s, "createNode", json!({"args": ["transform"], "name": "al"}));
+                run(&mut s, "createNode", json!({"args": ["aiAreaLight"], "name": "alShape", "parent": "al"}));
+                set(&mut s, "alShape.intensity", json!(12.0));
+                set(&mut s, "al.translateY", json!(4.0));
+                set(&mut s, "al.rotateX", json!(-90.0));
+                set(&mut s, "al.scaleY", json!(1.5));
+                "alShape"
+            };
+            set(&mut s, &format!("{light}.aiDecayType"), json!(decay));
+            small(&mut s, 6);
+            centre(&render(&mut s, "persp").0).x
+        };
+        let (mesh, area) = (shot(true), shot(false));
+        assert!(area > 0.01, "decay {decay}: lit, {area}");
+        assert!((mesh / area - 1.0).abs() < 0.05, "decay {decay}: mesh {mesh}, area {area}");
+    }
+}

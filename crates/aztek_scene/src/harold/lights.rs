@@ -293,9 +293,9 @@ pub fn translate(mb: &mut MatBuilder, scene: &mut Scene, warnings: &mut Vec<Stri
                 };
                 let mut st = Standard { base: Input::c(0.0), specular: Input::c(0.0), emission: Input::c(1.0), emission_color: Input::Const(color / area), ..Default::default() };
                 st.thin_walled = false;
-                scene.materials.push(Material::Standard(Box::new(st)));
-                scene.material_names.push(format!("{name}_emission"));
-                let m = (scene.materials.len() - 1) as u32;
+                // Through the builder: the scene's own lists are out while it is translated, and replaced after.
+                let m = mb.push(&format!("{name}_emission"), Material::Standard(Box::new(st)));
+                let g = &mut *mb.nb.g;
                 let i = &mut scene.geo.instances[inst];
                 i.shaders = vec![m; i.shaders.len().max(1)];
                 if !get_b(g, shape, "lightVisible", false) {
