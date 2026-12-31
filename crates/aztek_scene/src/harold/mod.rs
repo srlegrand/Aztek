@@ -13,6 +13,7 @@ pub mod network;
 pub mod settings;
 pub mod strands;
 pub mod swatch;
+pub mod viewport;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -44,6 +45,11 @@ pub struct Request {
     pub region: Option<[u32; 4]>,
     /// Interactive: motion blur off unless asked, preview passes on.
     pub interactive: bool,
+    /// Without subdivision or displacement, whatever the render settings say.
+    pub no_subdivision: bool,
+    pub no_displacement: bool,
+    /// Without the default lights a scene with none is lit by.
+    pub no_default_light: bool,
     /// AOVs to add to the scene's.
     pub aovs: Vec<String>,
     /// Per object path, the UV set its render mesh carries. An object not named here keeps its current set.
@@ -77,6 +83,8 @@ pub struct Translator {
     pub reused: usize,
     pub refit: usize,
     pub built: usize,
+    /// The last translation lit the scene with the default lights, which follow the camera.
+    pub camera_lights: bool,
 }
 
 pub(crate) fn visible(g: &Graph, id: NodeId) -> bool {
@@ -457,8 +465,8 @@ fn translate_scene(s: &mut Session, tr: &mut Translator, req: &Request) -> Resul
         let mut mb = materials::MatBuilder { nb: &mut nb, materials: &mut mats, names: &mut names, attributes: &mut attrs, built: HashMap::new() };
         let mid = times.len() / 2;
         let mut instance_shapes: Vec<NodeId> = Vec::new();
-        let ignore_subdiv = mb.nb.g.find(settings::OPTIONS).ok().flatten().is_some_and(|o| get_b(mb.nb.g, o, "ignoreSubdivision", false));
-        let ignore_disp = mb.nb.g.find(settings::OPTIONS).ok().flatten().is_some_and(|o| get_b(mb.nb.g, o, "ignoreDisplacement", false));
+        let ignore_subdiv = req.no_subdivision || mb.nb.g.find(settings::OPTIONS).ok().flatten().is_some_and(|o| get_b(mb.nb.g, o, "ignoreSubdivision", false));
+        let ignore_disp = req.no_displacement || mb.nb.g.find(settings::OPTIONS).ok().flatten().is_some_and(|o| get_b(mb.nb.g, o, "ignoreDisplacement", false));
         for (k, &shape) in shapes.iter().enumerate() {
             let Some((mesh, world, smooth)) = states[mid].get(&shape).cloned() else { continue };
             if mesh.num_faces() == 0 {
@@ -643,7 +651,8 @@ fn translate_scene(s: &mut Session, tr: &mut Translator, req: &Request) -> Resul
     // don't count: they are lights only to the renderer.
     let no_lights = scene.lights.is_empty();
     lights::emissive(&mut scene);
-    if no_lights && default_light_on(&mut s.graph) {
+    tr.camera_lights = no_lights && !req.no_default_light && default_light_on(&mut s.graph);
+    if tr.camera_lights {
         let cam = scene.camera.xforms[0];
         scene.lights.extend(default_lights(&cam));
         warnings.push("no lights: rendered with the viewport's default lighting".into());

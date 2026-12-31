@@ -764,6 +764,17 @@ impl Default for DiscreteStep {
     }
 }
 
+/// Which part of the scene `Viewport::draw` draws.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Layer {
+    #[default]
+    All,
+    /// The shaded surfaces, stages, image planes and hair: what a render shows, and what hides the guides.
+    Surfaces,
+    /// Wireframes, components, the grid, the rig, manipulators and the tools' feedback.
+    Guides,
+}
+
 pub struct Viewport {
     /// Lights and highlights for the material shader, made at the first frame.
     pub lit: Option<crate::lighting::ViewLights>,
@@ -810,6 +821,8 @@ pub struct Viewport {
     pub planar_debug_color: Option<[f32; 3]>,
     /// Drawing the scene without its transmissive surfaces, for glass to see what it lets through (#302).
     pub back: bool,
+    /// Which part of the scene is drawn: Harold's picture takes the surfaces' place, under the guides.
+    pub layer: Layer,
     /// The sky dome the Realtime renderer lights from.
     pub environment: Option<aztek_scene::lights::EnvironmentLight>,
     /// The Realtime renderer's shadow map, bound as set 4 of its material pipelines.
@@ -961,6 +974,7 @@ impl Viewport {
             planar_skip: NO_NODE,
             planar_debug_color: None,
             back: false,
+            layer: Layer::All,
             rt_shadow_set: None,
             contact: None,
             look_camera: NO_NODE,
@@ -1914,7 +1928,7 @@ impl Viewport {
                 }
                 (!ti.is_empty()).then(|| (gpu.buffer_with(vk::BufferUsageFlags::INDEX_BUFFER, &ti), ti.len() as u32))
             };
-            if surface && !painted {
+            if surface && !painted && self.layer != Layer::Guides {
                 if let Some((vb, ib, n)) = &entry.tris {
                     let (ib, n) = match &partial {
                         Some((pb, pn)) => (pb, pn),
@@ -2066,6 +2080,12 @@ impl Viewport {
                     }
                 }
             }
+            if self.layer == Layer::Surfaces {
+                if let Some((b, _)) = partial {
+                    gpu.drop_buffer(b);
+                }
+                continue;
+            }
             if face_tint && !painted {
                 if let Some((vb, _, _)) = &entry.tris {
                     if let Some((ti, tn)) = &entry.mirror_tint {
@@ -2119,7 +2139,7 @@ impl Viewport {
             }
         }
         // The grid reads the depth of solid geometry so it can cross through a surface.
-        if self.show_grid && !planar && !self.back {
+        if self.show_grid && !planar && !self.back && self.layer != Layer::Surfaces {
             r.bind(gpu, Kind::SmoothLines);
             let mut p = push(vp, DMat4::IDENTITY, view, [1.0; 4], 0.0, 1.0);
             p.n2 = [w as f32, h as f32, 0.5, 0.0];
@@ -2166,13 +2186,18 @@ impl Viewport {
             return;
         }
         if !gpu.is_gl() {
-            crate::usd_view::draw(gpu, r, s, vp, view);
+            crate::usd_view::draw(gpu, r, s, vp, view, self.layer != Layer::Guides, self.layer != Layer::Surfaces);
         }
-        self.draw_image_planes(gpu, r, s);
+        if self.layer != Layer::Guides {
+            self.draw_image_planes(gpu, r, s);
+            self.draw_strands(gpu, r, s);
+        }
+        if self.layer == Layer::Surfaces {
+            return;
+        }
         self.draw_ghosts(gpu, r, s);
         self.draw_poly_display(gpu, r, s, items);
         self.draw_rig(gpu, r, s, scale);
-        self.draw_strands(gpu, r, s);
         self.draw_hover(gpu, r, items, scale);
         self.draw_manip(gpu, r, s, scale);
         self.draw_node_fills(gpu, r);
@@ -3064,7 +3089,8 @@ impl Viewport {
 
     fn draw_rig(&mut self, gpu: &mut Gpu, r: &Renderer, s: &Session, scale: f64) {
         let g = &s.graph;
-        let sel = g.selection();
+        // Show > Selection Highlighting off: everything is drawn as if nothing were selected.
+        let sel: &[NodeId] = if self.disp.highlight { g.selection() } else { &[] };
         let mut v = Vec::new();
         let mut joints_v = Vec::new();
         for it in rig_items(g) {
@@ -3131,7 +3157,9 @@ impl Viewport {
                 }
             }
         }
-        marks.extend(joint_hints(g));
+        if self.disp.highlight {
+            marks.extend(joint_hints(g));
+        }
         if !marks.is_empty() {
             let b = gpu.buffer_with(vk::BufferUsageFlags::VERTEX_BUFFER, &marks);
             r.bind(gpu, Kind::LinesOnTop);
@@ -3188,7 +3216,7 @@ impl Viewport {
             if !hilited && !disp {
                 continue;
             }
-            let picked = components::selected(g, shape, ComponentMode::Vertex);
+            let picked: &[u32] = if self.disp.highlight { components::selected(g, shape, ComponentMode::Vertex) } else { &[] };
             // Edit Point and Curve Point: a hilited curve shows its edit points, or the curve points picked, not its CVs.
             let kind = components::curve_kind(g);
             if hilited && stride.is_none() && kind != components::CurveKind::Cv {

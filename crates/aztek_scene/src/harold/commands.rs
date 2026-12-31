@@ -144,9 +144,39 @@ fn only_a_camera(g: &crate::graph::Graph, id: crate::plug::NodeId) -> bool {
     cameras && !g.drives_outside(&all)
 }
 
-/// Sorts changes into those to cameras, those to imagers (an imager node, or the options' imagers list), those to the view
-/// transform and the others.
-/// Selection changes count as none.
+/// What a change to the graph is to a render.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Heard {
+    /// None: a selection.
+    Nothing,
+    /// The view transform: how the picture is shown.
+    Shown,
+    /// An imager node, or the options' list of them.
+    Imager,
+    /// A camera, or a transform that holds only cameras.
+    Camera,
+    Other,
+}
+
+pub(super) fn heard(g: &crate::graph::Graph, change: crate::graph::Change, id: crate::plug::NodeId) -> Heard {
+    if matches!(change, crate::graph::Change::Selection) {
+        return Heard::Nothing;
+    }
+    let Some(n) = g.node(id) else { return Heard::Other };
+    if crate::color_mgt::only_shown(g, n, change) {
+        return Heard::Shown;
+    }
+    let slot = n.name() == settings::OPTIONS && g.changed_plug().is_some_and(|p| n.ty().attr_index("imagers") == Some(p.attr as usize));
+    if n.ty().name.starts_with("aiImager") || slot {
+        Heard::Imager
+    } else if matches!(change, crate::graph::Change::Value) && only_a_camera(g, id) {
+        Heard::Camera
+    } else {
+        Heard::Other
+    }
+}
+
+/// Sorts changes into those to cameras, those to imagers, those to the view transform and the others.
 fn listen_for_other_changes(s: &mut Session) {
     if s.extras.harold.listener.is_some() {
         return;
@@ -156,27 +186,14 @@ fn listen_for_other_changes(s: &mut Session) {
     let imagers = s.extras.harold.imager_change.clone();
     let cameras = s.extras.harold.moved_cameras.clone();
     let id = s.graph.add_listener(
-        Arc::new(move |g: &crate::graph::Graph, change: crate::graph::Change, id: crate::plug::NodeId| {
-            if matches!(change, crate::graph::Change::Selection) {
-                return;
-            }
-            let Some(n) = g.node(id) else {
-                flag.store(true, std::sync::atomic::Ordering::Relaxed);
-                return;
-            };
-            if crate::color_mgt::only_shown(g, n, change) {
-                view.store(true, std::sync::atomic::Ordering::Relaxed);
-                return;
-            }
-            let imager = n.ty().name.starts_with("aiImager");
-            let slot = n.name() == settings::OPTIONS && g.changed_plug().is_some_and(|p| n.ty().attr_index("imagers") == Some(p.attr as usize));
-            if imager || slot {
-                imagers.store(true, std::sync::atomic::Ordering::Relaxed);
-            } else if matches!(change, crate::graph::Change::Value) && only_a_camera(g, id) {
+        Arc::new(move |g: &crate::graph::Graph, change: crate::graph::Change, id: crate::plug::NodeId| match heard(g, change, id) {
+            Heard::Nothing => {}
+            Heard::Shown => view.store(true, std::sync::atomic::Ordering::Relaxed),
+            Heard::Imager => imagers.store(true, std::sync::atomic::Ordering::Relaxed),
+            Heard::Camera => {
                 cameras.lock().unwrap().insert(id);
-            } else {
-                flag.store(true, std::sync::atomic::Ordering::Relaxed);
             }
+            Heard::Other => flag.store(true, std::sync::atomic::Ordering::Relaxed),
         }),
         true,
     );
@@ -650,11 +667,7 @@ fn request_from(a: &Args) -> Request {
         width: num("width"),
         height: num("height"),
         region,
-        interactive: false,
-        aovs: Vec::new(),
-        uv_sets: HashMap::new(),
-        uv_pairs: HashMap::new(),
-        uv_links: HashMap::new(),
+        ..Default::default()
     }
 }
 

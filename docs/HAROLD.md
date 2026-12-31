@@ -319,6 +319,32 @@ The view transform in its toolbar is the scene's, the same as Display and View i
 changing either changes both. One chosen in the render view (`renderWindowEditor -viewTransformName`) leaves the
 viewports with the one they had (#2178) and an interactive render running; one chosen in the preferences
 (`colorManagementPrefs`) goes to the viewports too.
+
+Harold also draws a viewport: Renderer > Harold (Viewport) in the panel's menu. He has one view at a time: choosing
+him in another gives the first back to the renderer it had. Default Light in that menu, off, leaves a scene with no lights
+dark, and has the drawn renderers use the scene's lights alone. It is an interactive render of its own (`harold/viewport.rs`), framed by the view's own
+projection, so wireframes, manipulators, the grid and the heads up display lie on the picture where they belong. Until
+the first picture arrives the view is drawn as Default draws it. Pictures come as in the render view: the coarse preview,
+then each bucket as it finishes, looked for every 33 ms. An edit or a new frame translates the scene again; moving the
+view, resizing it, or changing the region or resolution renders the scene already translated, unless it has no lights and
+is lit by the default ones, which follow the camera. The icon bar has his controls: Render Region
+drags a box for him, starting him if need be, and gives the whole view back when pressed again; play (in a circle) starts him in the view, goes on after a pause or renders again; pause
+holds the render and its picture whatever changes, and the changes are taken up when it goes on; stop gives the view back
+to the renderer it had. The Harold button beside them, and Renderer > Harold Options, hold the view's own options, which
+leave the scene's render settings alone: Enable Subdivision and Enable Displacement, Camera (AA) Samples and Bucket Size
+in place of the render settings', Test Resolution, a tick for each imager of the scene, and the region. Samples and
+bucket size render the scene already translated, and an imager's tick runs the imagers on the picture there is.
+Denoiser imagers run once the render is done, on a thread of their own, and their picture then takes the noisy one's
+place. Render Region gives Harold a box dragged in the view, with Default's
+drawing round it; a click in place of the drag, or Clear Render Region, gives him the whole view again. Test Resolution
+renders 75, 50 or 25% of the view's pixels each way and stretches them. The colours are the render view's at exposure 0
+and gamma 1, through the viewports' view transform. While he has a view, paused or done too, the interface starts no render
+in the render view: "Viewport render needs to be stopped before rendering in RenderView" shows in red at the top of the
+view. While a render already under way there, a script's render or a texture bake runs, the viewport's render ends and
+starts again after, so the two never share the processor. A corner of the view says how far it is.
+Not there: other AOVs than the beauty, Isolate Select (the render shows everything),
+image planes, `modelEditor` flags for it, and OpenGL viewports, where the menu item is greyed out.
+
 Exposure applies before the view transform and gamma after it, as in the reference's render view. A scene that keeps
 that render view's settings (the render options' `ARV_options` string, `Color Management.Gamma` and `.Exposure`) opens
 with them.

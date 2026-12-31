@@ -1491,12 +1491,31 @@ others (docs/issues/126-screenshot-delay.png).
 
 ### Renderer menu: Default and Legacy (23/11/2026)
 
-The Renderer menu's Realtime is now Default and is what every view starts in; Viewport 2.0 is now Legacy. A device
-that can't draw Default falls back to Legacy with a warning, as before. `AZTEK_VIEW_RENDERER=legacy` starts test
-builds in Legacy.
+The Renderer menu's Realtime is now Default; Viewport 2.0 is now Legacy. A device that can't draw Default falls back to
+Legacy with a warning, as before. Views started in Default until 31/12/2026, and start in Legacy since;
+`AZTEK_VIEW_RENDERER=default` starts test builds in Default.
 
 On 24/11/2026 (#285), Bounce Light keeps the brightness of emissive surfaces above display white when sampling
 the visible scene. Brighter emitters can light nearby surfaces more strongly. The effect uses screen-space samples.
+
+### Show > Selection Highlighting (31/12/2026)
+
+The last item of a view's Show menu, `modelEditor -selectionHiliteDisplay`. Off, it now also covers joints, curves, NURBS
+surfaces, lights and the like, which kept their selection colour before.
+
+### Harold in the viewport (31/12/2026)
+
+The Renderer menu has Harold (Viewport) beside Default and Legacy: he renders the view as it is worked in, under its wireframes,
+manipulators and grid, one view at a time as in the reference. Render Region drags the part he renders, Default drawing
+the rest, and Test Resolution renders fewer pixels. The picture refines bucket by bucket as in the Render View, and
+moving the view renders again without translating the scene. He waits while a Render View render already under way ends;
+a new one is refused while he has a view, which says so in red at its top. Default Light in the menu turns the default
+lighting off. The icon bar has
+Render Region, play, pause and stop, and a Harold button with the view's own options over the render settings: subdivision,
+displacement, camera samples, bucket size, resolution, region and a tick for each imager. Not yet: AOVs, Isolate Select,
+debug shading, and the reference's viewport render command and `modelEditor` override flags (docs/HAROLD.md).
+
+Fixed with it: closing a view destroyed a texture layout that all the views share, which could crash as the last closed.
 
 ### Mesh history in scene files (23/11/2026, #209)
 
