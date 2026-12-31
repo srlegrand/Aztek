@@ -742,6 +742,11 @@ def timecode_rates(done):
             (30, 1800, "00:01:00:00"),
             (59.94, 1800, "00:00:30:00"),
             (60, 1800, "00:00:30:00"),
+            (120, 119, "00:00:00:119"),
+            (120, 120, "00:00:01:00"),
+            (125, 119, "00:00:00:119"),
+            (125, 124, "00:00:00:124"),
+            (125, 125, "00:00:01:00"),
         ]
         for fps, frame, label in cases:
             set_rate(fps)
@@ -757,12 +762,54 @@ def timecode_rates(done):
             QTest.qWait(30)
             line = cur.lineEdit()
             line.setText(label)
+            acceptable = line.hasAcceptableInput()
+            check("timecode %s fps text %s is accepted by the validator" % (fps, label),
+                  acceptable, (acceptable, line.text()))
             QTest.keyClick(line, QtCore.Qt.Key_Return)
             QTest.qWait(80)
             host_frame = int(round(float(mel_q("currentTime -q"))))
             check("timecode %s fps text %s parses back to frame %d" % (fps, label, frame),
                   cur.value() == frame and host_frame == frame,
                   (cur.value(), host_frame, cur.text()))
+        # The hour/minute/second fields keep their widths while the frame field grows with the rate.
+        set_rate(120)
+        mel.eval("currentTime 0;")
+        QTest.qWait(60)
+        line = cur.lineEdit()
+        line.setText("00:00:00:1199")
+        check("120 fps rejects a frame field past its three digits", not line.hasAcceptableInput(),
+              line.text())
+        line.setText("00:000:00:119")
+        check("timecode validator keeps the minute field at two digits", not line.hasAcceptableInput(),
+              line.text())
+        # Range Slider inline editor shares the same timecode digit rule.
+        rs = w.findChild(QtWidgets.QWidget, "rangeSlider")
+        for fps, frame, label in [(120, 119, "00:00:00:119"), (125, 124, "00:00:00:124")]:
+            mel.eval("playbackOptions -e -min 1 -max 200 -ast 1 -aet 200 -framesPerSecond %s;" % fps)
+            w.metaObject().invokeMethod(w, "apply_time_display", QtCore.Qt.DirectConnection,
+                                        QtCore.Q_ARG(str, "fulltimecode"))
+            QTest.qWait(220)
+            ast = float(mel_q("playbackOptions -q -ast"))
+            aet = float(mel_q("playbackOptions -q -aet"))
+            x = int((1.0 - ast) / max(1.0, aet - ast) * rs.width()) + 18
+            QTest.mouseDClick(rs, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier,
+                              QtCore.QPoint(x, rs.height() // 2))
+            app.processEvents()
+            ed = rs.findChild(QtWidgets.QDoubleSpinBox, "rangeValueEdit")
+            le = ed.findChild(QtWidgets.QLineEdit) if ed else None
+            if ed is not None and ed.isVisible() and le is not None:
+                le.setText(label)
+                acceptable = le.hasAcceptableInput()
+                QTest.keyClick(le, QtCore.Qt.Key_Return)
+                app.processEvents()
+                QTest.qWait(180)
+                host_min = float(mel_q("playbackOptions -q -min"))
+                check("Range Slider editor accepts %s at %s fps and commits frame %d" % (label, fps, frame),
+                      acceptable and abs(host_min - frame) < 1e-6,
+                      (acceptable, host_min, frame))
+            else:
+                check("Range Slider editor accepts %s at %s fps and commits frame %d" % (label, fps, frame),
+                      False, (ed.isVisible() if ed else None, le is not None))
         mel.eval("animDisplay -e -timeCode frame;")
         mel.eval("playbackOptions -e -min 1 -max 200 -ast 1 -aet 200 -framesPerSecond 24; currentTime 34;")
         QTest.qWait(180)

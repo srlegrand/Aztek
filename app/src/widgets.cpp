@@ -709,6 +709,28 @@ int nominal_rate(double fps) {
     return qMax(1, int(std::llround(fps)));
 }
 
+// How many digits a timecode frame field takes: enough for the highest frame, nominal_rate - 1, and at least two
+// (24 fps has frames 00-23, 120 fps has 000-119).
+int timecode_frame_digits(double fps) {
+    return qMax(2, QString::number(qMax(0, nominal_rate(fps) - 1)).size());
+}
+
+QValidator::State validate_timecode(const QString& input, double fps) {
+    QString s = input.trimmed();
+    if (s.startsWith('-')) s.remove(0, 1);
+    if (s.isEmpty()) return QValidator::Intermediate;
+    for (QChar ch : s)
+        if (!ch.isDigit() && ch != ':') return QValidator::Invalid;
+    const QStringList parts = s.split(':');
+    if (parts.size() > 4) return QValidator::Invalid;
+    const int frame_digits = timecode_frame_digits(fps);
+    for (int i = 0; i < parts.size(); ++i) {
+        const int max_digits = i == 0 ? 4 : i == 3 ? frame_digits : 2;
+        if (parts[i].isEmpty() || parts[i].size() > max_digits) return QValidator::Intermediate;
+    }
+    return parts.size() == 4 ? QValidator::Acceptable : QValidator::Intermediate;
+}
+
 QString frame_label(double frame, bool timecode, double fps) {
     if (!timecode) return QString::number(qRound(frame));
     const bool neg = frame < 0;
@@ -786,16 +808,7 @@ int TimeField::valueFromText(const QString& text) const {
 
 QValidator::State TimeField::validate(QString& input, int& pos) const {
     if (!timecode_) return QSpinBox::validate(input, pos);
-    QString s = input.trimmed();
-    if (s.startsWith('-')) s.remove(0, 1);
-    if (s.isEmpty()) return QValidator::Intermediate;
-    for (QChar ch : s)
-        if (!ch.isDigit() && ch != ':') return QValidator::Invalid;
-    const QStringList parts = s.split(':');
-    if (parts.size() > 4) return QValidator::Invalid;
-    for (int i = 0; i < parts.size(); ++i)
-        if (parts[i].isEmpty() || parts[i].size() > (i == 0 ? 4 : 2)) return QValidator::Intermediate;
-    return parts.size() == 4 ? QValidator::Acceptable : QValidator::Intermediate;
+    return validate_timecode(input, fps_);
 }
 
 TimeSlider::TimeSlider(QWidget* parent) : QWidget(parent) {
@@ -1691,18 +1704,7 @@ protected:
     }
     QValidator::State validate(QString& input, int& pos) const override {
         Q_UNUSED(pos);
-        if (timecode_) {
-            QString s = input.trimmed();
-            if (s.startsWith('-')) s.remove(0, 1);
-            if (s.isEmpty()) return QValidator::Intermediate;
-            for (QChar ch : s)
-                if (!ch.isDigit() && ch != ':') return QValidator::Invalid;
-            const QStringList parts = s.split(':');
-            if (parts.size() > 4) return QValidator::Invalid;
-            for (int i = 0; i < parts.size(); ++i)
-                if (parts[i].isEmpty() || parts[i].size() > (i == 0 ? 4 : 2)) return QValidator::Intermediate;
-            return parts.size() == 4 ? QValidator::Acceptable : QValidator::Intermediate;
-        }
+        if (timecode_) return validate_timecode(input, fps_);
         QString s = input.trimmed();
         if (s.isEmpty() || s == "-") return QValidator::Intermediate;
         if (s.startsWith('-')) s.remove(0, 1);
