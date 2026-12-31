@@ -824,6 +824,8 @@ pub struct Viewport {
     /// Without the grid's fellows: manipulators, icons of lights, cameras and the like, joints, handles and axes are
     /// neither drawn nor picked. Harold's option in a view he renders.
     pub bare: bool,
+    /// What's selected shows by its outline (`draw_outlines`) in place of its wireframe: a view Harold renders.
+    pub outline: bool,
     /// Which part of the scene is drawn: Harold's picture takes the surfaces' place, under the guides.
     pub layer: Layer,
     /// The sky dome the Realtime renderer lights from.
@@ -978,6 +980,7 @@ impl Viewport {
             planar_debug_color: None,
             back: false,
             bare: false,
+            outline: false,
             layer: Layer::All,
             rt_shadow_set: None,
             contact: None,
@@ -1468,6 +1471,7 @@ impl Viewport {
             // The planar pass mirrors the model, not the camera: positions and normals follow, the view and lights
             // stay the main pass's (#302).
             let world = self.planar.map_or(it.world, |m| m * it.world);
+            let outlined = self.outlined(s, it, &sel);
             let entry = self.meshes.entry(it.shape).or_insert_with(|| GpuMesh {
                 drawn: None,
                 mesh_gen: 0,
@@ -1596,7 +1600,7 @@ impl Viewport {
             let hilited = selected && mode != ComponentMode::Object && !s.live_surface.contains(&it.shape) && !components::is_whole(g, it.xf);
             let checkered = !is_surface && (sel.contains(&it.xf) || sel.contains(&it.shape));
             let child_lit = !is_surface && self.disp.highlight && ds::select_state(g, it.shape, &sel) == ds::SelectState::Child;
-            let wire_sel: &[NodeId] = if self.disp.highlight { &sel } else { &[] };
+            let wire_sel: &[NodeId] = if self.disp.highlight && !outlined { &sel } else { &[] };
             // The live surface: shaded as anything else, with its dark green wire over it only when the view shows wires,
             // Wireframe on Shaded say, as the reference draws it (#116, #162).
             let live = s.live_surface.contains(&it.shape);
@@ -1626,7 +1630,7 @@ impl Viewport {
             if multi && hilited {
                 (components::selected(g, it.shape, ComponentMode::Vertex), components::selected(g, it.shape, ComponentMode::Edge), components::selected(g, it.shape, ComponentMode::Face)).hash(&mut h);
             }
-            (wire, child_lit, style.shaded).hash(&mut h);
+            (wire, child_lit, outlined, style.shaded).hash(&mut h);
             (soft_on, soft.1.to_bits(), entry.mesh_gen).hash(&mut h);
             if soft.0 {
                 aztek_scene::soft_select::signature(g, mode).hash(&mut h);
@@ -1653,7 +1657,7 @@ impl Viewport {
                         wire
                     }
                 };
-                let want_lines = !is_surface && ((selected && !live) || child_lit || !style.shaded || self.wireframe || self.wire_on_shaded || (entry.display.is_some() && smooth_cage));
+                let want_lines = !is_surface && (((selected && !live) || child_lit) && !outlined || !style.shaded || self.wireframe || self.wire_on_shaded || (entry.display.is_some() && smooth_cage));
                 if want_lines {
                     let mut lv = Vec::new();
                     // Smooth preview's wire: the cage's edges follow the smooth surface, and those the subdivision added
@@ -2212,6 +2216,47 @@ impl Viewport {
             self.nurbs_overlay(&s.graph);
         }
         self.draw_tool_overlay(gpu, r, scale);
+    }
+
+    /// Whether an item shows its selection by its outline: a selected mesh or surface as a whole, not one whose components
+    /// are being picked, which needs its wire.
+    fn outlined(&self, s: &Session, it: &DrawItem, sel: &[NodeId]) -> bool {
+        let g = &s.graph;
+        self.outline
+            && self.disp.highlight
+            && (components::mode(g) == ComponentMode::Object || components::is_whole(g, it.xf))
+            && ds::select_state(g, it.shape, sel) != ds::SelectState::None
+    }
+
+    /// The outline of what's selected, over everything: its shapes filled a little to every side in the selection's
+    /// colour, then taken out again as they are, so the rim is left. Objects that overlap share one. First on the guides'
+    /// layer, as the filling erases what is there; after `draw`, which makes the meshes.
+    pub fn draw_outlines(&self, gpu: &Gpu, r: &Renderer, s: &Session, items: &[DrawItem], scale: f64) {
+        let sel = s.graph.selection();
+        let mut shapes: Vec<(&DrawItem, [u8; 4])> = items.iter().filter(|it| self.outlined(s, it, sel)).filter_map(|it| Some((it, ds::selected_color(&s.graph, it.shape, sel)?))).collect();
+        if shapes.is_empty() {
+            return;
+        }
+        // The lead's rim over the others'.
+        shapes.sort_by_key(|(it, _)| ds::select_state(&s.graph, it.shape, sel) == ds::SelectState::Lead);
+        let (vp, view, [_, _, w, h]) = (self.view_proj(), self.cam.view(), self.rect);
+        r.bind(gpu, Kind::Fill);
+        let fill = |it: &DrawItem, by: DVec2, color: [f32; 4]| {
+            let Some((vb, ib, n)) = self.meshes.get(&it.shape).and_then(|e| e.tris.as_ref()) else { return };
+            // Pixels to clip space: a move by as much of w is a move on the screen.
+            let m = DMat4::from_translation(DVec3::new(by.x * 2.0 / w, by.y * 2.0 / h, 0.0)) * vp * it.world;
+            r.push(gpu, &push(m, it.world, view, color, 0.0, 1.0));
+            r.draw(gpu, vb, Some((ib, *n)), 0);
+        };
+        const SIDES: usize = 12;
+        for (it, c) in &shapes {
+            for k in 0..SIDES {
+                fill(it, DVec2::from_angle(k as f64 / SIDES as f64 * std::f64::consts::TAU) * 2.0 * scale, c8(*c));
+            }
+        }
+        for (it, _) in &shapes {
+            fill(it, DVec2::ZERO, [0.0; 4]);
+        }
     }
 
     /// Ghosts: each ghosted object's meshes at its ghost frames, see-through in the ghost colours. Worked out again only
@@ -3187,6 +3232,7 @@ impl Viewport {
             if style.bounding_box {
                 continue;
             }
+            let sel: &[NodeId] = if self.outline && components::mode(g) == ComponentMode::Object { &[] } else { sel };
             let lit = ds::select_state(g, id, sel) != ds::SelectState::None;
             if !lit && style.shaded && !self.wireframe && !self.wire_on_shaded {
                 continue;

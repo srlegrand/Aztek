@@ -439,6 +439,7 @@ impl View {
         // The view's own settings stay, so all is back as Harold stops.
         self.vp.bare = self.harold_bare && self.renderer == RendererKind::Harold;
         self.vp.show_grid = self.show_grid && !self.vp.bare;
+        self.vp.outline = self.renderer == RendererKind::Harold;
         if crate::ctx_cmds::wants_pin() {
             if let Some(p) = self.vp.manip_pivot(&mut core.s, &items) {
                 crate::ctx_cmds::hold_pivot(p);
@@ -558,6 +559,7 @@ impl View {
         }
         // The guides go on a layer of their own, which the post pass lays over the finished picture (#300).
         self.gpu.begin_overlay();
+        self.vp.draw_outlines(&self.gpu, &self.r, &core.s, &items, self.dpr);
         if harold.is_some() {
             self.vp.layer = crate::viewport::Layer::Guides;
             self.vp.draw(&mut self.gpu, &self.r, &mut core.s, &items, self.dpr, false);

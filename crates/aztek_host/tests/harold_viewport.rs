@@ -130,7 +130,7 @@ fn harold_draws_a_view_under_its_guides() {
     mel("select -cl; setToolTo selectSuperContext;");
     assert!(capture(id, "gizmos_off") == harold);
 
-    // The selected sphere's wireframe goes over the picture, on the sphere alone, and renders nothing again.
+    // The selected sphere's outline goes over the picture, with nothing inside it, and renders nothing again.
     mel("select -r pSphere1; setToolTo selectSuperContext;");
     settle(id);
     let selected = capture(id, "selected");
@@ -144,7 +144,24 @@ fn harold_draws_a_view_under_its_guides() {
             }
         }
     }
-    assert!(over > 200, "the wireframe shows: {over} pixels");
+    assert!(over > 200, "the outline shows: {over} pixels");
+    let inside = |a: &[[u8; 3]], b: &[[u8; 3]]| (H / 2 - 17..H / 2 + 17).flat_map(|y| (W / 2 - 17..W / 2 + 17).map(move |x| (x, y))).filter(|&(x, y)| at(a, x, y) != at(b, x, y)).count();
+    assert_eq!(inside(&selected, &harold), 0, "no wireframe");
+    // A group's child as well; components still show their mesh's wire.
+    mel("group -n grp pSphere1; select -r grp;");
+    settle(id);
+    let grouped = capture(id, "grouped");
+    let count = |a: &[[u8; 3]], b: &[[u8; 3]]| a.iter().zip(b).filter(|(a, b)| a != b).count();
+    assert!(count(&grouped, &harold) > 200 && inside(&grouped, &harold) == 0, "{} {}", count(&grouped, &harold), inside(&grouped, &harold));
+    mel("ungroup grp; select -r pSphere1.vtx[0:5];");
+    settle(id);
+    assert!(inside(&capture(id, "components"), &harold) > 60);
+    // Default keeps the wireframe.
+    mel("selectMode -object; select -r pSphere1;");
+    set(id, "renderer", "\"realtime\"");
+    assert!(inside(&capture(id, "default_selected"), &default) > 60);
+    set(id, "renderer", "\"harold\"");
+    settle(id);
 
     // Render Region: a drag gives him a part of the view, and the rest is drawn as Default draws it.
     mel("select -cl;");

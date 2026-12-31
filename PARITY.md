@@ -1506,7 +1506,8 @@ surfaces, lights and the like, which kept their selection colour before.
 ### Harold in the viewport (31/12/2026)
 
 The Renderer menu has Harold (Viewport) beside Default and Legacy: he renders the view as it is worked in, under its wireframes,
-manipulators and grid, one view at a time as in the reference; an option hides the grid and gizmos. Render Region drags the part he renders, Default drawing
+manipulators and grid, one view at a time as in the reference; an option hides the grid and gizmos.
+What is selected shows by its outline there, and by its wireframe in Default and Legacy. Render Region drags the part he renders, Default drawing
 the rest, and Test Resolution renders fewer pixels. The picture refines bucket by bucket as in the Render View, and
 moving the view renders again without translating the scene. He waits while a Render View render already under way ends;
 a new one is refused while he has a view, which says so in red at its top. Default Light in the menu turns the default

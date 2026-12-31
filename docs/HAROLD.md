@@ -323,7 +323,9 @@ viewports with the one they had (#2178) and an interactive render running; one c
 Harold also draws a viewport: Renderer > Harold (Viewport) in the panel's menu. He has one view at a time: choosing
 him in another gives the first back to the renderer it had. Default Light in that menu, off, leaves a scene with no lights
 dark, and has the drawn renderers use the scene's lights alone. It is an interactive render of its own (`harold/viewport.rs`), framed by the view's own
-projection, so wireframes, manipulators, the grid and the heads up display lie on the picture where they belong. Until
+projection, so wireframes, manipulators, the grid and the heads up display lie on the picture where they belong. A selected mesh or
+NURBS surface shows by its outline alone, not the wireframe the other renderers draw; one whose components are being
+picked keeps its wire. Until
 the first picture arrives the view is drawn as Default draws it. Pictures come as in the render view: the coarse preview,
 then each bucket as it finishes, looked for every 33 ms. An edit or a new frame translates the scene again; moving the
 view, resizing it, or changing the region or resolution renders the scene already translated, unless it has no lights and
