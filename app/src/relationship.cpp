@@ -7,6 +7,7 @@
 #include <QAbstractButton>
 #include <QAction>
 #include <QActionGroup>
+#include <QBrush>
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QComboBox>
@@ -581,6 +582,8 @@ private:
         const QString plug = owner + "." + attr;
         auto* it = new QTreeWidgetItem(parent);
         it->setText(0, attr);
+        // The row widget draws the label; keep the item's own text for search/tests but don't paint it underneath.
+        it->setForeground(0, QBrush(Qt::transparent));
         it->setData(0, Qt::UserRole, owner);
         it->setData(0, Qt::UserRole + 1, "attribute");
         it->setData(0, Qt::UserRole + 2, "attribute");
@@ -600,6 +603,7 @@ private:
         auto* it = new QTreeWidgetItem(parent);
         const QString name = text.section('.', 0, -1);
         it->setText(0, text);
+        it->setForeground(0, QBrush(Qt::transparent));
         it->setData(0, Qt::UserRole, text);
         it->setData(0, Qt::UserRole + 1, "member");
         it->setData(0, Qt::UserRole + 2, "member");
@@ -663,6 +667,7 @@ private:
         if (!object_allowed(spec)) return;
         auto* it = parent ? new QTreeWidgetItem(parent) : new QTreeWidgetItem(objects_);
         it->setText(0, leaf(spec.path));
+        it->setForeground(0, QBrush(Qt::transparent));
         it->setToolTip(0, spec.path);
         it->setData(0, Qt::UserRole, spec.path);
         it->setData(0, Qt::UserRole + 1, spec.type);
