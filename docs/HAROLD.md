@@ -331,7 +331,9 @@ is lit by the default ones, which follow the camera. The icon bar has his contro
 drags a box for him, starting him if need be, and gives the whole view back when pressed again; play (in a circle) starts him in the view, goes on after a pause or renders again; pause
 holds the render and its picture whatever changes, and the changes are taken up when it goes on; stop gives the view back
 to the renderer it had. The Harold button beside them, and Renderer > Harold Options, hold the view's own options, which
-leave the scene's render settings alone: Enable Subdivision and Enable Displacement, Camera (AA) Samples and Bucket Size
+leave the scene's render settings alone: Enable Subdivision and Enable Displacement, Hide Grid and
+Gizmos in Viewport render (the grid, manipulators, joints, handles, and the icons of lights, cameras and locators, neither
+drawn nor picked while he has the view), Camera (AA) Samples and Bucket Size
 in place of the render settings', Test Resolution, a tick for each imager of the scene, and the region. Samples and
 bucket size render the scene already translated, and an imager's tick runs the imagers on the picture there is.
 Denoiser imagers run once the render is done, on a thread of their own, and their picture then takes the noisy one's

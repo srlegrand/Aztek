@@ -390,6 +390,11 @@ void ModelPanel::build_menus() {
     };
     QAction* subdivision = harold_flag("Enable Subdivision", "subdivision");
     QAction* displacement = harold_flag("Enable Displacement", "displacement");
+    // Off until chosen, and the choice is kept for new views.
+    QAction* hide_gizmos = harold_flag("Hide Grid and Gizmos in Viewport render", "hideGizmos");
+    hide_gizmos->setChecked(QSettings().value("viewport/haroldHideGizmos", false).toBool());
+    harold_option("hideGizmos", hide_gizmos->isChecked());
+    connect(hide_gizmos, &QAction::triggered, this, [](bool on) { QSettings().setValue("viewport/haroldHideGizmos", on); });
     harold->addSeparator();
     // 0 is what the scene's render settings say.
     auto harold_numbers = [this, harold](const QString& label, const QList<int>& values, const QString& first, const QString& suffix, const std::function<void(int)>& chosen) {
@@ -411,11 +416,12 @@ void ModelPanel::build_menus() {
     QAction* region = harold->addAction("Render Region", [v] { v->set("haroldRegion", "\"draw\""); });
     region->setToolTip("Drag a box in the view: Harold renders inside it");
     QAction* whole = harold->addAction("Clear Render Region", [v] { v->set("haroldRegion", "null"); });
-    connect(harold, &QMenu::aboutToShow, this, [v, subdivision, displacement, samples, bucket, resolution, imagers, region, whole, harold_option] {
+    connect(harold, &QMenu::aboutToShow, this, [v, subdivision, displacement, hide_gizmos, samples, bucket, resolution, imagers, region, whole, harold_option] {
         const QJsonObject st = parse(v->get("haroldState")).toObject();
         const bool on = st["state"].toString() != "off";
         subdivision->setChecked(st["subdivision"].toBool(true));
         displacement->setChecked(st["displacement"].toBool(true));
+        hide_gizmos->setChecked(st["hideGizmos"].toBool());
         auto check = [](QMenu* m, int n) {
             for (QAction* a : m->actions()) a->setChecked(a->data().toInt() == n);
         };

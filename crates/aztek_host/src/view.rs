@@ -132,6 +132,8 @@ pub struct View {
     /// The view's own options for him, whether he is paused, and the renderer Stop goes back to.
     harold_options: aztek_scene::harold::viewport::ViewOptions,
     harold_paused: bool,
+    /// Hide Grid and Gizmos in Viewport render.
+    harold_bare: bool,
     before_harold: RendererKind,
     /// A red line at the top of the view: why something asked for didn't happen. The shell sets it and takes it away.
     notice: String,
@@ -261,6 +263,7 @@ impl View {
             harold_scale: 1.0,
             harold_options: Default::default(),
             harold_paused: false,
+            harold_bare: false,
             before_harold: renderer,
             notice: String::new(),
             realtime: None,
@@ -433,7 +436,9 @@ impl View {
         let gathered = gather(&mut core.s.graph);
         let items = self.vp.filter_items(&core.s.graph, gathered);
         prof.mark("  gather");
-        self.vp.show_grid = self.show_grid;
+        // The view's own settings stay, so all is back as Harold stops.
+        self.vp.bare = self.harold_bare && self.renderer == RendererKind::Harold;
+        self.vp.show_grid = self.show_grid && !self.vp.bare;
         if crate::ctx_cmds::wants_pin() {
             if let Some(p) = self.vp.manip_pivot(&mut core.s, &items) {
                 crate::ctx_cmds::hold_pivot(p);
@@ -1856,7 +1861,7 @@ impl View {
                 return r;
             }
         }
-        if !alt && self.nav.is_none() && self.vp.tool == Tool::ShowManip && !self.brush_adjust {
+        if !alt && self.nav.is_none() && self.vp.tool == Tool::ShowManip && !self.brush_adjust && !self.vp.bare {
             if let Some(r) = crate::node_manip::mouse(core, &self.vp, kind, button, px, buttons, self.dpr) {
                 return r;
             }
@@ -2983,7 +2988,7 @@ impl View {
                     h.again();
                 }
             }
-            // What is named changes: subdivision and displacement, samples and bucket (0 for the render settings'), and
+            // What is named changes: subdivision and displacement, hideGizmos, samples and bucket (0 for the render settings'), and
             // imagers as {name: on}.
             "haroldOptions" => {
                 let o = &mut self.harold_options;
@@ -2993,6 +2998,9 @@ impl View {
                 }
                 if let Some(on) = v.get("displacement").and_then(Value::as_bool) {
                     o.displacement = on;
+                }
+                if let Some(on) = v.get("hideGizmos").and_then(Value::as_bool) {
+                    self.harold_bare = on;
                 }
                 if let Some(n) = number("samples") {
                     o.samples = n;
@@ -3326,6 +3334,7 @@ impl View {
                     "drawing": self.region_tool,
                     "subdivision": o.subdivision,
                     "displacement": o.displacement,
+                    "hideGizmos": self.harold_bare,
                     "samples": o.samples.unwrap_or(0),
                     "bucket": o.bucket.unwrap_or(0),
                     "imagers": r.map(|r| r.imagers()).unwrap_or_default().into_iter().map(|(name, on)| json!({"name": name, "on": on})).collect::<Vec<_>>(),

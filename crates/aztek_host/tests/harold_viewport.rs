@@ -113,6 +113,22 @@ fn harold_draws_a_view_under_its_guides() {
     assert!(centre.iter().all(|&c| c > 20), "the sphere is lit: {centre:?}");
     // Where nothing is, Harold's background: black, not the view's grey.
     assert_eq!(at(&harold, W / 2 + 90, 12), [0, 0, 0]);
+    // The grid, icons and manipulators lie over his picture, unless his option hides them.
+    let hide = |on: bool| set(id, "haroldOptions", &format!("{{\"hideGizmos\": {on}}}"));
+    hide(true);
+    let bare = capture(id, "bare");
+    assert!(bare != harold, "the light's icon is hidden");
+    set(id, "grid", "true");
+    set(id, "disp", "{\"highlight\": false}");
+    mel("select -r pSphere1; setToolTo moveSuperContext;");
+    assert!(capture(id, "bare_all") == bare, "and so are the grid and the manipulator");
+    hide(false);
+    let shown = capture(id, "gizmos");
+    assert!(shown.iter().zip(&harold).filter(|(a, b)| a != b).count() > 200);
+    set(id, "grid", "false");
+    set(id, "disp", "{\"highlight\": true}");
+    mel("select -cl; setToolTo selectSuperContext;");
+    assert!(capture(id, "gizmos_off") == harold);
 
     // The selected sphere's wireframe goes over the picture, on the sphere alone, and renders nothing again.
     mel("select -r pSphere1; setToolTo selectSuperContext;");

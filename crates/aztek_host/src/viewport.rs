@@ -821,6 +821,9 @@ pub struct Viewport {
     pub planar_debug_color: Option<[f32; 3]>,
     /// Drawing the scene without its transmissive surfaces, for glass to see what it lets through (#302).
     pub back: bool,
+    /// Without the grid's fellows: manipulators, icons of lights, cameras and the like, joints, handles and axes are
+    /// neither drawn nor picked. Harold's option in a view he renders.
+    pub bare: bool,
     /// Which part of the scene is drawn: Harold's picture takes the surfaces' place, under the guides.
     pub layer: Layer,
     /// The sky dome the Realtime renderer lights from.
@@ -974,6 +977,7 @@ impl Viewport {
             planar_skip: NO_NODE,
             planar_debug_color: None,
             back: false,
+            bare: false,
             layer: Layer::All,
             rt_shadow_set: None,
             contact: None,
@@ -2280,7 +2284,7 @@ impl Viewport {
     }
 
     fn draw_node_fills(&mut self, gpu: &mut Gpu, r: &Renderer) {
-        if self.node_fills.is_empty() || !self.disp.manipulators {
+        if self.node_fills.is_empty() || !self.disp.manipulators || self.bare {
             return;
         }
         let mut v = Vec::with_capacity(self.node_fills.len() * 6);
@@ -2297,7 +2301,7 @@ impl Viewport {
     }
 
     fn draw_node_lines(&mut self, gpu: &mut Gpu, r: &Renderer) {
-        if self.node_lines.is_empty() || !self.disp.manipulators {
+        if self.node_lines.is_empty() || !self.disp.manipulators || self.bare {
             return;
         }
         let mut v = Vec::with_capacity(self.node_lines.len() * 2);
@@ -2339,7 +2343,7 @@ impl Viewport {
 
     /// Whether the tool has a manipulator.
     fn manipulates(&self) -> bool {
-        self.disp.manipulators && matches!(CHANNEL_TOOL.get().unwrap_or(self.tool), Tool::Move | Tool::Rotate | Tool::Scale)
+        self.disp.manipulators && !self.bare && matches!(CHANNEL_TOOL.get().unwrap_or(self.tool), Tool::Move | Tool::Rotate | Tool::Scale)
     }
 
     /// Display > Polygons: border, hard and crease edges, face and vertex normals, as lines over the mesh.
@@ -2498,6 +2502,8 @@ impl Viewport {
 
     fn rig_shown(&self, g: &Graph, node: NodeId) -> bool {
         match type_category(g, node) {
+            // Curves are the scene's own shapes, the rest marks of things.
+            kind if self.bare && kind != "curve" => false,
             "joint" => self.disp.joints,
             "ikHandle" => self.disp.ik_handles,
             "deformer" => self.disp.deformers,
@@ -3160,7 +3166,7 @@ impl Viewport {
         if self.disp.highlight {
             marks.extend(joint_hints(g));
         }
-        if !marks.is_empty() {
+        if !marks.is_empty() && !self.bare {
             let b = gpu.buffer_with(vk::BufferUsageFlags::VERTEX_BUFFER, &marks);
             r.bind(gpu, Kind::LinesOnTop);
             r.set_line_width(gpu, 1.5);
