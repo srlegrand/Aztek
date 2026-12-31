@@ -312,6 +312,22 @@ QPixmap draw(const QString& name, int size) {
         p.setBrush(Qt::NoBrush);
         p.drawEllipse(QRectF(4, 8, 14, 14));
         p.drawEllipse(QRectF(14, 8, 14, 14));
+    } else if (name == "character") {
+        // An orange figure gathered into a set: our own drawing in the reference's orange character-set visual language.
+        p.setPen(QPen(kOrange.darker(150), 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(kOrange);
+        p.drawEllipse(QRectF(11, 4, 10, 10));
+        QPainterPath body;
+        body.moveTo(6, 27);
+        body.cubicTo(6, 18, 11, 15, 16, 15);
+        body.cubicTo(21, 15, 26, 18, 26, 27);
+        body.closeSubpath();
+        p.setBrush(kOrange.darker(112));
+        p.drawPath(body);
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(kOrange, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawArc(QRectF(2.5, 19, 8, 8), 40 * 16, 240 * 16);
+        p.drawArc(QRectF(21.5, 19, 8, 8), 260 * 16, 240 * 16);
     } else if (name == "layer") {
         p.setBrush(kBlue.darker(120));
         p.setPen(Qt::NoPen);

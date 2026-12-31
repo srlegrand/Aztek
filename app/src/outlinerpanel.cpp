@@ -463,7 +463,7 @@ struct ShowKind { const char* label; const char* key; bool here; };
 const ShowKind kShowKinds[] = {
     {"Asset", "asset", false}, {"Geometry", "geometry", true}, {"NURBS Objects", "nurbs", true}, {"Polygon Objects", "polygons", true},
     {"Subdiv Objects", "subdiv", false}, {"GPU Cache", "gpuCache", false}, {"Cameras", "cameras", true}, {"Joints", "joints", true},
-    {"IkHandles", "ikHandles", true}, {"Characters", "characters", false}, {"Clips", "clips", false}, {"Sets", "sets", true},
+    {"IkHandles", "ikHandles", true}, {"Characters", "characters", true}, {"Clips", "clips", false}, {"Sets", "sets", true},
     {"Time Slider Bookmarks", "bookmarks", true},
     {"Lights", "lights", true}, {"Optical FX", "opticalFx", false}, {"Lights and Light Sets", "lightsAndSets", true}, {"Light Sets", "lightSets", false},
     {"Lights: Illum. Linked Objects", "illumLinked", false}, {"Lights: Illum. by Default", "illumDefault", false}, {"Not In Render Layers", "notInLayers", false},
@@ -483,6 +483,7 @@ bool of_kind(const QString& key, const QString& icon, const QString& type) {
     if (key == "ikHandles") return icon == "ik" || type == "ikHandle";
     if (key == "bookmarks") return type == "timeSliderBookmark";
     if (key == "sets") return set;
+    if (key == "characters") return icon == "character" || type == "character";
     if (key == "lights") return light;
     if (key == "lightsAndSets") return light || set;
     return false;
