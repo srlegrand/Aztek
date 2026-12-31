@@ -296,8 +296,9 @@ view: render, IPR, refresh, stop, region of interest, snapshots with an A/B wipe
 and pan, Save Image, and a status line with passes, time, rays per second, memory, camera and the interactive restart
 time. Interactive rendering restarts on any change to the scene or the frame, reusing every mesh that didn't change;
 selecting (in the outliner, the view or by script) is no change to it (`Graph::scene_version`), nor is moving a camera
-other than the rendered one, unless that camera drives something. Choosing another camera in the toolbar restarts what is
-rendering through it.
+other than the rendered one, or a group that holds nothing Harold draws but such cameras, unless something in it drives
+the rest of the scene. An imager that is turned off or not connected changes nothing either. Choosing another camera in the
+toolbar renders through it again, whether the render is under way or finished, but not after Stop.
 The image fills in as it renders: a coarse preview in blocks of 16, 8 and then 4 pixels, then each bucket over it as it
 finishes, centre first. Render Current Frame has no preview, and its buckets arrive with all their samples. The view
 polls every 33 ms while a render runs or IPR is on (150 ms otherwise), spends at most about a quarter of its time

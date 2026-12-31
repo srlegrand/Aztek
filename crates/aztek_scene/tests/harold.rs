@@ -1637,6 +1637,133 @@ fn selecting_does_not_restart_an_interactive_render() {
     run(&mut s, "hrender", json!({"ipr": "stop"}));
 }
 
+/// Moving a group that holds only a camera the render doesn't look through, however deep and with what cameras carry, is
+/// no change to the render. One holding the rendered camera, geometry, or something that drives the scene is.
+#[test]
+fn moving_a_group_of_other_cameras_does_not_restart_an_interactive_render() {
+    use aztek_scene::harold::commands;
+    let mut s = scene();
+    let ball = run(&mut s, "polySphere", json!({}))[0].as_str().unwrap().to_string();
+    run(&mut s, "pointLight", json!({"position": [3.0, 4.0, 5.0]}));
+    small(&mut s, 1);
+    let cam = run(&mut s, "camera", json!({}))[0].as_str().unwrap().to_string();
+    run(&mut s, "imagePlane", json!({"camera": cam.clone()}));
+    let loc = run(&mut s, "spaceLocator", json!({}))[0].as_str().unwrap().to_string();
+    run(&mut s, "parent", json!({"args": [loc, cam.clone()]}));
+    run(&mut s, "group", json!({"args": [cam.clone()], "name": "inner"}));
+    run(&mut s, "group", json!({"args": ["inner"], "name": "rig"}));
+    let start = |s: &mut Session, through: &str| {
+        run(s, "hrender", json!({"ipr": "start", "camera": through}));
+        assert!(!commands::tick(s), "nothing changed yet");
+    };
+    start(&mut s, "persp");
+    for (k, node) in [cam.as_str(), "inner", "rig"].into_iter().enumerate() {
+        set(&mut s, &format!("{node}.translateX"), json!(1.0 + k as f64));
+        assert!(!commands::tick(&mut s), "{node} holds only another camera");
+    }
+    set(&mut s, &format!("{ball}.translateX"), json!(1.0));
+    assert!(commands::tick(&mut s), "geometry still restarts it");
+    // The rendered camera is in the group.
+    start(&mut s, &cam);
+    set(&mut s, "rig.translateY", json!(1.0));
+    assert!(commands::tick(&mut s), "the rendered camera moved");
+    // The camera drives something outside the group.
+    run(&mut s, "connectAttr", json!({"args": [format!("{cam}.translateX"), format!("{ball}.translateZ")]}));
+    start(&mut s, "persp");
+    set(&mut s, "rig.translateY", json!(2.0));
+    assert!(commands::tick(&mut s), "the group holds what drives the sphere");
+    run(&mut s, "disconnectAttr", json!({"args": [format!("{cam}.translateX"), format!("{ball}.translateZ")]}));
+    // Geometry in the group.
+    run(&mut s, "parent", json!({"args": [ball, "rig"]}));
+    start(&mut s, "persp");
+    set(&mut s, "rig.translateY", json!(3.0));
+    assert!(commands::tick(&mut s), "the group holds the sphere");
+    run(&mut s, "hrender", json!({"ipr": "stop"}));
+}
+
+/// An imager the render doesn't use, not connected or turned off, neither restarts it nor runs the imagers again, and
+/// leaves nothing behind that would.
+#[test]
+fn imagers_the_render_does_not_use_do_not_restart_it() {
+    use aztek_scene::harold::commands;
+    use std::sync::atomic::Ordering;
+    let mut s = scene();
+    run(&mut s, "polySphere", json!({}));
+    small(&mut s, 1);
+    for name in ["loose", "off", "on"] {
+        run(&mut s, "createNode", json!({"args": ["aiImagerColorCorrect"], "name": name}));
+    }
+    run(&mut s, "connectAttr", json!({"args": ["off.message", "defaultHaroldRenderOptions.imagers[0]"]}));
+    run(&mut s, "connectAttr", json!({"args": ["on.message", "defaultHaroldRenderOptions.imagers[1]"]}));
+    set(&mut s, "off.enable", json!(false));
+    run(&mut s, "hrender", json!({"ipr": "start", "camera": "persp"}));
+    for name in ["loose", "off"] {
+        set(&mut s, &format!("{name}.mainGain"), json!([3.0, 3.0, 3.0]));
+        assert!(!commands::tick(&mut s), "{name}");
+        assert!(!s.extras.harold.imager_change.load(Ordering::Relaxed), "{name}: left set");
+        assert_eq!(s.extras.harold.imager_generation, 0, "{name}");
+    }
+    // The one in use runs on the render there is, and another camera's move after it is still no restart.
+    set(&mut s, "on.mainGain", json!([3.0, 3.0, 3.0]));
+    assert!(!commands::tick(&mut s));
+    assert_eq!(s.extras.harold.imager_generation, 1);
+    set(&mut s, "top.translateX", json!(1.0));
+    assert!(!commands::tick(&mut s));
+    // Turned on, it is used.
+    set(&mut s, "off.enable", json!(true));
+    assert!(!commands::tick(&mut s));
+    assert_eq!(s.extras.harold.imager_generation, 2);
+    run(&mut s, "hrender", json!({"ipr": "stop"}));
+}
+
+/// Another view transform together with another camera's move, or with an imager the render doesn't use, is no restart.
+#[test]
+fn a_view_transform_with_other_harmless_changes_does_not_restart_a_render() {
+    use aztek_scene::harold::commands;
+    use std::sync::atomic::Ordering;
+    let mut s = scene();
+    let ball = run(&mut s, "polySphere", json!({}))[0].as_str().unwrap().to_string();
+    small(&mut s, 1);
+    run(&mut s, "createNode", json!({"args": ["aiImagerColorCorrect"], "name": "loose"}));
+    let names = run(&mut s, "colorManagementPrefs", json!({"query": true, "viewTransformNames": true}));
+    let names: Vec<String> = names.as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
+    let now = run(&mut s, "colorManagementPrefs", json!({"query": true, "viewTransformName": true}));
+    let others: Vec<&String> = names.iter().filter(|n| json!(n) != now).collect();
+    let view = |s: &mut Session, name: &str| run(s, "renderWindowEditor", json!({"args": ["renderView"], "edit": true, "viewTransformName": name}));
+    run(&mut s, "hrender", json!({"ipr": "start", "camera": "persp"}));
+    set(&mut s, "top.translateX", json!(1.0));
+    view(&mut s, others[0]);
+    assert!(!commands::tick(&mut s), "a camera and the view transform");
+    assert!(!s.extras.harold.view_change.load(Ordering::Relaxed), "nothing left set");
+    set(&mut s, "loose.mainGain", json!([3.0, 3.0, 3.0]));
+    view(&mut s, others[1]);
+    assert!(!commands::tick(&mut s), "an unused imager and the view transform");
+    assert_eq!(s.extras.harold.imager_generation, 0);
+    view(&mut s, others[0]);
+    set(&mut s, &format!("{ball}.translateX"), json!(1.0));
+    assert!(commands::tick(&mut s), "geometry with it still restarts");
+    run(&mut s, "hrender", json!({"ipr": "stop"}));
+}
+
+/// The render view renders again through a newly chosen camera unless the render was stopped: the status says which.
+#[test]
+fn the_status_tells_a_stopped_render_from_a_finished_one() {
+    use aztek_scene::harold::commands;
+    let mut s = scene();
+    run(&mut s, "polySphere", json!({}));
+    small(&mut s, 1);
+    run(&mut s, "hrender", json!({"async": true, "camera": "persp"}));
+    s.extras.harold.job.as_mut().unwrap().wait();
+    let st = commands::status(&s);
+    assert_eq!((&st["done"], &st["stopped"]), (&json!(true), &json!(false)));
+    run(&mut s, "hrender", json!({"ipr": "stop"}));
+    assert_eq!(commands::status(&s)["stopped"], json!(true));
+    run(&mut s, "hrender", json!({"ipr": "start", "camera": "persp"}));
+    assert_eq!(commands::status(&s)["stopped"], json!(false));
+    run(&mut s, "hrender", json!({"ipr": "stop"}));
+    assert_eq!(commands::status(&s)["stopped"], json!(true));
+}
+
 /// The render view polls often: an edit waits until the render under way has been shown, or a moment has passed, so
 /// dragging a value never leaves the view with nothing.
 #[test]

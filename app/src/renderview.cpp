@@ -483,10 +483,13 @@ public:
         camera_->setMinimumWidth(110);
         camera_->setMaximumWidth(130);
         camera_->setToolTip("The camera to render through");
-        // Chosen by the user, not filled in: what is rendering starts again through it.
+        // Chosen by the user, not filled in: the render shown, under way or finished, starts again through it. One that
+        // was stopped stays stopped. Polled first, for a render stopped or started from elsewhere since the last time.
         connect(camera_, &QComboBox::activated, this, [this](int) {
+            poll();
             if (ipr_->isChecked()) refresh_render();
-            else if (running_) render_now();
+            else if (rendered_) render_now();
+            else remember_camera();
         });
         tb->addWidget(camera_);
         tb->addWidget(new QLabel(" Exposure ", tb));
@@ -679,9 +682,14 @@ public:
             return;
         }
         QJsonObject c = call();
+        last_render() = LastRender{c, true, true};
         c["ipr"] = "refresh";
         exec("hrender", c);
         fetch_now();
+    }
+    // A camera chosen without rendering: Redo Previous Render goes through it.
+    void remember_camera() {
+        if (last_render().any) last_render().call = call();
     }
     void redo(const LastRender& l) {
         if (l.ipr) {
@@ -705,6 +713,7 @@ public:
             ipr_->setChecked(false);
         }
         exec("hrender", QJsonObject{{"ipr", "stop"}});
+        rendered_ = false;
     }
     void snapshot() {
         exec("renderWindowEditor", QJsonObject{{"args", QJsonArray{"renderView"}}, {"edit", true}, {"snapShot", true}});
@@ -788,7 +797,10 @@ private:
             for (const QString& cam : cameras_) {
                 group.sub.append({cam, -1, [this, cam, label] {
                     camera_->setCurrentIndex(camera_->findData(cam));
-                    if (label == "Snapshot") wire_snapshot(cam);
+                    if (label == "Snapshot") {
+                        wire_snapshot(cam);
+                        remember_camera();
+                    }
                     else if (label == "IPR Render") start_ipr();
                     else render_now();
                 }});
@@ -976,7 +988,8 @@ private:
         }
         // The status line.
         QStringList parts;
-        bool running = running_ = st["running"].toBool();
+        bool running = st["running"].toBool();
+        rendered_ = !st["stopped"].toBool() && (running || st["done"].toBool());
         int pass = st["pass"].toInt(), passes = st["passes"].toInt();
         if (running) parts << QString("%1 pass %2 of %3").arg(st["ipr"].toBool() ? "IPR" : "Rendering").arg(pass).arg(passes);
         else if (st["done"].toBool()) parts << QString("Done, %1 passes").arg(passes);
@@ -1015,7 +1028,8 @@ private:
     qint64 fetch_ms_ = 0;
     QString key_;
     bool force_ = true;
-    bool running_ = false;
+    // A render is under way or finished, not stopped: another camera renders again.
+    bool rendered_ = false;
     int snap_count_ = -1;
     double restart_ = -1;
     QSet<QString> warned_;

@@ -8224,6 +8224,9 @@ stays up until the new one has something to show, and a drag shows each render b
 pixels are the same as before. Checked by `crates/aztek_render/tests/accuracy.rs` and
 `crates/aztek_scene/tests/harold.rs`; not yet timed in the application.
 
-In interactive rendering, choosing another camera in the Render View's toolbar restarts the render through it, and moving
-a camera other than the rendered one no longer restarts it, unless that camera drives something. Not covered by a test
-yet.
+Choosing another camera in the Render View's toolbar renders through it again, in interactive rendering and when a
+render is under way or finished; one that was stopped stays stopped. Redo Previous Render goes through the camera chosen
+last. Moving a camera other than the rendered one, or a group that holds only such cameras with their image planes,
+locators, control curves and constraints, no longer restarts an interactive render, unless something in it drives the
+rest of the scene. Nor does a change to an imager that is turned off or not connected. The camera moves and the imagers
+are checked by `crates/aztek_scene/tests/harold.rs`; the toolbar has no test yet.

@@ -74,6 +74,8 @@ pub struct State {
     pub bake: Option<Bake>,
     /// Interactive: restart when the scene changes.
     pub ipr: bool,
+    /// The render was stopped, or interactive rendering ended, and none has started since.
+    pub stopped: bool,
     /// The graph version and time the running render was made from.
     pub made_from: (u64, u64),
     pub request: Request,
@@ -117,11 +119,25 @@ impl State {
     }
 }
 
-/// Whether a node is a camera's shape, or a transform with nothing but cameras in it, and gives nothing its values.
+/// Whether moving a node moves cameras and nothing else that renders: it is a camera's shape, or holds one at any depth,
+/// with nothing beside it but what Harold doesn't draw (transforms, image planes, locators, control curves, constraints),
+/// and nothing outside takes a value from any of it.
 fn only_a_camera(g: &crate::graph::Graph, id: crate::plug::NodeId) -> bool {
-    let is_shape = |id| g.node(id).is_some_and(|n| n.ty().name == crate::cameras::TYPE);
-    let kids = g.children(id);
-    (is_shape(id) || (!kids.is_empty() && kids.iter().all(|&k| is_shape(k)))) && !g.drives_others(id) && !kids.iter().any(|&k| g.drives_others(k))
+    let mut all = vec![id];
+    let mut cameras = false;
+    let mut at = 0;
+    while let Some(&n) = all.get(at) {
+        let Some(node) = g.node(n) else { return false };
+        let ty = node.ty().name.as_str();
+        if ty == crate::cameras::TYPE {
+            cameras = true;
+        } else if !matches!(ty, "transform" | "locator" | "nurbsCurve") && ty != crate::image_plane::TYPE && !crate::constraint::CONSTRAINT_TYPES.contains(&ty) {
+            return false;
+        }
+        all.extend(g.children(n));
+        at += 1;
+    }
+    cameras && !g.drives_outside(&all)
 }
 
 /// Sorts changes into those to cameras, those to imagers (an imager node, or the options' imagers list), those to the view
@@ -209,6 +225,7 @@ pub fn start(s: &mut Session, req: Request, interactive: bool) -> Result<(), Str
     let threads = scene.options.threads;
     *st.imaged.lock().unwrap() = None;
     st.live_imagers = None;
+    st.stopped = false;
     st.job = Some(Render::start(Arc::new(scene), JobOptions { preview: interactive, threads }));
     st.made_from = made_from;
     st.shown.store(false, std::sync::atomic::Ordering::Relaxed);
@@ -321,8 +338,9 @@ fn only_other_cameras_moved(s: &mut Session) -> bool {
 }
 
 /// When only imagers changed since the render started, and the film has every AOV they need: the new chain is run on
-/// the render as it goes, with no restart. Nor is there one when only the view transform changed. False when the render
-/// has to start again.
+/// the render as it goes, with no restart. An imager the render doesn't use (not connected, or turned off) leaves the
+/// chain as it was, and nothing is run; nor is it when only the view transform changed. False when the render has to
+/// start again.
 fn regrade(s: &mut Session) -> bool {
     use std::sync::atomic::Ordering;
     if s.extras.harold.other_change.load(Ordering::Relaxed) || s.extras.harold.job.is_none() {
@@ -333,13 +351,14 @@ fn regrade(s: &mut Session) -> bool {
     let st = &mut s.extras.harold;
     let view = st.view_change.swap(false, Ordering::Relaxed);
     let Some(job) = st.job.as_ref() else { return false };
+    if st.imagers() == Some(&now) {
+        // Heard from an imager that doesn't run, or the view transform: nothing to do. Neither: something the listener
+        // didn't hear changed, so start again.
+        return st.imager_change.swap(false, Ordering::Relaxed) || view;
+    }
     let film_aovs = job.aov_names();
     if !aztek_render::imager::needed_aovs(&now).iter().all(|n| film_aovs.iter().any(|a| a == n)) {
         return false;
-    }
-    // Nothing an imager reads changed: the view transform did, or else something the listener didn't hear, so start again.
-    if st.imagers() == Some(&now) {
-        return view;
     }
     st.live_imagers = Some(now);
     st.imager_change.store(false, Ordering::Relaxed);
@@ -355,6 +374,7 @@ pub fn status(s: &Session) -> Value {
     json!({
         "running": st.job.as_ref().is_some_and(|_| !status.done),
         "ipr": st.ipr,
+        "stopped": st.stopped,
         "pass": status.pass,
         "passes": status.passes,
         "done": status.done,
@@ -660,6 +680,7 @@ fn hrender(s: &mut Session, a: &Args) -> CmdResult {
             }
             "stop" => {
                 s.extras.harold.ipr = false;
+                s.extras.harold.stopped = true;
                 if let Some(mut j) = s.extras.harold.job.take() {
                     j.cancel();
                     s.extras.harold.job = Some(j);
