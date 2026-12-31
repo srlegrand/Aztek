@@ -8275,3 +8275,11 @@ them in physical units by default: the two match only with `physicalLights` off.
 Checked by `crates/aztek_scene/tests/light_parity.rs` (the viewport's formula against the renderer for each shape, with
 `aiNormalize` and `aiDecayType` on and off), `crates/aztek_scene/tests/harold.rs` (the mesh's material, a flat mesh
 light against the same area light, and mesh lights in mirrors and rough metal) and `crates/aztek_host/tests/lights_mel.rs` (what the shaders are given).
+
+## Lens effects wait for a whole pass (31/12/2026)
+
+An `aiImagerLensEffects` ran on every bucket of a render in progress, so a stray bright pixel flashed as a large glow. It
+now runs when a pass is over, in the Render View and in a viewport Harold renders: the first pass shows without it, and the
+picture is then renewed once a pass. The glow's wide blurs kept a running sum along each line, which held the rounding of
+a very bright pixel to the end of the line and drew stripes; they take nothing off their sums now.
+Checked by `imager.rs`'s own tests and `lens_effects_wait_for_a_whole_pass` in `crates/aztek_scene/tests/harold.rs`.

@@ -138,6 +138,8 @@ pub struct ViewRender {
     translate_seconds: f64,
     /// The image count last taken, and when the next may be.
     taken: u64,
+    /// The pass it was in then.
+    taken_pass: u32,
     next: Option<Instant>,
     /// A change waits for the render under way to be seen.
     held: bool,
@@ -186,6 +188,7 @@ impl ViewRender {
             camera_lights: false,
             translate_seconds: 0.0,
             taken: 0,
+            taken_pass: 0,
             next: None,
             held: false,
             waiting: false,
@@ -335,6 +338,7 @@ impl ViewRender {
         self.size = size;
         self.region = region;
         self.taken = 0;
+        self.taken_pass = 0;
         self.next = None;
         self.again = false;
         self.regrade = false;
@@ -374,8 +378,12 @@ impl ViewRender {
             return true;
         }
         let Some(job) = &self.job else { return false };
-        let image = job.status().image;
-        (image > self.taken || (self.regrade && image > 0) || self.unfinished()) && self.next.is_none_or(|t| Instant::now() >= t)
+        let st = job.status();
+        let image = st.image;
+        // With lens effects a picture stays until the next pass is whole; without, or before the first is, buckets show.
+        let whole = st.pass > 0 && job.scene().options.imagers.iter().any(|i| i.whole_passes() && !is_denoiser(i) && self.runs(i));
+        let more = if whole { st.pass > self.taken_pass } else { image > self.taken };
+        (more || (self.regrade && image > 0) || self.unfinished()) && self.next.is_none_or(|t| Instant::now() >= t)
     }
 
     /// Whether the view should draw again: more of the image is there, or a change waits.
@@ -395,10 +403,12 @@ impl ViewRender {
         let t = Instant::now();
         let finish = self.unfinished();
         let job = self.job.as_ref()?;
-        let image = job.status().image;
+        // Read before the image, which then holds at least that much.
+        let st = job.status();
+        let (image, pass) = (st.image, st.pass);
         let (w, h, mut px) = job.image("RGBA")?;
         let all: Vec<_> = job.scene().options.imagers.iter().filter(|i| self.runs(i)).cloned().collect();
-        let quick: Vec<_> = all.iter().filter(|i| !is_denoiser(i)).cloned().collect();
+        let quick: Vec<_> = all.iter().filter(|i| !is_denoiser(i) && (pass > 0 || !i.whole_passes())).cloned().collect();
         if finish {
             let guide = |name: &str| job.image(name).map(|x| x.2);
             let (mut whole, albedo, normal) = (px.clone(), guide("albedo"), guide("N"));
@@ -413,6 +423,7 @@ impl ViewRender {
             aztek_render::imager::apply(&quick, w, h, &mut px, None, None);
         }
         self.taken = image;
+        self.taken_pass = pass;
         // Fetching takes about a quarter of the interface's time at most, as in the render view.
         self.next = Some(Instant::now() + (t.elapsed() * 3).min(Duration::from_millis(500)));
         Some((w, h, px))
