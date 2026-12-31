@@ -8179,9 +8179,12 @@ enabled, with an orange character-set icon drawn for Aztek and their member chan
 Members is on. The Attribute Editor's character tab follows the reference software's sections: Character Set Attributes
 with each member channel's editable field and slider, Node Behavior with Caching and Node State, UUID, and Extra
 Attributes with Hidden in Outliner, Override and Match Node with its map control. The Relationship Editor's Character
-Sets mode has Character Sets and Objects panels with search and List, Edit and Show menus. Circle expanders open an
+Sets mode has an Options/Help menu bar, a Character editing toolbar combo with add/remove selection buttons, and
+Character Sets and Objects panels with search and their own List, Edit and Show menus. Circle expanders open an
 object's attribute list, square expanders open DAG hierarchy and set members including deformer sets' vertex lists, and
-deformer nodes expose attributes only through the circle expander. The Edit menu opens the Create Character Set Options
+deformer nodes expose attributes only through the circle expander. Object rows reuse the Outliner icons; attributes are
+white, locked attributes greyed out, vector component names X/Y/Z and R/G/B red/green/blue, and attributes of set nodes
+darkish purple. The Edit menu opens the Create Character Set Options
 window with Character (Name and Include Hierarchy below selected node), Attributes (Include: All keyable, From Channel
 Box, All keyable except with Translate, Rotate, Scale, Visibility and Dynamic), Redirection (Redirect character and
 Rotation and translation, Rotation only or Translation only) and Create Character Set, Apply and Close buttons. Show

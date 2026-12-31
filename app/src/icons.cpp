@@ -1155,6 +1155,33 @@ QIcon icon(const QString& name, int) {
     return QIcon(new Engine(name));
 }
 
+// An icon with a dark edge round what it draws, so it reads on the row's own colour and on the selection's.
+QIcon outlined_icon(const QIcon& ic, qreal dpr) {
+    QPixmap src = ic.pixmap(QSize(16, 16), dpr);
+    QImage shadow(src.size(), QImage::Format_ARGB32_Premultiplied);
+    shadow.fill(Qt::transparent);
+    {
+        QPainter p(&shadow);
+        p.drawPixmap(0, 0, src);
+        p.setCompositionMode(QPainter::CompositionMode_SourceIn);
+        p.fillRect(shadow.rect(), QColor(20, 20, 20, 235));
+    }
+    QPixmap out(src.size());
+    out.setDevicePixelRatio(src.devicePixelRatio());
+    out.fill(Qt::transparent);
+    {
+        QPainter p(&out);
+        const qreal o = 1.0 / src.devicePixelRatio() * qMax(1.0, dpr * 0.75);
+        shadow.setDevicePixelRatio(src.devicePixelRatio());
+        for (const QPointF& d : {QPointF(-o, 0), QPointF(o, 0), QPointF(0, -o), QPointF(0, o)}) p.drawImage(d, shadow);
+        p.drawPixmap(0, 0, src);
+    }
+    QIcon made;
+    made.addPixmap(out, QIcon::Normal);
+    made.addPixmap(out, QIcon::Selected);
+    return made;
+}
+
 QIcon themed_icon(const std::function<QPixmap(const QSize&)>& draw) {
     return QIcon(new DrawEngine(draw));
 }

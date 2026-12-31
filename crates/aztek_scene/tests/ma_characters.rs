@@ -168,6 +168,25 @@ fn character_attributes_and_node_links_survive_save_open() {
 }
 
 #[test]
+fn a_character_match_node_from_a_later_character_survives_save_open() {
+    let mut s = Session::new();
+    run(&mut s, "polyCube", json!({"name": "box"}));
+    run(&mut s, "character", json!({"args": ["box.tx"], "name": "hero"}));
+    run(&mut s, "character", json!({"args": ["box.ty"], "name": "other"}));
+    run(&mut s, "connectAttr", json!({"args": ["other.message", "hero.matchNode"]}));
+    assert_eq!(run(&mut s, "connectionInfo", json!({"args": ["hero.matchNode"], "sourceFromDestination": true})), json!("other.message"));
+    let out = temp("hero_match_character.ma");
+    let w = ma_file::save_scene(&mut s, &out, ma_file::Format::Ma).unwrap();
+    assert!(w.is_empty(), "{w:?}");
+    let text = std::fs::read_to_string(&out).unwrap();
+    assert!(text.contains("connectAttr \"other.message\" \"hero.matchNode\";"), "{text}");
+    let mut t = Session::new();
+    let w = ma_file::open_scene(&mut t, &out).unwrap();
+    assert!(w.is_empty(), "{w:?}");
+    assert_eq!(run(&mut t, "connectionInfo", json!({"args": ["hero.matchNode"], "sourceFromDestination": true})), json!("other.message"));
+}
+
+#[test]
 fn a_skin_cluster_deformer_set_survives_save_open() {
     let mut s = Session::new();
     run(&mut s, "polySphere", json!({"name": "ball"}));

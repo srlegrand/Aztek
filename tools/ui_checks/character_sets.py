@@ -24,7 +24,7 @@ import maya.cmds as cmds
 import maya.mel as mel
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QLabel, QLineEdit, QListWidget, QMenu,
-                               QPushButton, QRadioButton, QToolButton, QTreeWidget, QWidget)
+                               QMenuBar, QPushButton, QRadioButton, QToolButton, QTreeWidget, QWidget)
 
 app = QApplication.instance()
 RESULT = Path(os.environ["CHARACTER_SETS_RESULT"])
@@ -299,19 +299,26 @@ def check_relationship_editor():
         check("clearing search restores membership highlights",
               ball_after is not None and ball_after.data(0, Qt.UserRole + 3) == active_before)
 
-    buttons = {b.text(): b for b in editor.findChildren(QToolButton, "relMenuButton")}
+    menu_bar = editor.findChild(QMenuBar, "relationshipCharacterMenuBar")
+    right_bar = editor.findChild(QMenuBar, "relationshipObjectMenuBar")
+    check("List, Edit and Show are menu bar menus in both panels",
+          menu_bar is not None and right_bar is not None and
+          [a.text() for a in menu_bar.actions()] == ["List", "Edit", "Show"] and
+          [a.text() for a in right_bar.actions()] == ["List", "Edit", "Show"],
+          ([a.text() for a in menu_bar.actions()] if menu_bar else None,
+           [a.text() for a in right_bar.actions()] if right_bar else None))
+    menus = {m.title(): m for m in editor.findChildren(QMenu)
+             if m.objectName() in ("relListMenu", "relEditMenu", "relShowMenu")}
     for name in ["List", "Edit", "Show"]:
-        check("Character Sets " + name + " menu", name in buttons and buttons[name].menu() is not None)
-        if name in buttons and buttons[name].menu():
-            buttons[name].menu().aboutToShow.emit()
+        check("Character Sets " + name + " menu", name in menus)
+        if name in menus:
+            menus[name].aboutToShow.emit()
     def menu_actions(name):
-        if name not in buttons or not buttons[name].menu():
-            return []
-        return buttons[name].menu().actions()
+        return menus[name].actions() if name in menus else []
     for name in ["List", "Edit", "Show"]:
-        if name in buttons and buttons[name].menu():
-            check("Character Sets " + name + " menu shows action tooltips", buttons[name].menu().toolTipsVisible())
-    show_menu = buttons["Show"].menu() if "Show" in buttons else None
+        if name in menus:
+            check("Character Sets " + name + " menu shows action tooltips", menus[name].toolTipsVisible())
+    show_menu = menus.get("Show")
     if show_menu:
         for a in show_menu.actions():
             if a.menu() is not None:
@@ -350,9 +357,14 @@ def check_relationship_editor():
     attr_names = [skin.child(i).text(0) for i in range(skin.childCount())] if skin else []
     check("circle expands deformer attribute list", any("envelope" in a for a in attr_names), attr_names[:20])
 
+    cmds.setAttr("ball.translateZ", lock=True)
     ball = find_item(objects, "ball")
     check("DAG object listed", ball is not None)
     if ball:
+        from PySide6.QtGui import QPixmap
+        row = objects.itemWidget(ball, 0)
+        icon = next((l for l in row.findChildren(QLabel) if l.pixmap() is not None and not l.pixmap().isNull()), None) if row else None
+        check("object rows get their Outliner icon", icon is not None)
         bs = row_buttons(ball)
         check("DAG object has circle and square expanders",
               len([b for b in bs if b.objectName() == "relCircleExpander"]) == 1 and
@@ -387,7 +399,17 @@ def check_relationship_editor():
     check("attribute row for toggling found", ty is not None)
     if ty:
         from PySide6.QtCore import QPoint, Qt
+        from PySide6.QtGui import QColor, QPalette
         row = objects.itemWidget(ty, 0)
+        label = next((l for l in row.findChildren(QLabel) if l.text() == "translateY"), None) if row else None
+        check("vector attribute components use their axis colour",
+              label is not None and label.palette().color(QPalette.WindowText) == QColor(0, 230, 0),
+              label.palette().color(QPalette.WindowText).name() if label else None)
+        locked_item = attr_item("translateZ")
+        locked_label = next((l for l in objects.itemWidget(locked_item, 0).findChildren(QLabel) if l.text() == "translateZ"), None) if locked_item else None
+        check("locked attributes are greyed out",
+              locked_label is not None and locked_label.palette().color(QPalette.WindowText) == QColor(122, 122, 122),
+              locked_label.palette().color(QPalette.WindowText).name() if locked_label else None)
         QTest.mouseClick(row, Qt.LeftButton, Qt.NoModifier, QPoint(40, row.height() // 2))
         QTest.qWait(220)
         channels = cmds.character("hero", query=True)
@@ -401,16 +423,28 @@ def check_relationship_editor():
         if sq:
             sq.click()
             QTest.qWait(220)
+        skinset = find_item(objects, "skinCluster1Set")
+        ci = next((b for b in row_buttons(skinset) if b.objectName() == "relCircleExpander"), None) if skinset else None
+        if ci:
+            ci.click()
+            QTest.qWait(220)
+        skinset = find_item(objects, "skinCluster1Set")
+        set_attr = next((skinset.child(i) for i in range(skinset.childCount()) if skinset.child(i).data(0, Qt.UserRole + 2) == "attribute"), None) if skinset else None
+        if set_attr:
+            srow = objects.itemWidget(set_attr, 0)
+            slabel = next((l for l in srow.findChildren(QLabel) if l.text() == set_attr.text(0)), None) if srow else None
+            check("attributes of sets use the darkish purple shade",
+                  slabel is not None and slabel.palette().color(QPalette.WindowText) == QColor(153, 153, 255),
+                  (set_attr.text(0), slabel.palette().color(QPalette.WindowText).name() if slabel else None))
     skinset = find_item(objects, "skinCluster1Set")
     members = [skinset.child(i).text(0) for i in range(skinset.childCount())] if skinset else []
     check("deformer set expands to its members", any(".vtx[" in m for m in members), members[:8])
 
     # Create Character Set Options from the Edit menu.
-    buttons = {b.text(): b for b in editor.findChildren(QToolButton, "relMenuButton")}
-    edit = buttons.get("Edit")
-    if edit and edit.menu():
-        edit.menu().aboutToShow.emit()
-        act = next((a for a in edit.menu().actions() if a.text() == "Create Character Set"), None)
+    edit = menus.get("Edit")
+    if edit:
+        edit.aboutToShow.emit()
+        act = next((a for a in edit.actions() if a.text() == "Create Character Set"), None)
         check("Edit menu has Create Character Set", act is not None)
         if act:
             cmds.select("widget")

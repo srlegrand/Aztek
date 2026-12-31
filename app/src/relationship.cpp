@@ -16,6 +16,7 @@
 #include <QFrame>
 #include <QGroupBox>
 #include <QHBoxLayout>
+#include <QHash>
 #include <QInputDialog>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -24,9 +25,11 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMenu>
+#include <QMenuBar>
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPixmap>
 #include <QPointer>
 #include <QPushButton>
 #include <QRadioButton>
@@ -40,11 +43,14 @@
 
 #include "host.h"
 #include "icons.h"
+#include "themes.h"
 #include "widgets.h"
 
 namespace az {
 
 namespace {
+
+enum class RowInk { Normal, Attribute, ComponentR, ComponentG, ComponentB, SetAttribute, LockedAttribute };
 
 struct Kind {
     const char* id;
@@ -121,6 +127,33 @@ bool is_deformer_type(const QString& t) {
            t == "tension" || t == "jiggle" || t == "softMod" || t == "wire";
 }
 
+bool is_set_node(const QString& path) {
+    const QString type = node_type_of(path);
+    return type == "objectSet" || type == "character" || type == "displayLayer" || type == "shadingEngine" || type == "partition" || type.endsWith("Set");
+}
+
+RowInk attribute_ink(const QString& attr, bool set_owner, bool locked) {
+    if (locked) return RowInk::LockedAttribute;
+    if (!attr.isEmpty()) {
+        const QChar tail = attr.back();
+        if (tail == 'X' || tail == 'R') return RowInk::ComponentR;
+        if (tail == 'Y' || tail == 'G') return RowInk::ComponentG;
+        if (tail == 'Z' || tail == 'B') return RowInk::ComponentB;
+    }
+    return set_owner ? RowInk::SetAttribute : RowInk::Attribute;
+}
+
+QIcon outliner_row_icon(const QString& name, qreal dpr) {
+    if (name.isEmpty()) return {};
+    static QHash<QString, QIcon> cache;
+    const QString key = name + QLatin1Char('@') + QString::number(dpr);
+    auto it = cache.find(key);
+    if (it != cache.end()) return *it;
+    const QIcon made = outlined_icon(icon(name, 16), dpr);
+    cache.insert(key, made);
+    return made;
+}
+
 bool is_deformer_set(const QString& set) {
     return !strings(ask("listConnections", QJsonObject{{"args", QJsonArray{set + ".usedBy"}}})).isEmpty();
 }
@@ -165,12 +198,13 @@ private:
     bool expanded_;
 };
 
-// One Objects row: its two expanders and its label, with the highlighted member state drawn in the theme colours.
+// One Objects row: its two expanders, its Outliner icon and its label.
 class CharacterRowWidget : public QWidget {
 public:
     CharacterRowWidget(bool hasCircle, bool circleOpen, bool hasSquare, bool squareOpen, const QString& text, bool member,
-                       const QString& circleTip, const QString& squareTip, QWidget* parent = nullptr)
-        : QWidget(parent), member_(member) {
+                       const QString& circleTip, const QString& squareTip, const QString& iconName = QString(),
+                       RowInk ink = RowInk::Normal, QWidget* parent = nullptr)
+        : QWidget(parent), member_(member), ink_(ink) {
         setAttribute(Qt::WA_TranslucentBackground, true);
         auto* h = new QHBoxLayout(this);
         h->setContentsMargins(0, 0, 0, 0);
@@ -191,6 +225,12 @@ public:
             pad->setFixedSize(16, 16);
             h->addWidget(pad);
         }
+        auto* icon = new QLabel(this);
+        icon->setFixedSize(16, 16);
+        icon->setAlignment(Qt::AlignCenter);
+        icon->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+        if (!iconName.isEmpty()) icon->setPixmap(outliner_row_icon(iconName, devicePixelRatioF()).pixmap(QSize(16, 16)));
+        h->addWidget(icon);
         label_ = new QLabel(text, this);
         label_->setToolTip(text);
         label_->setAttribute(Qt::WA_TransparentForMouseEvents, true);
@@ -235,16 +275,26 @@ protected:
 
 private:
     void update_colors() {
-        QColor c = selected_ ? palette().color(QPalette::HighlightedText) : (member_ ? palette().color(QPalette::Highlight) : palette().color(QPalette::Text));
-        if (!isEnabled()) c = palette().color(QPalette::Disabled, QPalette::Text);
+        QColor c = palette().color(QPalette::Text);
+        if (ink_ == RowInk::LockedAttribute) c = theme_color("disabled");
+        else if (selected_) c = palette().color(QPalette::HighlightedText);
+        else if (ink_ == RowInk::ComponentR) c = QColor(230, 0, 0);
+        else if (ink_ == RowInk::ComponentG) c = QColor(0, 230, 0);
+        else if (ink_ == RowInk::ComponentB) c = QColor(74, 146, 255);
+        else if (ink_ == RowInk::SetAttribute) c = QColor(153, 153, 255);
+        else if (ink_ == RowInk::Attribute) c = palette().color(QPalette::Text);
+        else if (member_) c = palette().color(QPalette::Highlight);
+        if (!isEnabled()) c = theme_color("disabled");
         QPalette lp = label_->palette();
         lp.setColor(QPalette::WindowText, c);
         label_->setPalette(lp);
+        label_->setStyleSheet(QString("color: %1;").arg(c.name()));
         QFont f = label_->font();
         f.setBold(member_);
         label_->setFont(f);
     }
     bool member_;
+    RowInk ink_;
     bool selected_ = false;
     QLabel* label_ = nullptr;
 };
@@ -254,37 +304,36 @@ public:
     explicit CharacterRelationshipPage(QWidget* parent = nullptr) : QWidget(parent) {
         setObjectName("relationshipCharacterPage");
         auto* root = new QVBoxLayout(this);
-        root->setContentsMargins(4, 4, 4, 4);
+        root->setContentsMargins(0, 0, 0, 0);
         root->setSpacing(4);
+        auto add_panel_menus = [this](QMenuBar* bar, QMenu*& list, QMenu*& edit, QMenu*& show, const QString& suffix) {
+            bar->setNativeMenuBar(false);
+            auto add = [this, bar](const QString& label, QMenu*& menu, const QString& name) {
+                menu = bar->addMenu(label);
+                menu->setObjectName(name);
+                menu->setToolTipsVisible(true);
+                connect(menu, &QMenu::aboutToShow, this, [this, menu] {
+                    if (menu->title() == "List") fill_list_menu(menu);
+                    else if (menu->title() == "Edit") fill_edit_menu(menu);
+                    else fill_show_menu(menu);
+                });
+            };
+            add("List", list, "relListMenu" + suffix);
+            add("Edit", edit, "relEditMenu" + suffix);
+            add("Show", show, "relShowMenu" + suffix);
+        };
         auto* panes = new QHBoxLayout();
         root->addLayout(panes, 1);
 
         auto* leftCol = new QVBoxLayout();
-        auto* leftMenus = new QHBoxLayout();
-        leftMenus->setSpacing(2);
-        auto menu_button = [this, &leftMenus](const QString& label, QMenu*& menu, const QString& name) {
-            auto* b = new QToolButton(this);
-            b->setObjectName("relMenuButton");
-            b->setText(label);
-            b->setPopupMode(QToolButton::InstantPopup);
-            menu = new QMenu(b);
-            menu->setTitle(label);
-            menu->setObjectName(name);
-            menu->setToolTipsVisible(true);
-            b->setMenu(menu);
-            connect(menu, &QMenu::aboutToShow, this, [this, menu] {
-                if (menu->title() == "List") fill_list_menu(menu);
-                else if (menu->title() == "Edit") fill_edit_menu(menu);
-                else fill_show_menu(menu);
-            });
-            leftMenus->addWidget(b);
-            return b;
-        };
-        menu_button("List", list_menu_, "relListMenu");
-        menu_button("Edit", edit_menu_, "relEditMenu");
-        menu_button("Show", show_menu_, "relShowMenu");
-        leftMenus->addStretch(1);
-        leftCol->addLayout(leftMenus);
+        auto* char_title = new QLabel("Character Sets", this);
+        char_title->setObjectName("relationshipPanelTitle");
+        char_title->setAlignment(Qt::AlignCenter);
+        leftCol->addWidget(char_title);
+        auto* left_menus = new QMenuBar(this);
+        left_menus->setObjectName("relationshipCharacterMenuBar");
+        add_panel_menus(left_menus, list_menu_, edit_menu_, show_menu_, QString());
+        leftCol->addWidget(left_menus);
         char_search_ = new QLineEdit(this);
         char_search_->setObjectName("relationshipCharacterSearch");
         char_search_->setPlaceholderText("Search...");
@@ -301,6 +350,14 @@ public:
         leftCol->addWidget(chars_, 1);
 
         auto* rightCol = new QVBoxLayout();
+        auto* objects_title = new QLabel("Objects", this);
+        objects_title->setObjectName("relationshipPanelTitle");
+        objects_title->setAlignment(Qt::AlignCenter);
+        rightCol->addWidget(objects_title);
+        auto* right_menus = new QMenuBar(this);
+        right_menus->setObjectName("relationshipObjectMenuBar");
+        add_panel_menus(right_menus, list_menu_r_, edit_menu_r_, show_menu_r_, "Right");
+        rightCol->addWidget(right_menus);
         obj_search_ = new QLineEdit(this);
         obj_search_->setObjectName("relationshipObjectSearch");
         obj_search_->setPlaceholderText("Search...");
@@ -324,6 +381,24 @@ public:
             if (!busy_) refresh_all();
         });
         refresh_all();
+    }
+
+    void add_selection_to_active() {
+        if (active_character_.isEmpty()) return;
+        const QStringList objs = scene_selection_objects();
+        if (objs.isEmpty()) return;
+        exec("character", QJsonObject{{"args", QJsonArray::fromStringList(objs)}, {"addElement", active_character_}});
+        reload_active_members();
+        rebuild_objects_tree();
+    }
+
+    void remove_selection_from_active() {
+        if (active_character_.isEmpty()) return;
+        const QStringList objs = scene_selection_objects();
+        if (objs.isEmpty()) return;
+        exec("character", QJsonObject{{"args", QJsonArray::fromStringList(objs)}, {"remove", active_character_}});
+        reload_active_members();
+        rebuild_objects_tree();
     }
 
     void refresh_all() {
@@ -397,6 +472,7 @@ private:
             if (!matches_search(leaf(c), pattern)) continue;
             auto* it = new QTreeWidgetItem(chars_);
             it->setText(0, leaf(c));
+            it->setIcon(0, outliner_row_icon("character", chars_->devicePixelRatioF()));
             it->setData(0, Qt::UserRole, c);
             it->setToolTip(0, c);
             if (highlight_current_ && current_chars_.contains(c)) {
@@ -508,6 +584,18 @@ private:
             out << s;
             seen.insert(p);
         }
+        for (const QString& raw : ls(QJsonObject{{"long", true}, {"type", "character"}})) {
+            const QString p = long_node(raw);
+            if (seen.contains(p)) continue;
+            ObjSpec s;
+            s.path = p;
+            s.type = "character";
+            s.kind = "set";
+            s.hasCircle = true;
+            s.hasSquare = true;
+            out << s;
+            seen.insert(p);
+        }
         return out;
     }
 
@@ -578,7 +666,7 @@ private:
         return f;
     }
 
-    void add_attribute_item(QTreeWidgetItem* parent, const QString& owner, const QString& attr) {
+    void add_attribute_item(QTreeWidgetItem* parent, const QString& owner, const QString& attr, bool set_owner) {
         const QString plug = owner + "." + attr;
         auto* it = new QTreeWidgetItem(parent);
         it->setText(0, attr);
@@ -590,7 +678,9 @@ private:
         it->setData(0, Qt::UserRole + 6, plug);
         const bool member = active_members_.contains(plug);
         it->setData(0, Qt::UserRole + 3, member);
-        auto* row = new CharacterRowWidget(false, false, false, false, attr, member, QString(), QString(), objects_);
+        const bool locked = ask("getAttr", QJsonObject{{"args", QJsonArray{plug}}, {"lock", true}}).toBool();
+        auto* row = new CharacterRowWidget(false, false, false, false, attr, member, QString(), QString(), QString(),
+                                           attribute_ink(attr, set_owner, locked), objects_);
         row->onSelect = [this, it]() { objects_->setCurrentItem(it); if (!it->isSelected()) it->setSelected(true); };
         row->onActivate = [this, plug]() {
             QTimer::singleShot(0, this, [this, plug] { activate_attribute(plug); });
@@ -608,7 +698,7 @@ private:
         it->setData(0, Qt::UserRole + 1, "member");
         it->setData(0, Qt::UserRole + 2, "member");
         it->setData(0, Qt::UserRole + 3, false);
-        auto* row = new CharacterRowWidget(false, false, false, false, text, false, QString(), QString(), objects_);
+        auto* row = new CharacterRowWidget(false, false, false, false, text, false, QString(), QString(), QString(), RowInk::Normal, objects_);
         row->setEnabled(true);
         objects_->setItemWidget(it, 0, row);
         it->setSizeHint(0, QSize(0, 20));
@@ -617,17 +707,20 @@ private:
 
     void add_attribute_items(QTreeWidgetItem* parent, const QString& path) {
         const AttrFilterData f = attr_filter_data(path);
+        const bool set_owner = is_set_node(path);
         for (const QString& attr : leaf_attributes(path)) {
             const QString plug = path + "." + attr;
             if (!attribute_allowed(attr, plug, f)) continue;
             // The object's own attributes are shown on the object row; member rows have no children.
-            add_attribute_item(parent, path, attr);
+            add_attribute_item(parent, path, attr, set_owner);
         }
     }
 
     QStringList expanded_set_members(const QString& set) {
         QStringList out;
-        QStringList raw = strings(ask("sets", QJsonObject{{"args", QJsonArray{set}}, {"query", true}}));
+        QStringList raw = node_type_of(set) == "character"
+            ? strings(ask("character", QJsonObject{{"args", QJsonArray{set}}, {"query", true}}))
+            : strings(ask("sets", QJsonObject{{"args", QJsonArray{set}}, {"query", true}}));
         static const QRegularExpression rangeRe("^(.*)\\.(vtx|e|f|map|cv)\\[(\\d+)(?::(\\d+))?\\]$");
         for (const QString& m : raw) {
             const QRegularExpressionMatch mt = rangeRe.match(m);
@@ -678,7 +771,9 @@ private:
         const bool squareOpen = square_expanded_.contains(spec.path);
         const QString circleTip = circleOpen ? "Hide attributes" : "Show attributes";
         const QString squareTip = spec.kind == "set" ? (squareOpen ? "Hide members" : "Show members") : (squareOpen ? "Hide hierarchy" : "Show DAG hierarchy");
-        auto* row = new CharacterRowWidget(spec.hasCircle, circleOpen, spec.hasSquare, squareOpen, leaf(spec.path), member, circleTip, squareTip, objects_);
+        const QString icon_path = spec.path.startsWith('|') ? spec.path.mid(1) : spec.path;
+        auto* row = new CharacterRowWidget(spec.hasCircle, circleOpen, spec.hasSquare, squareOpen, leaf(spec.path), member,
+                                           circleTip, squareTip, icon_for_path_.value(icon_path), RowInk::Normal, objects_);
         if (spec.hasCircle)
             connect(row->circle, &QToolButton::clicked, this, [this, path = spec.path]() {
                 QTimer::singleShot(0, this, [this, path] { toggle_attribute_expansion(path); });
@@ -701,8 +796,23 @@ private:
         if (it->childCount() > 0) it->setExpanded(true);
     }
 
+    void load_outliner_icons() {
+        icon_for_path_.clear();
+        std::function<void(const QJsonArray&)> walk = [&](const QJsonArray& nodes) {
+            for (const QJsonValue& v : nodes) {
+                const QJsonObject o = v.toObject();
+                const QString path = o["path"].toString();
+                const QString ic = o["icon"].toString();
+                if (!path.isEmpty() && !ic.isEmpty()) icon_for_path_.insert(path.startsWith('|') ? path.mid(1) : path, ic);
+                walk(o["children"].toArray());
+            }
+        };
+        walk(query("outliner", "shapes dg showHidden").toArray());
+    }
+
     void rebuild_objects_tree() {
         objects_->clear();
+        load_outliner_icons();
         const QSignalBlocker block(objects_);
         for (const ObjSpec& spec : top_level_specs()) add_spec_item(nullptr, spec);
         apply_tree_search();
@@ -766,9 +876,12 @@ private:
     }
 
     void fill_menus() {
-        fill_list_menu(list_menu_);
-        fill_edit_menu(edit_menu_);
-        fill_show_menu(show_menu_);
+        for (QMenu* m : {list_menu_, edit_menu_, show_menu_, list_menu_r_, edit_menu_r_, show_menu_r_}) {
+            if (!m) continue;
+            if (m->title() == "List") fill_list_menu(m);
+            else if (m->title() == "Edit") fill_edit_menu(m);
+            else fill_show_menu(m);
+        }
     }
 
     void fill_list_menu(QMenu* m) {
@@ -1043,6 +1156,9 @@ private:
     QMenu* list_menu_ = nullptr;
     QMenu* edit_menu_ = nullptr;
     QMenu* show_menu_ = nullptr;
+    QMenu* list_menu_r_ = nullptr;
+    QMenu* edit_menu_r_ = nullptr;
+    QMenu* show_menu_r_ = nullptr;
     QLineEdit* char_search_ = nullptr;
     QLineEdit* obj_search_ = nullptr;
     QTreeWidget* chars_ = nullptr;
@@ -1050,6 +1166,7 @@ private:
     QString active_character_;
     QSet<QString> active_members_;
     QSet<QString> active_member_nodes_;
+    QHash<QString, QString> icon_for_path_;
     QSet<QString> loaded_chars_;
     QSet<QString> current_chars_;
     QSet<QString> attr_expanded_;
@@ -1072,6 +1189,9 @@ public:
         auto* root = new QVBoxLayout(this);
         root->setContentsMargins(10, 10, 10, 10);
         root->setSpacing(8);
+        auto* menus = new QMenuBar(this);
+        menus->setNativeMenuBar(false);
+        root->addWidget(menus);
 
         auto* character = new QGroupBox("Character", this);
         auto* cf = new QFormLayout(character);
@@ -1155,6 +1275,14 @@ public:
         buttons->addWidget(apply);
         buttons->addWidget(close);
         root->addLayout(buttons);
+        QMenu* edit_menu = menus->addMenu("Edit");
+        edit_menu->addAction("Create Character Set", this, [create] { create->click(); });
+        edit_menu->addAction("Apply", this, [apply] { apply->click(); });
+        edit_menu->addAction("Close", this, [close] { close->click(); });
+        QMenu* help_menu = menus->addMenu("Help");
+        QAction* help = help_menu->addAction("Create Character Set Options Help...");
+        help->setEnabled(false);
+        help->setToolTip("Not implemented yet");
 
         connect(all_except_, &QRadioButton::toggled, this, [this] { update_enabled(); });
         connect(all_keyable_, &QRadioButton::toggled, this, [this] { update_enabled(); });
@@ -1316,22 +1444,57 @@ public:
         auto* root = new QVBoxLayout(this);
         root->setContentsMargins(6, 6, 6, 6);
         root->setSpacing(4);
+        auto* menus = new QMenuBar(this);
+        menus->setNativeMenuBar(false);
+        QMenu* options = menus->addMenu("Options");
+        options->addAction("Create Character Set...", this, [this] { show_create_character_set_options(this); });
+        QMenu* help = menus->addMenu("Help");
+        help->addAction("Relationship Editor Help...", [] { mel_action("showHelp relationshipEditor;"); });
+        root->addWidget(menus);
+        auto* toolbar = new QHBoxLayout();
+        toolbar->setSpacing(4);
         kind_ = new QComboBox(this);
         for (const Kind& k : kKinds) kind_->addItem(k.label, k.id);
-        root->addWidget(kind_);
-        auto* character_row = new QHBoxLayout();
-        create_character_ = new QPushButton("Create Character Set...", this);
-        create_character_->setObjectName("relationshipCreateCharacter");
-        create_character_->setToolTip("Create a character set from the selected objects or channels");
-        character_row->addWidget(create_character_);
+        kind_->setFixedWidth(180);
+        toolbar->addWidget(kind_);
         character_mode_ = new QComboBox(this);
         character_mode_->setObjectName("relationshipCharacterMode");
-        character_mode_->addItem("Membership", "members");
-        character_mode_->addItem("Character Editing", "attributes");
+        character_mode_->addItem("Character editing", "attributes");
+        character_mode_->addItem("Character membership", "members");
         character_mode_->setToolTip("Show the character's member objects or edit its attribute channels");
-        character_row->addWidget(character_mode_);
-        character_row->addStretch(1);
-        root->addLayout(character_row);
+        character_mode_->setFixedWidth(180);
+        toolbar->addWidget(character_mode_);
+        auto asset_icon = [](bool plus) {
+            QPixmap pm(16, 16);
+            pm.fill(Qt::transparent);
+            QPainter p(&pm);
+            p.setRenderHint(QPainter::Antialiasing, true);
+            p.setPen(QPen(QColor(230, 60, 60), 1.4));
+            p.setBrush(QColor(230, 60, 60));
+            p.drawRoundedRect(QRectF(2, 2, 12, 12), 2, 2);
+            p.setPen(QPen(Qt::white, 1.6));
+            p.drawLine(QPointF(5, 8), QPointF(11, 8));
+            if (plus) p.drawLine(QPointF(8, 5), QPointF(8, 11));
+            return QIcon(pm);
+        };
+        add_button_ = new QToolButton(this);
+        add_button_->setObjectName("relationshipAddObjects");
+        add_button_->setAutoRaise(true);
+        add_button_->setFixedSize(20, 20);
+        add_button_->setIcon(asset_icon(true));
+        add_button_->setToolTip("Add Selected Objects to Character Set");
+        toolbar->addWidget(add_button_);
+        remove_button_ = new QToolButton(this);
+        remove_button_->setObjectName("relationshipRemoveObjects");
+        remove_button_->setAutoRaise(true);
+        remove_button_->setFixedSize(20, 20);
+        remove_button_->setIcon(asset_icon(false));
+        remove_button_->setToolTip("Remove Selected Objects from Character Set");
+        toolbar->addWidget(remove_button_);
+        toolbar->addStretch(1);
+        root->addLayout(toolbar);
+        connect(add_button_, &QToolButton::clicked, this, [this] { characters_->add_selection_to_active(); });
+        connect(remove_button_, &QToolButton::clicked, this, [this] { characters_->remove_selection_from_active(); });
         auto* panes = new QHBoxLayout();
         root->addLayout(panes, 1);
         generic_ = new QWidget(this);
@@ -1357,9 +1520,6 @@ public:
         panes->addWidget(characters_, 1);
         connect(kind_, &QComboBox::currentIndexChanged, this, [this] { update_page(); });
         connect(character_mode_, &QComboBox::currentIndexChanged, this, [this] { update_page(); });
-        connect(create_character_, &QPushButton::clicked, this, [this] {
-            show_create_character_set_options(this);
-        });
         connect(left_, &QListWidget::currentRowChanged, this, [this] {
             if (busy_) return;
             if (kind() == "characters" && left_->currentItem()) {
@@ -1392,6 +1552,10 @@ private:
 
     void update_page() {
         const bool chars = kind() == "characters";
+        if (kind_) kind_->setVisible(!chars);
+        if (character_mode_) character_mode_->setVisible(chars);
+        if (add_button_) add_button_->setVisible(chars);
+        if (remove_button_) remove_button_->setVisible(chars);
         characters_->setVisible(chars);
         generic_->setVisible(!chars);
         if (chars) characters_->refresh_all();
@@ -1484,8 +1648,6 @@ private:
     void refresh() {
         const Kind* k = &kKinds[qMax(0, kind_->currentIndex())];
         const bool chars = kind() == "characters";
-        if (create_character_) create_character_->setVisible(chars);
-        if (character_mode_) character_mode_->setVisible(chars);
         left_title_->setText(k->left);
         right_title_->setText(chars && attribute_mode() ? "Attributes" : k->right);
         QStringList current_chars;
@@ -1569,8 +1731,9 @@ private:
     }
 
     QComboBox* kind_;
-    QPushButton* create_character_ = nullptr;
     QComboBox* character_mode_ = nullptr;
+    QToolButton* add_button_ = nullptr;
+    QToolButton* remove_button_ = nullptr;
     QWidget* generic_ = nullptr;
     CharacterRelationshipPage* characters_ = nullptr;
     QLabel* left_title_;

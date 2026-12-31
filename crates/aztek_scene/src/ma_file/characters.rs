@@ -547,6 +547,7 @@ impl Build<'_> {
                     continue;
                 }
             };
+            self.ids[f.node] = Some(restored);
             let t = self.s.graph.node(restored).unwrap().ty().clone();
             if let Some(i) = t.attr_index("caching") {
                 let _ = self.s.graph.set_value(PlugRef::new(restored, i as i32), PlugValue::Bool(f.caching));
@@ -560,6 +561,11 @@ impl Build<'_> {
             if let Some(i) = t.attr_index("overrideEnabled") {
                 let _ = self.s.graph.set_value(PlugRef::new(restored, i as i32), PlugValue::Bool(f.override_enabled));
             }
+        }
+        // Resolve links after every character is restored, so a character can link to another created later.
+        for f in files {
+            let Some(restored) = self.ids[f.node] else { continue };
+            let t = self.s.graph.node(restored).unwrap().ty().clone();
             for (src_name, attr_name) in [(&f.match_node, "matchNode"), (&f.offset_node, "offsetNode")] {
                 let Some(src_name) = src_name else { continue };
                 let Some(src_doc) = doc.find(src_name) else { continue };
