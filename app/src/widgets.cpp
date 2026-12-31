@@ -702,11 +702,18 @@ QColor token(const char* key, const QPalette& pal, QPalette::ColorRole role, QPa
     return c.isValid() ? c : pal.color(group, role);
 }
 
+// Timecode counts whole frames at the nominal rate: fractional rates such as 29.97 and 23.976 show and parse at 30
+// and 24, and both directions share this rate so a displayed timecode round-trips to the same frame.
+int nominal_rate(double fps) {
+    if (!std::isfinite(fps) || fps < 1.0) return 1;
+    return qMax(1, int(std::llround(fps)));
+}
+
 QString frame_label(double frame, bool timecode, double fps) {
     if (!timecode) return QString::number(qRound(frame));
     const bool neg = frame < 0;
     qint64 total = qint64(std::llround(std::abs(frame)));
-    const qint64 rate = qMax(1, int(std::llround(fps)));
+    const qint64 rate = nominal_rate(fps);
     const qint64 ff = total % rate;
     total /= rate;
     const qint64 ss = total % 60;
@@ -768,7 +775,7 @@ int TimeField::valueFromText(const QString& text) const {
     if (neg) body.remove(0, 1);
     const QStringList parts = body.split(':');
     if (parts.size() != 4) return value();
-    const int rate = int(qMax(1.0, fps_));
+    const int rate = nominal_rate(fps_);
     const int ff = parts[3].toInt();
     const int ss = parts[2].toInt() + ff / rate;
     const int mm = parts[1].toInt() + ss / 60;

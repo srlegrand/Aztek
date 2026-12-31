@@ -625,6 +625,65 @@ def time_display(done):
               cur.text().isdigit(), cur.text())
         done()
 
+def timecode_rates(done):
+    w = window()
+    cur = w.findChild(QtWidgets.QSpinBox, "timeCurrentSpin")
+    def set_rate(fps):
+        mel.eval("playbackOptions -e -framesPerSecond %s;" % fps)
+        w.metaObject().invokeMethod(w, "apply_time_display", QtCore.Qt.DirectConnection,
+                                     QtCore.Q_ARG(str, "fulltimecode"))
+        app.processEvents()
+    try:
+        mel.eval("playbackOptions -e -min -5000 -max 5000 -ast -5000 -aet 5000;")
+        QTest.qWait(120)
+        cases = [
+            (29.97, 1800, "00:01:00:00"),
+            (29.97, 1799, "00:00:59:29"),
+            (29.97, -1800, "-00:01:00:00"),
+            (23.976, 1800, "00:01:15:00"),
+            (23.976, 1799, "00:01:14:23"),
+            (24, 1800, "00:01:15:00"),
+            (23.98, 1800, "00:01:15:00"),
+            (29.976, 1800, "00:01:00:00"),
+            (29.5, 1800, "00:01:00:00"),
+            (23.5, 1800, "00:01:15:00"),
+            (23.4, 1800, "00:01:18:06"),
+            (23, 1800, "00:01:18:06"),
+            (25, 1800, "00:01:12:00"),
+            (29, 1800, "00:01:02:02"),
+            (30, 1800, "00:01:00:00"),
+            (59.94, 1800, "00:00:30:00"),
+            (60, 1800, "00:00:30:00"),
+        ]
+        for fps, frame, label in cases:
+            set_rate(fps)
+            mel.eval("currentTime %d;" % frame)
+            QTest.qWait(60)
+            if cur.value() != frame:
+                cur.setValue(frame)
+                QTest.qWait(40)
+            check("timecode %s fps frame %d formats as %s" % (fps, frame, label),
+                  cur.text() == label and cur.value() == frame, (cur.text(), cur.value()))
+            # Parse the shown timecode from another frame to prove the reverse conversion.
+            cur.setValue(0)
+            QTest.qWait(30)
+            line = cur.lineEdit()
+            line.setText(label)
+            QTest.keyClick(line, QtCore.Qt.Key_Return)
+            QTest.qWait(80)
+            host_frame = int(round(float(mel_q("currentTime -q"))))
+            check("timecode %s fps text %s parses back to frame %d" % (fps, label, frame),
+                  cur.value() == frame and host_frame == frame,
+                  (cur.value(), host_frame, cur.text()))
+        mel.eval("animDisplay -e -timeCode frame;")
+        mel.eval("playbackOptions -e -min 1 -max 200 -ast 1 -aet 200 -framesPerSecond 24; currentTime 34;")
+        QTest.qWait(180)
+    except Exception:
+        failures.append("timecode_rates exception")
+        with open(RESULT, "a") as f:
+            f.write("FAIL timecode_rates exception " + traceback.format_exc() + "\n")
+    done()
+
 def prefs_loop(done):
     w = window()
     settings = QtCore.QSettings()
@@ -1245,6 +1304,145 @@ def character_sets(done):
     done()
 
 
+def scripted_character_boxes(done):
+    expected = ["Translate", "Rotate", "Scale", "Visibility", "Dynamic"]
+    def script_window(title):
+        return next((x for x in app.topLevelWidgets()
+                     if isinstance(x, QtWidgets.QWidget) and not isinstance(x, QtWidgets.QDialog) and
+                     x.isVisible() and x.windowTitle() == title), None)
+    def wait_window(title):
+        for _ in range(40):
+            QTest.qWait(50)
+            found = script_window(title)
+            if found is not None:
+                QTest.qWait(100)
+                return found
+        return None
+    def exclusion_checks(dlg):
+        boxes = dlg.findChildren(QtWidgets.QCheckBox)
+        by_label = {c.text(): c for c in boxes if c.text() in expected}
+        return boxes, by_label
+    def set_option_vars(pairs):
+        for var, val in pairs:
+            if isinstance(val, str):
+                mel_q('optionVar -stringValue %s "%s";' % (var, val))
+            else:
+                mel_q("optionVar -intValue %s %d;" % (var, val))
+    try:
+        mel_q("if (`exists hideOptionBoxNow`) hideOptionBoxNow();")
+        QTest.qWait(120)
+
+        # Create Character Set options from the bundled script.
+        mel_q("polyCube -n scriptBox; addAttr -ln custom -at double -k 1 scriptBox; select -r scriptBox;")
+        set_option_vars([
+            ("createCharacterName", "scriptRig"), ("createCharacterHierarchy", 1),
+            ("createCharacterAttributes", 3), ("createCharacterExcludeTranslate", 0),
+            ("createCharacterExcludeRotate", 0), ("createCharacterExcludeScale", 0),
+            ("createCharacterExcludeVisibility", 0), ("createCharacterExcludeDynamic", 0),
+        ])
+        mel_q("performCreateCharacter 1;")
+        dlg = wait_window("Create Character Set Options")
+        check("scripted Create Character Set Options opens", dlg is not None)
+        if dlg is not None:
+            boxes, by_label = exclusion_checks(dlg)
+            check("scripted Create Character Set Options shows all five exclusion checkboxes",
+                  [l for l in expected if l in by_label] == expected and len(by_label) == 5 and
+                  all(by_label[l].isVisible() for l in expected),
+                  [c.text() for c in boxes])
+            dynamic = by_label.get("Dynamic")
+            check("scripted character Dynamic checkbox is clickable",
+                  dynamic is not None and dynamic.isEnabled(),
+                  dynamic.isEnabled() if dynamic is not None else None)
+            if dynamic is not None:
+                check("scripted character Dynamic starts from optionVar state",
+                      not dynamic.isChecked() and mel_q("checkBoxGrp -q -v5 createCharacterExclude;") is False,
+                      (dynamic.isChecked(), mel_q("checkBoxGrp -q -v5 createCharacterExclude;")))
+                QTest.mouseClick(dynamic, QtCore.Qt.LeftButton)
+                QTest.qWait(180)
+                check("clicking Dynamic in the scripted character dialog updates host value5",
+                      dynamic.isChecked() and mel_q("checkBoxGrp -q -v5 createCharacterExclude;") is True,
+                      (dynamic.isChecked(), mel_q("checkBoxGrp -q -v5 createCharacterExclude;")))
+                mel_q("checkBoxGrp -e -v5 0 createCharacterExclude;")
+                QTest.qWait(120)
+                check("host value5 edit unchecks the scripted character Dynamic checkbox",
+                      not dynamic.isChecked(), dynamic.isChecked())
+                QTest.mouseClick(dynamic, QtCore.Qt.LeftButton)
+                QTest.qWait(120)
+                create = next((b for b in dlg.findChildren(QtWidgets.QPushButton)
+                               if b.text() == "Create Character Set"), None)
+                check("scripted Create Character Set button exists", create is not None)
+                if create is not None:
+                    create.click()
+                    QTest.qWait(380)
+                    rig = mel_q("character -q scriptRig;")
+                    if not isinstance(rig, (list, tuple)):
+                        rig = [rig]
+                    check("scripted Create Character Set applies the clicked Dynamic exclusion",
+                          mel_q("currentCharacters -q") == ["scriptRig"] and
+                          any("translateX" in str(x) for x in rig) and
+                          not any("scriptBox.custom" in str(x) for x in rig),
+                          (mel_q("currentCharacters -q"), rig))
+        mel_q("if (`exists hideOptionBoxNow`) hideOptionBoxNow();")
+        QTest.qWait(180)
+
+        # Create Subcharacter Set options from the bundled script.
+        mel_q("polyCube -n subScriptBox; addAttr -ln custom -at double -k 1 subScriptBox; select -r subScriptBox;")
+        set_option_vars([
+            ("createSubCharacterName", "scriptSub"), ("createSubCharacterAttributes", 3),
+            ("createSubCharacterExcludeTranslate", 0), ("createSubCharacterExcludeRotate", 0),
+            ("createSubCharacterExcludeScale", 0), ("createSubCharacterExcludeVisibility", 0),
+            ("createSubCharacterExcludeDynamic", 0),
+        ])
+        mel_q("performCreateSubcharacter 1;")
+        sdlg = wait_window("Create Subcharacter Set Options")
+        check("scripted Create Subcharacter Set Options opens", sdlg is not None)
+        if sdlg is not None:
+            boxes, by_label = exclusion_checks(sdlg)
+            check("scripted Create Subcharacter Set Options shows all five exclusion checkboxes",
+                  [l for l in expected if l in by_label] == expected and len(by_label) == 5 and
+                  all(by_label[l].isVisible() for l in expected),
+                  [c.text() for c in boxes])
+            dynamic = by_label.get("Dynamic")
+            check("scripted subcharacter Dynamic checkbox is clickable",
+                  dynamic is not None and dynamic.isEnabled(),
+                  dynamic.isEnabled() if dynamic is not None else None)
+            if dynamic is not None:
+                check("scripted subcharacter Dynamic starts from optionVar state",
+                      not dynamic.isChecked() and mel_q("checkBoxGrp -q -v5 createSubCharacterExclude;") is False,
+                      (dynamic.isChecked(), mel_q("checkBoxGrp -q -v5 createSubCharacterExclude;")))
+                QTest.mouseClick(dynamic, QtCore.Qt.LeftButton)
+                QTest.qWait(180)
+                check("clicking Dynamic in the scripted subcharacter dialog updates host value5",
+                      dynamic.isChecked() and mel_q("checkBoxGrp -q -v5 createSubCharacterExclude;") is True,
+                      (dynamic.isChecked(), mel_q("checkBoxGrp -q -v5 createSubCharacterExclude;")))
+                mel_q("checkBoxGrp -e -v5 0 createSubCharacterExclude;")
+                QTest.qWait(120)
+                check("host value5 edit unchecks the scripted subcharacter Dynamic checkbox",
+                      not dynamic.isChecked(), dynamic.isChecked())
+                QTest.mouseClick(dynamic, QtCore.Qt.LeftButton)
+                QTest.qWait(120)
+                create = next((b for b in sdlg.findChildren(QtWidgets.QPushButton)
+                               if b.text() == "Create Subcharacter Set"), None)
+                check("scripted Create Subcharacter Set button exists", create is not None)
+                if create is not None:
+                    create.click()
+                    QTest.qWait(380)
+                    sub = mel_q("character -q scriptSub;")
+                    if not isinstance(sub, (list, tuple)):
+                        sub = [sub]
+                    check("scripted Create Subcharacter Set applies the clicked Dynamic exclusion",
+                          mel_q("currentCharacters -q") == ["scriptSub"] and
+                          any("translateX" in str(x) for x in sub) and
+                          not any("subScriptBox.custom" in str(x) for x in sub),
+                          (mel_q("currentCharacters -q"), sub))
+        mel_q("if (`exists hideOptionBoxNow`) hideOptionBoxNow();")
+        QTest.qWait(120)
+    except Exception:
+        failures.append("scripted_character_boxes exception")
+        with open(RESULT, "a") as f:
+            f.write("FAIL scripted_character_boxes exception " + traceback.format_exc() + "\n")
+    done()
+
 def timeline_selection(done):
     w = window()
     ts = w.findChild(QtWidgets.QWidget, "timeSlider")
@@ -1573,7 +1771,7 @@ def timeline_selection(done):
             f.write("FAIL timeline_selection exception " + traceback.format_exc() + "\n")
     done()
 
-stages = [setup, layout, interaction, time_menu, range_menu, options_sync, view_zoom_pan, time_display, prefs_loop, key_ticks, themes, theme_fields, range_selectors, character_sets, timeline_selection]
+stages = [setup, layout, interaction, time_menu, range_menu, options_sync, view_zoom_pan, time_display, timecode_rates, prefs_loop, key_ticks, themes, theme_fields, range_selectors, character_sets, scripted_character_boxes, timeline_selection]
 
 QtCore.QTimer.singleShot(1000, lambda: step_through(stages))
 ''')
