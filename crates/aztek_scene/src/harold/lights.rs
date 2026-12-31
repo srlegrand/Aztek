@@ -286,10 +286,12 @@ pub fn translate(mb: &mut MatBuilder, scene: &mut Scene, warnings: &mut Vec<Stri
                 };
                 let path = g.path(src);
                 let Some(inst) = scene.geo.instances.iter().position(|i| i.name == path) else { continue };
-                let area_norm = normalize;
-                // The mesh glows with the light's colour; normalised, its total is that of one unit of area.
-                let mut st = Standard { base: Input::c(0.0), specular: Input::c(0.0), emission: Input::c(1.0), emission_color: Input::Const(color), ..Default::default() };
-                let _ = area_norm;
+                // The mesh glows with the light's colour; normalised, spread over its surface as an area light's is.
+                let area = match aztek_render::lights::mesh_light_shape(&scene.geo, inst as u32, None) {
+                    Shape::Mesh { area, .. } if normalize => area.max(1e-6),
+                    _ => 1.0,
+                };
+                let mut st = Standard { base: Input::c(0.0), specular: Input::c(0.0), emission: Input::c(1.0), emission_color: Input::Const(color / area), ..Default::default() };
                 st.thin_walled = false;
                 scene.materials.push(Material::Standard(Box::new(st)));
                 scene.material_names.push(format!("{name}_emission"));

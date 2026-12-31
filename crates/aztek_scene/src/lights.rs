@@ -456,10 +456,31 @@ pub struct SceneLight {
     pub volume_ambient: bool,
     /// Whether the renderer should cast shadows from it (useRayTraceShadows, or Harold's aiCastShadows).
     pub cast_shadows: bool,
+    /// One of Harold's own lights, in physical units: a matte surface takes its light over pi, as in a render, where the
+    /// viewport's own lights are taken whole.
+    pub physical: bool,
     /// Exposure in stops, as the reference's renderer has it: the viewport and the renderer both multiply colour times 2^exposure.
     pub exposure: f64,
     /// An IES profile for a photometric light.
     pub ies: Option<Arc<Ies>>,
+}
+
+impl SceneLight {
+    /// What colour times intensity is multiplied by as the viewport shades it: the exposure, over pi for a light in
+    /// physical units.
+    pub fn gain(&self) -> f64 {
+        2f64.powf(self.exposure) * if self.physical { std::f64::consts::FRAC_1_PI } else { 1.0 }
+    }
+
+    /// An area light's scale when it isn't normalised, from its half sides: the whole area for a light in physical units,
+    /// a quarter of it for the viewport's own.
+    pub fn area_scale(&self, u: DVec3, v: DVec3) -> f64 {
+        match (self.by_area, self.physical) {
+            (false, _) => 1.0,
+            (true, true) => 4.0 * u.cross(v).length(),
+            (true, false) => u.length() * v.length(),
+        }
+    }
 }
 
 fn read_f(g: &mut Graph, id: NodeId, name: &str, d: f64) -> f64 {
@@ -500,8 +521,8 @@ pub fn scene_light(g: &mut Graph, shape: NodeId) -> Option<SceneLight> {
     let harold = ty.starts_with("ai") && ty != "aiSkyDomeLight";
     let (decay, cone_deg, penumbra_deg, dropoff) = if ty == "aiPhotometricLight" {
         (2, 180.0, 0.0, 0.0)
-    } else if ty == "aiAreaLight" {
-        // The reference renderer's quad light falls off with the square of distance unless aiDecayType turns it off, as Harold lights it.
+    } else if matches!(ty.as_str(), "aiAreaLight" | "aiMeshLight") {
+        // The reference renderer's quad and mesh lights fall off with the square of distance unless aiDecayType turns it off, as Harold lights it.
         (if read_f(g, shape, "aiDecayType", 1.0) as i64 == 0 { 0 } else { 2 }, 40.0, 0.0, 0.0)
     } else if harold {
         (read_f(g, shape, "decayRate", 0.0) as i32, read_f(g, shape, "coneAngle", 40_f64.to_radians()).to_degrees(), read_f(g, shape, "penumbraAngle", 0.0).to_degrees(), read_f(g, shape, "dropoff", 0.0))
@@ -526,6 +547,7 @@ pub fn scene_light(g: &mut Graph, shape: NodeId) -> Option<SceneLight> {
         volume_dir: read_f(g, shape, "volumeLightDir", 0.0) as i32,
         volume_ambient: read_f(g, shape, "emitAmbient", 0.0) != 0.0,
         cast_shadows: read_f(g, shape, "useRayTraceShadows", 1.0) != 0.0 && read_f(g, shape, "aiCastShadows", 1.0) != 0.0,
+        physical: harold,
         exposure: read_f(g, shape, "aiExposure", 0.0),
         ies: if ty == "aiPhotometricLight" {
             std::fs::read_to_string(read_s(g, shape, "aiFilename")).ok().and_then(|t| Ies::parse(&t)).map(Arc::new)
@@ -616,7 +638,7 @@ pub fn volume_reach(u: DVec3, shape: i32) -> f64 {
 pub fn viewport_diffuse(l: &SceneLight, p: DVec3, n: DVec3) -> DVec3 {
     let pos = l.world.w_axis.truncate();
     let axis = (-l.world.z_axis.truncate()).normalize_or_zero();
-    let mut c = DVec3::from_array(l.color.map(f64::from)) * 2f64.powf(l.exposure);
+    let mut c = DVec3::from_array(l.color.map(f64::from)) * l.gain();
     let mut diff = DVec3::ZERO;
     let lv;
     match l.kind {
@@ -646,10 +668,7 @@ pub fn viewport_diffuse(l: &SceneLight, p: DVec3, n: DVec3) -> DVec3 {
             let to = q - p;
             let d = to.length();
             lv = to / d.max(1e-4);
-            c *= decay_factor(l.decay, d) * (-lv).dot(axis).max(0.0);
-            if l.by_area {
-                c *= u.length() * v.length();
-            }
+            c *= decay_factor(l.decay, d) * (-lv).dot(axis).max(0.0) * l.area_scale(u, v);
         }
         Kind::Volume => {
             let unit = l.world.inverse().transform_point3(p);

@@ -8234,3 +8234,12 @@ locators, curves with Render Curve off and constraints, no longer restarts an in
 rest of the scene. Nor does a change to an imager that is turned off or not connected. The camera moves and the imagers
 are checked by `crates/aztek_scene/tests/harold.rs`, the toolbar, Stop and Redo by `tools/ui_checks/render_view_camera.py`,
 run in the application.
+
+## Harold's own lights are as dark as they should be at exposure 0 (31/12/2026)
+
+`aiAreaLight` and `aiPhotometricLight` lit the standard viewport pi times brighter than a render, the photometric light the
+Realtime viewport too, and `aiMeshLight` had no falloff in either. The viewports now take these lights in the renderer's
+units. In renders `aiMeshLight` honours `aiNormalize`, on by default: its light is spread over the mesh's area, so a large
+mesh gives as much as a small one. Exposure still multiplies by two to its power, so 0 leaves the intensity as it is. In
+the viewports a mesh light still lights from its own node rather than from the mesh. Not measured against the reference,
+and not covered by a test yet.
