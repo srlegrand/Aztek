@@ -86,7 +86,7 @@ pub fn settings(g: &mut Graph) -> Settings {
     // The output transform: the view's when the globals say to use it, else its own name.
     let output_transform = get_b(g, n, "outputTransformEnabled", false).then(|| {
         if get_b(g, n, "outputUseViewTransform", true) {
-            if !display.is_empty() && !view.is_empty() { format!("{view} ({display})") } else { view_transform.clone() }
+            if !display.is_empty() && !view.is_empty() { color::view_transform_name(&display, &view) } else { view_transform.clone() }
         } else {
             text(g, "outputTransformName", &view_transform)
         }
@@ -102,7 +102,7 @@ pub fn sync(g: &mut Graph) -> Arc<Management> {
 /// The view transform the scene's globals name, as "view (display)": the preferences' and the Render View's.
 pub fn view_transform(g: &mut Graph) -> String {
     let s = settings(g);
-    if s.display.is_empty() || s.view.is_empty() { s.view_transform } else { format!("{} ({})", s.view, s.display) }
+    if s.display.is_empty() || s.view.is_empty() { s.view_transform } else { color::view_transform_name(&s.display, &s.view) }
 }
 
 /// Whether a change to a node is only to how pictures are shown: the view transform the scene's globals name, or the one
@@ -144,6 +144,16 @@ pub fn viewports_follow(g: &mut Graph) -> CmdResult<()> {
     keep_in_viewports(g, "")
 }
 
+/// After another config: the view transform the viewports keep goes when the config hasn't got it, and they follow the
+/// scene's.
+pub fn check_viewports(g: &mut Graph) -> CmdResult<()> {
+    let kept = kept_by_viewports(g);
+    if !kept.is_empty() && sync(g).view_transform_named(&kept).is_none() {
+        keep_in_viewports(g, "")?;
+    }
+    Ok(())
+}
+
 /// Puts the scene's colour management in force, and gives it as the viewports draw through it.
 pub fn viewports(g: &mut Graph) -> Arc<Management> {
     let scene = sync(g);
@@ -154,21 +164,25 @@ pub fn viewports(g: &mut Graph) -> Arc<Management> {
 /// The view transform chosen in the Render View: the scene's, so the preferences show it too, while the viewports keep
 /// the one they have. An empty name goes back to the viewports'.
 pub fn choose_in_render_view(s: &mut Session, name: &str) -> CmdResult<()> {
+    let m = sync(&mut s.graph);
     let now = view_transform(&mut s.graph);
-    let kept = kept_by_viewports(&mut s.graph);
-    let viewports = if kept.is_empty() { now.clone() } else { kept };
+    // What the viewports draw through. A name the config hasn't got, kept or the scene's, from before another config was
+    // set, stands for what is shown in its place.
+    let kept = Some(kept_by_viewports(&mut s.graph)).filter(|k| m.view_transform_named(k).is_some());
+    let viewports = kept.unwrap_or_else(|| {
+        let (d, v) = m.shown();
+        if m.view_transform_named(&now).is_some() { now.clone() } else { color::view_transform_name(&d, &v) }
+    });
     let name = if name.is_empty() { viewports.clone() } else { name.to_string() };
     if name == now {
-        return Ok(());
+        return if name == viewports { viewports_follow(&mut s.graph) } else { Ok(()) };
     }
-    if name != viewports && !sync(&mut s.graph).view_transforms().contains(&name) {
+    let Some((display, view)) = m.view_transform_named(&name) else {
         aztek_ops::fail!("renderWindowEditor: the colour management config has no view transform {name}.");
-    }
-    let (display, view) = color::split_view_transform(&name);
+    };
     s.graph.open_chunk("viewTransformName");
     let mut r = Ok(());
     for (attr, v) in [("viewTransformName", &name), ("displayName", &display), ("viewName", &view)] {
-        let v = if attr == "viewName" && display.is_empty() { "" } else { v.as_str() };
         r = r.and_then(|_| s.run("setAttr", serde_json::json!({"args": [format!("{GLOBALS}.{attr}"), v], "type": "string"})).map(|_| ()));
     }
     let r = r.and_then(|_| keep_in_viewports(&mut s.graph, if name == viewports { "" } else { &viewports }));

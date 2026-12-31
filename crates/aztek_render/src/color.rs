@@ -106,12 +106,40 @@ fn mapped<'a>(table: &'a [(&str, &str)], name: &'a str) -> &'a str {
     table.iter().find(|(a, _)| a.eq_ignore_ascii_case(name)).map_or(name, |(_, b)| b)
 }
 
-/// A view transform's display and view from the reference's combined name: "ACES 1.0 SDR-video (sRGB)".
+/// A view transform's display and view from the reference's combined name: "ACES 1.0 SDR-video (sRGB)". By the text
+/// alone, the last bracket and what matches it holding the display, for names a config may not have; a name of the
+/// config's is looked up in it (`Management::view_transform_named`).
 pub fn split_view_transform(name: &str) -> (String, String) {
-    match name.rsplit_once(" (") {
-        Some((view, display)) if display.ends_with(')') => (display.trim_end_matches(')').to_string(), view.to_string()),
-        _ => (String::new(), name.to_string()),
+    let mut depth = 0;
+    if name.ends_with(')') {
+        for (i, c) in name.char_indices().rev() {
+            match c {
+                ')' => depth += 1,
+                '(' => depth -= 1,
+                _ => {}
+            }
+            if depth == 0 {
+                if let Some(view) = name[..i].strip_suffix(' ') {
+                    return (name[i + 1..name.len() - 1].to_string(), view.to_string());
+                }
+                break;
+            }
+        }
     }
+    (String::new(), name.to_string())
+}
+
+/// The reference's combined name for a display's view.
+pub fn view_transform_name(display: &str, view: &str) -> String {
+    format!("{view} ({display})")
+}
+
+/// The display and view of a config whose combined name this is, whatever brackets they have of their own.
+fn config_view_transform(c: &ocio::Config, name: &str) -> Option<(String, String)> {
+    (0..c.num_displays()).map(|i| c.display(i)).find_map(|d| {
+        let v = (0..c.num_views(&d)).map(|j| c.view(&d, j)).find(|v| view_transform_name(&d, v) == name)?;
+        Some((d, v))
+    })
 }
 
 /// A shaper and 3D table: scene-linear values to display, through a log2 shaper over 2^-10 to 2^6.
@@ -233,7 +261,11 @@ impl Management {
             }
         };
         let display_view = |display: &str, view: &str, combined: &str| -> (String, String) {
-            let (d, v) = if !display.is_empty() && !view.is_empty() { (display.to_string(), view.to_string()) } else { split_view_transform(combined) };
+            let (d, v) = if !display.is_empty() && !view.is_empty() {
+                (display.to_string(), view.to_string())
+            } else {
+                config.as_ref().and_then(|c| config_view_transform(c, combined)).unwrap_or_else(|| split_view_transform(combined))
+            };
             let (d, v) = if own { (d, v) } else { (mapped(DISPLAYS, &d).to_string(), mapped(VIEWS, &v).to_string()) };
             match &config {
                 Some(c) => {
@@ -413,7 +445,12 @@ impl Management {
 
     /// Every display's views as the reference names a view transform: "view (display)".
     pub fn view_transforms(&self) -> Vec<String> {
-        self.displays().iter().flat_map(|d| self.views(d).into_iter().map(move |v| format!("{v} ({d})"))).collect()
+        self.displays().iter().flat_map(|d| self.views(d).into_iter().map(move |v| view_transform_name(d, &v))).collect()
+    }
+
+    /// The display and view of one of `view_transforms`; None for a name that isn't there.
+    pub fn view_transform_named(&self, name: &str) -> Option<(String, String)> {
+        config_view_transform(self.config.as_ref()?, name)
     }
 
     /// The display and view in force, as the lists name them: the config's own where the settings' are not in it.
@@ -491,17 +528,14 @@ pub fn with_view_transform(name: &str) -> Arc<Management> {
     static LAST: Mutex<Option<(u64, String, Arc<Management>)>> = Mutex::new(None);
     let now = current();
     let (d, v) = now.shown();
-    if format!("{v} ({d})") == name {
+    if view_transform_name(&d, &v) == name {
         return now;
     }
     let mut last = LAST.lock().unwrap();
     if let Some((_, _, m)) = last.as_ref().filter(|(i, n, _)| *i == now.inputs && n == name) {
         return m.clone();
     }
-    if !now.view_transforms().iter().any(|v| v == name) {
-        return now;
-    }
-    let (display, view) = split_view_transform(name);
+    let Some((display, view)) = now.view_transform_named(name) else { return now };
     let g = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
     let mut own = Management::new(Settings { display, view, view_transform: name.to_string(), ..now.settings.clone() }, g);
     own.inputs = now.inputs;
@@ -682,5 +716,7 @@ mod tests {
     fn combined_names_split_into_display_and_view() {
         assert_eq!(split_view_transform("ACES 1.0 SDR-video (sRGB)"), ("sRGB".to_string(), "ACES 1.0 SDR-video".to_string()));
         assert_eq!(split_view_transform("Raw"), (String::new(), "Raw".to_string()));
+        assert_eq!(split_view_transform("Raw (Studio (D65))"), ("Studio (D65)".to_string(), "Raw".to_string()));
+        assert_eq!(split_view_transform("Film (soft) (sRGB)"), ("sRGB".to_string(), "Film (soft)".to_string()));
     }
 }

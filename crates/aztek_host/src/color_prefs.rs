@@ -150,8 +150,8 @@ fn fit_to_config(s: &mut Session) -> CmdResult<()> {
         set(s, "displayName", json!(d))?;
         set(s, "viewName", json!(v))?;
     }
-    set(s, "viewTransformName", json!(format!("{v} ({d})")))?;
-    Ok(())
+    set(s, "viewTransformName", json!(color::view_transform_name(&d, &v)))?;
+    aztek_scene::color_mgt::check_viewports(&mut s.graph)
 }
 
 /// The settings a policy file holds: the scene's and the held ones, by flag.
@@ -300,7 +300,7 @@ fn command(s: &mut Session, a: &Args) -> CmdResult {
     // A view transform named as "view (display)" sets the display and view too.
     if let Some(vt) = a.get("viewTransformName").map(text) {
         if !a.has("displayName") && !a.has("viewName") {
-            let (d, v) = color::split_view_transform(&vt);
+            let (d, v) = management(s).view_transform_named(&vt).unwrap_or_else(|| color::split_view_transform(&vt));
             set(s, "displayName", json!(d))?;
             set(s, "viewName", json!(if d.is_empty() { String::new() } else { v }))?;
         }

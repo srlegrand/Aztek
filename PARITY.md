@@ -8156,7 +8156,8 @@ through ACES 1.0: greys are within 0.013, strong colours differ. After another c
 own. Display and View are the view transform in the Render View, at the right of a row under the menu: changing either changes both.
 Its Enable Color Management is on the Display tab beside the Imagers one.
 A view transform chosen in the Render View no longer changes the viewports, which keep the one they had until one is
-chosen in the preferences; it is kept in a hidden attribute of the scene's globals. Nor does it start an interactive
+chosen in the preferences; it is kept in a hidden attribute of the scene's globals, until a config is set that hasn't got
+it. Displays and views with brackets in their own names are told apart by the config's list. Nor does it start an interactive
 render again, however it is changed (undo and scripts too), or read textures again. `renderWindowEditor -viewTransformName`, `colorManagementPrefs -configFileInUse`.
 Differences: in the reference the Render View's choice is its own and the preferences don't show it. Not there yet:
 `modelEditor -viewTransformName`, one for each viewport; the output transforms, file rules and policy files on the page.
