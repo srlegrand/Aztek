@@ -2998,7 +2998,7 @@ fn a_viewport_render_takes_the_views_options() {
     v.stop(&mut s);
 }
 
-/// With no lights the scene has the default ones, which follow the camera: a move translates again.
+/// With no lights the scene has the default ones, which follow the camera: a move takes them along, the scene kept.
 #[test]
 fn a_viewport_render_moves_the_default_lights_with_the_view() {
     use glam::{DMat4, DVec3};
@@ -3010,7 +3010,7 @@ fn a_viewport_render_moves_the_default_lights_with_the_view() {
     v.wait();
     std::thread::sleep(Duration::from_millis(160));
     v.update(&mut s, &framing(DVec3::new(0.0, 2.0, -6.0), persp)).unwrap();
-    assert_eq!((v.translations, v.renders), (2, 2));
+    assert_eq!((v.translations, v.renders), (1, 2));
     v.wait();
     let lit = |v: &mut harold::viewport::ViewRender| v.take_image().unwrap().2.iter().any(|p| p.w > 0.5 && p.x > 0.01);
     assert!(lit(&mut v));
@@ -3023,6 +3023,121 @@ fn a_viewport_render_moves_the_default_lights_with_the_view() {
     assert!(!lit(&mut v));
     std::thread::sleep(Duration::from_millis(160));
     v.update(&mut s, &framing(DVec3::new(0.0, 2.0, 6.0), persp)).unwrap();
-    assert_eq!((v.translations, v.renders), (3, 4));
+    assert_eq!((v.translations, v.renders), (2, 4));
     v.stop(&mut s);
+}
+
+/// The groups and the light links read once for a whole scene say what asking for each shape does: faces in groups of
+/// their own, shapes in none, links by set, group and shape, ignores, and a light out of the default set.
+#[test]
+fn memberships_and_links_at_once_as_one_by_one() {
+    use aztek_scene::{light_cmds::LinkTable, lights, shading};
+    let mut s = scene();
+    for n in ["a", "b", "c", "d"] {
+        run(&mut s, "polyCube", json!({"name": n}));
+    }
+    run(&mut s, "group", json!({"args": ["b", "c"], "name": "both"}));
+    for (m, to) in [("blinn", json!(["a.f[0:2]", "b"])), ("phong", json!(["a.f[4]", "c.f[1]"]))] {
+        let mat = run(&mut s, "shadingNode", json!({"args": [m], "asShader": true})).as_str().unwrap().to_string();
+        let sg = run(&mut s, "sets", json!({"renderable": true, "noSurfaceShader": true, "empty": true, "name": format!("{m}Group")})).as_str().unwrap().to_string();
+        run(&mut s, "connectAttr", json!({"args": [format!("{mat}.outColor"), format!("{sg}.surfaceShader")]}));
+        run(&mut s, "sets", json!({"args": to, "edit": true, "forceElement": sg}));
+    }
+    for n in ["key", "fill", "rim"] {
+        run(&mut s, "pointLight", json!({"name": n}));
+    }
+    run(&mut s, "sets", json!({"args": ["key", "rim"], "name": "some"}));
+    run(&mut s, "sets", json!({"args": ["both", "d"], "name": "things"}));
+    run(&mut s, "sets", json!({"args": ["fill"], "edit": true, "remove": "defaultLightSet"}));
+    run(&mut s, "lightlink", json!({"make": true, "light": "fill", "object": "blinnGroup"}));
+    run(&mut s, "lightlink", json!({"b": true, "light": "some", "object": "things"}));
+    run(&mut s, "lightlink", json!({"b": true, "light": "key", "object": "a"}));
+    let g = &s.graph;
+    let all = shading::memberships(g);
+    let shapes: Vec<_> = g.nodes().into_iter().filter(|&id| g.node(id).unwrap().ty().is_a("mesh")).collect();
+    assert_eq!(shapes.len(), 4);
+    let table = LinkTable::read(g);
+    let lamps = lights::all_shapes(g);
+    let links = table.of_lights(g, &lamps);
+    let mut answers = Vec::new();
+    for &sh in &shapes {
+        assert_eq!(all.get(&sh).cloned().unwrap_or_default(), shading::membership_of(g, sh));
+        for (&l, k) in lamps.iter().zip(&links) {
+            assert_eq!(k.lights(g, sh), table.lights(g, l, sh), "{} on {}", g.path(l), g.path(sh));
+            answers.push(k.lights(g, sh));
+        }
+    }
+    assert!(answers.contains(&true) && answers.contains(&false), "{answers:?}");
+}
+
+/// A scene translated again after an edit, its meshes kept, is what a translation from nothing gives: after points moved,
+/// faces given another material, a transform, a material edit and subdivision.
+#[test]
+fn a_translation_after_an_edit_is_as_a_fresh_one() {
+    let mut s = scene();
+    run(&mut s, "polySphere", json!({"name": "ball"}));
+    run(&mut s, "polyCube", json!({"name": "box"}));
+    run(&mut s, "pointLight", json!({"position": [3.0, 4.0, 5.0]}));
+    small(&mut s, 1);
+    let mat = run(&mut s, "shadingNode", json!({"args": ["blinn"], "asShader": true})).as_str().unwrap().to_string();
+    let sg = run(&mut s, "sets", json!({"renderable": true, "noSurfaceShader": true, "empty": true, "name": "other"})).as_str().unwrap().to_string();
+    run(&mut s, "connectAttr", json!({"args": [format!("{mat}.outColor"), format!("{sg}.surfaceShader")]}));
+    let mut tr = Translator::default();
+    let req = Request { camera: Some("persp".into()), ..Default::default() };
+    let edits: Vec<(&str, Value, [usize; 3])> = vec![
+        ("select", json!({"clear": true}), [0, 0, 2]),
+        ("select", json!({"clear": true}), [2, 0, 0]),
+        ("move", json!({"args": [0.0, 0.7, 0.0, "ball.vtx[100:180]"], "relative": true}), [1, 0, 1]),
+        ("move", json!({"args": [0.0, 0.1, 0.0, "ball.vtx[100:180]"], "relative": true}), [1, 1, 0]),
+        ("sets", json!({"args": ["ball.f[0:150]"], "edit": true, "forceElement": sg}), [2, 0, 0]),
+        ("move", json!({"args": [1.0, 0.0, 0.0, "box"], "relative": true}), [2, 0, 0]),
+        ("setAttr", json!({"args": [format!("{mat}.diffuse"), 0.3]}), [2, 0, 0]),
+        ("setAttr", json!({"args": ["boxShape.aiSubdivType", 1]}), [1, 0, 1]),
+    ];
+    for (cmd, call, counts) in edits {
+        run(&mut s, cmd, call.clone());
+        let (kept, _) = harold::translate(&mut s, &mut tr, &req).unwrap();
+        assert_eq!([tr.reused, tr.refit, tr.built], counts, "{cmd} {call}");
+        let (fresh, _) = harold::translate(&mut s, &mut Translator::default(), &req).unwrap();
+        for (a, b) in kept.geo.meshes.iter().zip(&fresh.geo.meshes) {
+            assert!(a.keys == b.keys && a.tris == b.tris && a.tri_shader == b.tri_shader && a.normals == b.normals && a.uvs == b.uvs, "{cmd} {call}");
+        }
+        let film = |x: aztek_render::scene::Scene| aztek_render::render::render(Arc::new(x), 2).0.pixels(0);
+        let (a, b) = (film(kept), film(fresh));
+        assert!(a.iter().zip(&b).all(|(x, y)| (*x - *y).abs().max_element() < 1e-4), "the pictures differ after {cmd} {call}");
+    }
+}
+
+/// Moving the camera of an interactive render keeps its scene and gives the picture a new translation does, with the
+/// default lights following it. Anything else changed with it translates again.
+#[test]
+fn moving_the_rendered_camera_keeps_the_scene() {
+    use aztek_scene::harold::commands;
+    let mut s = scene();
+    run(&mut s, "polySphere", json!({"name": "ball"}));
+    small(&mut s, 2);
+    run(&mut s, "hrender", json!({"ipr": "start", "camera": "persp"}));
+    let mesh = |s: &Session| Arc::as_ptr(&s.extras.harold.job.as_ref().unwrap().scene().geo.meshes[0]);
+    let name = |s: &Session| s.extras.harold.job.as_ref().unwrap().scene().camera.xforms[0];
+    let (kept, was) = (mesh(&s), name(&s));
+    // Marks the scene, so a new translation shows.
+    s.extras.harold.translator = Translator::default();
+    set(&mut s, "persp.translate", json!([2.0, 5.0, 14.0]));
+    assert!(commands::tick(&mut s));
+    assert!(name(&s) != was, "seen from the new place");
+    assert!(mesh(&s) == kept, "the scene is kept");
+    assert!(!commands::tick(&mut s), "nothing changed since");
+    s.extras.harold.job.as_mut().unwrap().wait();
+    let film = |s: &Session| s.extras.harold.job.as_ref().unwrap().image("RGBA").unwrap().2;
+    let looked = film(&s);
+    run(&mut s, "hrender", json!({"ipr": "start", "camera": "persp"}));
+    s.extras.harold.job.as_mut().unwrap().wait();
+    assert!(looked.iter().zip(&film(&s)).all(|(a, b)| (*a - *b).abs().max_element() < 1e-4), "as a new translation");
+    let kept = mesh(&s);
+    s.extras.harold.translator = Translator::default();
+    set(&mut s, "persp.translateX", json!(3.0));
+    set(&mut s, "ball.translateX", json!(1.0));
+    assert!(commands::tick(&mut s));
+    assert!(mesh(&s) != kept, "the ball moved too: translated again");
+    run(&mut s, "hrender", json!({"ipr": "stop"}));
 }

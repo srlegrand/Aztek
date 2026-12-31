@@ -133,7 +133,7 @@ pub struct ViewRender {
     camera: Camera,
     size: (u32, u32),
     region: Option<[u32; 4]>,
-    /// The scene has no lights, so the default ones follow the camera: a move translates again.
+    /// The scene has no lights, so the default ones follow the camera.
     camera_lights: bool,
     translate_seconds: f64,
     /// The image count last taken, and when the next may be.
@@ -298,7 +298,7 @@ impl ViewRender {
         if self.failed || (self.job.is_some() && !self.edited && !moved && !self.again) {
             return Ok(());
         }
-        let translate = self.edited || (moved && self.camera_lights);
+        let translate = self.edited;
         if let Some(job) = &self.job {
             let cost = if translate { self.translate_seconds } else { 0.0 };
             if job.age() < hold(self.taken > 0, cost) {
@@ -306,7 +306,7 @@ impl ViewRender {
                 return Ok(());
             }
         }
-        let kept = if translate { None } else { self.take_scene() };
+        let kept = if translate { None } else { self.job.take().and_then(super::take_scene) };
         self.job = None;
         let mut scene = match kept {
             Some(scene) => scene,
@@ -321,7 +321,7 @@ impl ViewRender {
                 }
             },
         };
-        scene.camera = camera.clone();
+        super::look_through(&mut scene, camera.clone(), self.camera_lights);
         (scene.options.width, scene.options.height) = size;
         scene.options.region = region;
         let (samples, most, bucket) = self.settings;
@@ -341,15 +341,6 @@ impl ViewRender {
         self.finish = None;
         self.finished = false;
         Ok(())
-    }
-
-    /// The scene of the render under way, which is ended.
-    fn take_scene(&mut self) -> Option<Scene> {
-        let mut job = self.job.take()?;
-        let scene = job.scene().clone();
-        job.cancel();
-        drop(job);
-        Arc::try_unwrap(scene).ok()
     }
 
     fn translate(&mut self, s: &mut Session, camera: Option<String>, size: (u32, u32)) -> Result<Scene, String> {

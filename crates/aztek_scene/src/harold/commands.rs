@@ -107,6 +107,8 @@ pub struct State {
     pub moved_cameras: Arc<std::sync::Mutex<std::collections::HashSet<crate::plug::NodeId>>>,
     /// The camera shape the render looks through.
     pub camera: Option<crate::plug::NodeId>,
+    /// The render's scene is lit by the default lights, which follow that camera.
+    pub camera_lights: bool,
     pub listener: Option<i32>,
     /// Counts imager chains run without a restart, so the render view knows to fetch the image again.
     pub imager_generation: u64,
@@ -255,6 +257,7 @@ pub fn start(s: &mut Session, req: Request, interactive: bool) -> Result<(), Str
     st.imager_change.store(false, std::sync::atomic::Ordering::Relaxed);
     st.moved_cameras.lock().unwrap().clear();
     st.camera = camera;
+    st.camera_lights = st.translator.camera_lights;
     Ok(())
 }
 
@@ -322,9 +325,15 @@ pub fn tick(s: &mut Session) -> bool {
     if now == s.extras.harold.made_from {
         return false;
     }
-    if now.1 == s.extras.harold.made_from.1 && (only_other_cameras_moved(s) || regrade(s)) {
-        s.extras.harold.made_from = now;
-        return false;
+    if now.1 == s.extras.harold.made_from.1 {
+        let moved = cameras_moved(s);
+        if moved == Moved::Rendered && s.extras.harold.ipr && look_again(s) {
+            return true;
+        }
+        if moved == Moved::Others || regrade(s) {
+            s.extras.harold.made_from = now;
+            return false;
+        }
     }
     if !s.extras.harold.ipr {
         return false;
@@ -338,16 +347,53 @@ pub fn tick(s: &mut Session) -> bool {
     true
 }
 
-/// Whether all that changed since the render started is cameras it doesn't look through. A move of the rendered camera or
-/// of what holds it, or another camera becoming the one to render through, counts with the other changes.
-fn only_other_cameras_moved(s: &mut Session) -> bool {
+/// What a change since the render started comes to, as far as cameras go.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Moved {
+    /// Only cameras it doesn't look through.
+    Others,
+    /// Only cameras, the one it looks through among them.
+    Rendered,
+    /// Something else as well, or another camera is the one to render through.
+    More,
+}
+
+/// Starts the render again through its camera as it is now, with the scene it has: only cameras changed. False, with the
+/// render ended, when the scene can't be had and has to be translated.
+fn look_again(s: &mut Session) -> bool {
+    use std::sync::atomic::Ordering;
+    let t = std::time::Instant::now();
+    let Some(camera) = s.extras.harold.camera else { return false };
+    s.graph.evaluate();
+    let lens = super::camera_at(&mut s.graph, camera);
+    let made_from = (s.graph.scene_version(), time_key(s));
+    let st = &mut s.extras.harold;
+    let Some(mut scene) = st.job.take().and_then(super::take_scene) else { return false };
+    super::look_through(&mut scene, lens, st.camera_lights);
+    let threads = scene.options.threads;
+    *st.imaged.lock().unwrap() = None;
+    st.live_imagers = None;
+    st.stopped = false;
+    st.job = Some(Render::start(Arc::new(scene), JobOptions { preview: true, threads }));
+    st.made_from = made_from;
+    st.translate_seconds = t.elapsed().as_secs_f64();
+    for flag in [&*st.other_change, &*st.view_change, &*st.imager_change, &st.shown] {
+        flag.store(false, Ordering::Relaxed);
+    }
+    true
+}
+
+/// Which cameras moved since the render started, and whether anything else changed. A move of the rendered camera or of
+/// what holds it, or another camera becoming the one to render through, counts with the other changes from then on.
+fn cameras_moved(s: &mut Session) -> Moved {
     use std::sync::atomic::Ordering;
     let st = &s.extras.harold;
     let g = &s.graph;
     let moved = std::mem::take(&mut *st.moved_cameras.lock().unwrap());
     if moved.is_empty() || st.job.is_none() {
-        return false;
+        return Moved::More;
     }
+    let alone = !st.other_change.load(Ordering::Relaxed) && !st.imager_change.load(Ordering::Relaxed);
     let camera = super::find_camera(g, st.request.camera.as_deref());
     let mut at = camera.unwrap_or(crate::plug::NO_NODE);
     let mut seen = camera.is_none() || st.camera != camera;
@@ -357,13 +403,14 @@ fn only_other_cameras_moved(s: &mut Session) -> bool {
     }
     if seen {
         st.other_change.store(true, Ordering::Relaxed);
+        return if alone && camera.is_some() && st.camera == camera { Moved::Rendered } else { Moved::More };
     }
-    let only = !st.other_change.load(Ordering::Relaxed) && !st.imager_change.load(Ordering::Relaxed);
-    if only {
-        // The view transform may have changed with them: how the picture is shown, with nothing to run.
-        st.view_change.store(false, Ordering::Relaxed);
+    if !alone {
+        return Moved::More;
     }
-    only
+    // The view transform may have changed with them: how the picture is shown, with nothing to run.
+    st.view_change.store(false, Ordering::Relaxed);
+    Moved::Others
 }
 
 /// When only imagers changed since the render started, and the film has every AOV they need: the new chain is run on

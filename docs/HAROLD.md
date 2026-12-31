@@ -303,7 +303,7 @@ Texture ([RENDER_TO_TEXTURE.md](RENDER_TO_TEXTURE.md)). The render
 view: render, IPR, refresh, stop, region of interest, snapshots with an A/B wipe, the AOV list, exposure and gamma, zoom
 and pan, Save Image, and a status line with passes, time, rays per second, memory, camera and the interactive restart
 time. Interactive rendering restarts on any change to the scene or the frame, reusing every mesh that didn't change;
-selecting (in the outliner, the view or by script) is no change to it (`Graph::scene_version`), nor is moving a camera
+moving the camera rendered through keeps the whole scene. Selecting (in the outliner, the view or by script) is no change to it (`Graph::scene_version`), nor is moving a camera
 other than the rendered one, or a group that holds nothing Harold draws but such cameras, unless something in it drives
 the rest of the scene. An imager that is turned off or not connected changes nothing either. Choosing another camera in the
 toolbar renders through it again, whether the render is under way or finished, but not after Stop.
@@ -328,8 +328,8 @@ NURBS surface shows by its outline alone, not the wireframe the other renderers 
 picked keeps its wire. Until
 the first picture arrives the view is drawn as Default draws it. Pictures come as in the render view: the coarse preview,
 then each bucket as it finishes, looked for every 33 ms. An edit or a new frame translates the scene again; moving the
-view, resizing it, or changing the region or resolution renders the scene already translated, unless it has no lights and
-is lit by the default ones, which follow the camera. The icon bar has his controls: Render Region
+view, resizing it, or changing the region or resolution renders the scene already translated, with the default
+lights, when it has no others, moved along with the camera. The icon bar has his controls: Render Region
 drags a box for him, starting him if need be, and gives the whole view back when pressed again; play (in a circle) starts him in the view, goes on after a pause or renders again; pause
 holds the render and its picture whatever changes, and the changes are taken up when it goes on; stop gives the view back
 to the renderer it had. The Harold button beside them, and Renderer > Harold Options, hold the view's own options, which
@@ -397,6 +397,8 @@ On a Ryzen 9 5950X (16 cores, 32 threads), release build:
 - Interactive restart after an edit, at 960 x 540 on the same rig: 14 ms from the change to a coarse image (cancel 1 ms,
   translation 5 ms with all 14 meshes reused, first coarse pass 7 ms); the first full pass at 0.26 s.
 - Translation of the four test rigs: 0.03 to 0.09 s.
+- Translation of a village of 4,584 meshes and 3 million triangles on 12 threads (31/12/2026): 2.1 s the first time, meshes
+  built on every core, and 0.06 s after an edit. It was 22 s and 17 s while each mesh looked its shading groups up for itself.
 
 The baseline, the cost model and the plan to render at least twice as fast, with the measurements behind them, are in
 [harold-performance.md](harold-performance.md) (issues #1229 to #1239).
