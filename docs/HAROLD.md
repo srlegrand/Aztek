@@ -295,7 +295,15 @@ Texture ([RENDER_TO_TEXTURE.md](RENDER_TO_TEXTURE.md)). The render
 view: render, IPR, refresh, stop, region of interest, snapshots with an A/B wipe, the AOV list, exposure and gamma, zoom
 and pan, Save Image, and a status line with passes, time, rays per second, memory, camera and the interactive restart
 time. Interactive rendering restarts on any change to the scene or the frame, reusing every mesh that didn't change;
-selecting (in the outliner, the view or by script) is no change to it (`Graph::scene_version`).
+selecting (in the outliner, the view or by script) is no change to it (`Graph::scene_version`), nor is moving a camera
+other than the rendered one, unless that camera drives something. Choosing another camera in the toolbar restarts what is
+rendering through it.
+The image fills in as it renders: a coarse preview in blocks of 16, 8 and then 4 pixels, then each bucket over it as it
+finishes, centre first. Render Current Frame has no preview, and its buckets arrive with all their samples. The view
+polls every 33 ms while a render runs or IPR is on (150 ms otherwise), spends at most about a quarter of its time
+fetching the image, and keeps the last image up until the next render has something to show. During a drag, a render is
+shown before the next edit restarts it. Imagers grade the preview and the first buckets too, except the denoiser, which
+waits for the first full pass and then runs once a pass.
 The view transform in its toolbar is the scene's, the same as Display and View in Preferences > Color Management:
 changing either changes both. One chosen in the render view (`renderWindowEditor -viewTransformName`) leaves the
 viewports with the one they had (#2178) and an interactive render running; one chosen in the preferences

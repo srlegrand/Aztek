@@ -1637,6 +1637,60 @@ fn selecting_does_not_restart_an_interactive_render() {
     run(&mut s, "hrender", json!({"ipr": "stop"}));
 }
 
+/// The render view polls often: an edit waits until the render under way has been shown, or a moment has passed, so
+/// dragging a value never leaves the view with nothing.
+#[test]
+fn an_interactive_render_is_shown_before_the_next_restart() {
+    use aztek_scene::harold::commands;
+    use std::time::{Duration, Instant};
+    let mut s = scene();
+    let ball = run(&mut s, "polySphere", json!({}))[0].as_str().unwrap().to_string();
+    run(&mut s, "pointLight", json!({"position": [3.0, 4.0, 5.0]}));
+    small(&mut s, 1);
+    run(&mut s, "hrender", json!({"ipr": "start", "camera": "persp"}));
+    let t = Instant::now();
+    run(&mut s, "setAttr", json!({"args": [format!("{ball}.translateX"), 1.0]}));
+    let restarted = commands::poll(&mut s);
+    assert!(!restarted || t.elapsed() >= Duration::from_millis(100), "not before it was shown");
+    while !commands::poll(&mut s) {
+        assert!(t.elapsed() < Duration::from_secs(60), "the edit is never rendered");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    // The restart renders the edit, and nothing is left to restart for.
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(!commands::poll(&mut s));
+    run(&mut s, "hrender", json!({"ipr": "stop"}));
+}
+
+/// The imagers grade what shows before the first pass is over, as they do after it: the colours don't jump.
+#[test]
+fn imagers_grade_the_first_buckets() {
+    use aztek_scene::harold::commands;
+    let mut s = scene();
+    run(&mut s, "polySphere", json!({}));
+    run(&mut s, "pointLight", json!({"position": [3.0, 4.0, 5.0], "name": "key"}));
+    set(&mut s, "keyShape.intensity", json!(200.0));
+    small(&mut s, 1);
+    set(&mut s, "defaultResolution.width", json!(640));
+    set(&mut s, "defaultResolution.height", json!(640));
+    run(&mut s, "createNode", json!({"args": ["aiImagerColorCorrect"], "name": "grade"}));
+    set(&mut s, "grade.mainGain", json!([2.0, 2.0, 2.0]));
+    run(&mut s, "connectAttr", json!({"args": ["grade.message", "defaultHaroldRenderOptions.imagers[0]"]}));
+    run(&mut s, "hrender", json!({"ipr": "start", "camera": "persp"}));
+    let t = std::time::Instant::now();
+    while s.extras.harold.job.as_ref().unwrap().status().image == 0 {
+        assert!(t.elapsed().as_secs() < 60);
+        std::thread::sleep(std::time::Duration::from_micros(200));
+    }
+    run(&mut s, "hrender", json!({"ipr": "stop"}));
+    let job = s.extras.harold.job.as_ref().unwrap();
+    assert_eq!(job.status().pass, 0, "stopped in the first pass");
+    let raw = job.image("RGBA").unwrap().2;
+    let k = raw.iter().position(|p| p.x > 0.05).expect("something lit");
+    let shown = commands::image(&s, "RGBA", None).unwrap().2;
+    assert!((shown[k].x - raw[k].x * 2.0).abs() < 1e-5, "{} vs {}", shown[k].x, raw[k].x * 2.0);
+}
+
 /// A change to the imagers alone runs the new stack on the render there is, with no new render; any other change
 /// doesn't, and an imager that needs AOVs the render lacks starts it again.
 /// A lens effects imager from a file reaches the render with the reference's short attribute names.

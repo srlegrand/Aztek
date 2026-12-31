@@ -3203,6 +3203,13 @@ impl Graph {
         self.held = held;
     }
 
+    /// Whether anything outside a node takes a value from it. Message links carry none.
+    pub fn drives_others(&self, id: NodeId) -> bool {
+        self.outgoing_dst.get(&id).is_some_and(|dsts| {
+            dsts.iter().any(|d| d.node != id && !self.nodes.get(&d.node).is_some_and(|n| n.data.ty.attrs[d.attr as usize].has(flags::MESSAGE)))
+        })
+    }
+
     pub fn destinations(&self, src: &PlugRef) -> Vec<PlugRef> {
         self.outgoing_dst
             .get(&src.node)

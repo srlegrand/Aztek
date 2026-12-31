@@ -8214,3 +8214,16 @@ differs from the reference: it works on lights too, where the reference leaves t
 Aztek's own (the reference's renderer has its node's, white for a lambert's colour); an attribute with nothing connected is
 refused, where the reference takes it silently; and it is saved in a hidden attribute of Aztek's, so the reference's own
 record of it (`ignoredShadingConnections`) is not read. The viewports and material swatches still show the connection.
+
+## Buckets show in the Render View as they finish (31/12/2026)
+
+The Render View drew nothing between Harold's coarse preview and the end of the first full pass, and Render Current Frame
+nothing until its end. Now each bucket shows when it is done, over a preview that refines from blocks of 16 pixels to 8
+and 4 in interactive rendering. An edit restarts an interactive render within about 33 ms rather than 150, the last image
+stays up until the new one has something to show, and a drag shows each render before it starts the next. The final
+pixels are the same as before. Checked by `crates/aztek_render/tests/accuracy.rs` and
+`crates/aztek_scene/tests/harold.rs`; not yet timed in the application.
+
+In interactive rendering, choosing another camera in the Render View's toolbar restarts the render through it, and moving
+a camera other than the rendered one no longer restarts it, unless that camera drives something. Not covered by a test
+yet.
