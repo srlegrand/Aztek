@@ -213,7 +213,7 @@ fn finished_buckets_show_before_the_first_pass_is_over() {
 
 /// The first thing to see is a whole coarse image.
 #[test]
-fn the_preview_comes_first_and_covers_the_region() {
+fn the_preview_comes_first_and_covers_the_image() {
     let mut scene = sphere_scene(white(0.4), 1);
     scene.options.width = 256;
     scene.options.height = 256;
@@ -223,6 +223,36 @@ fn the_preview_comes_first_and_covers_the_region() {
     let (w, h, px) = r.image("beauty").expect("the beauty by its other name");
     assert_eq!((w, h, px.len()), (256, 256, 256 * 256));
     assert!(px[128 * 256 + 128].w > 0.0);
+}
+
+/// With a region, the preview fills it to its edges, which no preview block lines up with, and nothing outside it. So
+/// do the buckets, and only they add samples.
+#[test]
+fn a_region_is_filled_and_nothing_outside_it() {
+    let [x0, y0, x1, y1] = [90u32, 100, 157, 141];
+    let inside = |i: usize| {
+        let (x, y) = (i as u32 % 256, i as u32 / 256);
+        (x0..x1).contains(&x) && (y0..y1).contains(&y)
+    };
+    let region = || {
+        let mut scene = sphere_scene(white(0.4), 1);
+        scene.options.width = 256;
+        scene.options.height = 256;
+        scene.options.region = Some([x0, y0, x1, y1]);
+        scene.prepare();
+        Arc::new(scene)
+    };
+    let check = |r: &aztek_render::render::Render, what: &str| {
+        let px = r.image("RGBA").unwrap().2;
+        for (i, p) in px.iter().enumerate() {
+            // The sphere covers the whole region.
+            assert_eq!(p.w > 0.0, inside(i), "{what}: pixel {}, {}: {p}", i % 256, i / 256);
+        }
+    };
+    check(&stop_when(region(), true, |st| st.image > 0), "preview");
+    let done = stop_when(region(), true, |st| st.done);
+    check(&done, "finished");
+    assert!(done.film().counts.iter().enumerate().all(|(i, &n)| (n > 0) == inside(i)), "samples outside the region");
 }
 
 fn middle(w: u32, img: &[Vec4]) -> Vec3 {

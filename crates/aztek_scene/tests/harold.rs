@@ -1725,10 +1725,7 @@ fn a_view_transform_with_other_harmless_changes_does_not_restart_a_render() {
     let ball = run(&mut s, "polySphere", json!({}))[0].as_str().unwrap().to_string();
     small(&mut s, 1);
     run(&mut s, "createNode", json!({"args": ["aiImagerColorCorrect"], "name": "loose"}));
-    let names = run(&mut s, "colorManagementPrefs", json!({"query": true, "viewTransformNames": true}));
-    let names: Vec<String> = names.as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
-    let now = run(&mut s, "colorManagementPrefs", json!({"query": true, "viewTransformName": true}));
-    let others: Vec<&String> = names.iter().filter(|n| json!(n) != now).collect();
+    let others = ["Un-tone-mapped (sRGB)", "Raw (sRGB)"];
     let view = |s: &mut Session, name: &str| run(s, "renderWindowEditor", json!({"args": ["renderView"], "edit": true, "viewTransformName": name}));
     run(&mut s, "hrender", json!({"ipr": "start", "camera": "persp"}));
     set(&mut s, "top.translateX", json!(1.0));
@@ -1764,25 +1761,63 @@ fn the_status_tells_a_stopped_render_from_a_finished_one() {
     assert_eq!(commands::status(&s)["stopped"], json!(true));
 }
 
-/// The render view polls often: an edit waits until the render under way has been shown, or a moment has passed, so
-/// dragging a value never leaves the view with nothing.
+/// How long an edit waits for the render under way: for one not yet shown a fixed moment, for one that was as long as
+/// the scene took to translate, no more than that moment.
 #[test]
-fn an_interactive_render_is_shown_before_the_next_restart() {
+fn an_edit_waits_less_for_a_render_that_was_shown() {
+    use aztek_scene::harold::commands::hold;
+    use std::time::Duration;
+    assert_eq!(hold(false, 0.0), Duration::from_millis(150));
+    assert_eq!(hold(false, 9.0), Duration::from_millis(150));
+    assert_eq!(hold(true, 0.0), Duration::ZERO);
+    assert_eq!(hold(true, 0.04), Duration::from_millis(40));
+    assert_eq!(hold(true, 9.0), Duration::from_millis(150));
+}
+
+/// A render whose image was fetched gives way to an edit at the next poll.
+#[test]
+fn an_edit_restarts_an_interactive_render_once_it_was_shown() {
     use aztek_scene::harold::commands;
+    use std::sync::atomic::Ordering;
     use std::time::{Duration, Instant};
     let mut s = scene();
     let ball = run(&mut s, "polySphere", json!({}))[0].as_str().unwrap().to_string();
     run(&mut s, "pointLight", json!({"position": [3.0, 4.0, 5.0]}));
     small(&mut s, 1);
     run(&mut s, "hrender", json!({"ipr": "start", "camera": "persp"}));
+    assert!(!s.extras.harold.shown.load(Ordering::Relaxed), "nothing was fetched yet");
     let t = Instant::now();
-    run(&mut s, "setAttr", json!({"args": [format!("{ball}.translateX"), 1.0]}));
-    let restarted = commands::poll(&mut s);
-    assert!(!restarted || t.elapsed() >= Duration::from_millis(100), "not before it was shown");
+    while s.extras.harold.job.as_ref().unwrap().status().image == 0 {
+        assert!(t.elapsed() < Duration::from_secs(60), "nothing to show");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert!(commands::image(&s, "RGBA", None).is_some());
+    assert!(s.extras.harold.shown.load(Ordering::Relaxed), "fetching the image counts as showing it");
+    // The hold is then the translation's time: none, so that how fast this machine is doesn't matter.
+    s.extras.harold.translate_seconds = 0.0;
+    set(&mut s, &format!("{ball}.translateX"), json!(1.0));
+    assert!(commands::poll(&mut s), "restarted at once");
+    assert!(!s.extras.harold.shown.load(Ordering::Relaxed), "the new render wasn't shown");
+    run(&mut s, "hrender", json!({"ipr": "stop"}));
+}
+
+/// One that was never fetched is left alone for the moment it is given, then restarted all the same.
+#[test]
+fn an_edit_restarts_an_unseen_interactive_render_after_a_moment() {
+    use aztek_scene::harold::commands;
+    use std::time::{Duration, Instant};
+    let mut s = scene();
+    let ball = run(&mut s, "polySphere", json!({}))[0].as_str().unwrap().to_string();
+    small(&mut s, 1);
+    // From before the render starts, so its age is never more than this.
+    let t = Instant::now();
+    run(&mut s, "hrender", json!({"ipr": "start", "camera": "persp"}));
+    set(&mut s, &format!("{ball}.translateX"), json!(1.0));
     while !commands::poll(&mut s) {
         assert!(t.elapsed() < Duration::from_secs(60), "the edit is never rendered");
-        std::thread::sleep(Duration::from_millis(5));
+        std::thread::sleep(Duration::from_millis(1));
     }
+    assert!(t.elapsed() >= commands::hold(false, 0.0), "restarted after {:?}", t.elapsed());
     // The restart renders the edit, and nothing is left to restart for.
     std::thread::sleep(Duration::from_millis(200));
     assert!(!commands::poll(&mut s));

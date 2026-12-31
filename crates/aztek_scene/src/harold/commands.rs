@@ -270,15 +270,23 @@ pub fn view_options(text: &str) -> (Option<f32>, Option<f32>) {
     out
 }
 
-/// For the render view's poll: `tick`, held back while an edit goes on. The view polls often, and restarting each time
-/// would cancel every render before it could be seen: one that hasn't been shown gets a moment to be, and one that has
-/// runs for as long as the scene took to translate, so a heavy scene leaves the interface half its time.
+/// How long after its start an interactive render is left alone when an edit waits: one that hasn't been shown gets
+/// SHOW_FIRST to be, and one that has as long as the scene took to translate, up to the same.
+pub fn hold(shown: bool, translate_seconds: f64) -> std::time::Duration {
+    if shown {
+        std::time::Duration::from_secs_f64(translate_seconds.max(0.0)).min(SHOW_FIRST)
+    } else {
+        SHOW_FIRST
+    }
+}
+
+/// For the render view's poll: `tick`, held back while an edit goes on (`hold`). The view polls often, and restarting
+/// each time would cancel every render before it could be seen. A render with nothing to show by the end of its hold is
+/// restarted unseen.
 pub fn poll(s: &mut Session) -> bool {
     let st = &s.extras.harold;
     if let Some(job) = st.job.as_ref().filter(|_| st.ipr) {
-        let shown = st.shown.load(std::sync::atomic::Ordering::Relaxed);
-        let hold = if shown { std::time::Duration::from_secs_f64(st.translate_seconds).min(SHOW_FIRST) } else { SHOW_FIRST };
-        if job.age() < hold {
+        if job.age() < hold(st.shown.load(std::sync::atomic::Ordering::Relaxed), st.translate_seconds) {
             return false;
         }
     }

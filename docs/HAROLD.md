@@ -302,8 +302,10 @@ toolbar renders through it again, whether the render is under way or finished, b
 The image fills in as it renders: a coarse preview in blocks of 16, 8 and then 4 pixels, then each bucket over it as it
 finishes, centre first. Render Current Frame has no preview, and its buckets arrive with all their samples. The view
 polls every 33 ms while a render runs or IPR is on (150 ms otherwise), spends at most about a quarter of its time
-fetching the image, and keeps the last image up until the next render has something to show. During a drag, a render is
-shown before the next edit restarts it. Imagers grade the preview and the first buckets too, except the denoiser, which
+fetching the image, and keeps the last image up until the next render has something to show. During a drag, an edit
+restarts a render that has been shown once it has run for as long as the scene took to translate, 150 ms at most. One not
+yet shown gets 150 ms: if it has nothing to show by then, it is restarted unseen. The restart comes at the next poll, up
+to 33 ms later. Imagers grade the preview and the first buckets too, except the denoiser, which
 waits for the first full pass and then runs once a pass.
 The view transform in its toolbar is the scene's, the same as Display and View in Preferences > Color Management:
 changing either changes both. One chosen in the render view (`renderWindowEditor -viewTransformName`) leaves the
