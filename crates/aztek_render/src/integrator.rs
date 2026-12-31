@@ -51,6 +51,20 @@ pub struct Prev {
     /// Every bounce from the camera to here was a refraction: a light met is seen through glass, which its
     /// transmission setting allows. After any other bounce it is lit or reflected light, its specular setting's.
     pub through: bool,
+    /// How much of what the next segment finds lights the vertex, by channel, rather than being seen in it: a mesh
+    /// light's falloff setting is for the light it casts (`lights_up`).
+    pub lit: Vec3,
+}
+
+/// Whether a lobe is lit by a light, as matte surfaces are, rather than showing it as mirrors, glossy surfaces and glass
+/// do. What is seen of a light is its own radiance however far it is, as in the reference's renderer (measured).
+pub fn lights_up(cat: Category) -> bool {
+    matches!(cat, Category::Diffuse | Category::Sheen | Category::Sss)
+}
+
+/// `Prev::lit` of a sample of one category alone.
+pub fn lit_share(cat: Category) -> Vec3 {
+    if lights_up(cat) { Vec3::ONE } else { Vec3::ZERO }
 }
 
 /// A homogeneous medium a ray is inside: glass with depth.
@@ -299,6 +313,8 @@ impl<'a, const GROUPS: bool> Tracer<'a, GROUPS> {
                 } else {
                     bsdf.eval(wo, ls.wi, cont).pdf
                 };
+                // A mesh light's falloff is in its sample; the lobes it is seen in take its radiance without.
+                let seen = if ls.mesh.is_some() { 1.0 / light.surface_decay(ls.dist).max(1e-12) } else { 1.0 };
                 let mut any = Vec3::ZERO;
                 let mut contrib = [Vec3::ZERO; 6];
                 for (c, f) in e.f.iter().enumerate() {
@@ -320,7 +336,7 @@ impl<'a, const GROUPS: bool> Tracer<'a, GROUPS> {
                         let pb = if cont & cat.bit() != 0 { pb_mix } else { 0.0 };
                         power_heuristic(ls.pdf, pb)
                     };
-                    contrib[c] = *f * le * (w * lw * inv_m / ls.pdf);
+                    contrib[c] = *f * le * (w * lw * inv_m / ls.pdf * if lights_up(cat) { 1.0 } else { seen });
                     any += contrib[c];
                 }
                 if any.max_element() <= 0.0 {

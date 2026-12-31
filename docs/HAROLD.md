@@ -102,7 +102,8 @@ scene holds is rendered by it; there is no choice of renderer.
   brighter there than in a render. `tests/light_parity.rs` compares both kinds.
   Harold's own lights: point radius (`aiRadius`), directional angle (`aiAngle`), sky dome (colour or a latitude-longitude
   image, importance sampled), Harold area lights (quad, disc, cylinder, normalised by area unless `aiNormalize` is off,
-  `aiSpread`), mesh lights (normalised the same way, over the mesh's area in the scene), photometric
+  `aiSpread`), mesh lights (normalised the same way, over the mesh's area in the scene; a constant
+  `aiDecayType` is for what they light, and in mirrors, glossy surfaces and glass they keep their own brightness), photometric
   with IES files, and every glowing surface sampled as a light; these use
   physical units, times two to `aiExposure`. Shadows with `shadowColor` and `aiShadowDensity`; `aiCastShadows`,
   `aiDiffuse`, `aiSpecular`, `aiSss`, `aiVolume`, `aiTransmission`, `aiMaxBounces`; `aiAov` puts a light in a light

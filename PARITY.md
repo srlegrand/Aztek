@@ -8243,13 +8243,15 @@ renderer's units: a quad, a disc or a cylinder by its own area, `aiNormalize` on
 and photometric lights. Exposure still multiplies by two to its power, so 0 leaves the intensity as it is.
 
 In renders `aiMeshLight` lit nothing: the glowing material made for its mesh was lost in translation. It now lights, its
-light spread over the mesh's area unless `aiNormalize` is off, and `aiDecayType` turns its falloff off, in the light it
-casts and in what bounces and reflections find of it. Meshes that light, glowing surfaces among them, no longer shadow part
+light spread over the mesh's area unless `aiNormalize` is off, and `aiDecayType` turns the falloff of what it
+lights off: matte surfaces, subsurface and fog. Seen in a mirror, a glossy surface or glass it is as bright as it is however
+far, whatever the setting. Measured in the reference's renderer, a mesh light of 2 shows as 2 in a mirror at 5 units and,
+as large to the eye, at 10; none of its lights has a decay setting, so what `aiDecayType` lights is Aztek's own. Meshes that light, glowing surfaces among them, no longer shadow part
 of their own light on points further from the origin than from the light.
 
 Differences: the viewports light from a mesh light's own node, as a rectangle of the node's size, not from the mesh, and
 don't take `aiSpread`. The reference's six lights are not divided by pi in the standard viewport, while a render takes
-them in physical units by default: the two match only with `physicalLights` off. Not measured against the reference.
+them in physical units by default: the two match only with `physicalLights` off. The viewports' levels are not measured against the reference.
 Checked by `crates/aztek_scene/tests/light_parity.rs` (the viewport's formula against the renderer for each shape, with
-`aiNormalize` and `aiDecayType` on and off), `crates/aztek_scene/tests/harold.rs` (the mesh's material, and a flat mesh
-light against the same area light) and `crates/aztek_host/tests/lights_mel.rs` (what the shaders are given).
+`aiNormalize` and `aiDecayType` on and off), `crates/aztek_scene/tests/harold.rs` (the mesh's material, a flat mesh
+light against the same area light, and mesh lights in mirrors and rough metal) and `crates/aztek_host/tests/lights_mel.rs` (what the shaders are given).
