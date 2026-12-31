@@ -117,6 +117,37 @@ def check_outliner():
         item.setExpanded(True)
     members = [item.child(i).text(0) for i in range(item.childCount())] if item else []
     check("character members listed under it", any("translateX" in m for m in members), members)
+    # Hide In Outliner writes the attribute; the Outliner's Unhide All action must bring a character back too.
+    from PySide6.QtTest import QTest
+    from PySide6.QtCore import QPoint, QTimer, Qt
+    cmds.setAttr("hero.hiddenInOutliner", 1)
+    QTest.qWait(220)
+    check("hidden character leaves the Outliner", find_item(outliner, "hero") is None)
+    def pick_unhide():
+        popup = app.activePopupWidget()
+        if popup is None:
+            popups = [w for w in app.topLevelWidgets() if isinstance(w, QMenu) and w.isVisible()]
+            popup = popups[-1] if popups else None
+        if popup:
+            def find(menu):
+                for act in menu.actions():
+                    if act.text() == "Unhide All":
+                        return act
+                    if act.menu() is not None:
+                        hit = find(act.menu())
+                        if hit is not None:
+                            return hit
+                return None
+            act = find(popup)
+            if act is not None:
+                act.trigger()
+            popup.close()
+    QTimer.singleShot(120, pick_unhide)
+    outliner.customContextMenuRequested.emit(QPoint(10, 10))
+    QTest.qWait(220)
+    check("Unhide All restores a hidden character",
+          cmds.getAttr("hero.hiddenInOutliner") == 0 and find_item(outliner, "hero") is not None,
+          (cmds.getAttr("hero.hiddenInOutliner"), find_item(outliner, "hero") is not None))
 
 def check_attribute_editor():
     from PySide6.QtTest import QTest
@@ -248,12 +279,25 @@ def check_relationship_editor():
     obj_search = editor.findChild(QLineEdit, "relationshipObjectSearch")
     check("Character Sets and Objects have search", char_search is not None and obj_search is not None)
     if char_search:
+        from PySide6.QtCore import Qt
+        ball_before = find_item(objects, "ball")
+        active_before = ball_before.data(0, Qt.UserRole + 3) if ball_before else None
+        check("active character highlights its member objects", bool(active_before), active_before)
         char_search.setText("zzz")
-        QTest.qWait(100)
+        QTest.qWait(120)
         check("character search filters", find_item(left, "hero") is None)
+        ball_during = find_item(objects, "ball")
+        check("no search match keeps the active character membership",
+              ball_during is not None and ball_during.data(0, Qt.UserRole + 3) == active_before,
+              (ball_during is not None, ball_during.data(0, Qt.UserRole + 3) if ball_during else None))
         char_search.setText("")
-        QTest.qWait(100)
-        check("clearing character search restores", find_item(left, "hero") is not None)
+        QTest.qWait(120)
+        check("clearing character search restores the list", find_item(left, "hero") is not None)
+        check("clearing character search restores the active character", left.currentItem() is not None and left.currentItem().text(0) == "hero",
+              left.currentItem().text(0) if left.currentItem() else None)
+        ball_after = find_item(objects, "ball")
+        check("clearing search restores membership highlights",
+              ball_after is not None and ball_after.data(0, Qt.UserRole + 3) == active_before)
 
     buttons = {b.text(): b for b in editor.findChildren(QToolButton, "relMenuButton")}
     for name in ["List", "Edit", "Show"]:
@@ -264,6 +308,14 @@ def check_relationship_editor():
         if name not in buttons or not buttons[name].menu():
             return []
         return buttons[name].menu().actions()
+    for name in ["List", "Edit", "Show"]:
+        if name in buttons and buttons[name].menu():
+            check("Character Sets " + name + " menu shows action tooltips", buttons[name].menu().toolTipsVisible())
+    show_menu = buttons["Show"].menu() if "Show" in buttons else None
+    if show_menu:
+        for a in show_menu.actions():
+            if a.menu() is not None:
+                check("Show submenu " + a.text() + " shows action tooltips", a.menu().toolTipsVisible())
     list_labels = [a.text() for a in menu_actions("List")]
     for label in ["Auto Load All Character Sets", "Manual Load Character Sets", "Load Character Sets from Selection", "Add Character Set from Selection", "Remove Character Set from Selection"]:
         check("List menu: " + label, label in list_labels, list_labels)

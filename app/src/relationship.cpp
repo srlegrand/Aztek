@@ -269,6 +269,7 @@ public:
             menu = new QMenu(b);
             menu->setTitle(label);
             menu->setObjectName(name);
+            menu->setToolTipsVisible(true);
             b->setMenu(menu);
             connect(menu, &QMenu::aboutToShow, this, [this, menu] {
                 if (menu->title() == "List") fill_list_menu(menu);
@@ -406,11 +407,11 @@ private:
             if (c == keep) restore = it;
             if (!first) first = it;
         }
-        if (!restore) restore = first;
+        if (!restore && pattern.isEmpty()) restore = first;
         if (restore) {
             chars_->setCurrentItem(restore);
             active_character_ = restore->data(0, Qt::UserRole).toString();
-        } else {
+        } else if (pattern.isEmpty()) {
             active_character_.clear();
         }
         block.unblock();
@@ -959,6 +960,7 @@ private:
             });
         };
         QMenu* objMenu = m->addMenu("Objects");
+        objMenu->setToolTipsVisible(true);
         objMenu->addAction("Clear Below", this, [this] {
             show_obj_kinds_.clear();
             rebuild_objects_tree();
@@ -968,6 +970,7 @@ private:
                                                                {"Shape Nodes", "shape"}, {"Deformer Nodes", "deformer"}, {"Sets", "set"}, {"Other Nodes", "other"}})
             checkFilter(objMenu, pair.first, pair.second, show_obj_kinds_);
         QMenu* attrMenu = m->addMenu("Attributes");
+        attrMenu->setToolTipsVisible(true);
         attrMenu->addAction("Clear Below", this, [this] {
             show_attr_kinds_.clear();
             show_selected_attrs_.clear();

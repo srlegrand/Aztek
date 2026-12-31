@@ -351,7 +351,7 @@ Outliner::Outliner(QWidget* parent) : Panel(parent) {
         // Bookmarks have no hiddenInOutliner plug. Keep a mixed selection intact too.
         for (QTreeWidgetItem* it : tree_->selectedItems())
             if (it->data(0, Qt::UserRole + 2).toString() == "timeSliderBookmark") hide_selected->setEnabled(false);
-        hide->addAction("Unhide All", [] { mel("for ($n in `ls -dag`) if (`getAttr ($n + \".hiddenInOutliner\")`) setAttr ($n + \".hiddenInOutliner\") 0;"); });
+        hide->addAction("Unhide All", [] { mel("for ($n in `ls`) { int $h = 0; catchQuiet($h = `getAttr ($n + \".hiddenInOutliner\")`); if ($h) setAttr ($n + \".hiddenInOutliner\") 0; }"); });
         m.addSeparator();
         QMenu* ref = m.addMenu("Reference");
         ref->addAction("Create Reference...\tCtrl+R", [] { mel("CreateReference;"); });
