@@ -3174,3 +3174,62 @@ fn an_imager_edit_outlives_a_camera_move() {
     assert!(s.extras.harold.imagers() == Some(&first));
     run(&mut s, "hrender", json!({"ipr": "stop"}));
 }
+
+/// Lens effects take a pixel's light far from where it is, so they wait for a whole pass: the preview and the first
+/// pass's buckets go without, and the picture then stays until the next pass is over. In a view and in the render view.
+#[test]
+fn lens_effects_wait_for_a_whole_pass() {
+    use aztek_scene::harold::commands;
+    use aztek_scene::harold::viewport::ViewRender;
+    use glam::{DMat4, DVec3, Vec4};
+    let mut s = scene();
+    run(&mut s, "polySphere", json!({"radius": 3}));
+    run(&mut s, "pointLight", json!({"position": [6.0, 9.0, 12.0], "intensity": 1000.0}));
+    set(&mut s, "defaultResolution.width", json!(320));
+    set(&mut s, "defaultResolution.height", json!(240));
+    set(&mut s, "defaultHaroldRenderOptions.AASamples", json!(4));
+    run(&mut s, "createNode", json!({"args": ["aiImagerLensEffects"], "name": "lens"}));
+    // Vignetting so strong that nothing is left in the corner.
+    set(&mut s, "lens.vignetting", json!(5));
+    run(&mut s, "connectAttr", json!({"args": ["lens.message", "defaultHaroldRenderOptions.imagers[0]"]}));
+    let lit = |px: &[Vec4], raw: &[Vec4]| px.iter().zip(raw).all(|(a, b)| a == b);
+
+    run(&mut s, "hrender", json!({"ipr": "start", "camera": "persp"}));
+    let end = std::time::Instant::now() + Duration::from_secs(60);
+    let (mut coarse, mut shown): (u32, Vec<(u32, Vec<Vec4>)>) = (0, Vec::new());
+    loop {
+        assert!(std::time::Instant::now() < end);
+        let before = s.extras.harold.job.as_ref().unwrap().status();
+        let raw = s.extras.harold.job.as_ref().unwrap().image("RGBA").unwrap().2;
+        let got = commands::image(&s, "RGBA", None).unwrap().2;
+        let after = s.extras.harold.job.as_ref().unwrap().status();
+        if before.image > 0 && after.pass == 0 && after.image == before.image {
+            assert!(lit(&got, &raw), "the first pass goes without");
+            coarse += 1;
+        }
+        if before.pass > 0 && after.pass == before.pass && !after.done {
+            if let Some((p, px)) = shown.last() {
+                assert!(*p != before.pass || *px == got, "the picture stays while the next pass's buckets come in");
+            }
+            shown.push((before.pass, got.clone()));
+        }
+        if before.done {
+            assert!(!lit(&got, &raw), "and is there at the end");
+            break;
+        }
+    }
+    assert!(coarse > 0, "the first pass was seen");
+    run(&mut s, "hrender", json!({"ipr": "stop"}));
+
+    let f = framing(DVec3::new(0.0, 0.0, 10.0), DMat4::perspective_infinite_reverse_rh(0.7, 2.0, 0.1));
+    let mut v = ViewRender::new(&mut s);
+    v.update(&mut s, &f).unwrap();
+    let mut pictures = 0;
+    while !v.done() || v.wants_frame(&s) {
+        assert!(std::time::Instant::now() < end);
+        pictures += v.take_image().is_some() as u32;
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    assert!(pictures > 0);
+    v.stop(&mut s);
+}

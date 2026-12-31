@@ -59,7 +59,7 @@ pub enum ImagedAt {
     Coarse(u64),
     /// Later, at this count of its image.
     Image(u64),
-    /// Later, at this pass: a denoiser is too slow to run for every bucket.
+    /// Later, at this pass: some imagers run on whole passes only (`Imager::whole_passes`).
     Pass(u32),
     Done,
 }
@@ -505,12 +505,13 @@ pub fn image(s: &Session, aov: &str, snapshot: Option<usize>) -> Option<(u32, u3
     let imagers = st.imagers().unwrap_or(&job.scene().options.imagers);
     if (aov == "RGBA" || aov == "beauty") && !imagers.is_empty() {
         let is_denoiser = |i: &aztek_render::imager::Imager| matches!(i.kind, aztek_render::imager::Kind::Denoise(_));
+        let whole = aztek_render::imager::Imager::whole_passes;
         // A finished render is imaged once; one in progress again when there is more of it.
         let key = if coarse {
             ImagedAt::Coarse(status.image)
         } else if status.done {
             ImagedAt::Done
-        } else if imagers.iter().any(is_denoiser) {
+        } else if imagers.iter().any(whole) {
             ImagedAt::Pass(status.pass)
         } else {
             ImagedAt::Image(status.image)
@@ -522,10 +523,11 @@ pub fn image(s: &Session, aov: &str, snapshot: Option<usize>) -> Option<(u32, u3
                 return Some((o.width, o.height, px.clone()));
             }
         }
-        // The imagers grade the preview and the first buckets too, so the colours hold when the first pass is over.
+        // Those that grade each pixel by itself run on the preview and the first buckets too, so the colours hold when
+        // the first pass is over.
         let (w, h, mut px) = job.image("RGBA")?;
         if coarse {
-            let quick: Vec<_> = imagers.iter().filter(|i| !is_denoiser(i)).cloned().collect();
+            let quick: Vec<_> = imagers.iter().filter(|i| !whole(i)).cloned().collect();
             aztek_render::imager::apply(&quick, w, h, &mut px, None, None);
         } else {
             let guide = |name: &str| job.image(name).map(|x| x.2);
@@ -586,6 +588,9 @@ pub fn write_current(s: &mut Session, path: &str) -> Result<Vec<String>, String>
     let mut options = job.scene().options.clone();
     if let Some(live) = &st.live_imagers {
         options.imagers = live.clone();
+    }
+    if job.status().pass == 0 {
+        options.imagers.retain(|i| !i.whole_passes());
     }
     let extra = written_extra(&film, &options);
     aztek_render::output::write_film(&without_imager_aovs(film, &options), p, fmt, false, &extra)

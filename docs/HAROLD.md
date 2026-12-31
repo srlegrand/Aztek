@@ -217,7 +217,9 @@ scene holds is rendered by it; there is no choice of renderer.
   within a few percent near it), so a flat field gains 1 + radius / 2 times the strength; an image takes as many levels
   as it can halve its smaller side. Past the image's edges the base blur repeats them and the levels see black, so a
   border gains about half of what the levels give. Vignetting multiplies by (1 + r^2 / 3)^(-vignetting / 2), r reaching
-  1 at the middle of each edge and taken from pixel corners, as the reference's is to 1e-4. A file's imagers are read as nodes
+  1 at the middle of each edge and taken from pixel corners, as the reference's is to 1e-4. Lens effects run on whole
+  passes only: the preview and the first pass's buckets show without them, and the picture then stays until the next
+  pass is over, in the Render View and in a viewport. A file's imagers are read as nodes
   with their slots and saved back the reference's way (`.msg` added to `imagers` with `-na`, in slot order, short
   attribute names). Other imager types are kept in the file and left out of the render with a warning. The imager stack (`app/src/imagers.cpp`) lists them in Render
   Settings (Harold tab, Imagers) and beside the Render View's image (the Imagers button): Add (Denoiser (OIDN), Color

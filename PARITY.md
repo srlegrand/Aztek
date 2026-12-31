@@ -8292,3 +8292,11 @@ Differences: the sparks' paths are Aztek's own and don't match the reference's o
 shader glow. The other effects of the menu (fire, smoke, lightning, shatter, flow) are not there.
 Checked by `crates/aztek_scene/tests/fireworks.rs` and `crates/aztek_host/tests/procs_fireworks.rs`.
 Example: `examples/effects/fireworks.ma`; script: `examples/scripts/happy_new_year.py`.
+
+## Lens effects wait for a whole pass (31/12/2026)
+
+An `aiImagerLensEffects` ran on every bucket of a render in progress, so a stray bright pixel flashed as a large glow. It
+now runs when a pass is over, in the Render View and in a viewport Harold renders: the first pass shows without it, and the
+picture is then renewed once a pass. The glow's wide blurs kept a running sum along each line, which held the rounding of
+a very bright pixel to the end of the line and drew stripes; they take nothing off their sums now.
+Checked by `imager.rs`'s own tests and `lens_effects_wait_for_a_whole_pass` in `crates/aztek_scene/tests/harold.rs`.
