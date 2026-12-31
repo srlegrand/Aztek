@@ -1638,7 +1638,7 @@ fn selecting_does_not_restart_an_interactive_render() {
 }
 
 /// Moving a group that holds only a camera the render doesn't look through, however deep and with what cameras carry, is
-/// no change to the render. One holding the rendered camera, geometry, or something that drives the scene is.
+/// no change to the render. One holding the rendered camera, geometry, a curve with Render Curve on, or something that drives the scene is.
 #[test]
 fn moving_a_group_of_other_cameras_does_not_restart_an_interactive_render() {
     use aztek_scene::harold::commands;
@@ -1663,6 +1663,35 @@ fn moving_a_group_of_other_cameras_does_not_restart_an_interactive_render() {
     }
     set(&mut s, &format!("{ball}.translateX"), json!(1.0));
     assert!(commands::tick(&mut s), "geometry still restarts it");
+    // A curve in the group counts only when it is rendered.
+    let curve = run(&mut s, "curve", json!({"degree": 1, "point": [[0.0, 0.0, 0.0], [0.0, 1.0, 0.0]]}));
+    let curve = curve.as_str().or_else(|| curve[0].as_str()).unwrap().to_string();
+    let shape = run(&mut s, "listRelatives", json!({"args": [curve.clone()], "shapes": true}))[0].as_str().unwrap().to_string();
+    run(&mut s, "parent", json!({"args": [curve, "rig"]}));
+    start(&mut s, "persp");
+    set(&mut s, "rig.translateX", json!(4.0));
+    assert!(!commands::tick(&mut s), "a control curve isn't rendered");
+    set(&mut s, &format!("{shape}.aiRenderCurve"), json!(true));
+    assert!(commands::tick(&mut s), "the curve is rendered now");
+    let strand_x = |s: &mut Session| {
+        let strands = aztek_scene::harold::strands::gather(&mut s.graph);
+        assert_eq!(strands.len(), 1);
+        strands[0].world.w_axis.x
+    };
+    let before = strand_x(&mut s);
+    set(&mut s, "rig.translateX", json!(5.0));
+    assert!(commands::tick(&mut s), "the group holds a rendered curve");
+    assert!((strand_x(&mut s) - before - 1.0).abs() < 1e-9, "the strand moved with the group");
+    set(&mut s, &format!("{shape}.aiRenderCurve"), json!(false));
+    assert!(commands::tick(&mut s), "the curve is no longer rendered");
+    set(&mut s, "rig.translateX", json!(6.0));
+    assert!(!commands::tick(&mut s), "a control curve again");
+    // Render Curve driven by something may turn on.
+    run(&mut s, "connectAttr", json!({"args": [format!("{ball}.visibility"), format!("{shape}.aiRenderCurve")]}));
+    start(&mut s, "persp");
+    set(&mut s, "rig.translateX", json!(7.0));
+    assert!(commands::tick(&mut s), "the curve's Render Curve is driven");
+    run(&mut s, "disconnectAttr", json!({"args": [format!("{ball}.visibility"), format!("{shape}.aiRenderCurve")]}));
     // The rendered camera is in the group.
     start(&mut s, &cam);
     set(&mut s, "rig.translateY", json!(1.0));

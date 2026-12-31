@@ -120,7 +120,7 @@ impl State {
 }
 
 /// Whether moving a node moves cameras and nothing else that renders: it is a camera's shape, or holds one at any depth,
-/// with nothing beside it but what Harold doesn't draw (transforms, image planes, locators, control curves, constraints),
+/// with nothing beside it but what Harold doesn't draw (transforms, image planes, locators, curves with Render Curve off, constraints),
 /// and nothing outside takes a value from any of it.
 fn only_a_camera(g: &crate::graph::Graph, id: crate::plug::NodeId) -> bool {
     let mut all = vec![id];
@@ -131,7 +131,11 @@ fn only_a_camera(g: &crate::graph::Graph, id: crate::plug::NodeId) -> bool {
         let ty = node.ty().name.as_str();
         if ty == crate::cameras::TYPE {
             cameras = true;
-        } else if !matches!(ty, "transform" | "locator" | "nurbsCurve") && ty != crate::image_plane::TYPE && !crate::constraint::CONSTRAINT_TYPES.contains(&ty) {
+        } else if ty == crate::curves::SHAPE_TYPE {
+            if super::strands::may_render(g, n) {
+                return false;
+            }
+        } else if !matches!(ty, "transform" | "locator") && ty != crate::image_plane::TYPE && !crate::constraint::CONSTRAINT_TYPES.contains(&ty) {
             return false;
         }
         all.extend(g.children(n));

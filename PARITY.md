@@ -8229,7 +8229,7 @@ before. Checked by `crates/aztek_render/tests/accuracy.rs` and
 Choosing another camera in the Render View's toolbar renders through it again, in interactive rendering and when a
 render is under way or finished; one that was stopped stays stopped. Redo Previous Render goes through the camera chosen
 last. Moving a camera other than the rendered one, or a group that holds only such cameras with their image planes,
-locators, control curves and constraints, no longer restarts an interactive render, unless something in it drives the
+locators, curves with Render Curve off and constraints, no longer restarts an interactive render, unless something in it drives the
 rest of the scene. Nor does a change to an imager that is turned off or not connected. The camera moves and the imagers
 are checked by `crates/aztek_scene/tests/harold.rs`, the toolbar, Stop and Redo by `tools/ui_checks/render_view_camera.py`,
 run in the application.
