@@ -170,7 +170,20 @@ createNode transform -n "showCone0" -p "show";
 createNode nurbsSurface -n "showCone0Shape" -p "showCone0";
 createNode transform -n "showCone1" -p "show";
 createNode nurbsSurface -n "showCone1Shape" -p "showCone1";
-createNode transform -n "mine" -p "show";
+createNode transform -n "showCameraTarget" -p "show";
+	setAttr ".t" -type "double3" 3 4 5 ;
+createNode transform -n "showLight" -p "show";
+createNode locator -n "showLightShape" -p "showLight";
+createNode transform -n "showLaunchPositionManip" -p "show";
+createNode locator -n "showLaunchPositionManipShape" -p "showLaunchPositionManip";
+createNode transform -n "showTrailSparksGroup" -p "show";
+createNode transform -n "showRocketTrails" -p "showTrailSparksGroup";
+createNode particle -n "showRocketTrailsShape" -p "showRocketTrails";
+createNode instancer -n "showRocketTrailsInstancer" -p "showTrailSparksGroup";
+createNode transform -n "showRocketTrailsColorCones" -p "showTrailSparksGroup";
+createNode transform -n "showTrailTarget" -p "showRocketTrailsColorCones";
+createNode transform -n "showRocketsGroup" -p "show";
+createNode pointEmitter -n "showRocketsEmitter" -p "showRocketsGroup";
 createNode makeNurbCone -n "makeNurbCone1";
 createNode lambert -n "red";
 	setAttr ".c" -type "float3" 1 0 0 ;
@@ -190,6 +203,12 @@ connectAttr "showBurstSparksShape.idt[0].ipd" "showBurstSparksInstancer.inp";
 connectAttr "showCone0.m" "showBurstSparksInstancer.inh[0]";
 connectAttr "showCone1.m" "showBurstSparksInstancer.inh[1]";
 connectAttr "makeNurbCone1.os" "showCone0Shape.cr";
+connectAttr "makeNurbCone1.os" "showCone1Shape.cr";
+connectAttr "showLaunchPositionManip.msg" "showRocketsShape.launchPositionManipMessage";
+connectAttr "showRocketsShape.id" "showRocketsEmitter.paid";
+connectAttr "showRocketTrailsShape.ifl" "showRocketsEmitter.full[0]";
+connectAttr "showRocketTrailsShape.idt[0].ipd" "showRocketTrailsInstancer.inp";
+connectAttr "showRocketTrailsInstancer.hc" "showRocketTrailsShape.xi[4]";
 connectAttr "showCone0Shape.iog" "redSG.dsm" -na;
 connectAttr "showCone1Shape.iog" "greenSG.dsm" -na;
 connectAttr "red.oc" "redSG.ss";
@@ -205,10 +224,18 @@ fn the_references_fireworks_open_as_aztek_s() {
     let mut s = Session::new();
     let w = read_text(&mut s, FILE, false);
     assert!(w.is_empty(), "{w:?}");
-    for gone in ["showRocketsShape", "showBurstSparksInstancer", "showCone0", "makeNurbCone1", "showSparksGravity"] {
+    for gone in ["showRocketsShape", "showBurstSparksInstancer", "showCone0", "showCone1", "makeNurbCone1", "showSparksGravity", "showLaunchPositionManip", "showRocketTrailsShape", "showRocketTrailsInstancer", "showRocketsEmitter", "showRocketsGroup"] {
         assert!(s.graph.find(gone).unwrap().is_none(), "{gone} is still there");
     }
-    assert!(s.graph.find("mine").unwrap().is_some(), "what else was put in the group stays");
+    // What else was put in the group stays, also when it is named as the effect is, has nothing under it, or is in one of
+    // the effect's own groups.
+    for kept in ["showCameraTarget", "showLight", "showLightShape", "showTrailTarget", "showRocketTrailsColorCones"] {
+        assert!(s.graph.find(kept).unwrap().is_some(), "{kept} is lost");
+    }
+    let mut again = Session::new();
+    let w = read_text(&mut again, &write_text(&mut s, "show.ma", None).0, false);
+    assert!(w.is_empty(), "{w:?}");
+    assert_eq!(get(&mut again, "showCameraTarget.translateY"), json!(4.0), "and is there after saving");
     // The group's settings and the file's rocket, field and materials are what the effect uses.
     assert_eq!(get(&mut s, "showEffect.maxBurstSpeed"), json!(7.0));
     assert_eq!(get(&mut s, "showEffect.sparksGravity"), json!(5.0));
@@ -220,4 +247,16 @@ fn the_references_fireworks_open_as_aztek_s() {
     let m = middle(&points(&mut s, "showBurstSparks"));
     assert!((m - DVec3::new(1.0, 20.0, 2.0)).length() < 1.0, "{m}");
     assert_eq!(get(&mut s, "green.incandescenceG"), json!(2.0));
+}
+
+/// A group renamed after the effect was made: its parts keep their names and are found all the same.
+#[test]
+fn a_renamed_group_loses_its_parts_and_nothing_else() {
+    let mut s = Session::new();
+    let w = read_text(&mut s, &FILE.replace("\"show\"", "\"finale\"").replace("\"show.", "\"finale."), false);
+    assert!(w.is_empty(), "{w:?}");
+    for gone in ["showRocketsShape", "showBurstSparksInstancer", "showCone0", "showRocketsGroup"] {
+        assert!(s.graph.find(gone).unwrap().is_none(), "{gone} is still there");
+    }
+    assert!(s.graph.find("showCameraTarget").unwrap().is_some() && s.graph.find("finaleEffect").unwrap().is_some());
 }

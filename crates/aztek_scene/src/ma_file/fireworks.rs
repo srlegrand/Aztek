@@ -1,7 +1,7 @@
 //! The reference's fireworks, read into Aztek's own (`crate::fireworks`). There they are particles whose expressions emit
 //! the bursts, instancers that put cones on them, and the cones. Before the scene is built, the rockets are taken from
-//! what the particles stored and everything under the group that only made the effect is dropped; the group with its
-//! settings, the materials and their expressions stay. Once it is built, the effect is made under the group.
+//! what the particles stored and the nodes that only made the effect, told by how they are connected, are dropped; the
+//! group with its settings, the materials and their expressions stay, and so does anything else put in the group. Once it is built, the effect is made under the group.
 
 use super::*;
 use crate::fireworks::{Plan, Rocket, Tint, FORCES};
@@ -75,9 +75,94 @@ fn forces(doc: &Doc, particles: usize, or: [f64; 2]) -> [f64; 2] {
     if any { out } else { or }
 }
 
+/// The groups the reference puts an effect's parts in, by how their names end. Nothing is connected to them.
+const HOLDERS: [&str; 5] = ["RocketsGroup", "BurstSparksGroup", "BurstSparksColorCones", "TrailSparksGroup", "RocketTrailsColorCones"];
+
+/// What makes one effect, found from its rockets by connection and never by name.
+struct Parts {
+    /// The instancers of the sparks and of the trails: each tells its particles how many cones it has.
+    sparks: Option<usize>,
+    trails: Option<usize>,
+    /// Everything the effect does without once it is Aztek's.
+    all: BTreeSet<usize>,
+}
+
+fn parts(doc: &Doc, rockets: usize, group: usize) -> Parts {
+    let into = |dst: usize, ty: &str| doc.conns.iter().filter(|c| c.dst == dst && doc.nodes[c.src].ty == ty).map(|c| c.src).collect::<Vec<_>>();
+    let out_of = |src: usize, ty: &str| doc.conns.iter().filter(|c| c.src == src && doc.nodes[c.dst].ty == ty).map(|c| c.dst).collect::<Vec<_>>();
+    let shapes = |of: usize, ty: &str| (0..doc.nodes.len()).filter(|&i| doc.nodes[i].parent == Some(of) && doc.nodes[i].ty == ty).collect::<Vec<_>>();
+    let mut all = BTreeSet::from([rockets]);
+    let mut particles = BTreeSet::from([rockets]);
+
+    // The rockets emit the trails.
+    let emitters = out_of(rockets, "pointEmitter");
+    let trailing: Vec<usize> = emitters.iter().flat_map(|&e| into(e, "particle")).filter(|&p| p != rockets).collect();
+    let sparks = into(rockets, "instancer").first().copied();
+    let trails = trailing.iter().flat_map(|&p| into(p, "instancer")).next();
+    particles.extend(&trailing);
+    particles.extend(sparks.iter().flat_map(|&i| into(i, "particle")));
+    // The marks at the launch and burst positions.
+    particles.extend(doc.conns.iter().filter(|c| c.src == rockets && doc.nodes[c.dst].ty == "particle" && matches!(plain_attr(&c.src_attr).as_str(), "launchPositionPP0" | "burstPositionPP0")).map(|c| c.dst));
+    all.extend(&emitters);
+    all.extend(&particles);
+    all.extend(particles.iter().filter_map(|&p| doc.nodes[p].parent));
+
+    // Their fields, unless one works on other particles too.
+    for &p in &particles {
+        for ty in ["gravityField", "dragField"] {
+            all.extend(into(p, ty).into_iter().filter(|&f| out_of(f, "particle").iter().all(|q| particles.contains(q))));
+        }
+    }
+    // The cones, made for the instancers. Any other thing put on the particles in their place stays, and so does a cone
+    // another instancer has.
+    let instancers = [sparks, trails];
+    for i in instancers.into_iter().flatten() {
+        all.insert(i);
+        for cone in into(i, "transform") {
+            let surfaces = shapes(cone, "nurbsSurface");
+            let made = !surfaces.is_empty() && surfaces.iter().all(|&s| !into(s, "makeNurbCone").is_empty());
+            if made && out_of(cone, "instancer").iter().all(|&o| instancers.contains(&Some(o))) {
+                all.insert(cone);
+                all.extend(surfaces);
+            }
+        }
+    }
+    // The locators: two to place the rockets by, and those that tell the rockets which way gravity goes.
+    let mut locators: Vec<usize> = doc.conns.iter().filter(|c| c.dst == rockets && matches!(c.dst_attr.as_str(), "launchPositionManipMessage" | "burstPositionManipMessage")).map(|c| c.src).collect();
+    for way in into(rockets, "plusMinusAverage") {
+        for end in into(way, "transform") {
+            locators.push(end);
+            for hold in into(end, "pointConstraint") {
+                all.insert(hold);
+                locators.extend(into(hold, "transform"));
+            }
+        }
+    }
+    for l in locators {
+        let marks = shapes(l, "locator");
+        if !marks.is_empty() {
+            all.insert(l);
+            all.extend(marks);
+        }
+    }
+    // The groups that hold them.
+    for i in all.clone() {
+        let mut at = doc.nodes[i].parent;
+        while let Some(p) = at.filter(|&p| p != group) {
+            if doc.nodes[p].ty == "transform" && HOLDERS.iter().any(|h| doc.nodes[p].name.ends_with(h)) {
+                all.insert(p);
+            }
+            at = doc.nodes[p].parent;
+        }
+    }
+    all.retain(|&i| under(doc, i, group));
+    Parts { sparks, trails, all }
+}
+
 /// Takes the document's fireworks out of it.
 pub(super) fn take(doc: &mut Doc) -> Vec<Found> {
     let mut found = Vec::new();
+    let mut gone = vec![false; doc.nodes.len()];
     for r in 0..doc.nodes.len() {
         if doc.nodes[r].ty != "particle" || !doc.nodes[r].adds.iter().any(|a| a.long == "_fireworksRocket") {
             continue;
@@ -93,11 +178,9 @@ pub(super) fn take(doc: &mut Doc) -> Vec<Found> {
         if rockets.is_empty() {
             continue;
         }
-        // The sparks' instancer tells the rockets how many colours there are; the trails' is fed by what their emitter emits.
-        let is = |i: usize, ty: &str| doc.nodes[i].ty == ty;
-        let fed_by = |i: usize| doc.conns.iter().find(|c| c.dst == i && is(c.src, "particle")).map(|c| c.src);
-        let sparks = doc.conns.iter().find(|c| c.dst == r && is(c.src, "instancer")).map(|c| c.src);
-        let trails = (0..doc.nodes.len()).find(|&i| is(i, "instancer") && Some(i) != sparks && under(doc, i, group));
+        let Parts { sparks, trails, all } = parts(doc, r, group);
+        all.into_iter().for_each(|i| gone[i] = true);
+        let fed_by = |i: usize| doc.conns.iter().find(|c| c.dst == i && doc.nodes[c.src].ty == "particle").map(|c| c.src);
         let mut both = [Vec::new(), Vec::new()];
         let mut pull = [[FORCES[0], FORCES[1]], [FORCES[2], FORCES[3]]];
         for (k, (inst, name)) in [(sparks, "fireworksColors"), (trails, "rocketTrailColors")].into_iter().enumerate() {
@@ -116,25 +199,15 @@ pub(super) fn take(doc: &mut Doc) -> Vec<Found> {
     if found.is_empty() {
         return found;
     }
-    // What made them: under the group and named after it, so that anything else put there stays.
-    let mut gone = vec![false; doc.nodes.len()];
-    for f in &found {
-        let name = doc.nodes[f.group].name.clone();
-        for i in 0..doc.nodes.len() {
-            let n = &doc.nodes[i];
-            let made = matches!(n.ty.as_str(), "transform" | "particle" | "pointEmitter" | "gravityField" | "dragField" | "locator" | "pointConstraint" | "nurbsSurface" | "instancer");
-            gone[i] |= made && n.name.starts_with(&name) && under(doc, i, f.group);
+    // A transform that something staying hangs from stays.
+    for i in 0..doc.nodes.len() {
+        if gone[i] {
+            continue;
         }
-        // A transform something of the scene's own hangs from stays.
-        for i in 0..doc.nodes.len() {
-            if gone[i] {
-                continue;
-            }
-            let mut at = doc.nodes[i].parent;
-            while let Some(p) = at {
-                gone[p] = false;
-                at = doc.nodes[p].parent;
-            }
+        let mut at = doc.nodes[i].parent;
+        while let Some(p) = at {
+            gone[p] = false;
+            at = doc.nodes[p].parent;
         }
     }
     // And the nodes that only fed those: the cones' makers, the expressions on the locators.
