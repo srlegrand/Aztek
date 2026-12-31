@@ -477,6 +477,16 @@ pub fn status(s: &Session) -> Value {
     })
 }
 
+/// The beauty of a finished pass through the imagers, a denoiser's guides from the same pass.
+fn pass_beauty(job: &Render, pass: &aztek_render::render::FinishedPass, imagers: &[aztek_render::imager::Imager]) -> Option<(u32, u32, Vec<Vec4>)> {
+    let (w, h, mut px) = job.pass_image(pass, "RGBA")?;
+    let denoises = imagers.iter().any(|i| matches!(i.kind, aztek_render::imager::Kind::Denoise(_)));
+    let guide = |name: &str| if denoises { job.pass_image(pass, name).map(|x| x.2) } else { None };
+    let (albedo, normal) = (guide("albedo"), guide("N"));
+    aztek_render::imager::apply(imagers, w, h, &mut px, albedo.as_deref(), normal.as_deref());
+    Some((w, h, px))
+}
+
 /// The current image of an AOV, or of a snapshot by index.
 pub fn image(s: &Session, aov: &str, snapshot: Option<usize>) -> Option<(u32, u32, Vec<Vec4>)> {
     let st = &s.extras.harold;
@@ -504,15 +514,16 @@ pub fn image(s: &Session, aov: &str, snapshot: Option<usize>) -> Option<(u32, u3
     }
     let imagers = st.imagers().unwrap_or(&job.scene().options.imagers);
     if (aov == "RGBA" || aov == "beauty") && !imagers.is_empty() {
-        let is_denoiser = |i: &aztek_render::imager::Imager| matches!(i.kind, aztek_render::imager::Kind::Denoise(_));
         let whole = aztek_render::imager::Imager::whole_passes;
+        // The pass and its pixels together: the film has buckets of the next one by now.
+        let finished = job.finished_pass().filter(|_| !coarse && imagers.iter().any(whole));
         // A finished render is imaged once; one in progress again when there is more of it.
         let key = if coarse {
             ImagedAt::Coarse(status.image)
         } else if status.done {
             ImagedAt::Done
-        } else if imagers.iter().any(whole) {
-            ImagedAt::Pass(status.pass)
+        } else if let Some(p) = &finished {
+            ImagedAt::Pass(p.pass)
         } else {
             ImagedAt::Image(status.image)
         };
@@ -523,17 +534,17 @@ pub fn image(s: &Session, aov: &str, snapshot: Option<usize>) -> Option<(u32, u3
                 return Some((o.width, o.height, px.clone()));
             }
         }
-        // Those that grade each pixel by itself run on the preview and the first buckets too, so the colours hold when
-        // the first pass is over.
-        let (w, h, mut px) = job.image("RGBA")?;
-        if coarse {
-            let quick: Vec<_> = imagers.iter().filter(|i| !whole(i)).cloned().collect();
-            aztek_render::imager::apply(&quick, w, h, &mut px, None, None);
-        } else {
-            let guide = |name: &str| job.image(name).map(|x| x.2);
-            let (albedo, normal) = if imagers.iter().any(is_denoiser) { (guide("albedo"), guide("N")) } else { (None, None) };
-            aztek_render::imager::apply(imagers, w, h, &mut px, albedo.as_deref(), normal.as_deref());
-        }
+        let (w, h, px) = match &finished {
+            Some(p) => pass_beauty(job, p, imagers)?,
+            None => {
+                // Those that grade each pixel by itself run on the preview and the first buckets too, so the colours hold
+                // when the first pass is over.
+                let (w, h, mut px) = job.image("RGBA")?;
+                let quick: Vec<_> = imagers.iter().filter(|i| !whole(i)).cloned().collect();
+                aztek_render::imager::apply(&quick, w, h, &mut px, None, None);
+                (w, h, px)
+            }
+        };
         *cache = Some((key, px.clone()));
         return Some((w, h, px));
     }
@@ -589,10 +600,18 @@ pub fn write_current(s: &mut Session, path: &str) -> Result<Vec<String>, String>
     if let Some(live) = &st.live_imagers {
         options.imagers = live.clone();
     }
-    if job.status().pass == 0 {
-        options.imagers.retain(|i| !i.whole_passes());
+    let mut beauty = None;
+    if options.imagers.iter().any(|i| i.whole_passes()) {
+        match job.finished_pass() {
+            Some(p) => {
+                beauty = pass_beauty(job, &p, &options.imagers).map(|x| x.2);
+                options.imagers.clear();
+            }
+            None => options.imagers.retain(|i| !i.whole_passes()),
+        }
     }
-    let extra = written_extra(&film, &options);
+    let mut extra = written_extra(&film, &options);
+    extra.extend(beauty.map(|px| ("RGBA".to_string(), px)));
     aztek_render::output::write_film(&without_imager_aovs(film, &options), p, fmt, false, &extra)
 }
 
