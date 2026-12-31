@@ -8110,4 +8110,6 @@ green, blue and alpha fields to run 0 to 1.0 or 0 to 255 (the default); the choi
 value, a value typed from 0 to 1.0 is kept to six decimals rather than rounded to 8 bits, and in the Attribute Editor and
 the imagers a channel left alone keeps its value, past 1 too, and one edited takes the picker's, however near. A hue and saturation picked on black or a grey are kept for the fields to go on from.
 Difference: for a colour stored linear, both scales are of the colour as the swatch shows it, not the attribute's value.
-Checked by `app/tests/color_picker.cpp`, which `tools/check_app.sh` builds and runs.
+Checked by `app/tests/color_picker.cpp`, which `tools/check_app.sh` builds and runs. The imagers' colours are edited from
+the plug's own value, by the picker, the fields or the slider, not from the three decimals their fields show:
+`tools/ui_checks/imager_color_precision.py`, run in the application, checks the plug after each.
