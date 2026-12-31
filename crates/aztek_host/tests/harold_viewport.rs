@@ -1,26 +1,90 @@
 //! Harold drawing a view (the panel's Renderer menu), on the machine's own graphics device through a hidden window: his
-//! picture takes the surfaces' place, the guides lie over it, and one view at a time has him. Windows, and only where a
-//! Vulkan device can draw to a window; elsewhere there is nothing to check here.
-#![cfg(windows)]
+//! picture takes the surfaces' place, the guides lie over it, and one view at a time has him. Windows and Linux, and only
+//! where a Vulkan device can draw to a window; elsewhere there is nothing to check here, and with AZTEK_NEED_VIEW set
+//! that is a failure. On Linux without a display or a graphics card, Xvfb and Mesa's software device do:
+//! `AZTEK_NEED_VIEW=1 xvfb-run -a -s "-screen 0 1280x800x24" cargo test -p aztek_host --test harold_viewport`.
+#![cfg(any(windows, target_os = "linux"))]
 
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::time::{Duration, Instant};
 
 use aztek_host::*;
 
-#[link(name = "user32")]
-extern "system" {
-    #[allow(clippy::too_many_arguments)]
-    fn CreateWindowExW(ex: u32, class: *const u16, name: *const u16, style: u32, x: i32, y: i32, w: i32, h: i32, parent: *mut c_void, menu: *mut c_void, instance: *mut c_void, param: *mut c_void) -> *mut c_void;
-}
-#[link(name = "kernel32")]
-extern "system" {
-    fn GetModuleHandleW(name: *const u16) -> *mut c_void;
-}
-
-const AZTEK_WIN32: i32 = 3;
 const W: i32 = 320;
 const H: i32 = 200;
+
+/// A window that is never shown, as aztek_view_create takes it: platform, display, window, instance.
+type Window = (i32, *mut c_void, u64, *mut c_void);
+
+#[cfg(windows)]
+mod native {
+    use super::{c_void, Window, H, W};
+
+    #[link(name = "user32")]
+    extern "system" {
+        #[allow(clippy::too_many_arguments)]
+        fn CreateWindowExW(ex: u32, class: *const u16, name: *const u16, style: u32, x: i32, y: i32, w: i32, h: i32, parent: *mut c_void, menu: *mut c_void, instance: *mut c_void, param: *mut c_void) -> *mut c_void;
+    }
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetModuleHandleW(name: *const u16) -> *mut c_void;
+    }
+
+    pub fn window() -> Option<Window> {
+        let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
+        let none = std::ptr::null_mut();
+        unsafe {
+            let instance = GetModuleHandleW(std::ptr::null());
+            // WS_POPUP, never shown.
+            let window = CreateWindowExW(0, class.as_ptr(), std::ptr::null(), 0x8000_0000, 0, 0, W, H, none, none, instance, none);
+            assert!(!window.is_null());
+            Some((aztek_host::PLATFORM_WIN32, none, window as u64, instance))
+        }
+    }
+}
+
+/// X11, through the libxcb the shell's Qt draws with. It is loaded when the test runs, so building needs nothing more.
+#[cfg(target_os = "linux")]
+mod native {
+    use super::{c_void, Window, H, W};
+    use std::ffi::{c_char, c_int};
+
+    #[repr(C)]
+    struct Screens {
+        /// xcb_screen_t, whose first field is the root window.
+        screen: *const u32,
+        rem: c_int,
+        index: c_int,
+    }
+    #[repr(C)]
+    struct Cookie(u32);
+
+    type Connect = unsafe extern "C" fn(*const c_char, *mut c_int) -> *mut c_void;
+    type HasError = unsafe extern "C" fn(*mut c_void) -> c_int;
+    type GetSetup = unsafe extern "C" fn(*mut c_void) -> *const c_void;
+    type Roots = unsafe extern "C" fn(*const c_void) -> Screens;
+    type GenerateId = unsafe extern "C" fn(*mut c_void) -> u32;
+    type CreateWindow = unsafe extern "C" fn(*mut c_void, u8, u32, u32, i16, i16, u16, u16, u16, u16, u32, u32, *const c_void) -> Cookie;
+    type Flush = unsafe extern "C" fn(*mut c_void) -> c_int;
+
+    /// None where there is no X server. The connection and the library stay open: the views draw through them.
+    pub fn window() -> Option<Window> {
+        unsafe {
+            let xcb: &'static libloading::Library = Box::leak(Box::new(libloading::Library::new("libxcb.so.1").ok()?));
+            let connection = xcb.get::<Connect>(b"xcb_connect\0").ok()?(std::ptr::null(), std::ptr::null_mut());
+            if xcb.get::<HasError>(b"xcb_connection_has_error\0").ok()?(connection) != 0 {
+                return None;
+            }
+            let setup = xcb.get::<GetSetup>(b"xcb_get_setup\0").ok()?(connection);
+            let root = *xcb.get::<Roots>(b"xcb_setup_roots_iterator\0").ok()?(setup).screen;
+            let id = xcb.get::<GenerateId>(b"xcb_generate_id\0").ok()?(connection);
+            // The root's depth, class and visual (0 copies them), never mapped.
+            xcb.get::<CreateWindow>(b"xcb_create_window\0").ok()?(connection, 0, id, root, 0, 0, W as u16, H as u16, 0, 0, 0, 0, std::ptr::null());
+            xcb.get::<Flush>(b"xcb_flush\0").ok()?(connection);
+            Some((aztek_host::PLATFORM_XCB, connection, id as u64, std::ptr::null_mut()))
+        }
+    }
+}
 
 fn mel(text: &str) {
     let c = CString::new(text).unwrap();
@@ -36,15 +100,11 @@ fn take(p: *mut c_char) -> String {
     s
 }
 
+/// 0 where no view can be made.
 fn view() -> i32 {
-    let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
+    let Some((platform, display, window, instance)) = native::window() else { return 0 };
     let camera = CString::new("persp").unwrap();
-    unsafe {
-        // WS_POPUP, never shown.
-        let window = CreateWindowExW(0, class.as_ptr(), std::ptr::null(), 0x8000_0000, 0, 0, W, H, std::ptr::null_mut(), std::ptr::null_mut(), GetModuleHandleW(std::ptr::null()), std::ptr::null_mut());
-        assert!(!window.is_null());
-        aztek_view_create(AZTEK_WIN32, std::ptr::null_mut(), window as u64, GetModuleHandleW(std::ptr::null()), W, H, 1.0, camera.as_ptr())
-    }
+    aztek_view_create(platform, display, window, instance, W, H, 1.0, camera.as_ptr())
 }
 
 fn set(id: i32, key: &str, json: &str) {
@@ -73,7 +133,7 @@ fn capture(id: i32, name: &str) -> Vec<[u8; 3]> {
 
 /// Draws the view as the shell does, until its render has nothing more to show.
 fn settle(id: i32) {
-    let end = Instant::now() + Duration::from_secs(60);
+    let end = Instant::now() + Duration::from_secs(300);
     let mut quiet = Instant::now();
     aztek_view_render(id);
     while quiet.elapsed() < Duration::from_millis(1500) {
@@ -95,6 +155,7 @@ fn harold_draws_a_view_under_its_guides() {
     aztek_init();
     let id = view();
     if id == 0 {
+        assert!(std::env::var_os("AZTEK_NEED_VIEW").is_none(), "no view: {}", take(aztek_view_error()));
         eprintln!("no Vulkan device draws to a window here: nothing checked");
         return;
     }
