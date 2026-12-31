@@ -468,7 +468,8 @@ def check_relationship_editor():
                           any(w.text() == label for w in dlg.findChildren(QCheckBox) + dlg.findChildren(QRadioButton)))
                 for label in ["Create Character Set", "Apply", "Close"]:
                     check("Create options button: " + label,
-                          any(isinstance(b, QPushButton) and b.text() == label for b in dlg.findChildren(QPushButton)))
+                          any(isinstance(b, QPushButton) and b.text() == label for b in dlg.findChildren(QPushButton)),
+                          [b.text() for b in dlg.findChildren(QPushButton)])
                 if name:
                     name.setText("rigset")
                 apply = next((b for b in dlg.findChildren(QPushButton) if b.text() == "Apply"), None)

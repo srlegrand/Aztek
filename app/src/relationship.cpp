@@ -383,6 +383,10 @@ public:
         refresh_all();
     }
 
+    void set_mode(const QString& mode) {
+        mode_ = mode == "members" ? "members" : "attributes";
+    }
+
     void add_selection_to_active() {
         if (active_character_.isEmpty()) return;
         const QStringList objs = scene_selection_objects();
@@ -500,7 +504,13 @@ private:
         const QString path = cur ? cur->data(0, Qt::UserRole).toString() : QString();
         if (path == active_character_) return;
         active_character_ = path;
+        busy_ = true;
+        if (!path.isEmpty()) exec_quiet("currentCharacters", QJsonObject{{"args", QJsonArray{path}}});
+        current_chars_.clear();
+        if (!path.isEmpty()) current_chars_.insert(long_node(path));
+        busy_ = false;
         reload_active_members();
+        rebuild_character_list();
         rebuild_objects_tree();
     }
 
@@ -854,7 +864,7 @@ private:
     }
 
     void activate_object(const QString& path, const QString& kind) {
-        if (active_character_.isEmpty() || kind == "set" || kind == "attribute" || kind == "member") return;
+        if (mode_ != "members" || active_character_.isEmpty() || kind == "set" || kind == "attribute" || kind == "member") return;
         const bool member = active_member_nodes_.contains(path);
         busy_ = true;
         if (member) exec("character", QJsonObject{{"args", QJsonArray{path}}, {"remove", active_character_}});
@@ -865,7 +875,7 @@ private:
     }
 
     void activate_attribute(const QString& plug) {
-        if (active_character_.isEmpty()) return;
+        if (mode_ != "attributes" || active_character_.isEmpty()) return;
         const bool member = active_members_.contains(plug);
         busy_ = true;
         if (member) exec("character", QJsonObject{{"args", QJsonArray{plug}}, {"remove", active_character_}});
@@ -1164,6 +1174,7 @@ private:
     QTreeWidget* chars_ = nullptr;
     QTreeWidget* objects_ = nullptr;
     QString active_character_;
+    QString mode_ = "attributes";
     QSet<QString> active_members_;
     QSet<QString> active_member_nodes_;
     QHash<QString, QString> icon_for_path_;
@@ -1306,12 +1317,14 @@ public:
 
 private:
     int option_int(const QString& key, int fallback) const {
+        if (!ask("optionVar", QJsonObject{{"args", QJsonArray{key}}, {"exists", true}}).toBool()) return fallback;
         const QJsonValue v = ask("optionVar", QJsonObject{{"args", QJsonArray{key}}, {"query", true}});
         if (v.isDouble()) return v.toInt();
         if (v.isBool()) return v.toBool() ? 1 : 0;
         return fallback;
     }
     QString option_string(const QString& key, const QString& fallback) const {
+        if (!ask("optionVar", QJsonObject{{"args", QJsonArray{key}}, {"exists", true}}).toBool()) return fallback;
         const QJsonValue v = ask("optionVar", QJsonObject{{"args", QJsonArray{key}}, {"query", true}});
         return v.isString() ? v.toString() : fallback;
     }
@@ -1558,8 +1571,12 @@ private:
         if (remove_button_) remove_button_->setVisible(chars);
         characters_->setVisible(chars);
         generic_->setVisible(!chars);
-        if (chars) characters_->refresh_all();
-        else refresh();
+        if (chars) {
+            characters_->set_mode(character_mode_ ? character_mode_->currentData().toString() : "attributes");
+            characters_->refresh_all();
+        } else {
+            refresh();
+        }
     }
 
     QStringList lights() { return parents_of(ls({{"lights", true}})); }
