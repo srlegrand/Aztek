@@ -3117,7 +3117,8 @@ fn moving_the_rendered_camera_keeps_the_scene() {
     run(&mut s, "polySphere", json!({"name": "ball"}));
     small(&mut s, 2);
     run(&mut s, "hrender", json!({"ipr": "start", "camera": "persp"}));
-    let mesh = |s: &Session| Arc::as_ptr(&s.extras.harold.job.as_ref().unwrap().scene().geo.meshes[0]);
+    // Held, not its address: a freed mesh's address can be the next one's.
+    let mesh = |s: &Session| s.extras.harold.job.as_ref().unwrap().scene().geo.meshes[0].clone();
     let name = |s: &Session| s.extras.harold.job.as_ref().unwrap().scene().camera.xforms[0];
     let (kept, was) = (mesh(&s), name(&s));
     // Marks the scene, so a new translation shows.
@@ -3125,7 +3126,7 @@ fn moving_the_rendered_camera_keeps_the_scene() {
     set(&mut s, "persp.translate", json!([2.0, 5.0, 14.0]));
     assert!(commands::tick(&mut s));
     assert!(name(&s) != was, "seen from the new place");
-    assert!(mesh(&s) == kept, "the scene is kept");
+    assert!(Arc::ptr_eq(&mesh(&s), &kept), "the scene is kept");
     assert!(!commands::tick(&mut s), "nothing changed since");
     s.extras.harold.job.as_mut().unwrap().wait();
     let film = |s: &Session| s.extras.harold.job.as_ref().unwrap().image("RGBA").unwrap().2;
@@ -3138,6 +3139,38 @@ fn moving_the_rendered_camera_keeps_the_scene() {
     set(&mut s, "persp.translateX", json!(3.0));
     set(&mut s, "ball.translateX", json!(1.0));
     assert!(commands::tick(&mut s));
-    assert!(mesh(&s) != kept, "the ball moved too: translated again");
+    assert!(!Arc::ptr_eq(&mesh(&s), &kept), "the ball moved too: translated again");
+    run(&mut s, "hrender", json!({"ipr": "stop"}));
+}
+
+/// An imager edited while an interactive render runs, then the camera moved: the render started again on the kept scene
+/// goes through the imagers as edited.
+#[test]
+fn an_imager_edit_outlives_a_camera_move() {
+    use aztek_scene::harold::commands;
+    let mut s = scene();
+    run(&mut s, "polySphere", json!({}));
+    small(&mut s, 1);
+    run(&mut s, "createNode", json!({"args": ["aiImagerColorCorrect"], "name": "grade"}));
+    run(&mut s, "connectAttr", json!({"args": ["grade.message", "defaultHaroldRenderOptions.imagers[0]"]}));
+    set(&mut s, "grade.mainGain", json!([2.0, 2.0, 2.0]));
+    run(&mut s, "hrender", json!({"ipr": "start", "camera": "persp"}));
+    let first = s.extras.harold.imagers().cloned().unwrap();
+    assert_eq!(first.len(), 1);
+    set(&mut s, "grade.mainGain", json!([3.0, 3.0, 3.0]));
+    assert!(!commands::tick(&mut s), "the render is graded again, not restarted");
+    let edited = s.extras.harold.imagers().cloned().unwrap();
+    assert!(edited != first);
+    let mesh = s.extras.harold.job.as_ref().unwrap().scene().geo.meshes[0].clone();
+    for x in [3.0, 5.0] {
+        set(&mut s, "persp.translateX", json!(x));
+        assert!(commands::tick(&mut s));
+        assert!(Arc::ptr_eq(&s.extras.harold.job.as_ref().unwrap().scene().geo.meshes[0], &mesh), "the scene is kept");
+        assert!(s.extras.harold.imagers() == Some(&edited), "with the imagers as edited");
+    }
+    // Back to the first grade: an edit again.
+    set(&mut s, "grade.mainGain", json!([2.0, 2.0, 2.0]));
+    assert!(!commands::tick(&mut s));
+    assert!(s.extras.harold.imagers() == Some(&first));
     run(&mut s, "hrender", json!({"ipr": "stop"}));
 }

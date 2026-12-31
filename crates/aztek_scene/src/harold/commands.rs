@@ -370,9 +370,12 @@ fn look_again(s: &mut Session) -> bool {
     let st = &mut s.extras.harold;
     let Some(mut scene) = st.job.take().and_then(super::take_scene) else { return false };
     super::look_through(&mut scene, lens, st.camera_lights);
+    // Imagers edited since it was translated ran on its film alone: they are the scene's from here.
+    if let Some(now) = st.live_imagers.take() {
+        scene.options.imagers = now;
+    }
     let threads = scene.options.threads;
     *st.imaged.lock().unwrap() = None;
-    st.live_imagers = None;
     st.stopped = false;
     st.job = Some(Render::start(Arc::new(scene), JobOptions { preview: true, threads }));
     st.made_from = made_from;
