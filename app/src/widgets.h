@@ -126,11 +126,14 @@ public:
     void set_tick_width(int w) { tick_width_ = w; update(); }
     void set_ticks_shown(bool on) { ticks_shown_ = on; update(); }
     void set_timecode(bool on, double fps = 24) { timecode_ = on; fps_ = qMax(1.0, fps); update(); }
-    bool timecode() const { return timecode_; }
+    Q_INVOKABLE bool timecode() const { return timecode_; }
     double fps() const { return fps_; }
     void set_show_keys(const QString& mode);
     QString show_keys() const { return show_keys_; }
     QString range_text() const;
+    Q_INVOKABLE QString rangeText() const { return range_text(); }
+    Q_INVOKABLE void cancelDrag() { cancel_drag(); }
+    void refresh_keys();
     // Time Slider bookmarks: node, name, first and last frame, colour.
     struct Bookmark {
         QString node, name;
@@ -183,6 +186,7 @@ private:
     int hover_part_ = 0;
     // Middle-drag pans the visible span.
     bool panning_ = false;
+    int pan_press_x_ = 0;
     double pan_from_ = 0, pan_start_ = 0, pan_end_ = 0;
     QVector<Bookmark> bookmarks_;
     // Ctrl-drag of a bookmark: which, which part (0 middle, 1 start edge, 2 stop edge), by how much.
@@ -198,7 +202,6 @@ private:
     void fire(const char* flag);
     int hit_part(double x) const;
     double snapped_frame(int x) const;
-    void refresh_keys();
     void notify_selection_range();
     bool run_preview(const QString& name, const QJsonObject& call);
     void rollback_preview();
@@ -235,6 +238,8 @@ private:
 // zero, up from the bottom), bottom (those below, down from the top) or both (round the middle).
 void draw_waveform(QPainter& p, const QJsonArray& peaks, const QRectF& band, const QString& part, const QColor& c);
 
+class RangeEditor;
+
 // The bar under the time slider: the playback range inside the animation range, dragged by its ends or middle.
 class RangeSlider : public QWidget {
     Q_OBJECT
@@ -242,6 +247,7 @@ public:
     explicit RangeSlider(QWidget* parent = nullptr);
     void set(double ast, double min, double max, double aet);
     void set_timecode(bool on, double fps = 24);
+    Q_INVOKABLE bool timecode() const { return timecode_; }
 signals:
     void rangeChanged(double min, double max);
     void contextMenuAt(QPoint global);
@@ -265,7 +271,7 @@ private:
     double grab_at_ = 0, grab_min_ = 0, grab_max_ = 0;
     bool timecode_ = false;
     double fps_ = 24;
-    TimeField* editor_ = nullptr;
+    RangeEditor* editor_ = nullptr;
     bool editing_ = false, editing_start_ = false;
 };
 

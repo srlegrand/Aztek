@@ -263,8 +263,8 @@ def layout(done):
               settings.value("prefs/playbackSpeed") == "Play every frame",
               (mel_q("playbackOptions -q -playbackSpeed"), w.findChild(QtWidgets.QComboBox, "speedBox").currentText(),
                settings.value("prefs/playbackSpeed")))
-        check("startup keyTicks=Selected reaches host and preference",
-              mel_q("timeControl -q -showKeys") == "selected" and
+        check("startup keyTicks=Selected reaches host as mainChannelBox and preference",
+              mel_q("timeControl -q -showKeys") == "mainChannelBox" and
               settings.value("prefs/keyTicks") == "Selected",
               (mel_q("timeControl -q -showKeys"), settings.value("prefs/keyTicks")))
         done()
@@ -284,7 +284,7 @@ def interaction(done):
         x = x_of_frame(frame)
         return int(x + 18) if start else int(x - 20)
     def editor():
-        return rs.findChild(QtWidgets.QSpinBox, "rangeValueEdit")
+        return rs.findChild(QtWidgets.QDoubleSpinBox, "rangeValueEdit")
     def edit_line():
         ed = editor()
         return ed.findChild(QtWidgets.QLineEdit) if ed else None
@@ -416,7 +416,42 @@ def interaction(done):
               len(fields) == 2 and all(f.isVisible() for f in fields) and
               [f.toolTip() for f in fields] == ["Animation Start Time", "Animation End Time"],
               [(f.toolTip(), f.isVisible()) for f in fields])
-        done()
+        mel.eval("playbackOptions -e -min 15.5 -max 130.25;")
+        QtCore.QTimer.singleShot(300, open_fractional_right)
+    def open_fractional_right():
+        rx = label_x(host("max"), False)
+        QTest.mouseDClick(rs, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(rx, rs.height() // 2))
+        app.processEvents()
+        ed = editor()
+        check("fractional right bound opens in the inline editor with its full value",
+              ed is not None and ed.isVisible() and abs(float(ed.value()) - 130.25) < 1e-6 and
+              edit_selected() == "130.25",
+              (ed.isVisible() if ed else None, float(ed.value()) if ed else None, edit_selected()))
+        if ed is not None and ed.isVisible():
+            QTest.keyClick(ed, QtCore.Qt.Key_Return)
+            app.processEvents()
+        QtCore.QTimer.singleShot(160, after_fractional_close)
+    def after_fractional_close():
+        ed = editor()
+        check("opening and closing a fractional range editor without edits preserves its bounds",
+              abs(host("min") - 15.5) < 1e-6 and abs(host("max") - 130.25) < 1e-6 and
+              ed is not None and not ed.isVisible(),
+              (host("min"), host("max"), ed.isVisible() if ed else None))
+        lx = label_x(host("min"), True)
+        QTest.mouseDClick(rs, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(lx, rs.height() // 2))
+        app.processEvents()
+        ed = editor()
+        if ed is not None and ed.isVisible():
+            QTest.keyClicks(ed, "20.75")
+            QTest.keyClick(ed, QtCore.Qt.Key_Return)
+            app.processEvents()
+        QtCore.QTimer.singleShot(160, after_fractional_edit)
+    def after_fractional_edit():
+        check("fractional inline input round-trips to playbackOptions",
+              abs(host("min") - 20.75) < 1e-6 and abs(host("max") - 130.25) < 1e-6,
+              (host("min"), host("max")))
+        mel.eval("playbackOptions -e -min 1 -max 200;")
+        QtCore.QTimer.singleShot(250, done)
     def do_click():
         try:
             ts = w.findChild(QtWidgets.QWidget, "timeSlider")
@@ -537,6 +572,7 @@ def options_sync(done):
 def view_zoom_pan(done):
     w = window()
     ts = w.findChild(QtWidgets.QWidget, "timeSlider")
+    state = {}
     before = ts.grab().toImage().copy()
     pos = QtCore.QPointF(ts.width() // 2, 15.0)
     gpos = QtCore.QPointF(ts.mapToGlobal(QtCore.QPoint(int(pos.x()), int(pos.y()))))
@@ -551,12 +587,22 @@ def view_zoom_pan(done):
         panned = ts.grab().toImage().copy()
         diff = sum(1 for x in range(0, ts.width(), 4) for y in (4, 16, 30)
                    if panned.pixel(x, y) != zoomed.pixel(x, y))
-        check("middle-drag pans the Time Slider ruler", diff > 20, diff)
+        check("middle-drag pans the Time Slider ruler", diff > 10, diff)
+        start_v, end_v = state["pan_start_v"], state["pan_end_v"]
+        width = ts.width()
+        span = end_v - start_v
+        want1 = start_v - 80.0 / max(1, width) * span
+        want2 = start_v - 140.0 / max(1, width) * span
+        check("middle-drag panning accumulates across multiple moves",
+              abs(state["after_move1"] - want1) < 1e-6 and
+              abs(state["after_move2"] - want2) < 1e-6 and
+              abs(state["after_move2"] - state["after_move1"]) > 1e-3 and
+              ts.viewStart() == state["after_move2"],
+              (state["pan_start_v"], state["after_move1"], want1, state["after_move2"], want2))
         QTest.mouseDClick(ts, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(ts.width() // 2, 15))
         QtCore.QTimer.singleShot(120, check_reset)
     def check_reset():
         check("double-click resets the Time Slider view", ts.grab().toImage() == before)
-        state = {}
         def pan_no_zoom():
             pan_event(QtCore.QEvent.MouseButtonPress, 420, QtCore.Qt.MiddleButton, QtCore.Qt.MiddleButton)
             pan_event(QtCore.QEvent.MouseMove, 520, QtCore.Qt.NoButton, QtCore.Qt.MiddleButton)
@@ -589,41 +635,83 @@ def view_zoom_pan(done):
         ev = QtGui.QMouseEvent(kind, pos, gpos, button, buttons, QtCore.Qt.NoModifier)
         QtWidgets.QApplication.sendEvent(ts, ev)
     def do_pan():
+        state["pan_start_v"], state["pan_end_v"] = ts.viewStart(), ts.viewEnd()
         pan_event(QtCore.QEvent.MouseButtonPress, 420, QtCore.Qt.MiddleButton, QtCore.Qt.MiddleButton)
-        pan_event(QtCore.QEvent.MouseMove, 620, QtCore.Qt.NoButton, QtCore.Qt.MiddleButton)
-        pan_event(QtCore.QEvent.MouseButtonRelease, 620, QtCore.Qt.MiddleButton, QtCore.Qt.NoButton)
+        pan_event(QtCore.QEvent.MouseMove, 500, QtCore.Qt.NoButton, QtCore.Qt.MiddleButton)
+        state["after_move1"] = ts.viewStart()
+        pan_event(QtCore.QEvent.MouseMove, 560, QtCore.Qt.NoButton, QtCore.Qt.MiddleButton)
+        state["after_move2"] = ts.viewStart()
+        pan_event(QtCore.QEvent.MouseButtonRelease, 560, QtCore.Qt.MiddleButton, QtCore.Qt.NoButton)
     QtCore.QTimer.singleShot(60, lambda: safe(do_pan, "pan"))
     QtCore.QTimer.singleShot(180, check_pan)
 
 def time_display(done):
     w = window()
     cur = w.findChild(QtWidgets.QSpinBox, "timeCurrentSpin")
-    mel.eval("currentTime 26;")
-    ok = w.metaObject().invokeMethod(w, "apply_time_display", QtCore.Qt.DirectConnection,
-                                     QtCore.Q_ARG(str, "fulltimecode"))
-    check("Time Code display applied", bool(ok) and mel_q("animDisplay -q -timeCode") == "fulltimecode" and
-          ":" in cur.text(), (cur.text(), mel_q("animDisplay -q -timeCode")))
-    def inspect(popup):
-        check("Time Slider menu still builds in timecode mode",
-              any(a.text() == "Time Display" for a in popup.actions()))
-    open_menu(w, "make_time_slider_menu", "timeSliderMenu", inspect, lambda: QtCore.QTimer.singleShot(60, restore))
-    def restore():
-        mel.eval("animDisplay -e -timeCode frame;")
-        QtCore.QTimer.singleShot(250, after_frame_scene)
-    def after_frame_scene():
-        check("scene animDisplay frame drives the fields", mel_q("animDisplay -q -timeCode") == "frame" and
-              cur.text().isdigit(), cur.text())
+    fields = w.findChildren(QtWidgets.QSpinBox, "rangeField")
+    ts = w.findChild(QtWidgets.QWidget, "timeSlider")
+    rs = w.findChild(QtWidgets.QWidget, "rangeSlider")
+    def fields_tc():
+        return ":" in cur.text() and all(":" in f.text() for f in fields)
+    def fields_frames():
+        return cur.text().isdigit() and all(f.text().isdigit() for f in fields)
+    def sliders_tc():
+        return bool(ts.timecode()) and bool(rs.timecode())
+    def check_menu(label, mode):
+        w.make_time_slider_menu()
+        popup = w.property("timeSliderMenu")
+        menus.append(popup)
+        act = find_action(popup, label, "Time Display") if popup else None
+        check("Time Display menu marks " + label,
+              popup is not None and act is not None and act.isChecked(),
+              (act.isChecked() if act else None, [a.text() for a in popup.actions()] if popup else None))
+        if popup:
+            popup.hide()
+    try:
+        mel.eval("currentTime 26;")
+        ok = w.metaObject().invokeMethod(w, "apply_time_display", QtCore.Qt.DirectConnection,
+                                         QtCore.Q_ARG(str, "timecode"))
+        check("Time Code on Slider and Playback Range puts timecode on sliders only",
+              bool(ok) and mel_q("animDisplay -q -timeCode") == "timecode" and fields_frames() and sliders_tc(),
+              (mel_q("animDisplay -q -timeCode"), cur.text(), [f.text() for f in fields], sliders_tc()))
+        check_menu("Time Code on Slider and Playback Range", "timecode")
+        ok = w.metaObject().invokeMethod(w, "apply_time_display", QtCore.Qt.DirectConnection,
+                                         QtCore.Q_ARG(str, "fulltimecode"))
+        check("Time Code puts timecode on fields and sliders",
+              bool(ok) and mel_q("animDisplay -q -timeCode") == "fulltimecode" and fields_tc() and sliders_tc(),
+              (mel_q("animDisplay -q -timeCode"), cur.text(), [f.text() for f in fields], sliders_tc()))
+        check_menu("Time Code", "fulltimecode")
+        mel.eval("animDisplay -e -timeCode timecode;")
+        QTest.qWait(280)
+        check("scene animDisplay timecode drives sliders without timecoding fields",
+              mel_q("animDisplay -q -timeCode") == "timecode" and fields_frames() and sliders_tc(),
+              (mel_q("animDisplay -q -timeCode"), cur.text(), [f.text() for f in fields], sliders_tc()))
         mel.eval("animDisplay -e -timeCode fulltimecode;")
-        QtCore.QTimer.singleShot(250, after_tc_scene)
-    def after_tc_scene():
-        check("scene animDisplay timecode drives the fields", mel_q("animDisplay -q -timeCode") == "fulltimecode" and
-              ":" in cur.text(), cur.text())
+        QTest.qWait(280)
+        check("scene animDisplay fulltimecode drives fields and sliders",
+              mel_q("animDisplay -q -timeCode") == "fulltimecode" and fields_tc() and sliders_tc(),
+              (mel_q("animDisplay -q -timeCode"), cur.text(), [f.text() for f in fields], sliders_tc()))
+        ok = w.metaObject().invokeMethod(w, "apply_time_display", QtCore.Qt.DirectConnection,
+                                         QtCore.Q_ARG(str, "frame"))
+        check("Frame display returns fields and sliders to frames",
+              bool(ok) and mel_q("animDisplay -q -timeCode") == "frame" and fields_frames() and not sliders_tc(),
+              (mel_q("animDisplay -q -timeCode"), cur.text(), [f.text() for f in fields], sliders_tc()))
+        check_menu("Frame", "frame")
+        mel.eval("animDisplay -e -timeCode timecode;")
+        QTest.qWait(280)
+        check("scene animDisplay timecode from frame mode restores slider timecode",
+              mel_q("animDisplay -q -timeCode") == "timecode" and fields_frames() and sliders_tc(),
+              (mel_q("animDisplay -q -timeCode"), cur.text(), [f.text() for f in fields], sliders_tc()))
         mel.eval("animDisplay -e -timeCode frame;")
-        QtCore.QTimer.singleShot(250, after_final_scene)
-    def after_final_scene():
+        QTest.qWait(280)
         check("frame display restored", mel_q("animDisplay -q -timeCode") == "frame" and
-              cur.text().isdigit(), cur.text())
-        done()
+              fields_frames() and not sliders_tc(),
+              (mel_q("animDisplay -q -timeCode"), cur.text(), [f.text() for f in fields], sliders_tc()))
+    except Exception:
+        failures.append("time_display exception")
+        with open(RESULT, "a") as f:
+            f.write("FAIL time_display exception " + traceback.format_exc() + "\n")
+    done()
 
 def timecode_rates(done):
     w = window()
@@ -779,8 +867,10 @@ def key_ticks(done):
         check("regular keyframe ticks span the whole Time Slider height and stay red",
               full_height(20, "#cc2828") and full_height(60, "#cc2828") and full_height(150, "#cc2828"),
               (full_height(20, "#cc2828"), full_height(60, "#cc2828"), full_height(150, "#cc2828")))
-        check("breakdown ticks span the whole Time Slider height and stay light green",
-              full_height(90, "#aac67a"), full_height(90, "#aac67a"))
+        check("breakdown ticks span the whole Time Slider height in light green and are distinct from red keys",
+              full_height(90, "#aac67a") and not full_height(90, "#cc2828") and
+              full_height(20, "#cc2828") and not full_height(20, "#aac67a"),
+              (full_height(90, "#aac67a"), full_height(90, "#cc2828")))
         done()
     try:
         mel.eval("polyCube -n sliderKeyBox;")
@@ -794,6 +884,110 @@ def key_ticks(done):
             f.write("FAIL key_ticks setup " + traceback.format_exc() + "\n")
         failures.append("key_ticks setup")
     QtCore.QTimer.singleShot(350, after_scene)
+
+def time_slider_menu_modes(done):
+    w = window()
+    ts = w.findChild(QtWidgets.QWidget, "timeSlider")
+    try:
+        mel_q("polyCube -n modeBox; setKeyframe -t 20.5 -v 0 -at tx modeBox; setKeyframe -t 90.5 -v 2 -at tx modeBox; setKeyframe -t 80.5 -v 1 -at ty modeBox; select -r modeBox; playbackOptions -e -min 1 -max 200; currentTime 34;")
+        mel_q("timeControl -e -showKeys active;")
+        QTest.qWait(280)
+        def red_pixels(frame):
+            img = ts.grab().toImage()
+            v0, v1 = ts.viewStart(), ts.viewEnd()
+            x = int(round((frame - v0) / max(1.0, v1 - v0) * ts.width()))
+            n = 0
+            for xx in range(max(0, x - 5), min(img.width(), x + 6)):
+                for y in range(img.height()):
+                    c = img.pixelColor(xx, y)
+                    if c.red() > 140 and c.green() < 120 and c.blue() < 120:
+                        n += 1
+            return n
+        check("active mode draws ticks for both active channels",
+              red_pixels(20.5) > 4 and red_pixels(80.5) > 4 and red_pixels(90.5) > 4,
+              (red_pixels(20.5), red_pixels(80.5), red_pixels(90.5)))
+        # None mode: actions disabled and procedures leave the keys alone.
+        mel_q("timeControl -e -showKeys none;")
+        QTest.qWait(220)
+        check("None mode hides the key ticks", red_pixels(20.5) < 2 and red_pixels(80.5) < 2)
+        w.make_time_slider_menu()
+        popup = w.property("timeSliderMenu")
+        menus.append(popup)
+        top_labels = ["Cut", "Copy", "Delete", "Snap"]
+        child_labels = ["Convert to Key", "Convert to Breakdown", "Add Inbetween", "Remove Inbetween",
+                        "Spline", "Linear", "Clamped", "Stepped"]
+        paste_menu = next((a for a in find_menu_actions(popup) if a.text() == "Paste" and a.menu()), None) if popup else None
+        keys_menu = next((a for a in find_menu_actions(popup) if a.text() == "Keys" and a.menu()), None) if popup else None
+        tan_menu = next((a for a in find_menu_actions(popup) if a.text() == "Tangents" and a.menu()), None) if popup else None
+        check("showKeys none disables every key editing action and submenu",
+              popup is not None and
+              all((a := find_action(popup, l)) is not None and not a.isEnabled() for l in top_labels) and
+              all((a := find_action(popup, l)) is not None and not a.isEnabled() for l in child_labels) and
+              paste_menu is not None and keys_menu is not None and tan_menu is not None and
+              not keys_menu.isEnabled() and not tan_menu.isEnabled() and
+              (not paste_menu.isEnabled() or all(not a.isEnabled() for a in paste_menu.menu().actions())),
+              [(l, find_action(popup, l).isEnabled() if popup and find_action(popup, l) else None)
+               for l in top_labels + child_labels])
+        if popup:
+            popup.hide()
+        before_tx = sorted(float(v) for v in mel_q("keyframe -q -tc modeBox.tx;"))
+        before_ty = sorted(float(v) for v in mel_q("keyframe -q -tc modeBox.ty;"))
+        mel_q('source "TimeSliderMenu"; timeSliderCutKey; timeSliderCopyKey; timeSliderClearKey; timeSliderSnapKey; timeSliderSetTangent spline; timeSliderEditKeys addInbetween;')
+        QTest.qWait(120)
+        check("showKeys none key procedures are safe no-ops",
+              sorted(float(v) for v in mel_q("keyframe -q -tc modeBox.tx;")) == before_tx and
+              sorted(float(v) for v in mel_q("keyframe -q -tc modeBox.ty;")) == before_ty,
+              (before_tx, before_ty, mel_q("keyframe -q -tc modeBox.tx;"), mel_q("keyframe -q -tc modeBox.ty;")))
+        # Channel Box mode stores mainChannelBox and follows its picked channel only.
+        mel_q("timeControl -e -showKeys mainChannelBox;")
+        check("Channel Box tick mode stores mainChannelBox", mel_q("timeControl -q -showKeys") == "mainChannelBox",
+              mel_q("timeControl -q -showKeys"))
+        mel_q("channelBox -e -select modeBox.ty mainChannelBox;")
+        QTest.qWait(320)
+        check("animCurveNames in Channel Box mode lists only the picked channel",
+              mel_q("timeControl -q -animCurveNames") == ["modeBox_translateY"],
+              mel_q("timeControl -q -animCurveNames"))
+        check("Channel Box ticks show the picked channel's key and not the other channel's keys",
+              red_pixels(80.5) > 4 and red_pixels(20.5) < 2 and red_pixels(90.5) < 2,
+              (red_pixels(20.5), red_pixels(80.5), red_pixels(90.5)))
+        mel_q("timeControl -e -rangeArray 20 100;")
+        QTest.qWait(120)
+        w.make_time_slider_menu()
+        popup = w.property("timeSliderMenu")
+        menus.append(popup)
+        cb = find_action(popup, "Channel Box", "Display Key Ticks") if popup else None
+        check("Channel Box tick menu is checked from mainChannelBox", cb is not None and cb.isChecked(),
+              cb.isChecked() if cb else None)
+        snap = find_action(popup, "Snap") if popup else None
+        check("key actions are enabled in Channel Box mode", snap is not None and snap.isEnabled())
+        if snap is not None:
+            snap.trigger()
+        QTest.qWait(240)
+        check("Channel Box Snap targets only its picked curve",
+              sorted(float(v) for v in mel_q("keyframe -q -tc modeBox.tx;")) == [20.5, 90.5] and
+              sorted(float(v) for v in mel_q("keyframe -q -tc modeBox.ty;")) == [81.0],
+              (mel_q("keyframe -q -tc modeBox.tx;"), mel_q("keyframe -q -tc modeBox.ty;")))
+        mel_q("currentTime 30;")
+        add = find_action(popup, "Add Inbetween") if popup else None
+        if add is not None:
+            add.trigger()
+        QTest.qWait(240)
+        check("Channel Box Add Inbetween targets only its picked curve",
+              sorted(float(v) for v in mel_q("keyframe -q -tc modeBox.tx;")) == [20.5, 90.5] and
+              sorted(float(v) for v in mel_q("keyframe -q -tc modeBox.ty;")) == [82.0],
+              (mel_q("keyframe -q -tc modeBox.tx;"), mel_q("keyframe -q -tc modeBox.ty;")))
+        if popup:
+            popup.hide()
+        mel_q("timeControl -e -showKeys selected;")
+        check("legacy selected tick mode reads back as mainChannelBox",
+              mel_q("timeControl -q -showKeys") == "mainChannelBox", mel_q("timeControl -q -showKeys"))
+        mel_q("timeControl -e -showKeys active; timeControl -e -rangeArray 1 1; select -r sliderKeyBox; currentTime 34;")
+        QTest.qWait(220)
+    except Exception:
+        failures.append("time_slider_menu_modes exception")
+        with open(RESULT, "a") as f:
+            f.write("FAIL time_slider_menu_modes exception " + traceback.format_exc() + "\n")
+    done()
 
 def sample(w):
     ts = w.findChild(QtWidgets.QWidget, "timeSlider")
@@ -993,10 +1187,11 @@ def range_selectors(done):
               al.currentText() == "No Anim Layer", items(al))
         pick(al, "L1")
         check("choosing a layer in the selector selects it in the editor and host",
-              al.currentText() == "L1" and mel_q("animLayer -q -selected L1") is True and
+              al.currentText() == "L1" and al.currentData() == "L1" and
+              mel_q("animLayer -q -selected L1") is True and
               mel_q("animLayer -q -preferred L1") is True and
               mel_q("animLayer -q -selected BaseAnimation") is False,
-              (al.currentText(), mel_q("animLayerOptions")))
+              (al.currentText(), al.currentData(), mel_q("animLayerOptions")))
         st = tree_state()
         check("Anim Layer Editor reflects the selector choice",
               st.get("L1") is True and st.get("L2") is False and st.get("BaseAnimation") is False, st)
@@ -1012,9 +1207,9 @@ def range_selectors(done):
               mel_q("animLayer -q -selected L1") is True, st)
         tree_select(["L1", "L2"])
         check("multiple layer selection shows live in the selector",
-              al.currentText().endswith(" ++") and
+              al.currentText().endswith(" ++") and al.currentData() == "__multiple__" and
               mel_q("animLayer -q -selected L1") is True and mel_q("animLayer -q -selected L2") is True,
-              (al.currentText(), items(al), tree_state()))
+              (al.currentText(), al.currentData(), items(al), tree_state()))
         pick(al, "L2")
         check("picking one layer from a multiple selection makes it sole selected",
               al.currentText() == "L2" and mel_q("animLayer -q -selected L1") is False and
@@ -1050,7 +1245,7 @@ def range_selectors(done):
               mel_q("animLayer -q -selected BaseAnimation") is True, al.currentText())
         pick(al, "No Anim Layer")
         check("No Anim Layer clears the selected layers in the editor and host",
-              al.currentText() == "No Anim Layer" and
+              al.currentText() == "No Anim Layer" and al.currentData() == "" and
               mel_q("animLayer -q -selected L1") is False and
               mel_q("animLayer -q -selected L2") is False and
               mel_q("animLayer -q -selected BaseAnimation") is False, tree_state())
@@ -1110,12 +1305,14 @@ def character_sets(done):
               (items(ch), ch.currentText()))
         pick(ch, "hero")
         check("choosing a character set writes currentCharacters",
-              ch.currentText() == "hero" and mel_q("currentCharacters -q") == ["hero"],
-              (ch.currentText(), mel_q("currentCharacters -q")))
+              ch.currentText() == "hero" and ch.currentData() == "hero" and
+              mel_q("currentCharacters -q") == ["hero"],
+              (ch.currentText(), ch.currentData(), mel_q("currentCharacters -q")))
         mel_q("currentCharacters -clear;")
         QTest.qWait(300)
         check("clearing currentCharacters updates the Character Set selector live",
-              ch.currentText() == "No Character Set", ch.currentText())
+              ch.currentText() == "No Character Set" and ch.currentData() == "",
+              (ch.currentText(), ch.currentData()))
         mel_q("currentCharacters hero;")
         QTest.qWait(300)
         check("setting currentCharacters by command updates the selector live",
@@ -1128,8 +1325,19 @@ def character_sets(done):
         mel_q("delete subCharacter1; currentCharacters hero; polyCube -n altBox; character -n alt altBox;")
         QTest.qWait(350)
         check("deleting a subcharacter updates the Character Set selector",
-              "subCharacter1" not in items(ch) and "alt" in items(ch) and ch.currentText() == "hero",
-              (items(ch), ch.currentText()))
+              "subCharacter1" not in items(ch) and "alt" in items(ch) and ch.currentText() == "hero" and
+              ch.currentData() == "hero",
+              (items(ch), ch.currentText(), ch.currentData()))
+        mel_q("currentCharacters hero alt;")
+        QTest.qWait(300)
+        check("multiple current characters select by data, not label",
+              ch.currentText() == "Multiple Character Sets" and ch.currentData() == "__multiple__",
+              (ch.currentText(), ch.currentData()))
+        mel_q("currentCharacters hero;")
+        QTest.qWait(300)
+        check("returning to one character selects by data",
+              ch.currentText() == "hero" and ch.currentData() == "hero",
+              (ch.currentText(), ch.currentData()))
         rel_menu = find_menu("Relationship Editors")
         rel_act = next((a for a in rel_menu.actions() if a.text() == "Character Sets"), None) if rel_menu else None
         check("Relationship Editor Character Sets entry exists", rel_act is not None)
@@ -1765,13 +1973,193 @@ def timeline_selection(done):
         check("left boundary scaling commits with one undo step",
               near_list(key_times("tlLeft"), want_left) and undo_pos() == left_undo_before + 1,
               (key_times("tlLeft"), left_undo_before, undo_pos()))
+        # Fractional range text keeps more precision than the old 6-digit format.
+        mel_q("select -r tlLeft; timeControl -e -snap 0;")
+        QTest.qWait(140)
+        send(QtCore.QEvent.MouseButtonPress, 123.25, 18.0, QtCore.Qt.LeftButton, QtCore.Qt.LeftButton, QtCore.Qt.ShiftModifier)
+        send(QtCore.QEvent.MouseMove, 456.75, 18.0, QtCore.Qt.NoButton, QtCore.Qt.LeftButton, QtCore.Qt.ShiftModifier)
+        send(QtCore.QEvent.MouseButtonRelease, 456.75, 18.0, QtCore.Qt.LeftButton, QtCore.Qt.NoButton, QtCore.Qt.ShiftModifier)
+        QTest.qWait(160)
+        lo_frac, hi_frac = ts.selectionStart(), ts.selectionEnd()
+        range_txt = ts.rangeText()
+        parts = range_txt.split(":")
+        check("fractional selection range_text keeps full precision",
+              len(parts) == 2 and abs(float(parts[0]) - lo_frac) < 1e-9 and
+              abs(float(parts[1]) - hi_frac) < 1e-9 and
+              (abs(lo_frac - round(lo_frac)) > 1e-6 or abs(hi_frac - round(hi_frac)) > 1e-6),
+              (range_txt, lo_frac, hi_frac, parts))
+        mel_q("timeControl -e -snap 1;")
+        QTest.qWait(140)
+        # Narrow one-frame selection: the right handle must scale the right edge, not hit the left handle.
+        mel_q("polyCube -n tlNarrow; setKeyframe -t 53 -v 0 -at tx tlNarrow; setKeyframe -t 53.5 -v 1 -at tx tlNarrow; select -r tlNarrow; currentTime 34;")
+        QTest.qWait(240)
+        send(QtCore.QEvent.MouseButtonPress, fx(53), 18.0, QtCore.Qt.LeftButton, QtCore.Qt.LeftButton, QtCore.Qt.ShiftModifier)
+        send(QtCore.QEvent.MouseMove, fx(53) + 0.2, 18.0, QtCore.Qt.NoButton, QtCore.Qt.LeftButton, QtCore.Qt.ShiftModifier)
+        send(QtCore.QEvent.MouseButtonRelease, fx(53) + 0.2, 18.0, QtCore.Qt.LeftButton, QtCore.Qt.NoButton, QtCore.Qt.ShiftModifier)
+        QTest.qWait(160)
+        na, nb = fx(ts.selectionStart()), fx(ts.selectionEnd())
+        narrow_inset = min(4.0, (nb - na) * 0.25)
+        right_handle_x = nb - narrow_inset
+        check("narrow one-frame selection is selected",
+              near(ts.selectionStart(), 53.0) and near(ts.selectionEnd(), 54.0) and nb - na < 44.0,
+              (bounds(), nb - na))
+        drag_dx = fx(55) - fx(54)
+        send(QtCore.QEvent.MouseButtonPress, right_handle_x, 20.0, QtCore.Qt.LeftButton, QtCore.Qt.LeftButton)
+        send(QtCore.QEvent.MouseMove, right_handle_x + drag_dx, 20.0, QtCore.Qt.NoButton, QtCore.Qt.LeftButton)
+        QTest.qWait(140)
+        check("dragging the visible right handle of a narrow selection scales its right edge",
+              near(ts.selectionStart(), 53.0) and near(ts.selectionEnd(), 55.0),
+              (bounds(), right_handle_x, drag_dx))
+        send(QtCore.QEvent.MouseButtonRelease, right_handle_x + drag_dx, 20.0, QtCore.Qt.LeftButton, QtCore.Qt.NoButton)
+        QTest.qWait(220)
+        narrow_keys = sorted(float(v) for v in mel_q("keyframe -q -tc tlNarrow.tx;"))
+        check("narrow right-edge scaling moves the interior key and keeps the left edge",
+              near(ts.selectionStart(), 53.0) and near(ts.selectionEnd(), 55.0) and
+              near_list(narrow_keys, [53.0, 54.0]),
+              (bounds(), narrow_keys))
+        # Cancel restores the range even when no key preview undo was added.
+        mel_q("polyCube -n tlCancel; setKeyframe -t 150 -v 0 -at tx tlCancel; select -r tlCancel; currentTime 34;")
+        QTest.qWait(240)
+        send(QtCore.QEvent.MouseButtonPress, fx(10), 18.0, QtCore.Qt.LeftButton, QtCore.Qt.LeftButton, QtCore.Qt.ShiftModifier)
+        send(QtCore.QEvent.MouseMove, fx(20), 18.0, QtCore.Qt.NoButton, QtCore.Qt.LeftButton, QtCore.Qt.ShiftModifier)
+        send(QtCore.QEvent.MouseButtonRelease, fx(20), 18.0, QtCore.Qt.LeftButton, QtCore.Qt.NoButton, QtCore.Qt.ShiftModifier)
+        QTest.qWait(160)
+        mid_cancel = (fx(10) + fx(21)) / 2
+        send(QtCore.QEvent.MouseButtonPress, mid_cancel, 20.0, QtCore.Qt.LeftButton, QtCore.Qt.LeftButton)
+        send(QtCore.QEvent.MouseMove, mid_cancel + 5.0 * (fx(1) - fx(0)), 20.0, QtCore.Qt.NoButton, QtCore.Qt.LeftButton)
+        QTest.qWait(140)
+        check("move drag without keys in range changes the selection live",
+              near(ts.selectionStart(), 15.0) and near(ts.selectionEnd(), 26.0), bounds())
+        ts.cancelDrag()
+        QTest.qWait(120)
+        host_range = mel_q("timeControl -q -rangeArray")
+        check("cancelling a drag restores the original range and host range state",
+              near(ts.selectionStart(), 10.0) and near(ts.selectionEnd(), 21.0) and
+              len(host_range) == 2 and near(host_range[0], 10.0) and near(host_range[1], 21.0),
+              (bounds(), host_range))
+        send(QtCore.QEvent.MouseButtonRelease, mid_cancel, 20.0, QtCore.Qt.LeftButton, QtCore.Qt.NoButton)
+        QTest.qWait(80)
     except Exception:
         failures.append("timeline_selection exception")
         with open(RESULT, "a") as f:
             f.write("FAIL timeline_selection exception " + traceback.format_exc() + "\n")
     done()
 
-stages = [setup, layout, interaction, time_menu, range_menu, options_sync, view_zoom_pan, time_display, timecode_rates, prefs_loop, key_ticks, themes, theme_fields, range_selectors, character_sets, scripted_character_boxes, timeline_selection]
+def custom_time_control_colors(done):
+    w = window()
+    ts = w.findChild(QtWidgets.QWidget, "timeSlider")
+    try:
+        mel_q("playbackOptions -e -min 1 -max 200; currentTime 34; timeControl -e -cfc 1 0 0 1 -fgc 1 0 1;")
+        QTest.qWait(280)
+        def red_count(img, frame=None, tol=2):
+            if frame is not None:
+                v0, v1 = ts.viewStart(), ts.viewEnd()
+                cx = int(round((frame - v0) / max(1.0, v1 - v0) * ts.width()))
+                xs = range(max(0, cx - 14), min(img.width(), cx + 15))
+            else:
+                xs = range(img.width())
+            n = 0
+            for x in xs:
+                for y in range(img.height()):
+                    c = img.pixelColor(x, y)
+                    if c.red() > 220 and c.green() < 40 and c.blue() < 40:
+                        n += 1
+            return n
+        def magenta_count(img):
+            n = 0
+            for x in range(img.width()):
+                for y in range(img.height()):
+                    c = img.pixelColor(x, y)
+                    if c.red() > 200 and c.green() < 80 and c.blue() > 200:
+                        n += 1
+            return n
+        first = ts.grab().toImage()
+        check("custom current-frame color paints the playhead column",
+              red_count(first, 34) > 25, red_count(first, 34))
+        check("custom foreground color paints ruler and current-frame labels",
+              magenta_count(first) > 20, magenta_count(first))
+        mel_q("currentTime 120;")
+        QTest.qWait(280)
+        second = ts.grab().toImage()
+        check("custom current-frame color follows the moved playhead",
+              red_count(second, 34) < 5 and red_count(second, 120) > 25,
+              (red_count(second, 34), red_count(second, 120)))
+    except Exception:
+        failures.append("custom_time_control_colors exception")
+        with open(RESULT, "a") as f:
+            f.write("FAIL custom_time_control_colors exception " + traceback.format_exc() + "\n")
+    done()
+
+def saved_playback_range(done):
+    w = window()
+    path = os.path.join(os.path.dirname(RESULT), "saved_range.ma")
+    try:
+        mel_q("playbackOptions -e -min 10 -max 50 -ast 1 -aet 120; currentTime 15;")
+        mel_q('file -rename "%s"; file -save;' % path)
+        mel_q('file -open -force "%s";' % path)
+        QTest.qWait(350)
+        saved = mel_q("aztekSavedPlaybackRange")
+        check("saved scene playback range is loaded from the file",
+              isinstance(saved, (list, tuple)) and len(saved) == 4 and
+              all(abs(float(a) - b) < 0.01 for a, b in zip(saved, [10, 50, 1, 120])), saved)
+        mel_q("playbackOptions -e -min 1 -max 200;")
+        QTest.qWait(160)
+        w.make_time_slider_menu()
+        popup = w.property("timeSliderMenu")
+        menus.append(popup)
+        act = find_action(popup, "Start/End", "Set Range To") if popup else None
+        check("Time Slider Set Range To Start/End has the saved-range tooltip",
+              act is not None and act.toolTip() == "The range the scene was saved with",
+              act.toolTip() if act else None)
+        if act is not None:
+            act.trigger()
+        QTest.qWait(260)
+        check("Time Slider Start/End restores the saved playback range",
+              abs(float(mel_q("playbackOptions -q -min")) - 10) < 0.01 and
+              abs(float(mel_q("playbackOptions -q -max")) - 50) < 0.01,
+              (mel_q("playbackOptions -q -min"), mel_q("playbackOptions -q -max")))
+        if popup:
+            popup.hide()
+        mel_q("playbackOptions -e -min 1 -max 200;")
+        QTest.qWait(120)
+        w.make_range_slider_menu()
+        rpop = w.property("rangeSliderMenu")
+        menus.append(rpop)
+        ract = find_action(rpop, "Start/End", "Set Range To") if rpop else None
+        check("Range Slider Set Range To Start/End has the saved-range tooltip",
+              ract is not None and ract.toolTip() == "The range the scene was saved with",
+              ract.toolTip() if ract else None)
+        if ract is not None:
+            ract.trigger()
+        QTest.qWait(260)
+        check("Range Slider Start/End restores the saved playback range",
+              abs(float(mel_q("playbackOptions -q -min")) - 10) < 0.01 and
+              abs(float(mel_q("playbackOptions -q -max")) - 50) < 0.01,
+              (mel_q("playbackOptions -q -min"), mel_q("playbackOptions -q -max")))
+        if rpop:
+            rpop.hide()
+        mel_q("file -new -force; playbackOptions -e -min 3 -max 30;")
+        QTest.qWait(200)
+        w.make_time_slider_menu()
+        popup = w.property("timeSliderMenu")
+        menus.append(popup)
+        act = find_action(popup, "Start/End", "Set Range To") if popup else None
+        if act is not None:
+            act.trigger()
+        QTest.qWait(180)
+        check("Start/End with no saved configuration leaves the playback range safely",
+              abs(float(mel_q("playbackOptions -q -min")) - 3) < 0.01 and
+              abs(float(mel_q("playbackOptions -q -max")) - 30) < 0.01,
+              (mel_q("playbackOptions -q -min"), mel_q("playbackOptions -q -max")))
+        if popup:
+            popup.hide()
+    except Exception:
+        failures.append("saved_playback_range exception")
+        with open(RESULT, "a") as f:
+            f.write("FAIL saved_playback_range exception " + traceback.format_exc() + "\n")
+    done()
+
+stages = [setup, layout, interaction, time_menu, range_menu, options_sync, view_zoom_pan, time_display, timecode_rates, prefs_loop, key_ticks, time_slider_menu_modes, themes, theme_fields, range_selectors, character_sets, scripted_character_boxes, timeline_selection, custom_time_control_colors, saved_playback_range]
 
 QtCore.QTimer.singleShot(1000, lambda: step_through(stages))
 ''')

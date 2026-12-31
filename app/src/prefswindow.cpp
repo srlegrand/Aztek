@@ -616,7 +616,7 @@ void MainWindow::apply_prefs() {
     exec_quiet("undoInfo", QJsonObject{{"limit", undo_len}});
     if (time_slider_) time_slider_->set_tick_width(s.value("prefs/keyTickSize", 2).toInt());
     const QString key_ticks = s.value("prefs/keyTicks", "Active").toString();
-    const QString show_keys = key_ticks == "None" ? "none" : key_ticks == "Selected" ? "selected" : "active";
+    const QString show_keys = key_ticks == "None" ? "none" : key_ticks == "Selected" ? "mainChannelBox" : "active";
     exec_quiet("timeControl", QJsonObject{{"edit", true}, {"showKeys", show_keys}});
     if (time_slider_) time_slider_->set_show_keys(show_keys);
     const QString sp = s.value("prefs/playbackSpeed", "Real-time").toString();

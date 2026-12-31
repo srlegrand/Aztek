@@ -129,6 +129,22 @@ QAction* unavailable(QMenu* menu, const QString& label) {
     return a;
 }
 
+// Runs a TimeSliderMenu.mel procedure, loading the bundled script first when it is not loaded yet.
+void time_slider_proc(const QString& call) {
+    mel_action(QString("if (exists(\"timeSliderCutKey\") == 0) source \"TimeSliderMenu\"; %1").arg(call));
+}
+
+// Set Range To > Start/End: the playback range the scene was saved with, when it has one.
+void restore_saved_playback_range() {
+    const QJsonValue saved = ask("aztekSavedPlaybackRange");
+    if (saved.isArray() && saved.toArray().size() >= 4) {
+        time_slider_proc("setPlaybackRangeToStartEnd;");
+        return;
+    }
+    mel_action("if (objExists(\"sceneConfigurationScriptNode\") || objExists(\"animationScriptNode\")) { "
+               "if (exists(\"setPlaybackRangeToStartEnd\") == 0) source \"TimeSliderMenu\"; setPlaybackRangeToStartEnd; }");
+}
+
 } // namespace
 
 MainWindow::MainWindow() {
@@ -2190,7 +2206,7 @@ void MainWindow::sync_time_range() {
     range_slider_->set(ast, mn, mx, aet);
     time_slider_->set_range(mn, mx);
     const double fr = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"framesPerSecond"}}}).toDouble(24);
-    const bool field_tc = time_display_ == "fulltimecode" || time_display_ == "timecode";
+    const bool field_tc = time_display_ == "fulltimecode";
     for (TimeField* sb : {current_frame_, anim_start_, anim_end_}) sb->set_timecode(field_tc, fr);
     time_slider_->set_timecode(time_display_ != "frame", fr);
     range_slider_->set_timecode(time_display_ != "frame", fr);
@@ -2244,9 +2260,10 @@ void MainWindow::sync_slider_selectors() {
             character_set_box_->clear();
             for (int i = 0; i < labels.size(); ++i) character_set_box_->addItem(labels[i], datas[i]);
         }
+        const QString target = multiple ? QString("__multiple__") : (current.size() == 1 && characters.contains(current[0]) ? current[0] : QString());
         int idx = 0;
         for (int i = 0; i < character_set_box_->count(); ++i)
-            if (character_set_box_->itemText(i) == display) {
+            if (character_set_box_->itemData(i).toString() == target) {
                 idx = i;
                 break;
             }
@@ -2286,9 +2303,10 @@ void MainWindow::sync_slider_selectors() {
             anim_layer_box_->clear();
             for (int i = 0; i < labels.size(); ++i) anim_layer_box_->addItem(labels[i], datas[i]);
         }
+        const QString target = multiple ? QString("__multiple__") : (selected.isEmpty() ? QString() : selected[0]);
         int idx = 0;
         for (int i = 0; i < anim_layer_box_->count(); ++i)
-            if (anim_layer_box_->itemText(i) == display) {
+            if (anim_layer_box_->itemData(i).toString() == target) {
                 idx = i;
                 break;
             }
@@ -2322,10 +2340,7 @@ void MainWindow::refresh_state() {
         current_frame_->setValue(int(now));
         current_frame_->blockSignals(false);
     }
-    QJsonValue keys = ask("keyTimes");
-    QVector<double> kt;
-    for (const QJsonValue& k : keys.toArray()) kt.append(k.toDouble());
-    time_slider_->set_keys(kt);
+    time_slider_->refresh_keys();
     {
         QVector<TimeSlider::Bookmark> bms;
         for (const QJsonValue& v : query("bookmarks").toArray()) {
@@ -2336,10 +2351,6 @@ void MainWindow::refresh_state() {
         }
         time_slider_->set_bookmarks(bms);
     }
-    QVector<double> bd;
-    if (!kt.isEmpty())
-        for (const QJsonValue& k : ask("keyframe", QJsonObject{{"query", true}, {"queried", QJsonArray{"breakdown"}}}).toArray()) bd.append(k.toDouble());
-    time_slider_->set_breakdowns(bd);
     auto_key_->blockSignals(true);
     auto_key_->setChecked(ask("autoKeyframe", QJsonObject{{"query", true}}).toBool());
     auto_key_->blockSignals(false);
@@ -2912,7 +2923,7 @@ void MainWindow::apply_time_display(const QString& mode) {
     time_display_ = mode;
     const double fr = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"framesPerSecond"}}}).toDouble(24);
     const bool slider_tc = mode != "frame";
-    const bool field_tc = mode == "fulltimecode" || mode == "timecode";
+    const bool field_tc = mode == "fulltimecode";
     for (TimeField* sb : {current_frame_, anim_start_, anim_end_}) sb->set_timecode(field_tc, fr);
     time_slider_->set_timecode(slider_tc, fr);
     range_slider_->set_timecode(slider_tc, fr);
@@ -2921,49 +2932,42 @@ void MainWindow::apply_time_display(const QString& mode) {
 
 QMenu* MainWindow::make_time_slider_menu() {
     auto* m = new QMenu(this);
-    QString range = time_slider_->has_selection() ? time_slider_->range_text() : QString::number(time_slider_->time());
-    auto keyed = [this, range](const QString& command, QJsonObject call = QJsonObject()) {
-        call["time"] = range;
-        call["includeUpperBound"] = false;
-        const QJsonValue curves = query("timeSliderCurves");
-        if (curves.isArray()) call["args"] = curves;
-        return [command, call] { exec(command, call); };
+    QString shown_keys = ask("timeControl", QJsonObject{{"query", true}, {"queried", QJsonArray{"showKeys"}}}).toString("active");
+    if (shown_keys == "selected") shown_keys = "mainChannelBox";
+    const bool keys_enabled = shown_keys != "none";
+    auto key_action = [&](QMenu* menu, const QString& label, const QString& call, const QString& tip = QString()) {
+        QAction* a = menu->addAction(label, [call] { time_slider_proc(call); });
+        if (!tip.isEmpty()) a->setToolTip(tip);
+        if (!keys_enabled) a->setEnabled(false);
+        return a;
     };
-    m->addAction("Cut", keyed("cutKey"))->setToolTip("Cut the keys in the range");
-    m->addAction("Copy", keyed("copyKey"))->setToolTip("Copy the keys in the range");
+    key_action(m, "Cut", "timeSliderCutKey;", "Cut the keys in the range");
+    key_action(m, "Copy", "timeSliderCopyKey;", "Copy the keys in the range");
     QMenu* paste = m->addMenu("Paste");
-    paste->addAction("Paste", [this] { exec("pasteKey", QJsonObject{{"time", time_slider_->time()}, {"option", "merge"}}); })
-        ->setToolTip("Paste the copied keys at the current time or into the range");
-    paste->addAction("Paste Connect", keyed("pasteKey", QJsonObject{{"option", "merge"}, {"connect", true}}))
-        ->setToolTip("Paste the copied keys, offset to join the existing curve");
-    m->addAction("Delete", keyed("cutKey", QJsonObject{{"clear", true}}))->setToolTip("Delete the keys in the range");
+    if (!keys_enabled) paste->menuAction()->setEnabled(false);
+    key_action(paste, "Paste", "timeSliderPasteKey 0;", "Paste the copied keys at the current time or into the range");
+    key_action(paste, "Paste Connect", "timeSliderPasteKey 1;", "Paste the copied keys, offset to join the existing curve");
+    key_action(m, "Delete", "timeSliderClearKey;", "Delete the keys in the range");
     m->addSeparator();
-    m->addAction("Snap", [this] {
-        QJsonObject call;
-        const QJsonValue curves = query("timeSliderCurves");
-        if (curves.isArray()) call["args"] = curves;
-        call["includeUpperBound"] = false;
-        call["time"] = time_slider_->has_selection() ? time_slider_->range_text() : QString::number(time_slider_->time());
-        exec("snapKey", call);
+    QAction* snap = m->addAction("Snap", [this] {
+        const QString mode = ask("timeControl", QJsonObject{{"query", true}, {"queried", QJsonArray{"showKeys"}}}).toString("active");
+        if (mode == "none") return;
+        time_slider_proc("timeSliderSnapKey;");
         if (time_slider_->has_selection()) time_slider_->clear_selection();
-    })->setToolTip("Move the keys in the range onto whole frames");
+    });
+    snap->setToolTip("Move the keys in the range onto whole frames");
+    if (!keys_enabled) snap->setEnabled(false);
     QMenu* keys = m->addMenu("Keys");
-    keys->addAction("Convert to Key", keyed("keyframe", QJsonObject{{"edit", true}, {"breakdown", false}}));
-    keys->addAction("Convert to Breakdown", keyed("keyframe", QJsonObject{{"edit", true}, {"breakdown", true}}));
-    const QString from = QString::number(time_slider_->time()) + ":";
-    keys->addAction("Add Inbetween", [this, from] {
-        exec("keyframe", QJsonObject{{"edit", true}, {"time", from}, {"relative", true}, {"timeChange", 1}, {"option", "over"}});
-    });
-    keys->addAction("Remove Inbetween", [this, from] {
-        exec("keyframe", QJsonObject{{"edit", true}, {"time", from}, {"relative", true}, {"timeChange", -1}, {"option", "over"}});
-    });
+    if (!keys_enabled) keys->menuAction()->setEnabled(false);
+    key_action(keys, "Convert to Key", "timeSliderEditKeys makeKey;");
+    key_action(keys, "Convert to Breakdown", "timeSliderEditKeys makeBreakdown;");
+    key_action(keys, "Add Inbetween", "timeSliderEditKeys addInbetween;");
+    key_action(keys, "Remove Inbetween", "timeSliderEditKeys removeInbetween;");
     QMenu* tan = m->addMenu("Tangents");
-    for (const char* t : {"Spline", "Linear", "Clamped", "Stepped", "Flat", "Plateau", "Auto"}) {
-        const QString label(t);
-        const QString type = label.toLower();
-        tan->addAction(label, keyed("keyTangent", QJsonObject{{"inTangentType", type == "stepped" ? "clamped" : type},
-                                                              {"outTangentType", type == "stepped" ? "step" : type}}));
-    }
+    if (!keys_enabled) tan->menuAction()->setEnabled(false);
+    for (auto [label, type] : {std::pair{"Spline", "spline"}, {"Linear", "linear"}, {"Clamped", "clamped"},
+                               {"Stepped", "step"}, {"Flat", "flat"}, {"Plateau", "plateau"}, {"Auto", "auto"}})
+        key_action(tan, label, QString("timeSliderSetTangent %1;").arg(type));
     QMenu* pencil = m->addMenu("Blue Pencil");
     for (const char* label : {"Insert Blue Pencil Frame", "Duplicate Blue Pencil Frame", "Delete Blue Pencil Frame"})
         unavailable(pencil, label);
@@ -2975,7 +2979,7 @@ QMenu* MainWindow::make_time_slider_menu() {
     pencil->addSeparator();
     QMenu* display = pencil->addMenu("Display Frames");
     for (const char* label : {"Always", "Active Selection", "Off"}) unavailable(display, label);
-    m->addAction("Create Shot", [this] { mel_action("createShotViaTimelineSelection;"); })
+    m->addAction("Create Shot", [this] { time_slider_proc("createShotViaTimelineSelection;"); })
         ->setToolTip("Create a shot from the timeline selection");
     auto* channels = m->addAction("Show Key Channels");
     channels->setCheckable(true);
@@ -2995,13 +2999,12 @@ QMenu* MainWindow::make_time_slider_menu() {
         a->setChecked(qFuzzyCompare(pbs, s.speed) && qFuzzyCompare(max_pbs, s.max));
     }
 
-    const QString shown_keys = ask("timeControl", QJsonObject{{"query", true}, {"queried", QJsonArray{"showKeys"}}}).toString("active");
     QMenu* tick_menu = m->addMenu("Display Key Ticks");
     struct Tick { const char* label; QString mode; };
-    for (Tick t : {Tick{"Active", "active"}, Tick{"Channel Box", "selected"}, Tick{"None", "none"}}) {
+    for (Tick t : {Tick{"Active", "active"}, Tick{"Channel Box", "mainChannelBox"}, Tick{"None", "none"}}) {
         QAction* a = tick_menu->addAction(t.label, [this, t] {
             exec("timeControl", QJsonObject{{"edit", true}, {"showKeys", t.mode}});
-            QSettings().setValue("prefs/keyTicks", t.mode == "none" ? "None" : t.mode == "selected" ? "Selected" : "Active");
+            QSettings().setValue("prefs/keyTicks", t.mode == "none" ? "None" : t.mode == "mainChannelBox" ? "Selected" : "Active");
             Host::get()->poke();
         });
         a->setCheckable(true);
@@ -3035,11 +3038,9 @@ QMenu* MainWindow::make_time_slider_menu() {
     }
 
     QMenu* set_range = m->addMenu("Set Range To");
-    set_range->addAction("Start/End", [this] {
-        exec_quiet("playbackOptions", QJsonObject{{"minTime", anim_start_->value()}, {"maxTime", anim_end_->value()}});
-        sync_time_range();
-    })->setToolTip("The range the scene was saved with");
-    set_range->addAction("Min/Max", [this] { mel_action("setPlaybackRangeToMinMax;"); })
+    set_range->addAction("Start/End", [] { restore_saved_playback_range(); })
+        ->setToolTip("The range the scene was saved with");
+    set_range->addAction("Min/Max", [] { time_slider_proc("setPlaybackRangeToMinMax;"); })
         ->setToolTip("The first and last keys in the scene");
     set_range->addAction("Selected", [this] {
         const QJsonArray a = ask("timeControl", QJsonObject{{"query", true}, {"queried", QJsonArray{"rangeArray"}}}).toArray();
@@ -3047,8 +3048,8 @@ QMenu* MainWindow::make_time_slider_menu() {
         exec_quiet("playbackOptions", QJsonObject{{"minTime", a[0].toDouble()}, {"maxTime", a[1].toDouble() - 1}});
         sync_time_range();
     })->setToolTip("The range highlighted on the time slider");
-    set_range->addAction("Enabled Clips", [this] { mel_action("setPlaybackRangeToEnabledClips;"); });
-    set_range->addAction("Sound", [this] { mel_action("setPlaybackRangeToSound;"); });
+    set_range->addAction("Enabled Clips", [] { time_slider_proc("setPlaybackRangeToEnabledClips;"); });
+    set_range->addAction("Sound", [] { time_slider_proc("setPlaybackRangeToSound;"); });
     unavailable(set_range, "Preferences");
 
     QMenu* display_menu = m->addMenu("Time Display");
@@ -3118,17 +3119,16 @@ void MainWindow::time_slider_menu(QPoint global) {
 QMenu* MainWindow::make_range_slider_menu() {
     auto* m = new QMenu(this);
     QMenu* set_range = m->addMenu("Set Range To");
-    set_range->addAction("Start/End", [this] {
-        exec_quiet("playbackOptions", QJsonObject{{"minTime", anim_start_->value()}, {"maxTime", anim_end_->value()}});
-        sync_time_range();
-    });
-    set_range->addAction("Min/Max", [this] { mel_action("setPlaybackRangeToMinMax;"); });
+    set_range->addAction("Start/End", [] { restore_saved_playback_range(); })
+        ->setToolTip("The range the scene was saved with");
+    set_range->addAction("Min/Max", [] { time_slider_proc("setPlaybackRangeToMinMax;"); })
+        ->setToolTip("The first and last keys in the scene");
     set_range->addAction("Selected", [this] {
         const QJsonArray a = ask("timeControl", QJsonObject{{"query", true}, {"queried", QJsonArray{"rangeArray"}}}).toArray();
         if (a.size() < 2) return;
         exec_quiet("playbackOptions", QJsonObject{{"minTime", a[0].toDouble()}, {"maxTime", a[1].toDouble() - 1}});
         sync_time_range();
-    });
+    })->setToolTip("The range highlighted on the time slider");
     m->addSeparator();
     auto* frame_range = m->addAction("Frame Playback Range", [this] { time_slider_->reset_view(); });
     frame_range->setToolTip("Reset the Time Slider's zoom to the playback range");

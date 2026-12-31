@@ -3550,20 +3550,34 @@ fn time_control(s: &mut Session, a: &Args, scene: &aztek_ops::RunFn<Session>) ->
     Ok(json!(path))
 }
 
-/// timeControl -q -animCurveNames: the curves whose keys the slider shows, from its main list connection, or the
-/// selection; none when -showKeys is none.
+/// timeControl -q -animCurveNames: the curves whose keys the slider shows: the main list connection's or the active
+/// selection's in active mode, the main Channel Box's picked channels in Channel Box mode, and none when -showKeys is
+/// none.
 fn time_control_curves(s: &mut Session, id: Id, scene: &aztek_ops::RunFn<Session>) -> CmdResult {
     let shown = scene(s, &Args { positional: Vec::new(), flags: [("query".to_string(), json!(true)), ("queried".to_string(), json!(["showKeys"]))].into_iter().collect() })?;
-    if shown.as_str() == Some("none") {
+    let mode = shown.as_str().unwrap_or("active");
+    if mode == "none" {
         return Ok(json!([]));
+    }
+    if mode == "mainChannelBox" || mode == "selected" {
+        return Ok(json!(crate::channel_box::selected_curve_names(s)));
     }
     let conn = with_model(|m| m.get(id).and_then(|c| c.props.get("mainListConnection")).map(text)).unwrap_or_default();
     let objects: Vec<String> = if conn.is_empty() { s.graph.selection().iter().map(|&i| s.graph.path(i)).collect() } else { crate::script_objects::connection_objects(&conn).unwrap_or_default() };
     if objects.is_empty() {
         return Ok(json!([]));
     }
-    let r = s.run("keyframe", json!({"args": objects, "query": true, "name": true})).unwrap_or(json!([]));
-    Ok(r)
+    let mut names: Vec<String> = s.run("keyframe", json!({"args": objects, "query": true, "name": true})).ok().and_then(|v| v.as_array().cloned()).map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default();
+    // The selected animation layer's weight keys show with the active keys.
+    if aztek_scene::anim_time::slider_shows_layer_weight() {
+        for (_, c) in aztek_scene::anim_layers::selected_weight_curves(&s.graph) {
+            let n = s.graph.path(c);
+            if !names.contains(&n) {
+                names.push(n);
+            }
+        }
+    }
+    Ok(json!(names))
 }
 
 fn register_time_control(s: &mut Session) {
@@ -3598,6 +3612,15 @@ fn register_time_control(s: &mut Session) {
 
 pub fn register(s: &mut Session) {
     register_time_control(s);
+    s.register(
+        Cmd::new("aztekSavedPlaybackRange", "The playback range saved with the scene: min, max, animation start and end; empty when the scene has none.", |s, _a| {
+            Ok(match s.saved_playback {
+                Some((min, max, ast, aet)) => json!([min, max, ast, aet]),
+                None => json!([]),
+            })
+        })
+        .undoable(false),
+    );
     s.register(
         Cmd::new(
             "aztekTimeControlState",

@@ -975,28 +975,42 @@ int TimeSlider::hit_part(double x) const {
     if (!has_selection()) return 0;
     const auto [lo, hi] = selection_bounds();
     const double a = x_of(lo), b = x_of(hi);
-    const double left = a + 10.0, right = b - 10.0;
-    const bool narrow = b - a < 30.0;
-    if (!narrow) {
+    if (b - a >= 44.0) {
         if (x >= a - 4.0 && x <= a + 19.0) return 1;
         if (x >= b - 19.0 && x <= b + 4.0) return 3;
-    } else if (x >= a - 4.0 && x < left) {
-        return 1;
-    } else if (x <= b + 4.0 && x > right) {
-        return 3;
+        if (x > a && x < b) return 2;
+        return 0;
     }
-    if (x > a && x < b) return 2;
+    // Narrow selections show only the edge handles; split at the middle so the right handle always reaches the right
+    // edge rather than being swallowed by the left handle's zone.
+    const double mid = (a + b) * 0.5;
+    if (x >= a - 4.0 && x <= mid) return 1;
+    if (x > mid && x <= b + 4.0) return 3;
     return 0;
 }
 
 void TimeSlider::refresh_keys() {
-    QJsonValue keys = ask("keyTimes");
-    QVector<double> kt;
-    for (const QJsonValue& kv : keys.toArray()) kt.append(kv.toDouble());
+    QJsonArray args;
+    for (const QJsonValue& v : ask("timeControl", QJsonObject{{"query", true}, {"queried", QJsonArray{"animCurveNames"}}}).toArray()) args.append(v);
+    QVector<double> kt, bd;
+    if (!args.isEmpty()) {
+        QJsonObject tc{{"query", true}, {"queried", QJsonArray{"timeChange"}}, {"args", args}};
+        for (const QJsonValue& kv : ask("keyframe", tc).toArray()) kt.append(kv.toDouble());
+        if (!kt.isEmpty()) {
+            QJsonObject bdc{{"query", true}, {"queried", QJsonArray{"breakdown"}}, {"args", args}};
+            for (const QJsonValue& kv : ask("keyframe", bdc).toArray()) bd.append(kv.toDouble());
+        }
+    }
+    auto tidy = [](QVector<double>& v) {
+        std::sort(v.begin(), v.end());
+        QVector<double> out;
+        for (double t : v)
+            if (out.isEmpty() || std::abs(out.last() - t) > 1e-6) out.append(t);
+        v = out;
+    };
+    tidy(kt);
+    tidy(bd);
     keys_ = kt;
-    QVector<double> bd;
-    if (!kt.isEmpty())
-        for (const QJsonValue& kv : ask("keyframe", QJsonObject{{"query", true}, {"queried", QJsonArray{"breakdown"}}}).toArray()) bd.append(kv.toDouble());
     breakdowns_ = bd;
     update();
 }
@@ -1017,8 +1031,9 @@ void TimeSlider::rollback_preview() {
 
 QJsonObject TimeSlider::key_call(const char* cmd, double lo, double hi) {
     QJsonObject call{{"time", QString("%1:%2").arg(slider_time_text(lo), slider_time_text(hi))}, {"includeUpperBound", false}};
-    const QJsonValue curves = query("timeSliderCurves");
-    if (curves.isArray()) call["args"] = curves;
+    QJsonArray args;
+    for (const QJsonValue& v : ask("timeControl", QJsonObject{{"query", true}, {"queried", QJsonArray{"animCurveNames"}}}).toArray()) args.append(v);
+    if (!args.isEmpty()) call["args"] = args;
     Q_UNUSED(cmd);
     return call;
 }
@@ -1062,7 +1077,7 @@ bool TimeSlider::event(QEvent* e) {
 
 QString TimeSlider::range_text() const {
     double a = qMin(range_a_, range_b_), b = qMax(range_a_, range_b_);
-    return QString("%1:%2").arg(a).arg(b);
+    return QString("%1:%2").arg(slider_time_text(a), slider_time_text(b));
 }
 
 double TimeSlider::frame_at(int x) const {
@@ -1141,9 +1156,9 @@ void TimeSlider::paintEvent(QPaintEvent*) {
     const double box_w = qBound(9.0, w / qMax(1.0, span), 16.0);
     double box_left = current - box_w * 0.5;
     if (visible) {
-        QColor box = box_col;
+        QColor box = cur_color_.isValid() ? cur_color_ : box_col;
         if (!enabled_) box = token("disabled", colors, QPalette::Text, QPalette::Disabled);
-        else if (box == well) box = well.lighter(125);
+        else if (!cur_color_.isValid() && box == well) box = well.lighter(125);
         box_left = qBound(0.0, box_left, std::max(0.0, w - box_w));
         p.fillRect(QRectF(box_left, 0, box_w, height()), box);
     }
@@ -1173,6 +1188,7 @@ void TimeSlider::paintEvent(QPaintEvent*) {
         const bool inside = has_sel && m >= sel_lo - 1e-6 && m < sel_hi - 1e-6;
         p.setPen(inside ? sel_text : tick_col);
         p.drawLine(QPointF(x, tick_top), QPointF(x, tick_bottom));
+        p.setPen(fg_color_.isValid() ? fg_color_ : (inside ? sel_text : tick_col));
         p.drawText(QPointF(x + 3, label_baseline), frame_label(m, timecode_, fps_));
     }
     // Key ticks span the whole Time Slider height: red for keys, light green for breakdowns, white inside the
@@ -1205,7 +1221,7 @@ void TimeSlider::paintEvent(QPaintEvent*) {
         }
     // The current frame number sits in the lower row inside the shaded column, clear of the ruler labels above.
     if (visible) {
-        p.setPen(enabled_ ? bright_col : token("disabled", colors, QPalette::Text, QPalette::Disabled));
+        p.setPen(fg_color_.isValid() ? fg_color_ : (enabled_ ? bright_col : token("disabled", colors, QPalette::Text, QPalette::Disabled)));
         const double tw = fm.horizontalAdvance(cur_label);
         double tx = box_left + (box_w - tw) * 0.5;
         tx = qBound(2.0, tx, std::max(2.0, w - tw - 2.0));
@@ -1216,8 +1232,9 @@ void TimeSlider::paintEvent(QPaintEvent*) {
     if (has_sel && enabled_) {
         const double a = x_of(sel_lo), b = x_of(sel_hi);
         const double cy = 19.5;
-        const double left_cx = qBound(a + 4.0, a + 8.0, b - 4.0);
-        const double right_cx = qBound(a + 4.0, b - 8.0, b - 4.0);
+        const bool wide = b - a >= 44.0;
+        const double left_cx = wide ? qBound(a + 4.0, a + 8.0, b - 4.0) : a + qMin(4.0, (b - a) * 0.25);
+        const double right_cx = wide ? qBound(a + 4.0, b - 8.0, b - 4.0) : b - qMin(4.0, (b - a) * 0.25);
         const double mid_cx = a + (b - a) * 0.5;
         auto draw_handle = [&](double cx, int kind) {
             // kind: 1 left chevron, 2 both chevrons (move), 3 right chevron.
@@ -1244,7 +1261,7 @@ void TimeSlider::paintEvent(QPaintEvent*) {
             p.drawPath(path);
         };
         draw_handle(left_cx, 1);
-        draw_handle(mid_cx, 2);
+        if (wide) draw_handle(mid_cx, 2);
         draw_handle(right_cx, 3);
 
         QString left_badge, right_badge, center_badge;
@@ -1284,16 +1301,22 @@ void TimeSlider::paintEvent(QPaintEvent*) {
         };
         draw_badge(left_cx, left_badge);
         draw_badge(right_cx, right_badge);
-        draw_badge(mid_cx, center_badge);
+        if (wide) draw_badge(mid_cx, center_badge);
     }
 }
 
 void TimeSlider::cancel_drag() {
-    if (preview_applied_) {
-        rollback_preview();
-        if (range_a_ != range_b_) {
-            range_a_ = orig_lo_;
-            range_b_ = orig_hi_;
+    const bool had_range_drag = drag_ == Drag::Move || drag_ == Drag::ScaleLeft || drag_ == Drag::ScaleRight ||
+                                drag_ == Drag::Select || selecting_;
+    if (preview_applied_) rollback_preview();
+    if (had_range_drag) {
+        const double old_a = range_a_, old_b = range_b_;
+        range_a_ = orig_lo_;
+        range_b_ = orig_hi_;
+        if (range_a_ == range_b_) range_a_ = range_b_ = 0.0;
+        if (range_a_ != old_a || range_b_ != old_b) {
+            update();
+            notify_selection_range();
         }
     }
     panning_ = false;
@@ -1317,7 +1340,8 @@ void TimeSlider::mousePressEvent(QMouseEvent* e) {
     const double fr = snap_ ? std::round(raw_fr) : raw_fr;
     if (e->button() == Qt::MiddleButton) {
         panning_ = true;
-        pan_from_ = frame_at(int(e->position().x()));
+        pan_press_x_ = int(e->position().x());
+        pan_from_ = frame_at(pan_press_x_);
         pan_start_ = view_start_;
         pan_end_ = view_end_;
         setCursor(Qt::ClosedHandCursor);
@@ -1337,6 +1361,13 @@ void TimeSlider::mousePressEvent(QMouseEvent* e) {
         }
     }
     if (e->modifiers() & Qt::ShiftModifier) {
+        if (has_selection()) {
+            const auto [lo, hi] = selection_bounds();
+            orig_lo_ = lo;
+            orig_hi_ = hi;
+        } else {
+            orig_lo_ = orig_hi_ = 0.0;
+        }
         selecting_ = true;
         drag_ = Drag::Select;
         range_a_ = fr;
@@ -1375,7 +1406,8 @@ void TimeSlider::mousePressEvent(QMouseEvent* e) {
 void TimeSlider::mouseMoveEvent(QMouseEvent* e) {
     if (!enabled_) return;
     if (panning_) {
-        const double d = frame_at(int(e->position().x())) - pan_from_;
+        const double span = pan_end_ - pan_start_;
+        const double d = double(int(e->position().x()) - pan_press_x_) / qMax(1, width()) * span;
         if (d != 0) zoomed_ = true;
         view_start_ = pan_start_ - d;
         view_end_ = pan_end_ - d;
@@ -1606,6 +1638,92 @@ void SoundStrip::mouseReleaseEvent(QMouseEvent* e) {
 // ---------------------------------------------------------------------------------------------------------------------
 // Range slider
 
+static QString range_frame_text(double v, bool timecode, double fps) {
+    return timecode ? frame_label(v, true, fps) : slider_frame_text(v);
+}
+
+class RangeEditor : public QDoubleSpinBox {
+public:
+    explicit RangeEditor(QWidget* parent = nullptr) : QDoubleSpinBox(parent) {
+        setButtonSymbols(QAbstractSpinBox::NoButtons);
+        setAlignment(Qt::AlignCenter);
+        setDecimals(6);
+        setRange(-100000.0, 100000.0);
+        setKeyboardTracking(false);
+        setCorrectionMode(QAbstractSpinBox::CorrectToNearestValue);
+    }
+    void set_timecode(bool on, double fps) {
+        const double rate = qMax(1.0, fps);
+        if (timecode_ == on && qFuzzyCompare(fps_, rate)) return;
+        timecode_ = on;
+        fps_ = rate;
+        if (lineEdit()) lineEdit()->setText(textFromValue(value()));
+    }
+protected:
+    QString textFromValue(double value) const override {
+        if (!timecode_) {
+            if (std::abs(value - std::round(value)) < 1e-9) return QString::number(qint64(std::llround(value)));
+            QString s = QString::number(value, 'f', 6);
+            while (s.contains('.') && s.endsWith('0')) s.chop(1);
+            if (s.endsWith('.')) s.chop(1);
+            return s;
+        }
+        return frame_label(value, true, fps_);
+    }
+    double valueFromText(const QString& text) const override {
+        if (!timecode_ || !text.contains(':')) {
+            bool ok = false;
+            const double v = text.trimmed().toDouble(&ok);
+            return ok ? v : value();
+        }
+        QString body = text.trimmed();
+        const bool neg = body.startsWith('-');
+        if (neg) body.remove(0, 1);
+        const QStringList parts = body.split(':');
+        if (parts.size() != 4) return value();
+        const int rate = nominal_rate(fps_);
+        const int ff = parts[3].toInt();
+        const int ss = parts[2].toInt() + ff / rate;
+        const int mm = parts[1].toInt() + ss / 60;
+        const int hh = parts[0].toInt() + mm / 60;
+        const int total = ((hh * 60 + (mm % 60)) * 60 + (ss % 60)) * rate + (ff % rate);
+        return neg ? -total : total;
+    }
+    QValidator::State validate(QString& input, int& pos) const override {
+        Q_UNUSED(pos);
+        if (timecode_) {
+            QString s = input.trimmed();
+            if (s.startsWith('-')) s.remove(0, 1);
+            if (s.isEmpty()) return QValidator::Intermediate;
+            for (QChar ch : s)
+                if (!ch.isDigit() && ch != ':') return QValidator::Invalid;
+            const QStringList parts = s.split(':');
+            if (parts.size() > 4) return QValidator::Invalid;
+            for (int i = 0; i < parts.size(); ++i)
+                if (parts[i].isEmpty() || parts[i].size() > (i == 0 ? 4 : 2)) return QValidator::Intermediate;
+            return parts.size() == 4 ? QValidator::Acceptable : QValidator::Intermediate;
+        }
+        QString s = input.trimmed();
+        if (s.isEmpty() || s == "-") return QValidator::Intermediate;
+        if (s.startsWith('-')) s.remove(0, 1);
+        bool dot = false, digit = false;
+        for (QChar ch : s) {
+            if (ch.isDigit()) {
+                digit = true;
+            } else if (ch == '.' && !dot) {
+                dot = true;
+            } else {
+                return QValidator::Invalid;
+            }
+        }
+        if (!digit || s.endsWith('.')) return QValidator::Intermediate;
+        return QValidator::Acceptable;
+    }
+private:
+    bool timecode_ = false;
+    double fps_ = 24;
+};
+
 namespace {
 QFont range_label_font(const QFont& base) {
     QFont f = base;
@@ -1620,13 +1738,11 @@ RangeSlider::RangeSlider(QWidget* parent) : QWidget(parent) {
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     setObjectName("rangeSlider");
     setMouseTracking(true);
-    editor_ = new TimeField(this);
+    editor_ = new RangeEditor(this);
     editor_->setObjectName("rangeValueEdit");
-    editor_->setButtonSymbols(QAbstractSpinBox::NoButtons);
-    editor_->setAlignment(Qt::AlignCenter);
     editor_->setFixedHeight(24);
     editor_->hide();
-    connect(editor_, &QSpinBox::editingFinished, this, &RangeSlider::commit_editor);
+    connect(editor_, &QAbstractSpinBox::editingFinished, this, &RangeSlider::commit_editor);
     editor_->installEventFilter(this);
     if (QLineEdit* edit = editor_->findChild<QLineEdit*>()) edit->installEventFilter(this);
 }
@@ -1664,7 +1780,7 @@ QRectF RangeSlider::label_rect(bool start) const {
     const double a = qBound(0.0, x_of(min_), double(width()));
     const double b = qBound(0.0, x_of(max_), double(width()));
     const double bar_y = 7.0, bar_h = std::max(1.0, height() - 9.0), gw = 10.0;
-    const QString text = frame_label(start ? min_ : max_, timecode_, fps_);
+    const QString text = range_frame_text(start ? min_ : max_, timecode_, fps_);
     const int tw = fm.horizontalAdvance(text);
     if (b - a >= 48) {
         const double x = start ? a + gw + 4 : b - gw - 4 - tw;
@@ -1682,9 +1798,9 @@ void RangeSlider::open_editor(bool start) {
     editing_start_ = start;
     const double val = start ? min_ : max_;
     editor_->set_timecode(timecode_, fps_);
-    editor_->setValue(int(std::llround(val)));
+    editor_->setValue(val);
     const QFontMetrics fm(range_label_font(font()));
-    const int w = qMax(38, fm.horizontalAdvance(frame_label(val, timecode_, fps_)) + 26);
+    const int w = qMax(38, fm.horizontalAdvance(range_frame_text(val, timecode_, fps_)) + 26);
     const double a = qBound(0.0, x_of(min_), double(width()));
     const double b = qBound(0.0, x_of(max_), double(width()));
     const int x = start ? int(a + 12) : int(b - w + 10);
@@ -1702,13 +1818,13 @@ void RangeSlider::open_editor(bool start) {
 void RangeSlider::commit_editor() {
     if (!editing_) return;
     editing_ = false;
-    const int value = editor_ ? editor_->value() : int(editing_start_ ? min_ : max_);
+    const double value = editor_ ? editor_->value() : (editing_start_ ? min_ : max_);
     if (editor_) editor_->hide();
     double mn = min_, mx = max_;
     if (editing_start_)
-        mn = std::clamp(double(value), ast_, std::max(ast_, mx - 1.0));
+        mn = std::clamp(value, ast_, std::max(ast_, mx - 1.0));
     else
-        mx = std::clamp(double(value), mn + 1.0, std::max(mn + 1.0, aet_));
+        mx = std::clamp(value, mn + 1.0, std::max(mn + 1.0, aet_));
     if (mn != min_ || mx != max_) {
         min_ = mn;
         max_ = mx;
@@ -1774,8 +1890,8 @@ void RangeSlider::paintEvent(QPaintEvent*) {
     const QFont f = range_label_font(font());
     p.setFont(f);
     p.setPen(label);
-    const QString start_label = frame_label(min_, timecode_, fps_);
-    const QString end_label = frame_label(max_, timecode_, fps_);
+    const QString start_label = range_frame_text(min_, timecode_, fps_);
+    const QString end_label = range_frame_text(max_, timecode_, fps_);
     if (b - a >= 48) {
         if (!(editing_ && editing_start_))
             p.drawText(QRectF(a + gw + 4, bar.y(), b - a - 2 * gw - 8, bar.height()),
