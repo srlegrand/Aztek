@@ -160,6 +160,27 @@ def phase_trax():
         ss3 = cmds.sound("lead", query=True, sourceStart=True)
         check("right trim refuses an empty source range", near(se3, ss3 + 1.0, 1e-4) and near(length3, 1.0, 1e-4), (ss3, se3, length3))
 
+        # A raw negative sourceStart is clamped by the Trax query to the file start; right trim must grow from the
+        # effective end (12), not from sourceStart + length = 0.
+        app.processEvents()
+        cmds.sound("lead", edit=True, sourceStart=-12, sourceEnd=12)
+        QTest.qWait(250)
+        app.processEvents()
+        canvas = [w for w in app.allWidgets() if w.objectName() == "traxCanvas"][0]
+        tpp, x_of = geometry(canvas)
+        off_neg = float(cmds.sound("lead", query=True, offset=True))
+        right = int(x_of(off_neg + 12.0)) - 3
+        QTest.mousePress(canvas, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(right, 56))
+        QTest.mouseMove(canvas, QtCore.QPoint(right + 120, 56))
+        QTest.mouseRelease(canvas, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(right + 120, 56))
+        QTest.qWait(250)
+        se_neg = float(cmds.sound("lead", query=True, sourceEnd=True))
+        off_after = float(cmds.sound("lead", query=True, offset=True))
+        length_neg = float(cmds.sound("lead", query=True, length=True))
+        check("negative sourceStart is clamped so right trim grows from the effective end",
+              se_neg > 12.5 and near(off_after, off_neg, 0.05) and near(length_neg, se_neg, 0.05),
+              (off_neg, off_after, se_neg, length_neg))
+
         # Delete the selected sound.
         app.processEvents()
         canvas = [w for w in app.allWidgets() if w.objectName() == "traxCanvas"][0]

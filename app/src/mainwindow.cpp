@@ -1816,7 +1816,7 @@ void MainWindow::build_bottom() {
     current->set_base_width(51);
     connect(time_slider_, &TimeSlider::timeChanged, current, [current](double t) {
         current->blockSignals(true);
-        current->setValue(int(t));
+        current->setValue(qRound(t));
         current->blockSignals(false);
         exec_quiet("currentTime", QJsonObject{{"args", QJsonArray{t}}});
         Host::get()->poke();
@@ -1843,7 +1843,7 @@ void MainWindow::build_bottom() {
         time_slider_->set_time(t, false);
         time_slider_->blockSignals(false);
         current_frame_->blockSignals(true);
-        current_frame_->setValue(int(t));
+        current_frame_->setValue(qRound(t));
         current_frame_->blockSignals(false);
         const bool playing = tr["playing"].toBool();
         const bool draining = tr["draining"].toBool(false);
@@ -2150,7 +2150,7 @@ void MainWindow::stop_play() {
     time_slider_->set_time(now, false);
     time_slider_->blockSignals(false);
     current_frame_->blockSignals(true);
-    current_frame_->setValue(int(now));
+    current_frame_->setValue(qRound(now));
     current_frame_->blockSignals(false);
     show_play_state();
     Host::get()->poke();
@@ -2403,7 +2403,7 @@ void MainWindow::refresh_state() {
         time_slider_->set_time(now, false);
         time_slider_->blockSignals(false);
         current_frame_->blockSignals(true);
-        current_frame_->setValue(int(now));
+        current_frame_->setValue(qRound(now));
         current_frame_->blockSignals(false);
     }
     time_slider_->refresh_keys();

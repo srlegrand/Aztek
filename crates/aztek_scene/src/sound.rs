@@ -165,9 +165,12 @@ pub fn trax(g: &Graph) -> Value {
         if !g.node(id).is_some_and(|x| x.ty().is_a(TYPE)) {
             continue;
         }
-        let (start, end, total) = match span(g, id) {
-            Some((s, e, _, w)) => (s, e, w.seconds() * crate::anim::fps()),
-            None => (0.0, 0.0, 0.0),
+        let (start, end, total, source_start) = match span(g, id) {
+            Some((s, e, _, w)) => {
+                let total = w.seconds() * crate::anim::fps();
+                (s, e, total, val(g, id, "sourceStart").as_float().clamp(0.0, total))
+            }
+            None => (0.0, 0.0, 0.0, val(g, id, "sourceStart").as_float().max(0.0)),
         };
         out.push(json!({
             "name": g.path(id),
@@ -176,7 +179,8 @@ pub fn trax(g: &Graph) -> Value {
             "total": total,
             "offset": val(g, id, "offset").as_float(),
             "track": clamp_track(val_int(g, id, "track")),
-            "sourceStart": val(g, id, "sourceStart").as_float(),
+            // Match span's clamped source start so Trax trim math never starts from a negative/out-of-file frame.
+            "sourceStart": source_start,
             "sourceEnd": val(g, id, "sourceEnd").as_float(),
             "mute": val(g, id, "mute").as_bool(),
             "file": val(g, id, "filename").as_str(),
@@ -317,6 +321,9 @@ pub fn install(g: &mut Graph) {
             };
             if dirty {
                 SOUND_DIRTY.store(true, Ordering::Relaxed);
+                // Apply graph-side mute/delete/move/source edits to a live engine immediately, without waiting for the
+                // shell timer or clock_step (batch and headless playback runs the audio thread independently).
+                refresh_if_dirty(g);
             }
         }),
         false,
@@ -343,8 +350,10 @@ pub fn has_audible_clips(g: &Graph) -> bool {
 }
 
 pub fn refresh_if_dirty(g: &Graph) {
-    if SOUND_DIRTY.swap(false, Ordering::Relaxed) && audio::is_playing() {
-        audio::set_clips(playable_clips(g));
+    if SOUND_DIRTY.load(Ordering::Relaxed) && (audio::is_playing() || audio::is_draining()) {
+        if SOUND_DIRTY.swap(false, Ordering::Relaxed) {
+            audio::set_clips(playable_clips(g));
+        }
     }
 }
 
@@ -634,7 +643,8 @@ pub fn register(c: &mut Commands<Session>) {
         CommandDef::<Session>::new(
             "aztekSoundEngineStatus",
             "The shared audio engine's state: playing, forward, perFrame, draining, frame, device, sampleRate, speed, fps and error.",
-            |_s, _a| {
+            |s, _a| {
+                refresh_if_dirty(&s.graph);
                 let info = engine_snapshot();
                 let (device, rate, error) = match &info.device {
                     audio::DeviceState::Idle => ("idle", 0u32, Value::Null),

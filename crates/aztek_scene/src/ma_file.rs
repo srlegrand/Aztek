@@ -4081,8 +4081,8 @@ fn build(s: &mut Session, doc: &Doc, import: bool) -> Vec<String> {
     let mut fps_changed = false;
     if !import || take_rate {
         if let Some(f) = doc.fps {
-            // Adopting the file's frame rate changes the scene's rate only; it must not retime existing keys,
-            // ranges or sounds the way playbackOptions -framesPerSecond does.
+            // Adopting the file's frame rate changes the scene's rate only; like playbackOptions -framesPerSecond,
+            // it does not retime existing keys, ranges or sounds.
             if (f - anim::fps()).abs() > 1e-12 {
                 anim::set_fps(f);
                 crate::sound::engine_configure();

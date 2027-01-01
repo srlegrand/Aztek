@@ -781,3 +781,35 @@ fn scene_open_and_deserialize_sync_engine_time_and_clock_does_not_clobber_scene(
     reset_time(&mut u);
     reset_time(&mut v);
 }
+
+#[test]
+fn trax_clamps_negative_and_out_of_range_source_start() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut s = Session::new();
+    reset_time(&mut s);
+    sound::engine_reset(1.0);
+    let f = wav();
+    run(&mut s, "sound", json!({"file": f, "offset": 10.0, "name": "tone"}));
+    // A raw negative sourceStart is outside the file; span clamps it to 0, so Trax must report the clamped source
+    // start and a matching 12-frame clip from offset 10 to 22.
+    run(&mut s, "sound", json!({"args": ["tone"], "edit": true, "sourceStart": -12.0, "sourceEnd": 12.0}));
+    let list = sound::trax(&s.graph);
+    let item = &list.as_array().unwrap()[0];
+    assert_eq!(item["sourceStart"].as_f64(), Some(0.0));
+    assert_eq!(item["sourceEnd"].as_f64(), Some(12.0));
+    assert_eq!(item["start"].as_f64(), Some(10.0));
+    assert_eq!(item["end"].as_f64(), Some(22.0));
+    // The Trax trim formula sourceStart + (end - start) is therefore the effective source end (12), not 0.
+    let end_src = item["sourceStart"].as_f64().unwrap() + (item["end"].as_f64().unwrap() - item["start"].as_f64().unwrap());
+    assert!((end_src - 12.0).abs() < 1e-9, "trim end source is {end_src}");
+    // Beyond the file end clamps to the file's total length in the query while span stays empty.
+    run(&mut s, "sound", json!({"args": ["tone"], "edit": true, "sourceStart": 100.0, "sourceEnd": 120.0}));
+    let list = sound::trax(&s.graph);
+    let item = &list.as_array().unwrap()[0];
+    assert_eq!(item["sourceStart"].as_f64(), Some(24.0));
+    assert_eq!(item["total"].as_f64(), Some(24.0));
+    assert_eq!(item["start"].as_f64(), Some(10.0));
+    assert_eq!(item["end"].as_f64(), Some(10.0));
+    sound::engine_reset(1.0);
+    reset_time(&mut s);
+}

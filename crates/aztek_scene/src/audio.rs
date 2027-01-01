@@ -240,8 +240,26 @@ impl Transport {
         }
         self.forward = forward;
         self.playing = true;
-        self.loop_phase = self.phase_of(self.frame);
-        self.audio_frame = self.frame;
+        match self.loop_mode {
+            LoopMode::Continuous => {
+                // Start from the normalized loop phase so a current time outside the playback range never samples
+                // the first block outside [min, max].
+                let len = self.max - self.min;
+                let phase = self.phase_of(self.frame);
+                self.loop_phase = phase;
+                self.audio_frame = self.min + phase;
+                self.frame = self.min + phase.min(len);
+            }
+            LoopMode::Oscillate => {
+                self.frame = self.frame.clamp(self.min, self.max);
+                self.loop_phase = self.phase_of(self.frame);
+                self.audio_frame = self.frame;
+            }
+            LoopMode::Once => {
+                self.loop_phase = self.phase_of(self.frame);
+                self.audio_frame = self.frame;
+            }
+        }
     }
 
     pub fn stop(&mut self) {
@@ -794,11 +812,12 @@ fn start_shared(shared: &Arc<Shared>, frame: f64, forward: bool, settings: &Tran
     st.transport.configure(settings);
     st.clips = clips;
     st.transport.start(frame, forward);
+    let start_frame = st.transport.frame;
     if !was_playing && matches!(st.device, DeviceState::Unavailable(_)) {
         st.device = DeviceState::Idle;
     }
     st.pending.clear();
-    st.heard_frame = Some(frame);
+    st.heard_frame = Some(start_frame);
     st.self_stopped = false;
     st.generation = st.generation.wrapping_add(1);
     if active && (was_playing || pending_flush || had_tail) {
@@ -1415,9 +1434,9 @@ where
                 if !callback_sink {
                     if let Some(q) = device.as_ref().and_then(|d| d.queued_frames()) {
                         let mut st = shared.state.lock().unwrap();
-                        if !st.transport.playing {
-                            reconcile_queued(&mut st, q);
-                        }
+                        // Reconcile completed queued blocks whichever way playback is stopping; the blocks still
+                        // queued on the device never reach the listener and are dropped below.
+                        reconcile_queued(&mut st, q);
                     }
                 }
                 if let Some(d) = device.as_mut() {
@@ -1427,15 +1446,19 @@ where
                 let mut st = shared.state.lock().unwrap();
                 if !st.transport.playing {
                     let frame = st.heard_frame.unwrap_or(st.transport.frame);
-                    st.transport.frame = frame;
+                    st.transport.seek(frame);
                     st.pending.clear();
                     st.heard_frame = Some(frame);
                     st.flush_applied = st.generation;
                     st.flush_wanted = false;
                     st.stop_done = st.stop_seq;
                 } else if st.transport.per_frame() {
+                    // Live realtime -> Play Every Frame: the device was rendering ahead of what was heard, so pause
+                    // on the last heard/reconciled frame instead of jumping forward by the queued latency.
+                    let frame = st.heard_frame.unwrap_or(st.transport.frame);
+                    st.transport.seek(frame);
                     st.pending.clear();
-                    st.heard_frame = Some(st.transport.frame);
+                    st.heard_frame = Some(frame);
                     st.flush_applied = st.generation;
                     st.flush_wanted = false;
                 }
@@ -2973,6 +2996,41 @@ mod tests {
     }
 
     #[test]
+    fn transport_start_outside_range_samples_the_clamped_start() {
+        let w = wave(8000, (0..100).map(|i| i as f32 / 100.0).collect());
+        let clips = vec![PlayableClip::new("ramp".into(), 0, w, 8000.0, 0.0, 0.0, 0.0, false)];
+        let mut t = Transport::new();
+        t.sample_rate = 8000;
+        let settings = |mode| TransportSettings { min: 10.0, max: 14.0, fps: 8000.0, loop_mode: mode, speed: 1.0, max_speed: 0.0, sound_enabled: true };
+        // Continuous below min starts at min, not at the raw out-of-range frame.
+        t.apply_settings(&settings(LoopMode::Continuous));
+        t.start(0.0, true);
+        let mut out = vec![0.0f32; 4];
+        t.render(&clips, &mut out);
+        assert!((out[0] - mix_at(&clips, 10.0)).abs() < 1e-6, "below-range start sampled {} not frame 10", out[0]);
+        assert!((out[2] - mix_at(&clips, 11.0)).abs() < 1e-6, "second sample continues from min: {}", out[2]);
+        assert_eq!(t.frame, 12.0);
+        // Continuous above max starts at max and wraps after the held endpoint interval.
+        t.start(20.0, true);
+        let mut out = vec![0.0f32; 4];
+        t.render(&clips, &mut out);
+        assert!((out[0] - mix_at(&clips, 14.0)).abs() < 1e-6, "above-range start sampled {} not frame 14", out[0]);
+        assert!((out[2] - mix_at(&clips, 10.0)).abs() < 1e-6, "wrapped to min after max: {}", out[2]);
+        // Oscillate also clamps both ends before its first sample.
+        t.apply_settings(&settings(LoopMode::Oscillate));
+        t.start(0.0, true);
+        let mut out = vec![0.0f32; 4];
+        t.render(&clips, &mut out);
+        assert!((out[0] - mix_at(&clips, 10.0)).abs() < 1e-6, "oscillate below-range start: {}", out[0]);
+        assert!((out[2] - mix_at(&clips, 11.0)).abs() < 1e-6, "oscillate second sample: {}", out[2]);
+        t.start(20.0, true);
+        let mut out = vec![0.0f32; 4];
+        t.render(&clips, &mut out);
+        assert!((out[0] - mix_at(&clips, 14.0)).abs() < 1e-6, "oscillate above-range start: {}", out[0]);
+        assert!((out[2] - mix_at(&clips, 13.0)).abs() < 1e-6, "oscillate reflects after max: {}", out[2]);
+    }
+
+    #[test]
     fn speed_zero_steps_one_frame_per_clock_tick_and_caps_max_speed() {
         let mut t = Transport::new();
         t.sample_rate = 2;
@@ -3760,6 +3818,88 @@ mod tests {
         fn flush(&mut self) {
             self.events.lock().unwrap().push("flush".into());
         }
+    }
+
+    #[test]
+    fn live_switch_to_per_frame_pauses_at_the_heard_frame_not_rendered_ahead() {
+        struct GateSink {
+            rate: u32,
+            wrote: Arc<(Mutex<bool>, Condvar)>,
+            release: Arc<(Mutex<bool>, Condvar)>,
+        }
+        impl AudioSink for GateSink {
+            fn sample_rate(&self) -> u32 {
+                self.rate
+            }
+            fn callback_driven(&self) -> bool {
+                true
+            }
+            fn write(&mut self, _samples: &[i16], _token: u64) -> Result<(), String> {
+                {
+                    let mut w = self.wrote.0.lock().unwrap();
+                    *w = true;
+                    self.wrote.1.notify_all();
+                }
+                let mut open = self.release.0.lock().unwrap();
+                while !*open {
+                    open = self.release.1.wait(open).unwrap();
+                }
+                *open = false;
+                Ok(())
+            }
+            fn stop(&mut self) {}
+        }
+        let shared = Arc::new(Shared { state: Mutex::new(State::new()), cv: Condvar::new() });
+        let wrote = Arc::new((Mutex::new(false), Condvar::new()));
+        let release = Arc::new((Mutex::new(false), Condvar::new()));
+        {
+            let mut st = shared.state.lock().unwrap();
+            let w = wave(8000, vec![0.5; 8000]);
+            st.clips = vec![PlayableClip::new("a".into(), 0, w, 24.0, 0.0, 0.0, 24.0, false)];
+            st.transport.apply_settings(&TransportSettings { min: 0.0, max: 100.0, fps: 24.0, loop_mode: LoopMode::Continuous, speed: 1.0, max_speed: 0.0, sound_enabled: true });
+            st.transport.start(10.0, true);
+            st.heard_frame = Some(10.0);
+            st.last_clock = Some(Instant::now());
+        }
+        let s2 = shared.clone();
+        let w2 = wrote.clone();
+        let r2 = release.clone();
+        let thread = std::thread::spawn(move || {
+            audio_thread_with(s2, move || Ok(Box::new(GateSink { rate: 48000, wrote: w2.clone(), release: r2.clone() })));
+        });
+        {
+            let mut w = wrote.0.lock().unwrap();
+            let deadline = Instant::now() + Duration::from_secs(2);
+            while !*w && Instant::now() < deadline {
+                let (guard, _) = wrote.1.wait_timeout(w, Duration::from_millis(10)).unwrap();
+                w = guard;
+            }
+            assert!(*w, "first block reached the device write");
+        }
+        {
+            let mut st = shared.state.lock().unwrap();
+            assert!(st.transport.frame > 10.1, "device render is ahead of the heard frame: {}", st.transport.frame);
+            st.transport.speed = 0.0;
+        }
+        *release.0.lock().unwrap() = true;
+        release.1.notify_all();
+        shared.cv.notify_all();
+        {
+            let mut st = shared.state.lock().unwrap();
+            let deadline = Instant::now() + Duration::from_secs(2);
+            while !(st.pending.is_empty() && (st.transport.frame - 10.0).abs() < 1e-9) && Instant::now() < deadline {
+                let (guard, _) = shared.cv.wait_timeout(st, Duration::from_millis(10)).unwrap();
+                st = guard;
+            }
+            assert!(st.transport.per_frame());
+            assert_eq!(st.transport.frame, 10.0, "pause keeps the heard frame, not the rendered-ahead block end");
+            assert_eq!(st.heard_frame, Some(10.0));
+            assert!(st.pending.is_empty(), "queued blocks dropped on live PEF switch");
+            assert!(st.transport.playing, "Play Every Frame continues from the heard frame");
+            st.shutdown = true;
+        }
+        shared.cv.notify_all();
+        thread.join().unwrap();
     }
 
     #[test]

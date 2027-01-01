@@ -18578,7 +18578,7 @@ Start or stop playback: -st on or off, -f forward or back. -w plays the range th
 | `edit` | `e` | Change the flags named. |
 | `forward` | `f` | Play forwards (on by default). |
 | `state` | `st` | Playing or not. |
-| `wait` | `w` | Play through before returning, bounded by a timeout; leaves the last heard frame. |
+| `wait` | `w` | Play through once before returning; real-time audible playback is bounded by a timeout, Play Every Frame/no sound steps synchronously; timeout leaves the last heard frame. |
 | `record` | `rec` | Accepted for existing scripts: there are no dynamics to record. |
 | `sound` | `s` | The sound (audio node) the time slider shows and play -q -sound reports; display/selection only, all unmuted tracks mix when playSound is on. |
 | `playSound` | `ps` | Whether sound plays during playback: when off the engine is silent; when on every unmuted soundtrack track mixes (on). |

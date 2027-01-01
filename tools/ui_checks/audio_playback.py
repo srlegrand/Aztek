@@ -170,6 +170,15 @@ def phase_timing():
         cmds.playbackOptions(framesPerSecond=24, minTime=1, maxTime=120, loop="continuous", playbackSpeed=1, maxPlaybackSpeed=0)
         cmds.currentTime(1)
 
+        # Fractional current times use the same rounding for the current-frame spin box as the Time Slider (10.6 -> 11,
+        # not truncation to 10).
+        cmds.currentTime(10.6)
+        QTest.qWait(150)
+        spin = [x for x in QtWidgets.QApplication.instance().allWidgets() if x.objectName() == "timeCurrentSpin"][0]
+        check("fractional current time rounds the spin box consistently with the Time Slider", spin.value() == 11, spin.value())
+        cmds.currentTime(1)
+        QTest.qWait(100)
+
         # The Playback Speed menu preference "Max Real-time" passes the scene frame rate (24 fps), not 1 fps.
         w = window()
         invoked = w.metaObject().invokeMethod(w, "make_time_slider_menu")
