@@ -2613,7 +2613,8 @@ void UvEditor::set_button_option(QAbstractButton* button, std::function<void()> 
 }
 
 bool UvEditor::eventFilter(QObject* watched, QEvent* event) {
-    if (event->type() != QEvent::MouseButtonPress && event->type() != QEvent::MouseButtonRelease)
+    const bool press = event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick;
+    if (!press && event->type() != QEvent::MouseButtonRelease)
         return QWidget::eventFilter(watched, event);
     auto* button = qobject_cast<QAbstractButton*>(watched);
     if (!button || button->window() != window()) return QWidget::eventFilter(watched, event);
@@ -2624,7 +2625,7 @@ bool UvEditor::eventFilter(QObject* watched, QEvent* event) {
     }
     if (!owns) return QWidget::eventFilter(watched, event);
     auto* mouse = static_cast<QMouseEvent*>(event);
-    if (event->type() == QEvent::MouseButtonPress) {
+    if (press) {
         if (mouse->button() == Qt::LeftButton && (mouse->modifiers() & Qt::ShiftModifier) && button->isEnabled()) {
             shift_pressed_.insert(button);
             return true;

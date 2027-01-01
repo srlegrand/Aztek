@@ -1777,6 +1777,33 @@ def main():
               "// Warning: Cut: no options window available //" in menu_cut_history,
               (len(cmds.ls(type="polyMapCut") or []), cut_nodes_before, menu_cut_history[-200:]))
 
+        # Rapid Shift double-click on a toolkit button without options must not run its normal action.
+        ensure_fold("Cut and Sew")
+        cut_tool = next((b for b in win.findChildren(QtWidgets.QToolButton)
+                         if b.text() == "Cut" and b.objectName() == "uvTkToolButton" and b.isVisible()), None)
+        cmds.polyCube(name="shiftDoubleCut"); cmds.select("shiftDoubleCut.f[*]", replace=True); QTest.qWait(200)
+        double_nodes_before = len(cmds.ls(type="polyMapCut") or [])
+        double_uv_before = uvs("shiftDoubleCut")
+        clear_history()
+        if cut_tool is not None:
+            center = cut_tool.rect().center()
+            global_center = cut_tool.mapToGlobal(center)
+            QTest.mousePress(cut_tool, QtCore.Qt.LeftButton, QtCore.Qt.ShiftModifier, center)
+            QTest.mouseRelease(cut_tool, QtCore.Qt.LeftButton, QtCore.Qt.ShiftModifier, center)
+            dbl = QtGui.QMouseEvent(QtCore.QEvent.MouseButtonDblClick, QtCore.QPointF(center), QtCore.QPointF(global_center),
+                                    QtCore.Qt.LeftButton, QtCore.Qt.LeftButton, QtCore.Qt.ShiftModifier)
+            QtWidgets.QApplication.sendEvent(cut_tool, dbl)
+            QTest.mouseRelease(cut_tool, QtCore.Qt.LeftButton, QtCore.Qt.ShiftModifier, center)
+            QTest.qWait(220)
+        double_history = history_text()
+        check("Shift double-click on a toolkit button without options warns and does not run",
+              cut_tool is not None and
+              len(cmds.ls(type="polyMapCut") or []) == double_nodes_before and
+              all_near(uvs("shiftDoubleCut"), double_uv_before) and
+              double_history.count("// Warning: Cut: no options window available //") >= 2,
+              (cut_tool is not None, len(cmds.ls(type="polyMapCut") or []), double_nodes_before,
+               double_history.count("// Warning: Cut: no options window available //")))
+
         # Distinct rendered icons for toolkit buttons.
         imgs = {}
         for b in win.findChildren(QtWidgets.QToolButton):
