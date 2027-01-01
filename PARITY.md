@@ -847,6 +847,9 @@ colour's file through coverage, translateFrame, rotateFrame, repeat, offset, rot
 colorOffset. Transparency, flat or from a file's alpha (luminance when the image has none), blends after everything solid,
 far meshes first. `modelEditor -useDefaultMaterial` draws grey. A shape no group holds draws green.
 
+31/12/2026 (#2210). Selecting a shading group in Hypergraph Connections keeps the group selected and shows
+its material. Selecting a mesh shape directly shows its history, shading groups and materials.
+
 Interface: Lighting/Shading menu; Assign New Material, Assign Existing Material and Material Attributes on the object
 marking menu, applying to picked faces in face mode; Attribute Editor tabs for the shading groups and materials of a mesh,
 colour swatches, a texture slot that browses for an image and builds file and place2dTexture, goes to what is connected,
@@ -1962,6 +1965,9 @@ Ctrl+Space hid the panels and bars round the views but left a two-, three- or fo
 reference, the view under the pointer now fills the pane too; Ctrl+Space again puts the layout and the panels back.
 
 ### F in the Node Editor and Hypergraph frames the selected node (19/11/2026, #182)
+
+31/12/2026 (#2213). Hypergraph Connections and the Node Editor size each box to its name and displayed
+attributes. Automatic columns, wire ports and framing use the measured widths.
 
 F framed the whole graph, at its top left. It now frames the selected nodes, those picked in the editor or else those
 selected in the scene, in the middle and at a size that reads (up to one and a half times). A, or F with nothing
@@ -4131,6 +4137,9 @@ page; what Archive Scene packs, its
 
 ### Layout over UDIM tiles (16/11/2026)
 
+31/12/2026 (#2187). Layout tries the full available row width so padding between narrow shells
+does not force them onto separate rows when they fit side by side at full height.
+
 30/12/2026 (#2187). UV Editor Modify > Layout and the marking menu open the existing Layout options.
 The plain action and Toolkit button use the saved flags. The final fit reserves shell spacing in UV
 units for both uniform and non-uniform scaling. If the gaps alone fill the region, the gaps scale down too.
@@ -4808,6 +4817,8 @@ together.
   reference render (the Render View's path) and a viewport capture under `examples/rendering/reference` and
   `examples/rendering/viewport`, taken by `tools/render_parity/capture.sh`, which is documented in
   `tools/render_parity/README.md`.
+- 31/12/2026 (#2216). The six parity examples with point or directional lights and the light types showcase
+  set `physicalLights` off to retain the viewport units used when the scenes were lit.
 - `tools/render_parity/capture.sh` renders each scene through `shotCam` at 640 by 360 and captures the realtime
   viewport through the same camera with `--viewport-screenshot`, cropping the taller panel to the render's 16:9 field.
   The capture hides the grid, ViewCube, light and camera icons, handles and selection highlights and keeps textures and
