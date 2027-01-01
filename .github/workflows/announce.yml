@@ -21,7 +21,8 @@ jobs:
   post:
     if: >-
       github.repository == 'srlegrand/Aztek' &&
-      (github.event_name == 'workflow_dispatch' || github.event.discussion.category.slug == 'announcements')
+      (github.event_name == 'workflow_dispatch' || github.event.discussion.category.slug == 'announcements' ||
+      github.event.discussion.category.name == 'Announcements')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

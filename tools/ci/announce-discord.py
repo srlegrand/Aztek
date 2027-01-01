@@ -17,6 +17,12 @@ COMMENT = re.compile(r'<!--.*?-->', re.S)
 IMAGE = re.compile(r'!\[[^\]]*\]\((https://[^\s)]+)[^)]*\)|<img\b[^>]*?\bsrc="(https://[^"]+)"[^>]*>', re.I)
 
 
+def is_announcement(discussion):
+    # The same rule as pages.yml, so the website, the welcome screen and Discord agree.
+    category = discussion['category']
+    return category['slug'] == 'announcements' or category['name'].lower() == 'announcements'
+
+
 def cut(text, limit):
     if len(text) <= limit:
         return text
@@ -64,7 +70,7 @@ def main():
     with open(args[0], encoding='utf-8') as file:
         data = json.load(file)
     discussion = data.get('discussion', data)
-    if discussion['category']['slug'] != 'announcements':
+    if not is_announcement(discussion):
         sys.exit('::error::That discussion is not an announcement.')
     payload = message(discussion)
     if '--print' in sys.argv:
