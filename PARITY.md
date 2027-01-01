@@ -3937,13 +3937,16 @@ OBJexport, FBX, FBX export, USD Import, USD Export, Alembic); `-q -extension`, `
   WAV is read by Aztek's own code: PCM at 8, 16, 24 and 32 bits and 32-bit float, any channels (mixed down). Sounds and
   their tracks save in `.ma`.
 - `timeControl -sound name -displaySound true` picks the sound whose waveform the time slider draws; the slider's
-  right-click menu has Sound > None, each sound, and Import Audio (placed at the current frame).
+  right-click menu has Sound > None, each sound, and Import Audio (placed at the current frame). `play -sound name`
+  selects that same displayed/queried sound (and `play -q -sound` reports it) but is display-only: playback mixes
+  every unmuted track while `play -playSound` is on, and `play -playSound false` silences the engine.
 - The Soundtrack in the Trax Editor has multiple tracks, each holding several sound clips, drawn under the character
   tracks. Dragging a clip moves it in time and between tracks; dragging its edges changes the source start or end,
   clamped to the WAV length; M or the context menu mutes it; Delete removes the selected clip; tracks are bounded
   to 0..255 so a track value cannot make unbounded rows and tracks list their clips sorted by timeline start. A clears
   the Soundtrack selection when it selects all clips, so Delete targets clips rather than a previously selected sound.
-  Each sound keeps its offset, source range and mute.
+  Every mouse press resets the grabbed clip/sound state before its branch, so a character clip's scale cannot leak
+  into a Soundtrack trim. Each sound keeps its offset, source range and mute.
 - One audio engine (`crates/aztek_scene/src/audio.rs`) owns the output device and mix for the whole application: the
   timeline, the Trax Editor and the time slider share its transport and clips. Playback follows play/stop, the playback
   range, frame rate, looping (continuous includes both range endpoints and holds the end for one frame interval at
@@ -3958,14 +3961,23 @@ OBJexport, FBX, FBX export, USD Import, USD Export, Alembic); `-q -extension`, `
   transport and clips, and detaches the device without waiting for a stop timeout. Output is opened at run time (ALSA
   through nonblocking libasound on Linux, WinMM and AudioQueue with a bounded callback-driven buffer pool on Windows
   and macOS; AudioQueue starts after the first buffer is enqueued) and mixed as stereo PCM at the opened device rate,
-  with linear resampling from WAV rates. Every clip contributes at a fixed half gain and the sum is clamped, so
-  overlapping, starting, ending or muting a track never changes another track's level. Clips start mid-sound at the
-  matching source sample, respect source ranges and mutes, and stay aligned when the timeline is retimed by
-  `currentUnit -updateAnimation`, the Time Unit control or `playbackOptions -framesPerSecond`; explicit range flags in
-  a frame-rate change are applied in the new rate after retiming, and `file -importFrameRate` adopts the file's rate
-  without retiming the existing scene. `play -wait` runs audible sounds through the engine under a bounded timeout
-  and restores the previous loop mode, or steps the range synchronously with no audible sound; `play -state false`
-  syncs the scene to a self-stopped one-shot's heard frame.
+  with linear resampling from WAV rates. Callback sinks address buffers by stable slot index and never reuse a slot
+  until its callback arrives; stop/flush cancel in-flight tokens, wait for their callbacks before reuse, check native
+  reset/unprepare/close/dispose results, and keep (or leak on an unclean driver) callback state until callbacks cannot
+  arrive. Every clip contributes at a fixed half gain and the sum is clamped, so overlapping, starting, ending or
+  muting a track never changes another track's level. Clips start mid-sound at the matching source sample, respect
+  source ranges and mutes, and stay aligned when the timeline is retimed by `currentUnit -updateAnimation`, the Time
+  Unit control or `playbackOptions -framesPerSecond`, which also scales scheduled character clips, their source ranges
+  and source-clip curve keys; explicit range flags in a frame-rate change are applied in the new rate after retiming,
+  and `file -importFrameRate` adopts the file's rate without retiming the existing scene. A one-shot loop keeps the
+  engine `draining` after its transport stops, and the scene/shell timer stay on the last heard frame until queued
+  blocks finish and the exact range end is applied; `play -q -state` and `play -state false` both consume the
+  self-stopped final frame and sync the scene. The shell timer rounds intervals up, derives real-time speed from the
+  engine, polls every 5 ms while draining, and updates its interval whenever speed/frames-per-second/playback options
+  change or script playback starts, so Free, Max Real-time (cap) and live transitions never leave a stale 0/24 fps
+  timer. `play -wait` runs audible sounds through the engine under a deadline that scales with the range duration
+  (2x plus 10 s margin, no low fixed cap; Free's 5 ms poll rate is accounted for generously) and restores the previous
+  loop mode, or steps the range synchronously with no audible sound.
 - Tests: `crates/aztek_scene/tests/sound.rs` and the unit tests in `audio.rs` cover the multi-track model, retiming from
   `currentUnit` and `playbackOptions` (including explicit range flags), importFrameRate without retiming existing
   animation, scene reset, batched clear/deserialize and file open, track bounds and timeline ordering, mix scheduling
@@ -3973,12 +3985,16 @@ OBJexport, FBX, FBX export, USD Import, USD Export, Alembic); `-q -extension`, `
   fractional-step continuous/once/oscillate loops, speed including Play Every Frame stepping and max-speed capping,
   seeking, flushing, pause/resume, immediate start-stop after pause, open-time transport hold, bounded sink/pool
   stalls, stop timeout heard frame, reset without waiting, play-wait timeout/audible paths, self-stopped state sync
-  and the no-device fallback; `tools/ui_checks/trax_soundtrack.py` drives drag, actual right-trim growth/shrink and
-  clamp, mute, delete, shift-marquee selection, A select-all and the Time Unit control in the shell. A manual check on a
+  and the no-device fallback. Playback tests use an injected fake callback sink (or no audio nodes) and never open real
+  hardware; late/stale callback reuse and shutdown are covered deterministically through the callback-state slot table.
+  `tools/ui_checks/trax_soundtrack.py` drives drag, actual right-trim growth/shrink and clamp, mute, delete,
+  shift-marquee selection, A select-all, stale-grabbed trim, character-clip and sound retiming and the Time Unit
+  control in the shell; `tools/ui_checks/audio_playback.py` checks exact Once range ends through both query and timer
+  paths, timer intervals, Max Real-time/Free rate, live speed/fps transitions and stop cleanup. A manual check on a
   real Linux/PipeWire device recorded the monitor output: two tones on separate tracks mixed together, a muted track
   was silent, a source-range slice started at the right sample and stop left silence. The Windows and macOS sinks share
-  the tested buffer pool and were type-checked, but were not run on those systems here. Other formats than WAV (the
-  reference also reads AIFF) are not read.
+  the tested buffer pool/callback state and were type-checked, but were not run on those systems here. Other formats
+  than WAV (the reference also reads AIFF) are not read.
 
 ### Image planes (16/11/2026)
 

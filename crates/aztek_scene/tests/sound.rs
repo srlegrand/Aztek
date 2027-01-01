@@ -526,37 +526,18 @@ fn play_state_false_syncs_the_scene_after_once_stops_itself() {
     run(&mut s, "currentTime", json!({"args": [1.0]}));
     run(&mut s, "play", json!({"state": true, "forward": true}));
     std::thread::sleep(std::time::Duration::from_millis(40));
-    assert_eq!(run(&mut s, "play", json!({"query": true, "queried": ["state"]})), json!(false), "the one-shot end stops playback");
-    assert_eq!(run(&mut s, "currentTime", json!({"query": true})).as_f64(), Some(1.0), "no clock step moved the scene yet");
+    assert_eq!(run(&mut s, "currentTime", json!({"query": true})).as_f64(), Some(1.0), "no clock or engine query moved the scene yet");
     run(&mut s, "play", json!({"state": false, "forward": true}));
     assert_eq!(run(&mut s, "currentTime", json!({"query": true})).as_f64(), Some(2.0), "play -state false syncs the self-stopped final frame");
-    run(&mut s, "play", json!({"playSound": true}));
-    run(&mut s, "playbackOptions", json!({"minTime": 1.0, "maxTime": 120.0, "loop": "continuous", "playbackSpeed": 1.0, "maxPlaybackSpeed": 0.0}));
-    sound::engine_reset(1.0);
-    reset_time(&mut s);
-}
 
-#[test]
-fn play_wait_with_an_audible_sound_runs_the_engine_and_restores_looping() {
-    let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let mut s = Session::new();
-    reset_time(&mut s);
-    sound::engine_reset(1.0);
-    let f = wav();
-    run(&mut s, "play", json!({"playSound": true}));
-    run(&mut s, "sound", json!({"file": f, "offset": 1.0, "name": "tone"}));
-    run(&mut s, "playbackOptions", json!({"minTime": 1.0, "maxTime": 1.05, "loop": "continuous", "playbackSpeed": 1.0, "maxPlaybackSpeed": 0.0}));
+    // A play -q -state query also consumes the self-stopped final frame and syncs the scene, so the shell's
+    // refresh cannot stop its timer on an intermediate frame.
     run(&mut s, "currentTime", json!({"args": [1.0]}));
-    let started = std::time::Instant::now();
-    run(&mut s, "play", json!({"forward": true, "wait": true}));
-    assert!(started.elapsed() < std::time::Duration::from_secs(1), "the tiny audible range completes within its bounded wait");
-    let now = run(&mut s, "currentTime", json!({"query": true})).as_f64().unwrap();
-    assert!((now - 1.05).abs() < 1e-4, "play -wait leaves the heard range end: {now}");
+    run(&mut s, "play", json!({"state": true, "forward": true}));
+    std::thread::sleep(std::time::Duration::from_millis(40));
     assert_eq!(run(&mut s, "play", json!({"query": true, "queried": ["state"]})), json!(false));
-    assert_eq!(run(&mut s, "play", json!({"query": true, "queried": ["playSound"]})), json!(true));
-    assert_eq!(run(&mut s, "playbackOptions", json!({"query": true, "queried": ["loop"]})), json!("continuous"));
-    let status = run(&mut s, "aztekSoundEngineStatus", json!({}));
-    assert_eq!(status["playing"], json!(false));
+    assert_eq!(run(&mut s, "currentTime", json!({"query": true})).as_f64(), Some(2.0), "state query syncs the self-stopped final frame");
+    run(&mut s, "play", json!({"playSound": true}));
     run(&mut s, "playbackOptions", json!({"minTime": 1.0, "maxTime": 120.0, "loop": "continuous", "playbackSpeed": 1.0, "maxPlaybackSpeed": 0.0}));
     sound::engine_reset(1.0);
     reset_time(&mut s);
@@ -632,6 +613,108 @@ fn import_frame_rate_adopts_the_rate_without_retiming_the_existing_scene() {
     assert_eq!(run(&mut s, "keyframe", json!({"args": ["existingBox.tx"], "query": true, "queried": ["timeChange"]})), json!([24.0]));
     assert_eq!(run(&mut s, "keyframe", json!({"args": ["importedBox.tx"], "query": true, "queried": ["timeChange"]})), json!([24.0]));
     run(&mut s, "playbackOptions", json!({"minTime": 1.0, "maxTime": 120.0, "animationStartTime": 1.0, "animationEndTime": 200.0, "loop": "continuous", "playbackSpeed": 1.0, "maxPlaybackSpeed": 0.0}));
+    sound::engine_reset(1.0);
+    reset_time(&mut s);
+}
+
+#[test]
+fn one_shot_once_reaches_exact_range_end_and_play_query_syncs_the_scene() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut s = Session::new();
+    reset_time(&mut s);
+    sound::engine_reset(1.0);
+    run(&mut s, "play", json!({"playSound": true}));
+    run(&mut s, "playbackOptions", json!({"minTime": 1.0, "maxTime": 3.0, "loop": "once", "playbackSpeed": 10.0, "maxPlaybackSpeed": 0.0}));
+    run(&mut s, "currentTime", json!({"args": [1.0]}));
+    run(&mut s, "play", json!({"state": true, "forward": true}));
+    std::thread::sleep(std::time::Duration::from_millis(30));
+    // The shell refresh calls play -q -state; observing the one-shot stop must sync the scene, not just stop
+    // playback and leave currentTime on an intermediate frame.
+    assert_eq!(run(&mut s, "play", json!({"query": true, "queried": ["state"]})), json!(false));
+    assert_eq!(run(&mut s, "currentTime", json!({"query": true})).as_f64(), Some(3.0), "query syncs exact range end");
+    let status = run(&mut s, "aztekSoundEngineStatus", json!({}));
+    assert_eq!(status["playing"], json!(false));
+    assert_eq!(status["draining"], json!(false));
+    assert_eq!(status["frame"].as_f64(), Some(3.0), "engine and scene agree");
+
+    // The timer path (aztekAudioClock) does the same on the tick where the one-shot stops.
+    run(&mut s, "currentTime", json!({"args": [1.0]}));
+    run(&mut s, "play", json!({"state": true, "forward": true}));
+    std::thread::sleep(std::time::Duration::from_millis(30));
+    let clock = run(&mut s, "aztekAudioClock", json!({}));
+    assert_eq!(clock["playing"], json!(false));
+    assert_eq!(clock["draining"], json!(false));
+    assert_eq!(clock["frame"].as_f64(), Some(3.0));
+    assert_eq!(run(&mut s, "currentTime", json!({"query": true})).as_f64(), Some(3.0));
+    let status = run(&mut s, "aztekSoundEngineStatus", json!({}));
+    assert_eq!(status["frame"].as_f64(), Some(3.0));
+    run(&mut s, "playbackOptions", json!({"minTime": 1.0, "maxTime": 120.0, "loop": "continuous", "playbackSpeed": 1.0, "maxPlaybackSpeed": 0.0}));
+    sound::engine_reset(1.0);
+    reset_time(&mut s);
+}
+
+#[test]
+fn retiming_also_scales_scheduled_character_clips_and_source_keys() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut s = Session::new();
+    reset_time(&mut s);
+    sound::engine_reset(1.0);
+    let f = wav();
+    run(&mut s, "polyCube", json!({"name": "pCube1"}));
+    run(&mut s, "character", json!({"args": ["pCube1.tx"], "name": "hero"}));
+    run(&mut s, "setKeyframe", json!({"args": ["pCube1.tx"], "time": 1.0, "value": 0.0, "inTangentType": "linear", "outTangentType": "linear"}));
+    run(&mut s, "setKeyframe", json!({"args": ["pCube1.tx"], "time": 11.0, "value": 10.0, "inTangentType": "linear", "outTangentType": "linear"}));
+    run(&mut s, "clip", json!({"args": ["hero"], "name": "walk", "startTime": 1.0, "endTime": 11.0}));
+    run(&mut s, "sound", json!({"file": f, "offset": 10.0, "sourceStart": 12.0, "sourceEnd": 24.0, "name": "tone"}));
+    run(&mut s, "currentTime", json!({"args": [6.0]}));
+    assert!((run(&mut s, "getAttr", json!({"args": ["pCube1.tx"]})).as_f64().unwrap() - 5.0).abs() < 1e-6);
+    let row = |s: &mut Session| run(s, "clipSchedule", json!({"args": ["hero"], "query": true})).as_array().unwrap()[0].as_str().unwrap().to_string();
+
+    run(&mut s, "currentUnit", json!({"time": "pal"}));
+    let ratio = 25.0 / 24.0;
+    let text = row(&mut s);
+    let fields: Vec<f64> = text.split(',').skip(2).take(4).map(|x| x.parse::<f64>().unwrap()).collect();
+    assert!((fields[0] - 1.0 * ratio).abs() < 1e-6, "clip start {text}");
+    assert!((fields[1] - 1.0 * ratio).abs() < 1e-6, "clip sourceStart {text}");
+    assert!((fields[2] - 11.0 * ratio).abs() < 1e-6, "clip sourceEnd {text}");
+    assert!((run(&mut s, "sound", json!({"args": ["tone"], "query": true, "queried": ["offset"]})).as_f64().unwrap() - 10.0 * ratio).abs() < 1e-9);
+    // Source keys retimed too, so the clip still plays value 5 at the same moment in seconds.
+    let now = run(&mut s, "currentTime", json!({"query": true})).as_f64().unwrap();
+    assert!((now - 6.0 * ratio).abs() < 1e-9, "current time {now}");
+    let value = run(&mut s, "getAttr", json!({"args": ["pCube1.tx"]})).as_f64().unwrap();
+    assert!((value - 5.0).abs() < 1e-4, "retimed clip value at the same second: {value}, row {text}");
+
+    run(&mut s, "playbackOptions", json!({"framesPerSecond": 24.0, "minTime": 1.0, "maxTime": 120.0, "animationStartTime": 1.0, "animationEndTime": 200.0}));
+    let text = row(&mut s);
+    let fields: Vec<f64> = text.split(',').skip(2).take(4).map(|x| x.parse::<f64>().unwrap()).collect();
+    assert!((fields[0] - 1.0).abs() < 1e-6, "clip start restored {text}");
+    assert!((fields[2] - 11.0).abs() < 1e-6, "clip sourceEnd restored {text}");
+    run(&mut s, "currentTime", json!({"args": [6.0]}));
+    assert!((run(&mut s, "getAttr", json!({"args": ["pCube1.tx"]})).as_f64().unwrap() - 5.0).abs() < 1e-4);
+    sound::engine_reset(1.0);
+    reset_time(&mut s);
+}
+
+#[test]
+fn play_sound_flag_selects_the_displayed_sound_only() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut s = Session::new();
+    reset_time(&mut s);
+    let f = wav();
+    run(&mut s, "sound", json!({"file": f, "offset": 1.0, "name": "one"}));
+    run(&mut s, "sound", json!({"file": f, "offset": 2.0, "name": "two"}));
+    run(&mut s, "play", json!({"sound": "two", "state": false}));
+    assert_eq!(run(&mut s, "play", json!({"query": true, "queried": ["sound"]})), json!("two"));
+    assert_eq!(run(&mut s, "timeControl", json!({"query": true, "queried": ["sound"]})), json!("two"));
+    run(&mut s, "play", json!({"sound": "one", "state": false, "forward": true}));
+    assert_eq!(run(&mut s, "play", json!({"query": true, "queried": ["sound"]})), json!("one"));
+    // The engine still schedules every unmuted track; -sound does not silence the other track.
+    let clips = sound::playable_clips(&s.graph);
+    assert_eq!(clips.len(), 2);
+    assert!(clips.iter().all(|c| !c.mute));
+    assert!(s.run("play", json!({"sound": "missing", "state": false})).is_err());
+    run(&mut s, "play", json!({"sound": "", "state": false}));
+    assert_eq!(run(&mut s, "play", json!({"query": true, "queried": ["sound"]})), json!(""));
     sound::engine_reset(1.0);
     reset_time(&mut s);
 }

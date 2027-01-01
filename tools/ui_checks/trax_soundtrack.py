@@ -208,6 +208,24 @@ def phase_marquee():
         rows = cmds.clipSchedule(scheduler, query=True)
         check("Key_A select-all clears the sound selection so Delete removes clips, not the sound",
               "ghost" in cmds.ls(type="audio") and len(rows) == 0, (cmds.ls(type="audio"), rows))
+
+        # A press on a character clip must not leave grabbed_ set for the next Soundtrack trim: a stale clip scale
+        # would otherwise halve the drag distance used by Soundtrack source-end trimming.
+        cmds.clip("hero_c", name="walk3", startTime=1, endTime=24)
+        cmds.clipSchedule("hero_c", edit=True, name="walk3", scale=2.0)
+        QTest.qWait(300)
+        app.processEvents()
+        canvas = [w for w in app.allWidgets() if w.objectName() == "traxCanvas"][0]
+        tpp, x_of = geometry(canvas)
+        before_len = float(cmds.sound("ghost", query=True, length=True))
+        QTest.mousePress(canvas, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(int(x_of(5)), 22))
+        right = int(x_of(29)) - 3
+        QTest.mousePress(canvas, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(right, 58))
+        QTest.mouseMove(canvas, QtCore.QPoint(right - 120, 58))
+        QTest.mouseRelease(canvas, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(right - 120, 58))
+        QTest.qWait(250)
+        after_se = float(cmds.sound("ghost", query=True, sourceEnd=True))
+        check("sound trim starts with a fresh grabbed state after a character clip press", after_se < before_len - 4.0, (before_len, after_se))
         QtCore.QTimer.singleShot(200, phase_fps)
     except Exception:
         log("FAIL phase_marquee " + traceback.format_exc())
@@ -220,6 +238,13 @@ def phase_fps():
         cmds.file(new=True, force=True)
         cmds.playbackOptions(minTime=1, maxTime=48, loop="continuous")
         cmds.sound(file=a, offset=10, sourceStart=12, sourceEnd=24, track=0, name="tone")
+        cmds.polyCube(name="retimeHero")
+        cmds.setKeyframe("retimeHero.tx", time=1.0, value=0.0, inTangentType="linear", outTangentType="linear")
+        cmds.setKeyframe("retimeHero.tx", time=24.0, value=10.0, inTangentType="linear", outTangentType="linear")
+        cmds.character("retimeHero.tx", name="retimeChar")
+        cmds.clip("retimeChar", name="walk", startTime=1.0, endTime=24.0)
+        cmds.currentTime(12.0)
+        pose_before = float(cmds.getAttr("retimeHero.tx"))
         QTest.qWait(150)
         fps = [w for w in app.allWidgets() if w.objectName() == "fpsBox"][0]
         fps.setCurrentIndex(1)
@@ -230,13 +255,25 @@ def phase_fps():
         ss = float(cmds.sound("tone", query=True, sourceStart=True))
         se = float(cmds.sound("tone", query=True, sourceEnd=True))
         check("Time Unit change retimes sounds with the timeline", near(rate, 25.0) and near(off, 10.0 * 25.0 / 24.0, 1e-4) and near(ss, 12.0 * 25.0 / 24.0, 1e-4) and near(se, 25.0, 1e-4), (rate, off, ss, se))
+        row = cmds.clipSchedule("retimeChar", query=True)[0].split(",")
+        clip_start, clip_ss, clip_se = float(row[2]), float(row[3]), float(row[4])
+        check("Time Unit change retimes scheduled character clips with the timeline",
+              near(clip_start, 1.0 * 25.0 / 24.0, 1e-4) and near(clip_ss, 1.0 * 25.0 / 24.0, 1e-4) and near(clip_se, 24.0 * 25.0 / 24.0, 1e-4),
+              (clip_start, clip_ss, clip_se))
+        now_after = float(cmds.currentTime(query=True))
+        pose_after = float(cmds.getAttr("retimeHero.tx"))
+        check("retimed character clip still plays the same pose at the same seconds",
+              near(now_after, 12.0 * 25.0 / 24.0, 1e-4) and near(pose_after, pose_before, 1e-4), (now_after, pose_before, pose_after))
         status = cmds.aztekSoundEngineStatus()
         check("engine transport follows the frame rate", near(float(status["fps"]), 25.0, 1e-6), status)
         fps.setCurrentIndex(0)
         fps.activated.emit(0)
         QTest.qWait(250)
         off2 = float(cmds.sound("tone", query=True, offset=True))
-        check("changing the Time Unit back restores the frame position", near(float(cmds.playbackOptions(query=True, framesPerSecond=True)), 24.0) and near(off2, 10.0, 1e-4), off2)
+        row2 = cmds.clipSchedule("retimeChar", query=True)[0].split(",")
+        check("changing the Time Unit back restores the frame position and clip times",
+              near(float(cmds.playbackOptions(query=True, framesPerSecond=True)), 24.0) and near(off2, 10.0, 1e-4) and near(float(row2[2]), 1.0, 1e-4) and near(float(row2[4]), 24.0, 1e-4),
+              (off2, row2))
         log("DONE " + ("FAIL" if failed else "PASS"))
         os._exit(1 if failed else 0)
     except Exception:

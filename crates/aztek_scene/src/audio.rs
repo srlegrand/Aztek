@@ -8,7 +8,7 @@
 //! clamped, so adding or muting a track never changes the level of another.
 
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -369,23 +369,31 @@ impl Transport {
 // ---------------------------------------------------------------------------------------------------------------------
 // Output buffer pool, shared by the queued WinMM and AudioQueue sinks and testable without a device.
 
-#[allow(dead_code)]
-#[derive(Default)]
+#[derive(Default, Clone, Copy)]
 struct PoolSlot {
-    /// 0 when free; the submission generation while in flight.
-    generation: AtomicU32,
+    /// A submission owns this slot until its driver callback arrives. Slots are never reused while busy.
+    busy: bool,
+    /// Stop/flush canceled this submission; its eventual callback frees the slot without delivering the token.
+    canceled: bool,
     /// The engine's block token for the current submission.
-    token: AtomicU64,
+    token: u64,
+    generation: u32,
 }
 
-/// A fixed pool of output buffers handed to a callback-driven driver. A write acquires a free slot; the driver's
-/// completion callback frees it. Stale callbacks carry an old generation and are ignored, so a stop or flush can
-/// safely reuse buffers while a late completion message is in flight.
+struct PoolInner {
+    slots: Vec<PoolSlot>,
+    next_gen: u32,
+    closed: bool,
+}
+
+/// A fixed pool of output buffers handed to a callback-driven driver. A write acquires a free slot and records its
+/// engine token in the per-slot table; the driver's completion callback passes the stable slot index. A busy slot is
+/// never reused until its callback arrives, so a late callback from a reset or flush cannot complete a new block.
+/// Stop/flush cancels busy slots and waits for their callbacks before reporting drained; if the driver stalls the
+/// pool is poisoned and no buffer is reused.
 #[allow(dead_code)]
 struct BufferPool {
-    slots: Vec<PoolSlot>,
-    next_gen: AtomicU32,
-    wait: Mutex<bool>,
+    inner: Mutex<PoolInner>,
     cv: Condvar,
 }
 
@@ -394,22 +402,15 @@ impl BufferPool {
     fn new(count: usize) -> Arc<Self> {
         let count = count.max(1);
         Arc::new(Self {
-            slots: (0..count).map(|_| PoolSlot::default()).collect(),
-            next_gen: AtomicU32::new(0),
-            wait: Mutex::new(false),
+            inner: Mutex::new(PoolInner { slots: vec![PoolSlot::default(); count], next_gen: 0, closed: false }),
             cv: Condvar::new(),
         })
     }
 
-    fn next_generation(&self) -> u32 {
-        let mut g = self.next_gen.load(Ordering::Relaxed);
-        loop {
-            let next = if g == 0 || g == u32::MAX { 1 } else { g + 1 };
-            match self.next_gen.compare_exchange_weak(g, next, Ordering::Relaxed, Ordering::Relaxed) {
-                Ok(_) => return next,
-                Err(now) => g = now,
-            }
-        }
+    fn next_generation(inner: &mut PoolInner) -> u32 {
+        let next = if inner.next_gen == 0 || inner.next_gen == u32::MAX { 1 } else { inner.next_gen + 1 };
+        inner.next_gen = next;
+        next
     }
 
     fn acquire(&self, token: u64) -> Option<(usize, u32)> {
@@ -417,77 +418,145 @@ impl BufferPool {
     }
 
     /// Acquire a slot, giving up after `timeout` so a driver that never returns its buffers cannot wedge the
-    /// audio thread. A `None` means the pool closed or the driver stalled.
+    /// audio thread. A `None` means the pool closed, was poisoned, or the driver stalled.
     fn acquire_timeout(&self, token: u64, timeout: Duration) -> Option<(usize, u32)> {
-        let mut closed = self.wait.lock().unwrap();
+        let mut inner = self.inner.lock().unwrap();
         let deadline = Instant::now() + timeout;
         loop {
-            if *closed {
+            if inner.closed {
                 return None;
             }
-            for (i, slot) in self.slots.iter().enumerate() {
-                if slot.generation.load(Ordering::Acquire) == 0 {
-                    let gen = self.next_generation();
-                    if slot.generation.compare_exchange(0, gen, Ordering::AcqRel, Ordering::Relaxed).is_ok() {
-                        slot.token.store(token, Ordering::Release);
-                        return Some((i, gen));
-                    }
-                }
+            if let Some(index) = inner.slots.iter().position(|slot| !slot.busy) {
+                let generation = Self::next_generation(&mut inner);
+                let slot = &mut inner.slots[index];
+                slot.busy = true;
+                slot.canceled = false;
+                slot.token = token;
+                slot.generation = generation;
+                return Some((index, generation));
             }
             let now = Instant::now();
             if now >= deadline {
                 return None;
             }
-            let (guard, _) = self.cv.wait_timeout(closed, (deadline - now).min(Duration::from_millis(5))).unwrap();
-            closed = guard;
+            let (guard, _) = self.cv.wait_timeout(inner, (deadline - now).min(Duration::from_millis(5))).unwrap();
+            inner = guard;
         }
     }
 
-    /// Free the slot if it still holds this generation; returns the engine token it carried.
-    fn complete(&self, index: usize, generation: u32) -> Option<u64> {
-        let _closed = self.wait.lock().unwrap();
-        let slot = self.slots.get(index)?;
-        if slot.generation.compare_exchange(generation, 0, Ordering::AcqRel, Ordering::Relaxed).is_ok() {
-            let token = slot.token.load(Ordering::Acquire);
-            self.cv.notify_all();
-            Some(token)
-        } else {
+    /// A write failed before the driver owned the slot; return it without delivering completion.
+    fn release_slot(&self, index: usize) {
+        let mut inner = self.inner.lock().unwrap();
+        if let Some(slot) = inner.slots.get_mut(index) {
+            if slot.busy {
+                slot.busy = false;
+                slot.canceled = false;
+                self.cv.notify_all();
+            }
+        }
+    }
+
+    /// The driver completed the submission in `index`. Canceled submissions free their slot but return None so no
+    /// stale token reaches the engine. Callbacks for idle slots are ignored.
+    fn complete_slot(&self, index: usize) -> Option<u64> {
+        let mut inner = self.inner.lock().unwrap();
+        let slot = inner.slots.get_mut(index)?;
+        if !slot.busy {
+            return None;
+        }
+        let token = slot.token;
+        let canceled = slot.canceled;
+        slot.busy = false;
+        slot.canceled = false;
+        self.cv.notify_all();
+        if canceled {
             None
+        } else {
+            Some(token)
         }
     }
 
-    /// Cancel every submission (a stop or flush); late completions for them are ignored.
-    fn release_all(&self) {
-        let _closed = self.wait.lock().unwrap();
-        for slot in &self.slots {
-            slot.generation.store(0, Ordering::Release);
+    /// Mark every in-flight submission canceled; their callbacks will free slots without delivering tokens.
+    fn cancel_all(&self) {
+        let mut inner = self.inner.lock().unwrap();
+        for slot in inner.slots.iter_mut().filter(|s| s.busy) {
+            slot.canceled = true;
         }
         self.cv.notify_all();
     }
 
+    /// Wait for every canceled/in-flight callback to arrive. Returns false on timeout or already poisoned.
+    fn wait_drained(&self, timeout: Duration) -> bool {
+        let mut inner = self.inner.lock().unwrap();
+        let deadline = Instant::now() + timeout;
+        loop {
+            if inner.slots.iter().all(|slot| !slot.busy) {
+                return true;
+            }
+            if inner.closed {
+                return false;
+            }
+            let now = Instant::now();
+            if now >= deadline {
+                return false;
+            }
+            let (guard, _) = self.cv.wait_timeout(inner, (deadline - now).min(Duration::from_millis(5))).unwrap();
+            inner = guard;
+        }
+    }
+
+    /// Stop using the pool after a driver error; waiters wake and no slot is acquired again.
+    fn poison(&self) {
+        let mut inner = self.inner.lock().unwrap();
+        inner.closed = true;
+        for slot in inner.slots.iter_mut().filter(|s| s.busy) {
+            slot.canceled = true;
+        }
+        self.cv.notify_all();
+    }
+
+    /// Close the pool after the driver has been disposed. Waiting writers wake; callbacks that somehow arrive still
+    /// free slots safely without delivering tokens.
     fn close(&self) {
-        let mut closed = self.wait.lock().unwrap();
-        *closed = true;
-        for slot in &self.slots {
-            slot.generation.store(0, Ordering::Release);
+        let mut inner = self.inner.lock().unwrap();
+        inner.closed = true;
+        for slot in inner.slots.iter_mut().filter(|s| s.busy) {
+            slot.canceled = true;
         }
         self.cv.notify_all();
     }
 
-    #[cfg(test)]
+    #[allow(dead_code)]
     fn busy(&self) -> usize {
-        self.slots.iter().filter(|s| s.generation.load(Ordering::Acquire) != 0).count()
+        self.inner.lock().unwrap().slots.iter().filter(|slot| slot.busy).count()
     }
 }
 
-#[cfg_attr(not(any(target_os = "windows", target_os = "macos")), allow(dead_code))]
-fn encode_slot_token(index: usize, generation: u32) -> usize {
-    ((generation as usize) << 8) | (index & 0xff)
+/// Shared callback state for queued drivers: stable slot indices point here and completions deliver engine tokens.
+#[allow(dead_code)]
+struct CallbackState {
+    pool: Arc<BufferPool>,
+    done: Mutex<Option<DoneCallback>>,
 }
 
-#[cfg_attr(not(any(target_os = "windows", target_os = "macos")), allow(dead_code))]
-fn decode_slot_token(token: usize) -> (usize, u32) {
-    (token & 0xff, (token >> 8) as u32)
+#[allow(dead_code)]
+impl CallbackState {
+    fn new(pool: Arc<BufferPool>) -> Arc<Self> {
+        Arc::new(Self { pool, done: Mutex::new(None) })
+    }
+
+    fn set_done(&self, done: DoneCallback) {
+        *self.done.lock().unwrap() = Some(done);
+    }
+
+    /// The driver finished the buffer with this stable slot index.
+    fn callback(&self, index: usize) {
+        if let Some(token) = self.pool.complete_slot(index) {
+            if let Some(done) = self.done.lock().unwrap().clone() {
+                done(token);
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -510,6 +579,8 @@ pub struct TransportSnapshot {
     pub max_speed: f64,
     pub fps: f64,
     pub sample_rate: u32,
+    /// A one-shot loop has stopped the transport but queued blocks are still draining to the device.
+    pub draining: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -595,7 +666,7 @@ fn ensure_thread(engine: &'static Engine) {
     let _ = std::thread::Builder::new().name("aztek-audio".into()).spawn(move || audio_thread(shared));
 }
 
-type DoneCallback = Arc<dyn Fn(u64) + Send + Sync>;
+pub(crate) type DoneCallback = Arc<dyn Fn(u64) + Send + Sync>;
 
 /// Configure range, frame rate, looping, the speed cap and the sound switch without changing the position or
 /// playback speed.
@@ -860,6 +931,7 @@ fn snapshot_at(st: &mut State, now: Instant) -> TransportSnapshot {
         max_speed: st.transport.max_speed,
         fps: st.transport.fps,
         sample_rate: st.transport.sample_rate,
+        draining: !st.transport.playing && !st.pending.is_empty(),
     }
 }
 
@@ -956,7 +1028,7 @@ pub fn reset(frame: f64, settings: &TransportSettings) {
 // ---------------------------------------------------------------------------------------------------------------------
 // The output device
 
-trait AudioSink {
+pub(crate) trait AudioSink {
     fn sample_rate(&self) -> u32;
     /// Queue one block; returns once the driver has taken it (or the queue has room). `token` is handed back to the
     /// completion callback, when the sink has one.
@@ -982,11 +1054,33 @@ trait AudioSink {
     fn set_done(&mut self, _done: DoneCallback) {}
 }
 
+#[cfg(test)]
+type TestSinkFactory = Arc<dyn Fn(u32) -> Result<Box<dyn AudioSink>, String> + Send + Sync>;
+
+#[cfg(test)]
+static TEST_SINK_FACTORY: Mutex<Option<TestSinkFactory>> = Mutex::new(None);
+
+/// Unit tests can install a deterministic fake output device so playback tests never open real hardware.
+#[cfg(test)]
+pub(crate) fn set_test_sink(factory: Option<TestSinkFactory>) {
+    *TEST_SINK_FACTORY.lock().unwrap() = factory;
+}
+
 fn open_sink() -> Result<Box<dyn AudioSink>, String> {
-    // Common rates first; a device with another native rate is accepted through the driver's resampling where it
-    // has it, and the opened rate is put into the transport.
     let mut errors = Vec::new();
     for rate in [48000u32, 44100, 96000, 32000] {
+        #[cfg(test)]
+        if let Some(factory) = TEST_SINK_FACTORY.lock().unwrap().clone() {
+            match factory(rate) {
+                Ok(sink) => return Ok(sink),
+                Err(e) => {
+                    errors.push(format!("{rate} Hz: {e}"));
+                    continue;
+                }
+            }
+        }
+        // Common rates first; a device with another native rate is accepted through the driver's resampling where it
+        // has it, and the opened rate is put into the transport.
         match platform::open(rate) {
             Ok(sink) => return Ok(sink),
             Err(e) => errors.push(format!("{rate} Hz: {e}")),
@@ -1478,9 +1572,9 @@ mod platform {
 
 #[cfg(target_os = "windows")]
 mod platform {
-    use super::{AudioSink, BufferPool, DoneCallback, CHUNK_FRAMES, SINK_BUFFERS};
+    use super::{AudioSink, BufferPool, CallbackState, DoneCallback, CHUNK_FRAMES, SINK_BUFFERS, WRITE_TIMEOUT};
     use std::ffi::c_void;
-    use std::sync::{Arc, Mutex};
+    use std::sync::Arc;
 
     type HANDLE = *mut c_void;
     type MMRESULT = u32;
@@ -1523,24 +1617,14 @@ mod platform {
         fn waveOutClose(handle: HANDLE) -> MMRESULT;
     }
 
-    struct WinCallback {
-        pool: Arc<BufferPool>,
-        done: Mutex<Option<DoneCallback>>,
-    }
-
     unsafe extern "system" fn winmm_callback(_handle: HANDLE, msg: u32, instance: usize, param1: usize, _param2: usize) {
         if msg != WOM_DONE || instance == 0 || param1 == 0 {
             return;
         }
-        let state = &*(instance as *const WinCallback);
+        let state = &*(instance as *const CallbackState);
         let header = &*(param1 as *const WaveHdr);
-        let slot = header.user;
-        let (index, generation) = super::decode_slot_token(slot);
-        if let Some(token) = state.pool.complete(index, generation) {
-            if let Some(done) = state.done.lock().unwrap().clone() {
-                done(token);
-            }
-        }
+        // header.user is the stable slot index, set once at open and never overwritten while queued.
+        state.callback(header.user);
     }
 
     struct WinSlot {
@@ -1554,7 +1638,8 @@ mod platform {
         rate: u32,
         pool: Arc<BufferPool>,
         slots: Vec<WinSlot>,
-        callback: Option<Arc<WinCallback>>,
+        callback: Option<Arc<CallbackState>>,
+        failed: Option<String>,
     }
 
     unsafe impl Send for WinSink {}
@@ -1570,7 +1655,7 @@ mod platform {
             cb_size: 0,
         };
         let pool = BufferPool::new(SINK_BUFFERS);
-        let callback = Arc::new(WinCallback { pool: pool.clone(), done: Mutex::new(None) });
+        let callback = CallbackState::new(pool.clone());
         let mut handle: HANDLE = std::ptr::null_mut();
         let rc = unsafe {
             waveOutOpen(
@@ -1587,13 +1672,13 @@ mod platform {
         }
         let bytes = CHUNK_FRAMES * 4;
         let mut slots = Vec::with_capacity(SINK_BUFFERS);
-        for _ in 0..SINK_BUFFERS {
+        for index in 0..SINK_BUFFERS {
             let mut data = vec![0u8; bytes];
             let header = Box::new(WaveHdr {
                 data: data.as_mut_ptr(),
                 buffer_length: bytes as u32,
                 bytes_recorded: 0,
-                user: 0,
+                user: index,
                 flags: 0,
                 loops: 0,
                 next: std::ptr::null_mut(),
@@ -1601,19 +1686,30 @@ mod platform {
             });
             slots.push(WinSlot { header, data, prepared: false });
         }
-        Ok(Box::new(WinSink { handle, rate: preferred_rate, pool, slots, callback: Some(callback) }))
+        Ok(Box::new(WinSink { handle, rate: preferred_rate, pool, slots, callback: Some(callback), failed: None }))
     }
 
     impl WinSink {
-        fn unprepare(&mut self, index: usize) {
-            let slot = &mut self.slots[index];
-            if slot.prepared {
-                let size = std::mem::size_of::<WaveHdr>() as u32;
-                unsafe {
-                    waveOutUnprepareHeader(self.handle, &mut *slot.header, size);
-                }
-                slot.prepared = false;
+        fn fail(&mut self, message: String) -> String {
+            self.pool.poison();
+            if self.failed.is_none() {
+                self.failed = Some(message.clone());
             }
+            message
+        }
+
+        fn unprepare(&mut self, index: usize) -> Result<(), String> {
+            let slot = &mut self.slots[index];
+            if !slot.prepared {
+                return Ok(());
+            }
+            let size = std::mem::size_of::<WaveHdr>() as u32;
+            let rc = unsafe { waveOutUnprepareHeader(self.handle, &mut *slot.header, size) };
+            if rc != 0 {
+                return Err(format!("waveOutUnprepareHeader failed: {rc}"));
+            }
+            slot.prepared = false;
+            Ok(())
         }
     }
 
@@ -1628,20 +1724,27 @@ mod platform {
 
         fn set_done(&mut self, done: DoneCallback) {
             if let Some(cb) = &self.callback {
-                *cb.done.lock().unwrap() = Some(done);
+                cb.set_done(done);
             }
         }
 
         fn write(&mut self, samples: &[i16], token: u64) -> Result<(), String> {
-            let Some((index, generation)) = self.pool.acquire(token) else {
-                return Err("audio output stopped".into());
+            if let Some(message) = &self.failed {
+                return Err(message.clone());
+            }
+            let Some((index, _)) = self.pool.acquire(token) else {
+                return Err("audio output stopped, stalled or poisoned".into());
             };
-            self.unprepare(index);
+            if let Err(e) = self.unprepare(index) {
+                // The old header may still be driver-owned; poison and do not reuse it.
+                self.pool.release_slot(index);
+                return Err(self.fail(e));
+            }
             let bytes = samples.len() * 2;
             let slot = &mut self.slots[index];
             if bytes > slot.data.len() {
-                self.pool.complete(index, generation);
-                return Err("audio block too large".into());
+                self.pool.release_slot(index);
+                return Err(self.fail("audio block too large".into()));
             }
             for (out, sample) in slot.data[..bytes].chunks_exact_mut(2).zip(samples.iter()) {
                 out.copy_from_slice(&sample.to_le_bytes());
@@ -1649,7 +1752,6 @@ mod platform {
             slot.header.data = slot.data.as_mut_ptr();
             slot.header.buffer_length = bytes as u32;
             slot.header.bytes_recorded = 0;
-            slot.header.user = super::encode_slot_token(index, generation);
             slot.header.flags = 0;
             slot.header.loops = 0;
             slot.header.next = std::ptr::null_mut();
@@ -1658,50 +1760,87 @@ mod platform {
             let header_ptr: *mut WaveHdr = &mut *slot.header;
             let rc = unsafe { waveOutPrepareHeader(self.handle, header_ptr, size) };
             if rc != 0 {
-                self.pool.complete(index, generation);
-                return Err(format!("waveOutPrepareHeader failed: {rc}"));
+                self.pool.release_slot(index);
+                return Err(self.fail(format!("waveOutPrepareHeader failed: {rc}")));
             }
             slot.prepared = true;
             let rc = unsafe { waveOutWrite(self.handle, header_ptr, size) };
             if rc != 0 {
-                self.unprepare(index);
-                self.pool.complete(index, generation);
-                return Err(format!("waveOutWrite failed: {rc}"));
+                let message = format!("waveOutWrite failed: {rc}");
+                match self.unprepare(index) {
+                    Ok(()) => self.pool.release_slot(index),
+                    Err(e) => {
+                        self.fail(e);
+                    }
+                }
+                return Err(self.fail(message));
             }
             Ok(())
         }
 
         fn stop(&mut self) {
-            unsafe {
-                waveOutReset(self.handle);
+            self.pool.cancel_all();
+            let rc = unsafe { waveOutReset(self.handle) };
+            if rc != 0 {
+                self.fail(format!("waveOutReset failed: {rc}"));
             }
-            self.pool.release_all();
+            if !self.pool.wait_drained(WRITE_TIMEOUT) {
+                self.fail("waveOutReset left queued buffers outstanding".into());
+            }
         }
     }
 
     impl Drop for WinSink {
         fn drop(&mut self) {
-            unsafe {
-                waveOutReset(self.handle);
+            self.pool.cancel_all();
+            let reset_rc = unsafe { waveOutReset(self.handle) };
+            if reset_rc != 0 {
+                log::warn!("waveOutReset failed while closing audio device: {reset_rc}");
             }
+            let drained = self.pool.wait_drained(WRITE_TIMEOUT);
+            let mut unprepare_ok = true;
             for i in 0..self.slots.len() {
-                self.unprepare(i);
+                if self.slots[i].prepared {
+                    let size = std::mem::size_of::<WaveHdr>() as u32;
+                    let rc = unsafe { waveOutUnprepareHeader(self.handle, &mut *self.slots[i].header, size) };
+                    if rc != 0 {
+                        log::warn!("waveOutUnprepareHeader({i}) failed while closing audio device: {rc}");
+                        unprepare_ok = false;
+                    } else {
+                        self.slots[i].prepared = false;
+                    }
+                }
             }
-            unsafe {
-                waveOutClose(self.handle);
+            let close_rc = unsafe { waveOutClose(self.handle) };
+            if close_rc != 0 {
+                log::warn!("waveOutClose failed: {close_rc}");
             }
             self.pool.close();
-            // Keep the callback state alive until the device is closed, then release it explicitly.
-            let _callback = self.callback.take();
+            // Keep callback state alive through the close and any callbacks that could still be in flight; if the
+            // driver did not confirm a clean close/drain, leak it instead of freeing memory it might still use.
+            let clean = drained && unprepare_ok && reset_rc == 0 && close_rc == 0;
+            if let Some(callback) = self.callback.take() {
+                if clean {
+                    drop(callback);
+                } else {
+                    std::mem::forget(callback);
+                }
+            }
+            if !clean {
+                // The driver did not confirm a clean close: keep buffer headers alive too rather than letting a
+                // late native callback dereference freed memory.
+                let slots = std::mem::take(&mut self.slots);
+                std::mem::forget(slots);
+            }
         }
     }
 }
 
 #[cfg(target_os = "macos")]
 mod platform {
-    use super::{decode_slot_token, encode_slot_token, AudioSink, BufferPool, DoneCallback, CHUNK_FRAMES, SINK_BUFFERS};
+    use super::{AudioSink, BufferPool, CallbackState, DoneCallback, CHUNK_FRAMES, SINK_BUFFERS, WRITE_TIMEOUT};
     use std::ffi::c_void;
-    use std::sync::{Arc, Mutex};
+    use std::sync::Arc;
 
     type OSStatus = i32;
     type AudioQueueRef = *mut c_void;
@@ -1749,32 +1888,23 @@ mod platform {
         fn AudioQueueDispose(queue: AudioQueueRef, immediate: u8) -> OSStatus;
     }
 
-    struct MacCallback {
-        pool: Arc<BufferPool>,
-        done: Mutex<Option<DoneCallback>>,
-    }
-
     unsafe extern "C" fn queue_callback(user: *mut c_void, _queue: AudioQueueRef, buffer: AudioQueueBufferRef) {
         if user.is_null() || buffer.is_null() {
             return;
         }
-        let state = &*(user as *const MacCallback);
-        let token = (*buffer).user_data as usize;
-        let (index, generation) = decode_slot_token(token);
-        if let Some(engine_token) = state.pool.complete(index, generation) {
-            if let Some(done) = state.done.lock().unwrap().clone() {
-                done(engine_token);
-            }
-        }
+        let state = &*(user as *const CallbackState);
+        // user_data is the stable slot index, set once when the buffer is allocated and never overwritten.
+        state.callback((*buffer).user_data as usize);
     }
 
     struct MacSink {
         queue: AudioQueueRef,
         buffers: Vec<AudioQueueBufferRef>,
         pool: Arc<BufferPool>,
-        callback: Option<Arc<MacCallback>>,
+        callback: Option<Arc<CallbackState>>,
         rate: u32,
         running: bool,
+        failed: Option<String>,
     }
 
     unsafe impl Send for MacSink {}
@@ -1793,7 +1923,7 @@ mod platform {
             reserved: 0,
         };
         let pool = BufferPool::new(SINK_BUFFERS);
-        let callback_state = Arc::new(MacCallback { pool: pool.clone(), done: Mutex::new(None) });
+        let callback_state = CallbackState::new(pool.clone());
         let mut queue: AudioQueueRef = std::ptr::null_mut();
         let rc = unsafe {
             AudioQueueNewOutput(
@@ -1810,19 +1940,35 @@ mod platform {
             return Err(format!("AudioQueueNewOutput failed: {rc}"));
         }
         let mut buffers = Vec::with_capacity(SINK_BUFFERS);
-        for _ in 0..SINK_BUFFERS {
+        for index in 0..SINK_BUFFERS {
             let mut buffer: AudioQueueBufferRef = std::ptr::null_mut();
             let rc = unsafe { AudioQueueAllocateBuffer(queue, (CHUNK_FRAMES * 4) as u32, &mut buffer) };
             if rc != 0 || buffer.is_null() {
                 unsafe {
-                    AudioQueueDispose(queue, 1);
+                    let dispose = AudioQueueDispose(queue, 1);
+                    if dispose != 0 {
+                        log::warn!("AudioQueueDispose failed in open error path: {dispose}");
+                    }
                 }
                 return Err(format!("AudioQueueAllocateBuffer failed: {rc}"));
+            }
+            unsafe {
+                (*buffer).user_data = index as *mut c_void;
             }
             buffers.push(buffer);
         }
         // Start after the first buffer is enqueued: some hardware rejects an empty running queue.
-        Ok(Box::new(MacSink { queue, buffers, pool, callback: Some(callback_state), rate: preferred_rate, running: false }))
+        Ok(Box::new(MacSink { queue, buffers, pool, callback: Some(callback_state), rate: preferred_rate, running: false, failed: None }))
+    }
+
+    impl MacSink {
+        fn fail(&mut self, message: String) -> String {
+            self.pool.poison();
+            if self.failed.is_none() {
+                self.failed = Some(message.clone());
+            }
+            message
+        }
     }
 
     impl AudioSink for MacSink {
@@ -1836,44 +1982,48 @@ mod platform {
 
         fn set_done(&mut self, done: DoneCallback) {
             if let Some(cb) = &self.callback {
-                *cb.done.lock().unwrap() = Some(done);
+                cb.set_done(done);
             }
         }
 
         fn write(&mut self, samples: &[i16], token: u64) -> Result<(), String> {
-            let Some((index, generation)) = self.pool.acquire(token) else {
-                return Err("audio output stopped".into());
+            if let Some(message) = &self.failed {
+                return Err(message.clone());
+            }
+            let Some((index, _)) = self.pool.acquire(token) else {
+                return Err("audio output stopped, stalled or poisoned".into());
             };
             let buffer = self.buffers[index];
             let bytes = samples.len() * 2;
             let capacity = CHUNK_FRAMES * 4;
             if bytes > capacity {
-                self.pool.complete(index, generation);
-                return Err("audio block too large".into());
+                self.pool.release_slot(index);
+                return Err(self.fail("audio block too large".into()));
             }
             unsafe {
                 let b = &mut *buffer;
                 if b.audio_data.is_null() {
-                    self.pool.complete(index, generation);
-                    return Err("AudioQueue buffer has no storage".into());
+                    self.pool.release_slot(index);
+                    return Err(self.fail("AudioQueue buffer has no storage".into()));
                 }
                 let dst = std::slice::from_raw_parts_mut(b.audio_data as *mut u8, bytes);
                 for (out, sample) in dst.chunks_exact_mut(2).zip(samples.iter()) {
                     out.copy_from_slice(&sample.to_le_bytes());
                 }
                 b.audio_data_bytes_size = bytes as u32;
-                b.user_data = encode_slot_token(index, generation) as *mut c_void;
             }
             let rc = unsafe { AudioQueueEnqueueBuffer(self.queue, buffer, 0, std::ptr::null()) };
             if rc != 0 {
-                self.pool.complete(index, generation);
-                return Err(format!("AudioQueueEnqueueBuffer failed: {rc}"));
+                self.pool.release_slot(index);
+                return Err(self.fail(format!("AudioQueueEnqueueBuffer failed: {rc}")));
             }
             if !self.running {
                 let rc = unsafe { AudioQueueStart(self.queue, std::ptr::null()) };
                 if rc != 0 {
-                    self.pool.complete(index, generation);
-                    return Err(format!("AudioQueueStart failed: {rc}"));
+                    // The buffer is enqueued; keep the slot busy for the driver/drop path instead of reusing it.
+                    let message = format!("AudioQueueStart failed: {rc}");
+                    self.fail(message.clone());
+                    return Err(message);
                 }
                 self.running = true;
             }
@@ -1881,23 +2031,45 @@ mod platform {
         }
 
         fn stop(&mut self) {
-            unsafe {
-                AudioQueueStop(self.queue, 1);
+            self.pool.cancel_all();
+            let need_stop = self.running || self.pool.busy() > 0;
+            let rc = if need_stop { unsafe { AudioQueueStop(self.queue, 1) } } else { 0 };
+            if rc != 0 {
+                self.fail(format!("AudioQueueStop failed: {rc}"));
+            }
+            if !self.pool.wait_drained(WRITE_TIMEOUT) {
+                self.fail("AudioQueueStop left queued buffers outstanding".into());
             }
             self.running = false;
-            self.pool.release_all();
         }
     }
 
     impl Drop for MacSink {
         fn drop(&mut self) {
-            unsafe {
-                AudioQueueStop(self.queue, 1);
-                AudioQueueDispose(self.queue, 1);
+            self.pool.cancel_all();
+            let need_stop = self.running || self.pool.busy() > 0;
+            let stop_rc = if need_stop { unsafe { AudioQueueStop(self.queue, 1) } } else { 0 };
+            if stop_rc != 0 {
+                log::warn!("AudioQueueStop failed while closing audio device: {stop_rc}");
             }
+            let _ = self.pool.wait_drained(WRITE_TIMEOUT);
+            let dispose_rc = unsafe { AudioQueueDispose(self.queue, 1) };
+            if dispose_rc != 0 {
+                log::warn!("AudioQueueDispose failed: {dispose_rc}");
+            }
+            // Dispose synchronously tears the queue down; wait once more for callbacks Stop may have scheduled.
+            let drained = self.pool.wait_drained(WRITE_TIMEOUT);
             self.pool.close();
-            // Keep the callback state alive through AudioQueueDispose, then release it after no callback can run.
-            let _callback = self.callback.take();
+            // Keep callback state alive until dispose succeeded and every callback drained; leak rather than free if
+            // the driver could still call in.
+            let clean = stop_rc == 0 && dispose_rc == 0 && drained;
+            if let Some(callback) = self.callback.take() {
+                if clean {
+                    drop(callback);
+                } else {
+                    std::mem::forget(callback);
+                }
+            }
         }
     }
 }
@@ -1914,6 +2086,7 @@ mod platform {
 mod tests {
     use super::*;
     use crate::audio;
+    use std::sync::atomic::AtomicU32;
 
     fn wave(rate: u32, samples: Vec<f32>) -> Arc<Wave> {
         Arc::new(Wave { rate, channels: 1, samples })
@@ -2120,7 +2293,7 @@ mod tests {
     #[test]
     fn buffer_pool_feeds_continuous_blocks_and_ignores_stale_callbacks() {
         let pool = BufferPool::new(2);
-        let (tx, rx) = std::sync::mpsc::channel::<(usize, u32, u64)>();
+        let (tx, rx) = std::sync::mpsc::channel::<(usize, u64)>();
         let consumer_pool = pool.clone();
         let consumer = std::thread::spawn(move || {
             let mut got = Vec::new();
@@ -2128,32 +2301,72 @@ mod tests {
                 // Take two blocks, then complete the second before the first; callbacks may arrive in any order.
                 let first = rx.recv().unwrap();
                 let second = rx.recv().unwrap();
-                assert_eq!(consumer_pool.complete(second.0, second.1), Some(second.2));
-                assert_eq!(consumer_pool.complete(first.0, first.1), Some(first.2));
-                got.push(first.2);
-                got.push(second.2);
+                assert_eq!(consumer_pool.complete_slot(second.0), Some(second.1));
+                assert_eq!(consumer_pool.complete_slot(first.0), Some(first.1));
+                got.push(first.1);
+                got.push(second.1);
             }
             got
         });
         let mut seen = Vec::new();
         for block in 1..=32u64 {
-            let (index, gen) = pool.acquire(block).expect("pool open");
+            let (index, _) = pool.acquire(block).expect("pool open");
             assert!(pool.busy() <= 2);
-            tx.send((index, gen, block)).unwrap();
+            tx.send((index, block)).unwrap();
             seen.push(block);
         }
         let got = consumer.join().unwrap();
         assert_eq!(got, seen, "every block is delivered once despite out-of-order completions");
 
-        // Stale completion from an old generation must not free a newer submission.
-        let (i1, g1) = pool.acquire(100).unwrap();
-        pool.release_all();
-        let (i2, g2) = pool.acquire(101).unwrap();
-        assert_eq!(i1, i2);
-        assert_ne!(g1, g2);
-        assert_eq!(pool.complete(i1, g1), None, "old callback ignored");
-        assert_eq!(pool.complete(i2, g2), Some(101));
+        // A canceled slot stays unavailable until its callback arrives; the callback frees it without delivering
+        // its old token, and a new submission in another slot is untouched.
+        let (old, _) = pool.acquire(100).unwrap();
+        pool.cancel_all();
+        let (other, _) = pool.acquire(101).unwrap();
+        assert_ne!(old, other, "a busy canceled slot is not reused");
+        assert_eq!(pool.complete_slot(old), None, "canceled old callback delivers no token");
+        assert_eq!(pool.busy(), 1);
+        let (reused, _) = pool.acquire(102).unwrap();
+        assert_eq!(reused, old, "free slot can be reused after its callback");
+        assert_eq!(pool.complete_slot(other), Some(101), "new block still completes");
+        assert_eq!(pool.complete_slot(reused), Some(102));
         assert_eq!(pool.busy(), 0);
+    }
+
+    #[test]
+    fn callback_state_ignores_canceled_and_late_callbacks_across_reuse_and_shutdown() {
+        let pool = BufferPool::new(2);
+        let state = CallbackState::new(pool.clone());
+        let seen = Arc::new(Mutex::new(Vec::<u64>::new()));
+        let seen_done = seen.clone();
+        state.set_done(Arc::new(move |token| seen_done.lock().unwrap().push(token)));
+        let (old, _) = pool.acquire(1).unwrap();
+        pool.cancel_all();
+        let (other, _) = pool.acquire(2).unwrap();
+        assert_ne!(old, other);
+        // Late callback for the canceled submission must not complete the new in-flight block.
+        state.callback(old);
+        assert!(seen.lock().unwrap().is_empty());
+        assert_eq!(pool.busy(), 1);
+        let (reused, _) = pool.acquire(3).unwrap();
+        assert_eq!(reused, old);
+        state.callback(other);
+        state.callback(reused);
+        assert_eq!(*seen.lock().unwrap(), vec![2, 3]);
+
+        // Shutdown while two submissions are in flight: late callbacks free their slots safely, deliver nothing,
+        // and no new writer can acquire after close.
+        let (a, _) = pool.acquire(4).unwrap();
+        let (b, _) = pool.acquire(5).unwrap();
+        pool.cancel_all();
+        pool.close();
+        state.callback(a);
+        state.callback(b);
+        assert_eq!(*seen.lock().unwrap(), vec![2, 3]);
+        assert_eq!(pool.busy(), 0);
+        assert!(pool.acquire_timeout(6, Duration::from_millis(10)).is_none());
+        // The state Arc can still be called after shutdown without touching freed memory.
+        state.callback(a);
     }
 
     #[test]
@@ -2496,15 +2709,17 @@ mod tests {
     #[test]
     fn buffer_pool_times_out_a_stalled_driver_and_accepts_late_completion() {
         let pool = BufferPool::new(1);
-        let (index, generation) = pool.acquire(1).unwrap();
+        let (index, _) = pool.acquire(1).unwrap();
         let started = Instant::now();
         assert!(pool.acquire_timeout(2, Duration::from_millis(15)).is_none());
         assert!(started.elapsed() >= Duration::from_millis(10), "timeout waited");
         assert_eq!(pool.busy(), 1);
-        assert_eq!(pool.complete(index, generation), Some(1));
-        let (index, generation) = pool.acquire_timeout(2, Duration::from_millis(50)).expect("slot freed");
-        assert_eq!(pool.complete(index, generation), Some(2));
+        assert_eq!(pool.complete_slot(index), Some(1));
+        let (index, _) = pool.acquire_timeout(2, Duration::from_millis(50)).expect("slot freed");
+        assert_eq!(pool.complete_slot(index), Some(2));
         assert_eq!(pool.busy(), 0);
+        // A callback for an idle slot is ignored.
+        assert_eq!(pool.complete_slot(index), None);
     }
 
     #[test]

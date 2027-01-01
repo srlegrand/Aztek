@@ -642,6 +642,7 @@ void MainWindow::apply_prefs() {
         loop_box_->setCurrentText(loop_mode_);
     }
     exec_quiet("playbackOptions", QJsonObject{{"edit", true}, {"loop", loop_mode_.toLower()}});
+    update_play_timer_interval();
     // Settings from before autoSave kept them: moved across once.
     if (s.contains("prefs/autosave")) {
         exec_quiet("autoSave", QJsonObject{{"enable", s.value("prefs/autosave").toBool()}, {"interval", s.value("prefs/autosaveMinutes", 10).toDouble() * 60.0}});

@@ -1305,6 +1305,10 @@ void TraxCanvas::mousePressEvent(QMouseEvent* e) {
     press_ = last_ = e->position();
     drag_frames_ = 0;
     drag_tracks_ = 0;
+    // A new press always starts with no grabbed clip/sound; every branch that drags something sets its own, so a
+    // stale clip index or scale can never affect a Soundtrack trim or a character drag.
+    grabbed_ = {-1, -1};
+    grabbed_sound_ = -1;
     if (e->button() == Qt::MiddleButton || (e->button() == Qt::LeftButton && (e->modifiers() & Qt::AltModifier))) {
         mode_ = Mode::Pan;
         return;

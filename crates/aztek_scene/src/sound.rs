@@ -390,7 +390,16 @@ pub fn engine_clock_tick() -> TransportSnapshot {
 /// scene to its frame and keep the play state in step.
 pub fn clock_step(s: &mut Session) -> TransportSnapshot {
     refresh_if_dirty(&s.graph);
-    let info = engine_clock_tick();
+    let mut info = engine_clock_tick();
+    if !info.playing && !info.draining {
+        // One-shot playback stopped the transport; consume its final frame once the queued audio has drained so the
+        // scene lands on the exact heard range end before the shell stops its timer.
+        if let Some(frame) = engine_stop_at() {
+            if frame.is_finite() {
+                info.frame = frame;
+            }
+        }
+    }
     if info.frame.is_finite() {
         let now = crate::anim::frame(&s.graph);
         if (now - info.frame).abs() > 1e-9 {
@@ -398,7 +407,7 @@ pub fn clock_step(s: &mut Session) -> TransportSnapshot {
             s.graph.evaluate();
         }
     }
-    if info.playing {
+    if info.playing || info.draining {
         crate::anim_time::sync_forward(info.forward);
     } else if crate::anim_time::playing().is_some() {
         crate::anim_time::set_playing(false, info.forward);
@@ -583,10 +592,10 @@ pub fn register(c: &mut Commands<Session>) {
         CommandDef::<Session>::new(
             "aztekAudioClock",
             "For the shell's playback timer: advances the shared audio transport, moves the scene to its frame and returns \
-             {frame, playing, forward}.",
+             {frame, playing, forward, draining}.",
             |s, _a| {
                 let info = clock_step(s);
-                Ok(json!({"frame": info.frame, "playing": info.playing, "forward": info.forward}))
+                Ok(json!({"frame": info.frame, "playing": info.playing, "forward": info.forward, "draining": info.draining}))
             },
         )
         .undoable(false),
@@ -607,7 +616,7 @@ pub fn register(c: &mut Commands<Session>) {
     c.register(
         CommandDef::<Session>::new(
             "aztekSoundEngineStatus",
-            "The shared audio engine's state: playing, forward, frame, device, sampleRate, speed, fps and error.",
+            "The shared audio engine's state: playing, forward, draining, frame, device, sampleRate, speed, fps and error.",
             |_s, _a| {
                 let info = engine_snapshot();
                 let (device, rate, error) = match &info.device {
@@ -618,6 +627,7 @@ pub fn register(c: &mut Commands<Session>) {
                 Ok(json!({
                     "playing": info.playing,
                     "forward": info.forward,
+                    "draining": info.draining,
                     "frame": info.frame,
                     "device": device,
                     "sampleRate": if rate != 0 { rate } else { info.sample_rate },

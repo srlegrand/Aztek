@@ -40,6 +40,7 @@
 
 #include <QAction>
 #include <cstdio>
+#include <cmath>
 #include <QActionGroup>
 #include <QApplication>
 #include <QFileInfo>
@@ -1830,6 +1831,7 @@ void MainWindow::build_bottom() {
     play->layout()->setContentsMargins(0, 0, 0, 0);
     play->setContentsMargins(0, 0, 0, 0);
     play_timer_ = new QTimer(this);
+    play_timer_->setObjectName("playTimer");
     play_timer_->setInterval(1000 / 24);
     connect(play_timer_, &QTimer::timeout, this, [this] {
         // The audio engine's transport is the playback clock for the timeline and every sound view.
@@ -1843,9 +1845,13 @@ void MainWindow::build_bottom() {
         current_frame_->blockSignals(true);
         current_frame_->setValue(int(t));
         current_frame_->blockSignals(false);
-        if (!tr["playing"].toBool()) {
+        const bool playing = tr["playing"].toBool();
+        const bool draining = tr["draining"].toBool(false);
+        if (!playing && !draining) {
             play_timer_->stop();
             show_play_state();
+        } else if (draining && play_timer_->interval() != 5) {
+            play_timer_->setInterval(5);
         }
         Host::get()->poke();
     });
@@ -2012,6 +2018,7 @@ void MainWindow::build_bottom() {
         // A time unit change retimes keys, playback range, current time and sounds together so they stay aligned.
         const QString unit = rate == 24 ? "film" : rate == 25 ? "pal" : rate == 30 ? "ntsc" : rate == 48 ? "show" : rate == 50 ? "palf" : "ntscf";
         exec("currentUnit", QJsonObject{{"time", unit}});
+        update_play_timer_interval();
         time_slider_->set_timecode(time_slider_->timecode(), rate);
     });
     row2->addWidget(fps);
@@ -2095,15 +2102,28 @@ void MainWindow::build_bottom() {
 // State
 
 int MainWindow::play_timer_interval() {
+    // Poll quickly while a stopped one-shot drains its last device block so the final heard frame lands promptly.
+    const QJsonObject status = ask("aztekSoundEngineStatus", QJsonObject{}).toObject();
+    if (status.value("draining").toBool(false)) return 5;
     const double fps = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"framesPerSecond"}}}).toDouble(24);
     const double speed = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"playbackSpeed"}}}).toDouble(1.0);
     const double max_speed = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"maxPlaybackSpeed"}}}).toDouble(0.0);
     if (speed < 0.5) {
         // Play Every Frame: Free ticks one frame per event-loop turn; Max Real-time caps at maxPlaybackSpeed.
-        if (max_speed >= 0.5) return qMax(1, int(1000.0 / qMax(1.0, fps * max_speed)));
+        // Round the interval up: at 24 fps 41 ms is below the 41.666 ms frame threshold and skips every other tick.
+        if (max_speed >= 0.5) return qMax(1, int(std::ceil(1000.0 / qMax(1e-6, fps * max_speed))));
         return 0;
     }
-    return int(1000.0 / qMax(1.0, fps * play_speed_));
+    // The engine speed covers the prefs' Half/Twice (sent through aztekAudioSpeed) and scripted overrides.
+    double engine_speed = status.value("speed").toDouble(speed);
+    if (!(engine_speed > 0.0)) engine_speed = speed > 0.0 ? speed : 1.0;
+    return qMax(1, int(std::ceil(1000.0 / qMax(1e-6, fps * engine_speed))));
+}
+
+void MainWindow::update_play_timer_interval() {
+    if (!play_timer_ || !play_timer_->isActive()) return;
+    const int ms = play_timer_interval();
+    if (play_timer_->interval() != ms) play_timer_->setInterval(ms);
 }
 
 void MainWindow::toggle_play(int dir) {
@@ -2226,6 +2246,7 @@ void MainWindow::sync_time_range() {
     for (TimeField* sb : {current_frame_, anim_start_, anim_end_}) sb->set_timecode(field_tc, fr);
     time_slider_->set_timecode(time_display_ != "frame", fr);
     range_slider_->set_timecode(time_display_ != "frame", fr);
+    update_play_timer_interval();
 }
 
 void MainWindow::apply_selector_fonts() {
@@ -2348,6 +2369,8 @@ void MainWindow::refresh_state() {
     } else if (!script_plays && play_timer_->isActive()) {
         play_timer_->stop();
         show_play_state();
+    } else if (script_plays && play_timer_->isActive()) {
+        update_play_timer_interval();
     }
     // The time: scripts may have moved it, changed the range or set keys.
     double now = ask("currentTime", QJsonObject{{"query", true}}).toDouble(1);

@@ -3718,7 +3718,7 @@ Autosave settings, kept between sessions: -enable, -interval (seconds), -limitBa
 
 ## aztekAudioClock
 
-For the shell's playback timer: advances the shared audio transport, moves the scene to its frame and returns {frame, playing, forward}.
+For the shell's playback timer: advances the shared audio transport, moves the scene to its frame and returns {frame, playing, forward, draining}.
 
 ## aztekAudioSpeed
 
@@ -3943,7 +3943,7 @@ The playback range saved with the scene: min, max, animation start and end; empt
 
 ## aztekSoundEngineStatus
 
-The shared audio engine's state: playing, forward, frame, device, sampleRate, speed, fps and error.
+The shared audio engine's state: playing, forward, draining, frame, device, sampleRate, speed, fps and error.
 
 ## aztekSoundPeaks
 
@@ -18580,8 +18580,8 @@ Start or stop playback: -st on or off, -f forward or back. -w plays the range th
 | `state` | `st` | Playing or not. |
 | `wait` | `w` | Play through before returning, bounded by a timeout; leaves the last heard frame. |
 | `record` | `rec` | Accepted for existing scripts: there are no dynamics to record. |
-| `sound` | `s` | The sound (audio node) played along: the one the time slider shows. |
-| `playSound` | `ps` | Whether the sound plays along during playback (on). |
+| `sound` | `s` | The sound (audio node) the time slider shows and play -q -sound reports; display/selection only, all unmuted tracks mix when playSound is on. |
+| `playSound` | `ps` | Whether sound plays during playback: when off the engine is silent; when on every unmuted soundtrack track mixes (on). |
 
 ## playbackOptions
 
