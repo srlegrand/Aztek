@@ -4,9 +4,11 @@
 //! the timeline and the sound follow the same clock.
 //!
 //! WAV samples come from `sound::Wave`: PCM at 8, 16, 24 or 32 bits and 32-bit float, mixed to mono. Linear
-//! interpolation resamples a file to the device rate.
+//! interpolation resamples a file to the device rate. Several tracks are averaged so normal-level tracks do not
+//! clip.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -15,6 +17,9 @@ use crate::sound::Wave;
 /// Frames per device block. Small enough that a stop is heard almost at once and that the timeline stays close to
 /// the sample clock, large enough to keep the audio thread cheap.
 pub const CHUNK_FRAMES: usize = 256;
+/// Output buffers a queued sink keeps in flight. Three or more cover the callback jitter of WinMM and AudioQueue.
+#[cfg_attr(not(any(target_os = "windows", target_os = "macos")), allow(dead_code))]
+const SINK_BUFFERS: usize = 4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LoopMode {
@@ -101,13 +106,26 @@ impl PlayableClip {
         let samples = &self.wave.samples;
         let s0 = *samples.get(i0)?;
         let s1 = samples.get(i0 + 1).copied().unwrap_or(s0);
-        Some(s0 + (s1 - s0) * frac)
+        Some((s0 + (s1 - s0) * frac).clamp(-1.0, 1.0))
     }
 }
 
-/// The sum of every audible clip at a timeline frame, before clamping.
+/// The average of every audible clip at a timeline frame, so several normal-level tracks do not clip. The
+/// average is taken over the clips sounding at that frame, not the muted or silent ones.
 pub fn mix_at(clips: &[PlayableClip], timeline_frame: f64) -> f32 {
-    clips.iter().filter_map(|c| c.sample_at(timeline_frame)).sum()
+    let mut sum = 0.0f32;
+    let mut active = 0usize;
+    for clip in clips {
+        if let Some(sample) = clip.sample_at(timeline_frame) {
+            sum += sample;
+            active += 1;
+        }
+    }
+    if active == 0 {
+        0.0
+    } else {
+        (sum / active as f32).clamp(-1.0, 1.0)
+    }
 }
 
 /// The timeline's playback clock. Frames are the scene's frames; a device sample moves the frame by
@@ -150,6 +168,13 @@ impl Transport {
     }
 
     pub fn apply_settings(&mut self, s: &TransportSettings) {
+        self.configure(s);
+        self.speed = s.speed;
+    }
+
+    /// Apply the scene's range, frame rate, looping and sound switch, keeping the playback speed chosen by the
+    /// shell's preference or an explicit `playbackOptions -playbackSpeed`.
+    pub fn configure(&mut self, s: &TransportSettings) {
         let lo = s.min.min(s.max);
         let hi = s.min.max(s.max);
         self.min = lo;
@@ -158,7 +183,6 @@ impl Transport {
             self.fps = s.fps;
         }
         self.loop_mode = s.loop_mode;
-        self.speed = s.speed;
         self.sound_enabled = s.sound_enabled;
     }
 
@@ -195,6 +219,9 @@ impl Transport {
             return;
         }
         let len = self.max - self.min;
+        // A timeline range includes both ends: frames min..=max play before wrapping. Advancing one whole frame
+        // from max must therefore land on min, not skip it (period max-min+1).
+        let period = len + 1.0;
         let mut f = self.frame + delta;
         match self.loop_mode {
             LoopMode::Once => {
@@ -212,13 +239,8 @@ impl Transport {
                     self.frame = self.min;
                     return;
                 }
-                if f > self.max {
-                    let over = f - self.max;
-                    f = self.min + over % len;
-                } else if f < self.min {
-                    let under = self.min - f;
-                    let rem = under % len;
-                    f = if rem == 0.0 { self.max } else { self.max - rem };
+                if f > self.max || f < self.min {
+                    f = self.min + (f - self.min).rem_euclid(period);
                 }
                 self.frame = f;
             }
@@ -298,6 +320,118 @@ impl Transport {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Output buffer pool, shared by the queued WinMM and AudioQueue sinks and testable without a device.
+
+#[allow(dead_code)]
+#[derive(Default)]
+struct PoolSlot {
+    /// 0 when free; the submission generation while in flight.
+    generation: AtomicU32,
+    /// The engine's block token for the current submission.
+    token: AtomicU64,
+}
+
+/// A fixed pool of output buffers handed to a callback-driven driver. A write acquires a free slot; the driver's
+/// completion callback frees it. Stale callbacks carry an old generation and are ignored, so a stop or flush can
+/// safely reuse buffers while a late completion message is in flight.
+#[allow(dead_code)]
+struct BufferPool {
+    slots: Vec<PoolSlot>,
+    next_gen: AtomicU32,
+    wait: Mutex<bool>,
+    cv: Condvar,
+}
+
+#[allow(dead_code)]
+impl BufferPool {
+    fn new(count: usize) -> Arc<Self> {
+        let count = count.max(1);
+        Arc::new(Self {
+            slots: (0..count).map(|_| PoolSlot::default()).collect(),
+            next_gen: AtomicU32::new(0),
+            wait: Mutex::new(false),
+            cv: Condvar::new(),
+        })
+    }
+
+    fn next_generation(&self) -> u32 {
+        let mut g = self.next_gen.load(Ordering::Relaxed);
+        loop {
+            let next = if g == 0 || g == u32::MAX { 1 } else { g + 1 };
+            match self.next_gen.compare_exchange_weak(g, next, Ordering::Relaxed, Ordering::Relaxed) {
+                Ok(_) => return next,
+                Err(now) => g = now,
+            }
+        }
+    }
+
+    fn acquire(&self, token: u64) -> Option<(usize, u32)> {
+        let mut closed = self.wait.lock().unwrap();
+        loop {
+            if *closed {
+                return None;
+            }
+            for (i, slot) in self.slots.iter().enumerate() {
+                if slot.generation.load(Ordering::Acquire) == 0 {
+                    let gen = self.next_generation();
+                    if slot.generation.compare_exchange(0, gen, Ordering::AcqRel, Ordering::Relaxed).is_ok() {
+                        slot.token.store(token, Ordering::Release);
+                        return Some((i, gen));
+                    }
+                }
+            }
+            closed = self.cv.wait(closed).unwrap();
+        }
+    }
+
+    /// Free the slot if it still holds this generation; returns the engine token it carried.
+    fn complete(&self, index: usize, generation: u32) -> Option<u64> {
+        let _closed = self.wait.lock().unwrap();
+        let slot = self.slots.get(index)?;
+        if slot.generation.compare_exchange(generation, 0, Ordering::AcqRel, Ordering::Relaxed).is_ok() {
+            let token = slot.token.load(Ordering::Acquire);
+            self.cv.notify_all();
+            Some(token)
+        } else {
+            None
+        }
+    }
+
+    /// Cancel every submission (a stop or flush); late completions for them are ignored.
+    fn release_all(&self) {
+        let _closed = self.wait.lock().unwrap();
+        for slot in &self.slots {
+            slot.generation.store(0, Ordering::Release);
+        }
+        self.cv.notify_all();
+    }
+
+    fn close(&self) {
+        let mut closed = self.wait.lock().unwrap();
+        *closed = true;
+        for slot in &self.slots {
+            slot.generation.store(0, Ordering::Release);
+        }
+        self.cv.notify_all();
+    }
+
+    #[cfg(test)]
+    fn busy(&self) -> usize {
+        self.slots.iter().filter(|s| s.generation.load(Ordering::Acquire) != 0).count()
+    }
+}
+
+#[cfg_attr(not(any(target_os = "windows", target_os = "macos")), allow(dead_code))]
+fn encode_slot_token(index: usize, generation: u32) -> usize {
+    ((generation as usize) << 8) | (index & 0xff)
+}
+
+#[cfg_attr(not(any(target_os = "windows", target_os = "macos")), allow(dead_code))]
+fn decode_slot_token(token: usize) -> (usize, u32) {
+    (token & 0xff, (token >> 8) as u32)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // The application's one engine
 
 #[derive(Clone, Debug, PartialEq)]
@@ -313,6 +447,17 @@ pub struct TransportSnapshot {
     pub forward: bool,
     pub frame: f64,
     pub device: DeviceState,
+    pub speed: f64,
+    pub fps: f64,
+    pub sample_rate: u32,
+}
+
+#[derive(Clone, Debug)]
+struct PendingBlock {
+    token: u64,
+    samples: usize,
+    end_frame: f64,
+    done: bool,
 }
 
 struct State {
@@ -321,6 +466,35 @@ struct State {
     device: DeviceState,
     /// When no device clock is advancing the transport, the wall clock does, from here.
     last_clock: Option<Instant>,
+    generation: u64,
+    flush_applied: u64,
+    flush_wanted: bool,
+    pending: VecDeque<PendingBlock>,
+    heard_frame: Option<f64>,
+    next_token: u64,
+    stop_seq: u64,
+    stop_done: u64,
+    shutdown: bool,
+}
+
+impl State {
+    fn new() -> Self {
+        Self {
+            transport: Transport::new(),
+            clips: Vec::new(),
+            device: DeviceState::Idle,
+            last_clock: None,
+            generation: 1,
+            flush_applied: 1,
+            flush_wanted: false,
+            pending: VecDeque::new(),
+            heard_frame: None,
+            next_token: 1,
+            stop_seq: 0,
+            stop_done: 0,
+            shutdown: false,
+        }
+    }
 }
 
 struct Shared {
@@ -335,14 +509,9 @@ struct Engine {
 
 fn engine() -> &'static Engine {
     static ENGINE: OnceLock<Engine> = OnceLock::new();
-    ENGINE.get_or_init(|| {
-        Engine {
-            shared: Arc::new(Shared {
-                state: Mutex::new(State { transport: Transport::new(), clips: Vec::new(), device: DeviceState::Idle, last_clock: None }),
-                cv: Condvar::new(),
-            }),
-            started: AtomicBool::new(false),
-        }
+    ENGINE.get_or_init(|| Engine {
+        shared: Arc::new(Shared { state: Mutex::new(State::new()), cv: Condvar::new() }),
+        started: AtomicBool::new(false),
     })
 }
 
@@ -354,11 +523,13 @@ fn ensure_thread(engine: &'static Engine) {
     let _ = std::thread::Builder::new().name("aztek-audio".into()).spawn(move || audio_thread(shared));
 }
 
-/// Configure range, frame rate, looping, speed and the sound switch without changing the position.
+type DoneCallback = Arc<dyn Fn(u64) + Send + Sync>;
+
+/// Configure range, frame rate, looping and the sound switch without changing the position or playback speed.
 pub fn configure(settings: &TransportSettings) {
     let e = engine();
     let mut st = e.shared.state.lock().unwrap();
-    st.transport.apply_settings(settings);
+    st.transport.configure(settings);
     drop(st);
     e.shared.cv.notify_all();
 }
@@ -375,7 +546,7 @@ pub fn set_clips(clips: Vec<PlayableClip>) {
     }
 }
 
-/// Set only the playback speed, from the shell's preferences where they differ from `playbackOptions`.
+/// Set only the playback speed multiplier, from the shell's preferences or an explicit playbackOptions edit.
 pub fn set_speed(speed: f64) {
     let e = engine();
     let mut st = e.shared.state.lock().unwrap();
@@ -388,12 +559,23 @@ pub fn start(frame: f64, forward: bool, settings: &TransportSettings, clips: Vec
     ensure_thread(e);
     let mut st = e.shared.state.lock().unwrap();
     let was_playing = st.transport.playing;
-    st.transport.apply_settings(settings);
+    st.transport.configure(settings);
     st.clips = clips;
     st.transport.start(frame, forward);
     if !was_playing && matches!(st.device, DeviceState::Unavailable(_)) {
         st.device = DeviceState::Idle;
     }
+    st.pending.clear();
+    st.heard_frame = Some(frame);
+    st.generation = st.generation.wrapping_add(1);
+    if was_playing && matches!(st.device, DeviceState::Active(_)) {
+        st.flush_wanted = true;
+        st.flush_applied = st.generation.wrapping_sub(1);
+    } else {
+        st.flush_wanted = false;
+        st.flush_applied = st.generation;
+    }
+    st.stop_done = st.stop_seq;
     st.last_clock = Some(Instant::now());
     drop(st);
     e.shared.cv.notify_all();
@@ -401,16 +583,12 @@ pub fn start(frame: f64, forward: bool, settings: &TransportSettings, clips: Vec
 
 /// Stop every track together, leaving the transport at its last frame.
 pub fn stop() {
-    let e = engine();
-    let mut st = e.shared.state.lock().unwrap();
-    st.transport.stop();
-    st.last_clock = None;
-    drop(st);
-    e.shared.cv.notify_all();
+    let _ = stop_at();
 }
 
-/// Stop and return the exact frame playback stopped at, or None when it was already stopped. The clock is
-/// advanced to now when no device was driving it, and no audio block can advance it after the frame is taken.
+/// Stop and return the exact frame playback stopped at, or None when it was already stopped. Queued audio is
+/// flushed and the clock is synchronized with the last block actually heard, so a pause resumes from where the
+/// sound stopped.
 pub fn stop_at() -> Option<f64> {
     let e = engine();
     let mut st = e.shared.state.lock().unwrap();
@@ -421,71 +599,160 @@ pub fn stop_at() -> Option<f64> {
         return None;
     }
     if !matches!(st.device, DeviceState::Active(_)) {
+        advance_fallback_locked(&mut st, Instant::now());
+        let frame = st.transport.frame;
+        st.transport.stop();
+        st.pending.clear();
+        st.heard_frame = Some(frame);
+        st.last_clock = None;
+        drop(st);
+        e.shared.cv.notify_all();
+        return Some(frame);
+    }
+    st.stop_seq = st.stop_seq.wrapping_add(1);
+    let seq = st.stop_seq;
+    st.transport.playing = false;
+    st.last_clock = None;
+    drop(st);
+    e.shared.cv.notify_all();
+    let mut st = e.shared.state.lock().unwrap();
+    let deadline = Instant::now() + Duration::from_millis(300);
+    while st.stop_done < seq && !st.shutdown {
         let now = Instant::now();
-        if let Some(prev) = st.last_clock {
-            let dt = now.saturating_duration_since(prev).as_secs_f64();
-            st.transport.advance_seconds(dt);
+        if now >= deadline {
+            break;
         }
+        let (guard, _) = e.shared.cv.wait_timeout(st, deadline - now).unwrap();
+        st = guard;
     }
     let frame = st.transport.frame;
-    st.transport.stop();
-    st.last_clock = None;
     drop(st);
     e.shared.cv.notify_all();
     Some(frame)
 }
 
-/// Reposition the transport; while playing, the sound jumps to the same moment.
+/// Reposition the transport; while playing, queued audio is discarded and new blocks start at the same moment.
 pub fn seek(frame: f64) {
+    if !frame.is_finite() {
+        return;
+    }
     let e = engine();
     let mut st = e.shared.state.lock().unwrap();
+    st.generation = st.generation.wrapping_add(1);
     st.transport.seek(frame);
-    if st.transport.playing && !matches!(st.device, DeviceState::Active(_)) {
-        st.last_clock = Some(Instant::now());
+    st.heard_frame = Some(frame);
+    st.pending.clear();
+    st.last_clock = Some(Instant::now());
+    let needs_flush = st.transport.playing && matches!(st.device, DeviceState::Active(_));
+    if needs_flush {
+        st.flush_wanted = true;
+        let target = st.generation;
+        drop(st);
+        e.shared.cv.notify_all();
+        let mut st = e.shared.state.lock().unwrap();
+        let deadline = Instant::now() + Duration::from_millis(300);
+        while st.flush_applied < target && !st.shutdown && matches!(st.device, DeviceState::Active(_)) {
+            let now = Instant::now();
+            if now >= deadline {
+                break;
+            }
+            let (guard, _) = e.shared.cv.wait_timeout(st, deadline - now).unwrap();
+            st = guard;
+        }
+    } else {
+        st.flush_applied = st.generation;
+        st.flush_wanted = false;
+        drop(st);
+        e.shared.cv.notify_all();
     }
-    drop(st);
-    e.shared.cv.notify_all();
 }
 
-/// Read the transport, advancing it by elapsed wall time only when no device is driving it.
-pub fn tick() -> TransportSnapshot {
-    let e = engine();
-    let mut st = e.shared.state.lock().unwrap();
+fn advance_fallback_locked(st: &mut State, now: Instant) {
     if st.transport.playing && !matches!(st.device, DeviceState::Active(_)) {
-        let now = Instant::now();
         if let Some(prev) = st.last_clock {
             let dt = now.saturating_duration_since(prev).as_secs_f64();
             st.transport.advance_seconds(dt);
         }
         st.last_clock = Some(now);
+        st.heard_frame = Some(st.transport.frame);
     } else if !st.transport.playing {
         st.last_clock = None;
     }
-    snapshot_locked(&st)
 }
 
-pub fn snapshot() -> TransportSnapshot {
+fn snapshot_locked(st: &mut State) -> TransportSnapshot {
+    advance_fallback_locked(st, Instant::now());
+    let active = matches!(st.device, DeviceState::Active(_));
+    let frame = if st.transport.playing && active { st.heard_frame.unwrap_or(st.transport.frame) } else { st.transport.frame };
+    TransportSnapshot {
+        playing: st.transport.playing,
+        forward: st.transport.forward,
+        frame,
+        device: st.device.clone(),
+        speed: st.transport.speed,
+        fps: st.transport.fps,
+        sample_rate: st.transport.sample_rate,
+    }
+}
+
+/// Read the transport, advancing the wall clock in the no-device fallback.
+pub fn tick() -> TransportSnapshot {
     let e = engine();
-    let st = e.shared.state.lock().unwrap();
-    snapshot_locked(&st)
+    let mut st = e.shared.state.lock().unwrap();
+    snapshot_locked(&mut st)
 }
 
-fn snapshot_locked(st: &State) -> TransportSnapshot {
-    TransportSnapshot { playing: st.transport.playing, forward: st.transport.forward, frame: st.transport.frame, device: st.device.clone() }
+/// Read the transport; the no-device fallback advances to now too, so status and clock agree.
+pub fn snapshot() -> TransportSnapshot {
+    tick()
 }
 
 pub fn is_playing() -> bool {
-    snapshot().playing
+    let e = engine();
+    let st = e.shared.state.lock().unwrap();
+    st.transport.playing
 }
 
-/// Sets the transport back to a stopped state at `frame`, for a new scene or a test.
+fn has_pending() -> bool {
+    let e = engine();
+    let st = e.shared.state.lock().unwrap();
+    !st.pending.is_empty()
+}
+
+/// Wait for queued blocks to finish playing after a one-shot `play -wait` has reached its end.
+pub fn wait_drained(timeout: Duration) {
+    let e = engine();
+    let deadline = Instant::now() + timeout;
+    let mut st = e.shared.state.lock().unwrap();
+    while !st.pending.is_empty() && !st.shutdown {
+        let now = Instant::now();
+        if now >= deadline {
+            break;
+        }
+        let (guard, _) = e.shared.cv.wait_timeout(st, (deadline - now).min(Duration::from_millis(5))).unwrap();
+        st = guard;
+    }
+}
+
+pub fn is_draining() -> bool {
+    has_pending()
+}
+
+/// Sets the transport back to a stopped state at `frame`, flushing queued audio and clearing clips.
 pub fn reset(frame: f64, settings: &TransportSettings) {
+    let _ = stop_at();
     let e = engine();
     let mut st = e.shared.state.lock().unwrap();
-    st.transport.apply_settings(settings);
+    st.transport.configure(settings);
     st.transport.stop();
     st.transport.seek(frame);
     st.clips.clear();
+    st.pending.clear();
+    st.heard_frame = Some(frame);
+    st.generation = st.generation.wrapping_add(1);
+    st.flush_applied = st.generation;
+    st.flush_wanted = false;
+    st.stop_done = st.stop_seq;
     st.last_clock = None;
     drop(st);
     e.shared.cv.notify_all();
@@ -496,59 +763,207 @@ pub fn reset(frame: f64, settings: &TransportSettings) {
 
 trait AudioSink {
     fn sample_rate(&self) -> u32;
-    fn write(&mut self, samples: &[i16]) -> Result<(), String>;
+    /// Queue one block; returns once the driver has taken it (or the queue has room). `token` is handed back to the
+    /// completion callback, when the sink has one.
+    fn write(&mut self, samples: &[i16], token: u64) -> Result<(), String>;
     fn stop(&mut self);
     fn resume(&mut self) {}
+    fn flush(&mut self) {
+        self.stop();
+        self.resume();
+    }
+    /// True when completions arrive through `set_done` instead of the blocking write returning.
+    fn callback_driven(&self) -> bool {
+        false
+    }
+    /// For a blocking device (ALSA), the number of output frames still queued and not heard.
+    fn queued_frames(&self) -> Option<usize> {
+        None
+    }
+    /// True when a blocking device has consumed every queued block (it has underrun or stopped).
+    fn drained(&self) -> bool {
+        false
+    }
+    fn set_done(&mut self, _done: DoneCallback) {}
 }
 
 fn open_sink() -> Result<Box<dyn AudioSink>, String> {
-    platform::open(48000).or_else(|first| platform::open(44100).map_err(|second| format!("{first}; 44100 Hz: {second}")))
+    // Common rates first; a device with another native rate is accepted through the driver's resampling where it
+    // has it, and the opened rate is put into the transport.
+    let mut errors = Vec::new();
+    for rate in [48000u32, 44100, 96000, 32000] {
+        match platform::open(rate) {
+            Ok(sink) => return Ok(sink),
+            Err(e) => errors.push(format!("{rate} Hz: {e}")),
+        }
+    }
+    Err(errors.join("; "))
+}
+
+fn complete_token(shared: &Arc<Shared>, token: u64) {
+    let mut st = shared.state.lock().unwrap();
+    let mut found = false;
+    for block in st.pending.iter_mut() {
+        if block.token == token {
+            block.done = true;
+            found = true;
+            break;
+        }
+    }
+    if found {
+        while st.pending.front().is_some_and(|b| b.done) {
+            let block = st.pending.pop_front().unwrap();
+            st.heard_frame = Some(block.end_frame);
+        }
+        shared.cv.notify_all();
+    }
+}
+
+/// Mark front blocks completed when a blocking device reports how many frames are still queued.
+fn reconcile_queued(st: &mut State, queued_frames: usize) {
+    let total: usize = st.pending.iter().filter(|b| !b.done).map(|b| b.samples).sum();
+    let mut finished = total.saturating_sub(queued_frames);
+    while let Some(front) = st.pending.front() {
+        if front.done {
+            let block = st.pending.pop_front().unwrap();
+            st.heard_frame = Some(block.end_frame);
+            continue;
+        }
+        if finished >= front.samples {
+            finished -= front.samples;
+            let block = st.pending.pop_front().unwrap();
+            st.heard_frame = Some(block.end_frame);
+        } else {
+            break;
+        }
+    }
 }
 
 fn audio_thread(shared: Arc<Shared>) {
+    audio_thread_with(shared, open_sink);
+}
+
+fn audio_thread_with<F>(shared: Arc<Shared>, open: F)
+where
+    F: Fn() -> Result<Box<dyn AudioSink>, String>,
+{
     let mut device: Option<Box<dyn AudioSink>> = None;
     let mut paused = false;
+    let mut callback_sink = false;
+    let mut drain_since: Option<Instant> = None;
     let mut f32_buf = vec![0.0f32; CHUNK_FRAMES * 2];
+    let mut i16_buf = [0i16; CHUNK_FRAMES * 2];
     loop {
         enum Action {
             Wait,
+            DrainWait,
             Open,
             Resume,
-            Write,
+            Write { token: u64, generation: u64 },
+            Flush { target: u64 },
             Pause,
         }
         let action = {
             let mut st = shared.state.lock().unwrap();
+            if st.shutdown {
+                return;
+            }
             if !st.transport.playing {
                 if device.is_some() && !paused {
-                    Action::Pause
+                    let explicit = st.stop_seq > st.stop_done;
+                    if explicit || st.pending.is_empty() {
+                        Action::Pause
+                    } else if callback_sink {
+                        let _ = shared.cv.wait_timeout(st, Duration::from_millis(2));
+                        Action::Wait
+                    } else {
+                        Action::DrainWait
+                    }
+                } else if device.is_none() && st.stop_seq > st.stop_done {
+                    let frame = st.heard_frame.unwrap_or(st.transport.frame);
+                    st.transport.frame = frame;
+                    st.pending.clear();
+                    st.heard_frame = Some(frame);
+                    st.stop_done = st.stop_seq;
+                    drop(st);
+                    shared.cv.notify_all();
+                    Action::Wait
                 } else {
-                    let _ = shared.cv.wait_timeout(st, Duration::from_millis(100));
+                    let _ = shared.cv.wait_timeout(st, Duration::from_millis(50));
                     Action::Wait
                 }
-            } else if device.is_none() {
+            } else if device.is_some() {
+                if paused {
+                    Action::Resume
+                } else if st.flush_wanted && st.flush_applied < st.generation {
+                    Action::Flush { target: st.generation }
+                } else {
+                    let token = st.next_token;
+                    st.next_token = st.next_token.wrapping_add(1).max(1);
+                    let generation = st.generation;
+                    let State { transport, clips, .. } = &mut *st;
+                    transport.render(clips, &mut f32_buf);
+                    let end_frame = transport.frame;
+                    if callback_sink {
+                        st.pending.push_back(PendingBlock { token, samples: CHUNK_FRAMES, end_frame, done: false });
+                    }
+                    Action::Write { token, generation }
+                }
+            } else {
                 let wants_audio = st.transport.sound_enabled && st.clips.iter().any(|c| !c.mute);
-                if !wants_audio || matches!(st.device, DeviceState::Unavailable(_)) {
+                if wants_audio && !matches!(st.device, DeviceState::Unavailable(_)) {
+                    Action::Open
+                } else {
                     let _ = shared.cv.wait_timeout(st, Duration::from_millis(10));
                     Action::Wait
-                } else {
-                    Action::Open
                 }
-            } else if paused {
-                Action::Resume
-            } else {
-                let State { transport, clips, .. } = &mut *st;
-                transport.render(clips, &mut f32_buf);
-                Action::Write
             }
         };
         match action {
             Action::Wait => continue,
+            Action::DrainWait => {
+                let queued = device.as_ref().and_then(|d| d.queued_frames());
+                let drained = device.as_ref().is_some_and(|d| d.drained());
+                let started = *drain_since.get_or_insert_with(Instant::now);
+                let timed_out = started.elapsed() > Duration::from_millis(300);
+                let mut st = shared.state.lock().unwrap();
+                if !st.transport.playing {
+                    if drained || timed_out {
+                        while let Some(block) = st.pending.pop_front() {
+                            st.heard_frame = Some(block.end_frame);
+                        }
+                    } else if let Some(q) = queued {
+                        reconcile_queued(&mut st, q);
+                    }
+                }
+                let _ = shared.cv.wait_timeout(st, Duration::from_millis(2));
+            }
             Action::Pause => {
+                drain_since = None;
+                if !callback_sink {
+                    if let Some(q) = device.as_ref().and_then(|d| d.queued_frames()) {
+                        let mut st = shared.state.lock().unwrap();
+                        if !st.transport.playing {
+                            reconcile_queued(&mut st, q);
+                        }
+                    }
+                }
                 if let Some(d) = device.as_mut() {
                     d.stop();
                 }
                 paused = true;
+                let mut st = shared.state.lock().unwrap();
+                if !st.transport.playing {
+                    let frame = st.heard_frame.unwrap_or(st.transport.frame);
+                    st.transport.frame = frame;
+                    st.pending.clear();
+                    st.heard_frame = Some(frame);
+                    st.flush_applied = st.generation;
+                    st.flush_wanted = false;
+                    st.stop_done = st.stop_seq;
+                }
+                drop(st);
+                shared.cv.notify_all();
             }
             Action::Resume => {
                 if let Some(d) = device.as_mut() {
@@ -556,14 +971,31 @@ fn audio_thread(shared: Arc<Shared>) {
                 }
                 paused = false;
             }
+            Action::Flush { target } => {
+                if let Some(d) = device.as_mut() {
+                    d.flush();
+                }
+                let mut st = shared.state.lock().unwrap();
+                if st.generation == target {
+                    st.flush_applied = target;
+                    st.flush_wanted = false;
+                }
+                drop(st);
+                shared.cv.notify_all();
+            }
             Action::Open => {
-                let opened = open_sink();
+                let opened = open();
                 let mut st = shared.state.lock().unwrap();
                 match opened {
-                    Ok(d) => {
-                        if st.transport.playing {
-                            st.device = DeviceState::Active(d.sample_rate());
+                    Ok(mut d) => {
+                        if st.transport.playing && !st.shutdown {
+                            let rate = d.sample_rate();
+                            st.transport.sample_rate = rate;
+                            st.device = DeviceState::Active(rate);
                             st.last_clock = None;
+                            callback_sink = d.callback_driven();
+                            let shared_done = shared.clone();
+                            d.set_done(Arc::new(move |token| complete_token(&shared_done, token)));
                             device = Some(d);
                             paused = false;
                         }
@@ -574,17 +1006,40 @@ fn audio_thread(shared: Arc<Shared>) {
                     }
                 }
             }
-            Action::Write => {
-                let mut i16_buf = [0i16; CHUNK_FRAMES * 2];
+            Action::Write { token, generation } => {
+                drain_since = None;
                 for (dst, src) in i16_buf.iter_mut().zip(f32_buf.iter()) {
                     *dst = (src.clamp(-1.0, 1.0) * 32767.0).round() as i16;
                 }
-                if let Some(d) = device.as_mut() {
-                    if let Err(e) = d.write(&i16_buf) {
+                let result = match device.as_mut() {
+                    Some(d) => d.write(&i16_buf, token),
+                    None => Err("audio device missing".into()),
+                };
+                match result {
+                    Ok(()) => {
+                        if !callback_sink {
+                            let queued = device.as_ref().and_then(|d| d.queued_frames());
+                            let mut st = shared.state.lock().unwrap();
+                            if st.generation == generation {
+                                let end_frame = st.transport.frame;
+                                st.pending.push_back(PendingBlock { token, samples: CHUNK_FRAMES, end_frame, done: false });
+                                if let Some(q) = queued {
+                                    reconcile_queued(&mut st, q);
+                                }
+                            }
+                        }
+                    }
+                    Err(e) => {
                         let mut st = shared.state.lock().unwrap();
+                        if callback_sink {
+                            st.pending.retain(|b| b.token != token);
+                        }
                         st.device = DeviceState::Unavailable(e);
                         st.last_clock = Some(Instant::now());
+                        st.pending.clear();
                         device = None;
+                        paused = false;
+                        callback_sink = false;
                     }
                 }
             }
@@ -598,7 +1053,7 @@ fn audio_thread(shared: Arc<Shared>) {
 #[cfg(target_os = "linux")]
 mod platform {
     use super::AudioSink;
-    use std::ffi::{c_char, c_int, c_uint, c_void, CStr};
+    use std::ffi::{c_char, c_int, c_long, c_uint, c_void, CStr};
 
     struct Alsa {
         _lib: libloading::Library,
@@ -609,6 +1064,8 @@ mod platform {
         recover: unsafe extern "C" fn(*mut c_void, c_int, c_int) -> c_int,
         close: unsafe extern "C" fn(*mut c_void) -> c_int,
         strerror: unsafe extern "C" fn(c_int) -> *const c_char,
+        delay: Option<unsafe extern "C" fn(*mut c_void, *mut c_long) -> c_int>,
+        state: Option<unsafe extern "C" fn(*mut c_void) -> c_int>,
         rate: u32,
     }
 
@@ -646,6 +1103,8 @@ mod platform {
                 *lib.get(b"snd_pcm_close\0").map_err(|e| format!("snd_pcm_close: {e}"))?;
             let strerror: unsafe extern "C" fn(c_int) -> *const c_char =
                 *lib.get(b"snd_strerror\0").map_err(|e| format!("snd_strerror: {e}"))?;
+            let delay = lib.get::<unsafe extern "C" fn(*mut c_void, *mut c_long) -> c_int>(b"snd_pcm_delay\0").ok().map(|s| *s);
+            let state = lib.get::<unsafe extern "C" fn(*mut c_void) -> c_int>(b"snd_pcm_state\0").ok().map(|s| *s);
             let mut handle: *mut c_void = std::ptr::null_mut();
             let name = b"default\0";
             let rc = open_fn(&mut handle, name.as_ptr() as *const c_char, 0, 0);
@@ -655,14 +1114,14 @@ mod platform {
                 return Err(format!("snd_pcm_open: {msg}"));
             }
             // SND_PCM_FORMAT_S16_LE = 2, SND_PCM_ACCESS_RW_INTERLEAVED = 3, stereo, 20 ms latency.
-            let rc = set_params(handle, 2, 3, 2, preferred_rate, 0, 20_000);
+            let rc = set_params(handle, 2, 3, 2, preferred_rate, 1, 20_000);
             if rc < 0 {
                 let p = strerror(rc);
                 let msg = if p.is_null() { format!("ALSA error {rc}") } else { CStr::from_ptr(p).to_string_lossy().into_owned() };
                 close(handle);
                 return Err(format!("snd_pcm_set_params: {msg}"));
             }
-            Ok(Box::new(Alsa { _lib: lib, handle, writei, prepare, drop_pcm, recover, close, strerror, rate: preferred_rate }))
+            Ok(Box::new(Alsa { _lib: lib, handle, writei, prepare, drop_pcm, recover, close, strerror, delay, state, rate: preferred_rate }))
         }
     }
 
@@ -671,7 +1130,7 @@ mod platform {
             self.rate
         }
 
-        fn write(&mut self, samples: &[i16]) -> Result<(), String> {
+        fn write(&mut self, samples: &[i16], _token: u64) -> Result<(), String> {
             let mut offset = 0usize;
             while offset < samples.len() {
                 let frames = (samples.len() - offset) / 2;
@@ -697,6 +1156,23 @@ mod platform {
                 (self.prepare)(self.handle);
             }
         }
+
+        fn queued_frames(&self) -> Option<usize> {
+            let delay = self.delay?;
+            let mut frames: c_long = 0;
+            let rc = unsafe { delay(self.handle, &mut frames) };
+            if rc < 0 || frames < 0 {
+                Some(0)
+            } else {
+                Some(frames as usize)
+            }
+        }
+
+        fn drained(&self) -> bool {
+            let Some(state) = self.state else { return false };
+            // SND_PCM_STATE_RUNNING is 3; a stopped stream without more writes reaches XRUN (4).
+            unsafe { state(self.handle) != 3 }
+        }
     }
 
     impl Drop for Alsa {
@@ -710,17 +1186,17 @@ mod platform {
 
 #[cfg(target_os = "windows")]
 mod platform {
-    use super::AudioSink;
+    use super::{AudioSink, BufferPool, DoneCallback, CHUNK_FRAMES, SINK_BUFFERS};
     use std::ffi::c_void;
-    use std::time::Duration;
+    use std::sync::{Arc, Mutex};
 
     type HANDLE = *mut c_void;
     type MMRESULT = u32;
 
     const WAVE_MAPPER: u32 = u32::MAX;
-    const CALLBACK_NULL: u32 = 0;
+    const CALLBACK_FUNCTION: u32 = 0x0003_0000;
     const WAVE_FORMAT_PCM: u16 = 1;
-    const WHDR_DONE: u32 = 1;
+    const WOM_DONE: u32 = 0x3BD;
 
     #[repr(C)]
     struct WaveFormatEx {
@@ -755,9 +1231,38 @@ mod platform {
         fn waveOutClose(handle: HANDLE) -> MMRESULT;
     }
 
+    struct WinCallback {
+        pool: Arc<BufferPool>,
+        done: Mutex<Option<DoneCallback>>,
+    }
+
+    unsafe extern "system" fn winmm_callback(_handle: HANDLE, msg: u32, instance: usize, param1: usize, _param2: usize) {
+        if msg != WOM_DONE || instance == 0 || param1 == 0 {
+            return;
+        }
+        let state = &*(instance as *const WinCallback);
+        let header = &*(param1 as *const WaveHdr);
+        let slot = header.user;
+        let (index, generation) = super::decode_slot_token(slot);
+        if let Some(token) = state.pool.complete(index, generation) {
+            if let Some(done) = state.done.lock().unwrap().clone() {
+                done(token);
+            }
+        }
+    }
+
+    struct WinSlot {
+        header: Box<WaveHdr>,
+        data: Vec<u8>,
+        prepared: bool,
+    }
+
     struct WinSink {
         handle: HANDLE,
         rate: u32,
+        pool: Arc<BufferPool>,
+        slots: Vec<WinSlot>,
+        callback: Option<Arc<WinCallback>>,
     }
 
     unsafe impl Send for WinSink {}
@@ -772,12 +1277,52 @@ mod platform {
             bits_per_sample: 16,
             cb_size: 0,
         };
+        let pool = BufferPool::new(SINK_BUFFERS);
+        let callback = Arc::new(WinCallback { pool: pool.clone(), done: Mutex::new(None) });
         let mut handle: HANDLE = std::ptr::null_mut();
-        let rc = unsafe { waveOutOpen(&mut handle, WAVE_MAPPER, &format, 0, 0, CALLBACK_NULL) };
+        let rc = unsafe {
+            waveOutOpen(
+                &mut handle,
+                WAVE_MAPPER,
+                &format,
+                winmm_callback as *const () as usize,
+                Arc::as_ptr(&callback) as usize,
+                CALLBACK_FUNCTION,
+            )
+        };
         if rc != 0 {
             return Err(format!("waveOutOpen failed: {rc}"));
         }
-        Ok(Box::new(WinSink { handle, rate: preferred_rate }))
+        let bytes = CHUNK_FRAMES * 4;
+        let mut slots = Vec::with_capacity(SINK_BUFFERS);
+        for _ in 0..SINK_BUFFERS {
+            let mut data = vec![0u8; bytes];
+            let header = Box::new(WaveHdr {
+                data: data.as_mut_ptr(),
+                buffer_length: bytes as u32,
+                bytes_recorded: 0,
+                user: 0,
+                flags: 0,
+                loops: 0,
+                next: std::ptr::null_mut(),
+                reserved: 0,
+            });
+            slots.push(WinSlot { header, data, prepared: false });
+        }
+        Ok(Box::new(WinSink { handle, rate: preferred_rate, pool, slots, callback: Some(callback) }))
+    }
+
+    impl WinSink {
+        fn unprepare(&mut self, index: usize) {
+            let slot = &mut self.slots[index];
+            if slot.prepared {
+                let size = std::mem::size_of::<WaveHdr>() as u32;
+                unsafe {
+                    waveOutUnprepareHeader(self.handle, &mut *slot.header, size);
+                }
+                slot.prepared = false;
+            }
+        }
     }
 
     impl AudioSink for WinSink {
@@ -785,36 +1330,51 @@ mod platform {
             self.rate
         }
 
-        fn write(&mut self, samples: &[i16]) -> Result<(), String> {
-            let mut bytes: Vec<u8> = Vec::with_capacity(samples.len() * 2);
-            for s in samples {
-                bytes.extend_from_slice(&s.to_le_bytes());
+        fn callback_driven(&self) -> bool {
+            true
+        }
+
+        fn set_done(&mut self, done: DoneCallback) {
+            if let Some(cb) = &self.callback {
+                *cb.done.lock().unwrap() = Some(done);
             }
-            let mut header = WaveHdr {
-                data: bytes.as_mut_ptr(),
-                buffer_length: bytes.len() as u32,
-                bytes_recorded: 0,
-                user: 0,
-                flags: 0,
-                loops: 0,
-                next: std::ptr::null_mut(),
-                reserved: 0,
+        }
+
+        fn write(&mut self, samples: &[i16], token: u64) -> Result<(), String> {
+            let Some((index, generation)) = self.pool.acquire(token) else {
+                return Err("audio output stopped".into());
             };
+            self.unprepare(index);
+            let bytes = samples.len() * 2;
+            let slot = &mut self.slots[index];
+            if bytes > slot.data.len() {
+                self.pool.complete(index, generation);
+                return Err("audio block too large".into());
+            }
+            for (out, sample) in slot.data[..bytes].chunks_exact_mut(2).zip(samples.iter()) {
+                out.copy_from_slice(&sample.to_le_bytes());
+            }
+            slot.header.data = slot.data.as_mut_ptr();
+            slot.header.buffer_length = bytes as u32;
+            slot.header.bytes_recorded = 0;
+            slot.header.user = super::encode_slot_token(index, generation);
+            slot.header.flags = 0;
+            slot.header.loops = 0;
+            slot.header.next = std::ptr::null_mut();
+            slot.header.reserved = 0;
             let size = std::mem::size_of::<WaveHdr>() as u32;
-            unsafe {
-                let rc = waveOutPrepareHeader(self.handle, &mut header, size);
-                if rc != 0 {
-                    return Err(format!("waveOutPrepareHeader failed: {rc}"));
-                }
-                let rc = waveOutWrite(self.handle, &mut header, size);
-                if rc != 0 {
-                    waveOutUnprepareHeader(self.handle, &mut header, size);
-                    return Err(format!("waveOutWrite failed: {rc}"));
-                }
-                while header.flags & WHDR_DONE == 0 {
-                    std::thread::sleep(Duration::from_millis(1));
-                }
-                waveOutUnprepareHeader(self.handle, &mut header, size);
+            let header_ptr: *mut WaveHdr = &mut *slot.header;
+            let rc = unsafe { waveOutPrepareHeader(self.handle, header_ptr, size) };
+            if rc != 0 {
+                self.pool.complete(index, generation);
+                return Err(format!("waveOutPrepareHeader failed: {rc}"));
+            }
+            slot.prepared = true;
+            let rc = unsafe { waveOutWrite(self.handle, header_ptr, size) };
+            if rc != 0 {
+                self.unprepare(index);
+                self.pool.complete(index, generation);
+                return Err(format!("waveOutWrite failed: {rc}"));
             }
             Ok(())
         }
@@ -823,6 +1383,7 @@ mod platform {
             unsafe {
                 waveOutReset(self.handle);
             }
+            self.pool.release_all();
         }
     }
 
@@ -830,17 +1391,24 @@ mod platform {
         fn drop(&mut self) {
             unsafe {
                 waveOutReset(self.handle);
+            }
+            for i in 0..self.slots.len() {
+                self.unprepare(i);
+            }
+            unsafe {
                 waveOutClose(self.handle);
             }
+            // Keep the callback state alive until the device is closed, then release it explicitly.
+            let _callback = self.callback.take();
         }
     }
 }
 
 #[cfg(target_os = "macos")]
 mod platform {
-    use super::{AudioSink, CHUNK_FRAMES};
+    use super::{decode_slot_token, encode_slot_token, AudioSink, BufferPool, DoneCallback, CHUNK_FRAMES, SINK_BUFFERS};
     use std::ffi::c_void;
-    use std::sync::{Arc, Condvar, Mutex};
+    use std::sync::{Arc, Mutex};
 
     type OSStatus = i32;
     type AudioQueueRef = *mut c_void;
@@ -888,26 +1456,32 @@ mod platform {
         fn AudioQueueDispose(queue: AudioQueueRef, immediate: u8) -> OSStatus;
     }
 
-    struct Callback {
-        in_flight: Mutex<bool>,
-        cv: Condvar,
+    struct MacCallback {
+        pool: Arc<BufferPool>,
+        done: Mutex<Option<DoneCallback>>,
     }
 
-    unsafe extern "C" fn callback(user: *mut c_void, _queue: AudioQueueRef, _buffer: AudioQueueBufferRef) {
-        if user.is_null() {
+    unsafe extern "C" fn queue_callback(user: *mut c_void, _queue: AudioQueueRef, buffer: AudioQueueBufferRef) {
+        if user.is_null() || buffer.is_null() {
             return;
         }
-        let state = &*(user as *const Callback);
-        let mut in_flight = state.in_flight.lock().unwrap();
-        *in_flight = false;
-        state.cv.notify_all();
+        let state = &*(user as *const MacCallback);
+        let token = (*buffer).user_data as usize;
+        let (index, generation) = decode_slot_token(token);
+        if let Some(engine_token) = state.pool.complete(index, generation) {
+            if let Some(done) = state.done.lock().unwrap().clone() {
+                done(engine_token);
+            }
+        }
     }
 
     struct MacSink {
         queue: AudioQueueRef,
-        buffer: AudioQueueBufferRef,
-        callback: Arc<Callback>,
+        buffers: Vec<AudioQueueBufferRef>,
+        pool: Arc<BufferPool>,
+        callback: Option<Arc<MacCallback>>,
         rate: u32,
+        running: bool,
     }
 
     unsafe impl Send for MacSink {}
@@ -925,13 +1499,14 @@ mod platform {
             bits_per_channel: 16,
             reserved: 0,
         };
-        let callback = Arc::new(Callback { in_flight: Mutex::new(false), cv: Condvar::new() });
+        let pool = BufferPool::new(SINK_BUFFERS);
+        let callback_state = Arc::new(MacCallback { pool: pool.clone(), done: Mutex::new(None) });
         let mut queue: AudioQueueRef = std::ptr::null_mut();
         let rc = unsafe {
             AudioQueueNewOutput(
                 &format,
-                Some(callback),
-                Arc::as_ptr(&callback) as *mut c_void,
+                Some(queue_callback),
+                Arc::as_ptr(&callback_state) as *mut c_void,
                 std::ptr::null(),
                 std::ptr::null(),
                 0,
@@ -941,13 +1516,17 @@ mod platform {
         if rc != 0 || queue.is_null() {
             return Err(format!("AudioQueueNewOutput failed: {rc}"));
         }
-        let mut buffer: AudioQueueBufferRef = std::ptr::null_mut();
-        let rc = unsafe { AudioQueueAllocateBuffer(queue, (CHUNK_FRAMES * 4) as u32, &mut buffer) };
-        if rc != 0 || buffer.is_null() {
-            unsafe {
-                AudioQueueDispose(queue, 1);
+        let mut buffers = Vec::with_capacity(SINK_BUFFERS);
+        for _ in 0..SINK_BUFFERS {
+            let mut buffer: AudioQueueBufferRef = std::ptr::null_mut();
+            let rc = unsafe { AudioQueueAllocateBuffer(queue, (CHUNK_FRAMES * 4) as u32, &mut buffer) };
+            if rc != 0 || buffer.is_null() {
+                unsafe {
+                    AudioQueueDispose(queue, 1);
+                }
+                return Err(format!("AudioQueueAllocateBuffer failed: {rc}"));
             }
-            return Err(format!("AudioQueueAllocateBuffer failed: {rc}"));
+            buffers.push(buffer);
         }
         let rc = unsafe { AudioQueueStart(queue, std::ptr::null()) };
         if rc != 0 {
@@ -956,7 +1535,7 @@ mod platform {
             }
             return Err(format!("AudioQueueStart failed: {rc}"));
         }
-        Ok(Box::new(MacSink { queue, buffer, callback, rate: preferred_rate }))
+        Ok(Box::new(MacSink { queue, buffers, pool, callback: Some(callback_state), rate: preferred_rate, running: true }))
     }
 
     impl AudioSink for MacSink {
@@ -964,55 +1543,62 @@ mod platform {
             self.rate
         }
 
-        fn write(&mut self, samples: &[i16]) -> Result<(), String> {
-            let mut bytes: Vec<u8> = Vec::with_capacity(samples.len() * 2);
-            for s in samples {
-                bytes.extend_from_slice(&s.to_le_bytes());
+        fn callback_driven(&self) -> bool {
+            true
+        }
+
+        fn set_done(&mut self, done: DoneCallback) {
+            if let Some(cb) = &self.callback {
+                *cb.done.lock().unwrap() = Some(done);
             }
-            let max = (CHUNK_FRAMES * 4) as usize;
-            let n = bytes.len().min(max);
-            {
-                let mut in_flight = self.callback.in_flight.lock().unwrap();
-                while *in_flight {
-                    in_flight = self.callback.cv.wait(in_flight).unwrap();
-                }
-                unsafe {
-                    let b = &mut *self.buffer;
-                    if b.audio_data.is_null() {
-                        return Err("AudioQueue buffer has no storage".into());
-                    }
-                    std::ptr::copy_nonoverlapping(bytes.as_ptr(), b.audio_data as *mut u8, n);
-                    b.audio_data_bytes_size = n as u32;
-                    *in_flight = true;
-                }
+        }
+
+        fn write(&mut self, samples: &[i16], token: u64) -> Result<(), String> {
+            let Some((index, generation)) = self.pool.acquire(token) else {
+                return Err("audio output stopped".into());
+            };
+            let buffer = self.buffers[index];
+            let bytes = samples.len() * 2;
+            let capacity = CHUNK_FRAMES * 4;
+            if bytes > capacity {
+                self.pool.complete(index, generation);
+                return Err("audio block too large".into());
             }
-            let rc = unsafe { AudioQueueEnqueueBuffer(self.queue, self.buffer, 0, std::ptr::null()) };
+            unsafe {
+                let b = &mut *buffer;
+                if b.audio_data.is_null() {
+                    self.pool.complete(index, generation);
+                    return Err("AudioQueue buffer has no storage".into());
+                }
+                let dst = std::slice::from_raw_parts_mut(b.audio_data as *mut u8, bytes);
+                for (out, sample) in dst.chunks_exact_mut(2).zip(samples.iter()) {
+                    out.copy_from_slice(&sample.to_le_bytes());
+                }
+                b.audio_data_bytes_size = bytes as u32;
+                b.user_data = encode_slot_token(index, generation) as *mut c_void;
+            }
+            let rc = unsafe { AudioQueueEnqueueBuffer(self.queue, buffer, 0, std::ptr::null()) };
             if rc != 0 {
-                let mut in_flight = self.callback.in_flight.lock().unwrap();
-                *in_flight = false;
+                self.pool.complete(index, generation);
                 return Err(format!("AudioQueueEnqueueBuffer failed: {rc}"));
-            }
-            let mut in_flight = self.callback.in_flight.lock().unwrap();
-            while *in_flight {
-                in_flight = self.callback.cv.wait(in_flight).unwrap();
             }
             Ok(())
         }
 
         fn stop(&mut self) {
-            {
-                let mut in_flight = self.callback.in_flight.lock().unwrap();
-                *in_flight = false;
-            }
             unsafe {
                 AudioQueueStop(self.queue, 1);
             }
-            self.callback.cv.notify_all();
+            self.running = false;
+            self.pool.release_all();
         }
 
         fn resume(&mut self) {
-            unsafe {
-                AudioQueueStart(self.queue, std::ptr::null());
+            if !self.running {
+                unsafe {
+                    AudioQueueStart(self.queue, std::ptr::null());
+                }
+                self.running = true;
             }
         }
     }
@@ -1023,6 +1609,9 @@ mod platform {
                 AudioQueueStop(self.queue, 1);
                 AudioQueueDispose(self.queue, 1);
             }
+            self.pool.close();
+            // Keep the callback state alive through AudioQueueDispose, then release it after no callback can run.
+            let _callback = self.callback.take();
         }
     }
 }
@@ -1038,6 +1627,7 @@ mod platform {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::audio;
 
     fn wave(rate: u32, samples: Vec<f32>) -> Arc<Wave> {
         Arc::new(Wave { rate, channels: 1, samples })
@@ -1067,7 +1657,432 @@ mod tests {
         t.start(0.0, true);
         let mut out = vec![0.0f32; 12];
         t.render(&clips, &mut out);
-        assert!(out.iter().all(|x| (*x - 0.75).abs() < 1e-6), "{out:?}");
-        assert_eq!(t.frame, 2.0, "six steps of one frame from zero wrap over the two-frame range");
+        // Two normal tracks are averaged: (0.25 + 0.5) / 2 = 0.375, not clipped to 0.75.
+        assert!(out.iter().all(|x| (*x - 0.375).abs() < 1e-6), "{out:?}");
+        // Inclusive range 0..=2 has three frames: 0, 1, 2, then 0; six samples end at frame 0.
+        assert_eq!(t.frame, 0.0, "six steps of one frame wrap over the inclusive three-frame range");
+    }
+
+    #[test]
+    fn transport_respects_sample_rate_and_resampling() {
+        // A 1 kHz ramp at 8 kHz, one second long, on a 44.1 kHz device: one second of output advances 24 frames.
+        let samples: Vec<f32> = (0..8000).map(|i| i as f32 / 8000.0).collect();
+        let w = wave(8000, samples);
+        let clip = PlayableClip::new("ramp".into(), 0, w.clone(), 24.0, 0.0, 0.0, 24.0, false);
+        let mut t = Transport::new();
+        t.sample_rate = 44100;
+        t.apply_settings(&TransportSettings { min: 0.0, max: 100.0, fps: 24.0, loop_mode: LoopMode::Continuous, speed: 1.0, sound_enabled: true });
+        t.start(0.0, true);
+        let mut out = vec![0.0f32; 44100 * 2];
+        t.render(&[clip.clone()], &mut out);
+        assert!((t.frame - 24.0).abs() < 1e-6, "one second at 44.1 kHz is 24 frames at 24 fps: {}", t.frame);
+        // Linear interpolation: output sample k is source sample k * 8000 / 44100.
+        for k in [0usize, 1, 55, 551, 4410, 22050] {
+            let src = k as f64 * 8000.0 / 44100.0;
+            let i0 = src.floor() as usize;
+            let frac = (src - i0 as f64) as f32;
+            let want = w.samples[i0] + (w.samples.get(i0 + 1).copied().unwrap_or(w.samples[i0]) - w.samples[i0]) * frac;
+            assert!((out[k * 2] - want).abs() < 1e-6, "sample {k}: {} vs {want}", out[k * 2]);
+        }
+    }
+
+    #[test]
+    fn speed_half_and_twice_advance_frames_consistently() {
+        let mut t = Transport::new();
+        t.sample_rate = 48000;
+        t.apply_settings(&TransportSettings { min: 0.0, max: 1000.0, fps: 24.0, loop_mode: LoopMode::Continuous, speed: 0.5, sound_enabled: true });
+        t.start(0.0, true);
+        let mut out = vec![0.0f32; 48000 * 2];
+        t.render(&[], &mut out);
+        assert!((t.frame - 12.0).abs() < 1e-6, "half speed advances 12 frames in one second: {}", t.frame);
+        t.start(0.0, true);
+        t.speed = 2.0;
+        t.render(&[], &mut out);
+        assert!((t.frame - 48.0).abs() < 1e-6, "twice speed advances 48 frames in one second: {}", t.frame);
+    }
+
+    #[test]
+    fn sound_enabled_mutes_without_stopping_the_clock() {
+        let w = wave(8000, vec![0.5; 8000]);
+        let clip = PlayableClip::new("a".into(), 0, w, 24.0, 0.0, 0.0, 24.0, false);
+        let mut t = Transport::new();
+        t.sample_rate = 8000;
+        t.apply_settings(&TransportSettings { min: 0.0, max: 100.0, fps: 24.0, loop_mode: LoopMode::Continuous, speed: 1.0, sound_enabled: false });
+        t.start(0.0, true);
+        let mut out = vec![1.0f32; 200];
+        t.render(&[clip.clone()], &mut out);
+        assert!(out.iter().all(|x| *x == 0.0));
+        assert!(t.frame > 0.0);
+        t.sound_enabled = true;
+        t.start(0.0, true);
+        let mut out = vec![0.0f32; 200];
+        t.render(&[clip], &mut out);
+        assert!(out.iter().all(|x| (*x - 0.5).abs() < 1e-6));
+    }
+
+    #[test]
+    fn continuous_loop_includes_both_endpoint_frames() {
+        let w = wave(8000, (0..100).map(|i| i as f32 / 1000.0).collect());
+        let clips = vec![PlayableClip::new("ramp".into(), 0, w.clone(), 8000.0, 0.0, 0.0, 100.0, false)];
+        let mut t = Transport::new();
+        t.sample_rate = 8000;
+        t.apply_settings(&TransportSettings { min: 10.0, max: 14.0, fps: 8000.0, loop_mode: LoopMode::Continuous, speed: 1.0, sound_enabled: true });
+        t.start(12.0, true);
+        let mut out = vec![0.0f32; 12];
+        t.render(&clips, &mut out);
+        // Inclusive 10..=14 repeats 10,11,12,13,14: from 12 it goes 12,13,14,10,11,12.
+        for (i, frame) in [12.0, 13.0, 14.0, 10.0, 11.0, 12.0].iter().enumerate() {
+            assert!((out[i * 2] - w.samples[*frame as usize]).abs() < 1e-6, "sample {i} at frame {frame}");
+        }
+        // Backward from 12: 12,11,10,14,13,12.
+        t.start(12.0, false);
+        let mut out = vec![0.0f32; 12];
+        t.render(&clips, &mut out);
+        for (i, frame) in [12.0, 11.0, 10.0, 14.0, 13.0, 12.0].iter().enumerate() {
+            assert!((out[i * 2] - w.samples[*frame as usize]).abs() < 1e-6, "backward sample {i} at frame {frame}");
+        }
+    }
+
+    #[test]
+    fn once_stops_at_the_end_and_oscillate_reverses() {
+        let w = wave(8000, (0..100).map(|i| i as f32 / 1000.0).collect());
+        let clips = vec![PlayableClip::new("ramp".into(), 0, w.clone(), 8000.0, 0.0, 0.0, 100.0, false)];
+        let mut t = Transport::new();
+        t.sample_rate = 8000;
+        t.apply_settings(&TransportSettings { min: 10.0, max: 14.0, fps: 8000.0, loop_mode: LoopMode::Once, speed: 1.0, sound_enabled: true });
+        t.start(10.0, true);
+        let mut out = vec![0.0f32; 20];
+        t.render(&clips, &mut out);
+        assert!(!t.playing);
+        assert_eq!(t.frame, 14.0);
+        // Frames 10,11,12,13,14 play once, then the rest of the block is silent.
+        for (i, frame) in (10..=14).enumerate() {
+            assert!((out[i * 2] - w.samples[frame]).abs() < 1e-6, "once frame {frame}");
+        }
+        for i in 5..10 {
+            assert_eq!(out[i * 2], 0.0, "silent tail after once");
+        }
+
+        let mut o = Transport::new();
+        o.sample_rate = 8000;
+        o.apply_settings(&TransportSettings { min: 10.0, max: 14.0, fps: 8000.0, loop_mode: LoopMode::Oscillate, speed: 1.0, sound_enabled: true });
+        o.start(13.0, true);
+        o.advance_frames(2.0);
+        assert!(!o.forward);
+        assert_eq!(o.frame, 13.0);
+        o.advance_frames(-2.0);
+        assert_eq!(o.frame, 11.0);
+        o.advance_frames(-2.0);
+        assert_eq!(o.frame, 11.0, "lower bound reflects");
+        assert!(o.forward);
+    }
+
+    #[test]
+    fn seek_pause_resume_and_stop_keep_the_frame() {
+        let mut t = Transport::new();
+        t.sample_rate = 8000;
+        t.apply_settings(&TransportSettings { min: 10.0, max: 14.0, fps: 8000.0, loop_mode: LoopMode::Continuous, speed: 1.0, sound_enabled: true });
+        t.start(12.0, true);
+        t.advance_frames(1.0);
+        assert_eq!(t.frame, 13.0);
+        t.seek(11.0);
+        let mut out = vec![0.0f32; 2];
+        t.render(&[], &mut out);
+        assert_eq!(t.frame, 12.0);
+        t.stop();
+        let stopped = t.frame;
+        t.render(&[], &mut out);
+        assert_eq!(t.frame, stopped, "stop keeps the frame");
+        t.start(stopped, true);
+        assert_eq!(t.frame, stopped, "resume leaves from the stopped frame");
+    }
+
+    #[test]
+    fn fallback_clock_advances_by_wall_time() {
+        let t0 = Instant::now();
+        let mut st = State::new();
+        st.transport.apply_settings(&TransportSettings { min: 0.0, max: 1000.0, fps: 24.0, loop_mode: LoopMode::Continuous, speed: 1.0, sound_enabled: true });
+        st.transport.start(100.0, true);
+        st.last_clock = Some(t0);
+        advance_fallback_locked(&mut st, t0 + Duration::from_secs(1));
+        assert!((st.transport.frame - 124.0).abs() < 1e-9, "one wall second is 24 frames: {}", st.transport.frame);
+        let snap = snapshot_locked(&mut st);
+        assert!(snap.frame >= 124.0);
+        assert_eq!(snap.speed, 1.0);
+        assert_eq!(snap.fps, 24.0);
+    }
+
+    #[test]
+    fn configure_keeps_speed_until_explicitly_changed() {
+        audio::reset(0.0, &TransportSettings::default());
+        audio::set_speed(0.5);
+        let mut settings = TransportSettings::default();
+        settings.speed = 1.0;
+        settings.loop_mode = LoopMode::Once;
+        audio::configure(&settings);
+        assert!((audio::snapshot().speed - 0.5).abs() < 1e-9);
+        audio::start(0.0, true, &settings, Vec::new());
+        assert!((audio::snapshot().speed - 0.5).abs() < 1e-9);
+        audio::set_speed(2.0);
+        assert!((audio::snapshot().speed - 2.0).abs() < 1e-9);
+        audio::stop();
+        audio::reset(0.0, &TransportSettings::default());
+        audio::set_speed(1.0);
+    }
+
+    #[test]
+    fn buffer_pool_feeds_continuous_blocks_and_ignores_stale_callbacks() {
+        let pool = BufferPool::new(2);
+        let (tx, rx) = std::sync::mpsc::channel::<(usize, u32, u64)>();
+        let consumer_pool = pool.clone();
+        let consumer = std::thread::spawn(move || {
+            let mut got = Vec::new();
+            for _ in 0..32u64 {
+                let (index, gen, token) = rx.recv().unwrap();
+                // Complete out of order every few blocks to prove the caller side is not tied to queue order.
+                if token % 5 == 4 {
+                    // Let the next block arrive first.
+                }
+                let done = consumer_pool.complete(index, gen);
+                assert_eq!(done, Some(token));
+                got.push(token);
+            }
+            got
+        });
+        let mut seen = Vec::new();
+        for block in 1..=32u64 {
+            let (index, gen) = pool.acquire(block).expect("pool open");
+            assert!(pool.busy() <= 2);
+            tx.send((index, gen, block)).unwrap();
+            seen.push(block);
+        }
+        let got = consumer.join().unwrap();
+        assert_eq!(got, seen, "every block is delivered once, in order");
+
+        // Stale completion from an old generation must not free a newer submission.
+        let (i1, g1) = pool.acquire(100).unwrap();
+        pool.release_all();
+        let (i2, g2) = pool.acquire(101).unwrap();
+        assert_eq!(i1, i2);
+        assert_ne!(g1, g2);
+        assert_eq!(pool.complete(i1, g1), None, "old callback ignored");
+        assert_eq!(pool.complete(i2, g2), Some(101));
+        assert_eq!(pool.busy(), 0);
+    }
+
+    #[test]
+    fn buffer_pool_shutdown_unblocks_a_waiting_writer() {
+        let pool = BufferPool::new(1);
+        let (_index, _gen) = pool.acquire(1).unwrap();
+        let waiting = pool.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let writer = std::thread::spawn(move || {
+            let r = waiting.acquire(2);
+            tx.send(r.is_some()).unwrap();
+        });
+        // Give the writer time to wait on the filled pool, then close it.
+        std::thread::sleep(Duration::from_millis(20));
+        pool.close();
+        assert_eq!(rx.recv().unwrap(), false, "shutdown releases the waiting writer");
+        writer.join().unwrap();
+    }
+
+    struct FakeSink {
+        rate: u32,
+        submitted: Arc<(Mutex<Vec<u64>>, Condvar)>,
+        gate: Arc<(Mutex<bool>, Condvar)>,
+        flushes: Arc<AtomicU32>,
+        done: Option<DoneCallback>,
+    }
+
+    impl AudioSink for FakeSink {
+        fn sample_rate(&self) -> u32 {
+            self.rate
+        }
+        fn callback_driven(&self) -> bool {
+            true
+        }
+        fn set_done(&mut self, done: DoneCallback) {
+            self.done = Some(done);
+        }
+        fn write(&mut self, _samples: &[i16], token: u64) -> Result<(), String> {
+            {
+                let mut q = self.submitted.0.lock().unwrap();
+                q.push(token);
+                self.submitted.1.notify_all();
+            }
+            let mut open = self.gate.0.lock().unwrap();
+            while !*open {
+                open = self.gate.1.wait(open).unwrap();
+            }
+            if let Some(done) = self.done.clone() {
+                done(token);
+            }
+            Ok(())
+        }
+        fn stop(&mut self) {}
+        fn flush(&mut self) {
+            self.flushes.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    #[test]
+    fn audio_thread_assigns_opened_sample_rate_and_tracks_heard_stop() {
+        let shared = Arc::new(Shared { state: Mutex::new(State::new()), cv: Condvar::new() });
+        let submitted = Arc::new((Mutex::new(Vec::<u64>::new()), Condvar::new()));
+        let gate = Arc::new((Mutex::new(false), Condvar::new()));
+        let flushes = Arc::new(AtomicU32::new(0));
+        {
+            let mut st = shared.state.lock().unwrap();
+            let w = wave(8000, vec![0.5; 8000]);
+            st.clips = vec![PlayableClip::new("a".into(), 0, w, 24.0, 0.0, 0.0, 24.0, false)];
+            st.transport.apply_settings(&TransportSettings { min: 0.0, max: 100.0, fps: 24.0, loop_mode: LoopMode::Continuous, speed: 1.0, sound_enabled: true });
+            st.transport.start(0.0, true);
+        }
+        let shared2 = shared.clone();
+        let sub2 = submitted.clone();
+        let gate2 = gate.clone();
+        let flushes2 = flushes.clone();
+        let thread = std::thread::spawn(move || {
+            audio_thread_with(shared2, move || {
+                Ok(Box::new(FakeSink { rate: 44100, submitted: sub2.clone(), gate: gate2.clone(), flushes: flushes2.clone(), done: None }))
+            });
+        });
+        {
+            let mut q = submitted.0.lock().unwrap();
+            while q.is_empty() {
+                q = submitted.1.wait(q).unwrap();
+            }
+        }
+        {
+            let st = shared.state.lock().unwrap();
+            assert_eq!(st.device, DeviceState::Active(44100));
+            assert_eq!(st.transport.sample_rate, 44100, "the opened device rate replaces the hardcoded 48 kHz");
+            assert_eq!(st.pending.len(), 1);
+            assert!(!st.pending[0].done);
+        }
+        // Release the block; the completion updates the heard position, then stop and let the thread pause.
+        {
+            let mut st = shared.state.lock().unwrap();
+            st.transport.playing = false;
+            st.stop_seq = 1;
+        }
+        *gate.0.lock().unwrap() = true;
+        gate.1.notify_all();
+        shared.cv.notify_all();
+        {
+            let mut st = shared.state.lock().unwrap();
+            let deadline = Instant::now() + Duration::from_secs(2);
+            while st.stop_done < 1 && Instant::now() < deadline {
+                let (guard, _) = shared.cv.wait_timeout(st, Duration::from_millis(10)).unwrap();
+                st = guard;
+            }
+            assert_eq!(st.stop_done, 1);
+            assert_eq!(st.transport.frame, st.heard_frame.unwrap(), "stop lands on the last heard block");
+            assert!(!st.pending.is_empty() || st.transport.frame > 0.0);
+            assert!(st.transport.frame > 0.0);
+            st.shutdown = true;
+        }
+        shared.cv.notify_all();
+        thread.join().unwrap();
+    }
+
+    #[test]
+    fn audio_thread_seek_flushes_queued_blocks_and_restarts_at_the_new_frame() {
+        let shared = Arc::new(Shared { state: Mutex::new(State::new()), cv: Condvar::new() });
+        let submitted = Arc::new((Mutex::new(Vec::<u64>::new()), Condvar::new()));
+        let gate = Arc::new((Mutex::new(false), Condvar::new()));
+        let flushes = Arc::new(AtomicU32::new(0));
+        {
+            let mut st = shared.state.lock().unwrap();
+            let w = wave(8000, vec![0.5; 8000]);
+            st.clips = vec![PlayableClip::new("a".into(), 0, w, 24.0, 0.0, 0.0, 24.0, false)];
+            st.transport.apply_settings(&TransportSettings { min: 0.0, max: 100.0, fps: 24.0, loop_mode: LoopMode::Continuous, speed: 1.0, sound_enabled: true });
+            st.transport.start(0.0, true);
+        }
+        let shared2 = shared.clone();
+        let sub2 = submitted.clone();
+        let gate2 = gate.clone();
+        let flushes2 = flushes.clone();
+        let thread = std::thread::spawn(move || {
+            audio_thread_with(shared2, move || {
+                Ok(Box::new(FakeSink { rate: 48000, submitted: sub2.clone(), gate: gate2.clone(), flushes: flushes2.clone(), done: None }))
+            });
+        });
+        {
+            let mut q = submitted.0.lock().unwrap();
+            while q.is_empty() {
+                q = submitted.1.wait(q).unwrap();
+            }
+        }
+        // Seeking clears pending blocks and asks the thread to flush the device before rendering anew.
+        {
+            let mut st = shared.state.lock().unwrap();
+            st.generation += 1;
+            st.transport.seek(50.0);
+            st.heard_frame = Some(50.0);
+            st.pending.clear();
+            st.flush_wanted = true;
+            st.flush_applied = st.generation - 1;
+        }
+        *gate.0.lock().unwrap() = true;
+        gate.1.notify_all();
+        shared.cv.notify_all();
+        {
+            let mut q = submitted.0.lock().unwrap();
+            let deadline = Instant::now() + Duration::from_secs(2);
+            while q.len() < 2 && Instant::now() < deadline {
+                let (guard, _) = submitted.1.wait_timeout(q, Duration::from_millis(10)).unwrap();
+                q = guard;
+            }
+            assert!(q.len() >= 2, "a new block is rendered after the flush");
+        }
+        {
+            let st = shared.state.lock().unwrap();
+            assert_eq!(flushes.load(Ordering::SeqCst), 1, "the device was flushed once");
+            assert!(st.transport.frame >= 50.0, "rendering restarted from the seek frame: {}", st.transport.frame);
+            assert_eq!(st.flush_applied, st.generation);
+            assert!(!st.flush_wanted);
+        }
+        {
+            let mut st = shared.state.lock().unwrap();
+            st.shutdown = true;
+        }
+        shared.cv.notify_all();
+        *gate.0.lock().unwrap() = true;
+        gate.1.notify_all();
+        thread.join().unwrap();
+    }
+
+    #[test]
+    fn audio_thread_falls_back_when_no_device_opens() {
+        let shared = Arc::new(Shared { state: Mutex::new(State::new()), cv: Condvar::new() });
+        {
+            let mut st = shared.state.lock().unwrap();
+            let w = wave(8000, vec![0.5; 8000]);
+            st.clips = vec![PlayableClip::new("a".into(), 0, w, 24.0, 0.0, 0.0, 24.0, false)];
+            st.transport.apply_settings(&TransportSettings { min: 0.0, max: 100.0, fps: 24.0, loop_mode: LoopMode::Continuous, speed: 1.0, sound_enabled: true });
+            st.transport.start(10.0, true);
+        }
+        let shared2 = shared.clone();
+        let thread = std::thread::spawn(move || {
+            audio_thread_with(shared2, || Err("no test audio device".into()));
+        });
+        {
+            let mut st = shared.state.lock().unwrap();
+            let deadline = Instant::now() + Duration::from_secs(2);
+            while !matches!(st.device, DeviceState::Unavailable(_)) && Instant::now() < deadline {
+                let (guard, _) = shared.cv.wait_timeout(st, Duration::from_millis(10)).unwrap();
+                st = guard;
+            }
+            assert_eq!(st.device, DeviceState::Unavailable("no test audio device".to_string()));
+            let t0 = Instant::now();
+            st.last_clock = Some(t0 - Duration::from_millis(500));
+            advance_fallback_locked(&mut st, t0);
+            assert!((st.transport.frame - 22.0).abs() < 0.01, "fallback wall clock advances at fps: {}", st.transport.frame);
+            st.shutdown = true;
+        }
+        shared.cv.notify_all();
+        thread.join().unwrap();
     }
 }

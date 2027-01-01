@@ -46,6 +46,8 @@ QColor trax_blend(const QColor& a, const QColor& b, double t) {
                   int(a.blue() + (b.blue() - a.blue()) * t));
 }
 QColor trax_ink(const QColor& bg) { return bg.lightness() > 128 ? QColor(24, 24, 24) : QColor(244, 244, 244); }
+// The highest Soundtrack track the engine and scene allow; keeps rows bounded.
+constexpr int kMaxSoundTrack = 255;
 
 // What the Trax Editor's clip browser asks: the file, its format and, for an export, the two ways to write the clip.
 struct ClipFile {
@@ -389,7 +391,7 @@ int TraxCanvas::soundtrack_top() const {
 
 int TraxCanvas::max_sound_track() const {
     int max = -1;
-    for (const TraxSound& s : sounds_) max = qMax(max, s.track);
+    for (int i = 0; i < sounds_.size(); ++i) max = qMax(max, preview_sound(i).track);
     return max;
 }
 
@@ -423,7 +425,7 @@ TraxSound TraxCanvas::preview_sound(int index) const {
         k.offset = o.offset + drag_frames_;
         k.start = o.start + drag_frames_;
         k.end = o.end + drag_frames_;
-        k.track = qMax(0, o.track + drag_tracks_);
+        k.track = qBound(0, o.track + drag_tracks_, kMaxSoundTrack);
         return k;
     }
     if (grabbed_sound_ != index || mode_ == Mode::None) return k;
@@ -437,7 +439,8 @@ TraxSound TraxCanvas::preview_sound(int index) const {
         k.end = o.end;
     } else if (mode_ == Mode::SourceEnd || mode_ == Mode::TimelineEnd) {
         const double end_src = o.sourceStart + (o.end - o.start);
-        const double new_se = qMax(o.sourceStart + 1.0, end_src + drag_frames_);
+        double new_se = qMax(o.sourceStart + 1.0, end_src + drag_frames_);
+        if (o.total > 0.0) new_se = qMin(new_se, o.total);
         k.sourceEnd = new_se;
         k.start = o.offset;
         k.end = o.offset + (new_se - o.sourceStart);
@@ -446,6 +449,7 @@ TraxSound TraxCanvas::preview_sound(int index) const {
 }
 
 int TraxCanvas::sound_at(QPointF p) const {
+    if (p.x() < left_w_) return -1;
     for (int i = sounds_.size() - 1; i >= 0; --i)
         if (sound_rect(i, preview_sound(i)).contains(p)) return i;
     return -1;
@@ -817,6 +821,8 @@ int TraxCanvas::selection_handle(QPointF p, QRectF& box) const {
 
 void TraxCanvas::select_in_rect(QRectF r, bool add) {
     r = r.normalized();
+    // A marquee selects character clips, so a Soundtrack selection no longer owns Delete.
+    sel_sound_ = -1;
     // A click in empty space, not a drag: it only replaces the selection, as before.
     if (!add) sel_.clear();
     if (r.width() >= 2 || r.height() >= 2) {
@@ -863,7 +869,8 @@ void TraxCanvas::trim_selected(bool before) {
             if (qAbs(new_ss - s.sourceStart) > 1e-9)
                 exec("sound", QJsonObject{{"args", QJsonArray{s.name}}, {"edit", true}, {"offset", s.offset + (new_ss - s.sourceStart)}, {"sourceStart", new_ss}});
         } else {
-            const double new_se = qMax(s.sourceStart + 1.0, s.sourceStart + (time_ - s.offset));
+            double new_se = qMax(s.sourceStart + 1.0, s.sourceStart + (time_ - s.offset));
+            if (s.total > 0.0) new_se = qMin(new_se, s.total);
             if (qAbs(new_se - end_src) > 1e-9)
                 exec("sound", QJsonObject{{"args", QJsonArray{s.name}}, {"edit", true}, {"sourceEnd", new_se}});
         }
@@ -1131,6 +1138,8 @@ void TraxCanvas::paintEvent(QPaintEvent*) {
         p.setPen(rowLine);
         p.drawLine(0, y + row_h_ - 1, width(), y + row_h_ - 1);
     }
+    p.save();
+    p.setClipRect(QRectF(left_w_, sy, width() - left_w_, sound_rows * row_h_));
     for (int i = 0; i < sounds_.size(); ++i) {
         const TraxSound s = preview_sound(i);
         if (s.track < 0 || s.track >= sound_rows) continue;
@@ -1144,6 +1153,7 @@ void TraxCanvas::paintEvent(QPaintEvent*) {
         p.setPen(trax_ink(fill));
         p.drawText(r.adjusted(3, 0, -3, 0), Qt::AlignVCenter | Qt::AlignLeft, s.name);
     }
+    p.restore();
 
     // The blend links are drawn over the tracks after the clips, so their arrowheads are visible.
 
@@ -2264,7 +2274,8 @@ void TraxEditor::refresh() {
         s.start = so["start"].toDouble();
         s.end = so["end"].toDouble();
         s.offset = so.contains("offset") ? so["offset"].toDouble() : s.start;
-        s.track = qMax(0, so["track"].toInt());
+        s.total = so["total"].toDouble();
+        s.track = qBound(0, so["track"].toInt(), kMaxSoundTrack);
         s.sourceStart = so["sourceStart"].toDouble();
         s.sourceEnd = so["sourceEnd"].toDouble();
         s.mute = so["mute"].toBool();

@@ -32,7 +32,7 @@ struct TraxCharacter {
 
 struct TraxSound {
     QString name, file;
-    double start = 0, end = 0, offset = 0, sourceStart = 0, sourceEnd = 0;
+    double start = 0, end = 0, offset = 0, sourceStart = 0, sourceEnd = 0, total = 0;
     int track = 0;
     bool mute = false;
 };

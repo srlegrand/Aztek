@@ -3722,7 +3722,7 @@ For the shell's playback timer: advances the shared audio transport, moves the s
 
 ## aztekAudioSpeed
 
-For the shell: the effective playback speed in timeline frames per second, 0 for playback that does not drop frames.
+For the shell: the playback speed multiplier (0 for playback that does not drop frames, 1 real time, 0.5 half, 2 twice).
 
 | Flag | Short | Description |
 | --- | --- | --- |
@@ -3943,7 +3943,7 @@ The playback range saved with the scene: min, max, animation start and end; empt
 
 ## aztekSoundEngineStatus
 
-The shared audio engine's state: playing, forward, frame, device, sampleRate and error.
+The shared audio engine's state: playing, forward, frame, device, sampleRate, speed, fps and error.
 
 ## aztekSoundPeaks
 

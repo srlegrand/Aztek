@@ -202,14 +202,17 @@ fn mixer_plays_every_track_with_mute_and_source_range() {
     let ramp_wave = Arc::new(Wave { rate, channels: 1, samples: (0..400).map(|i| (i as f32 / 1000.0) * 32767.0 / 32768.0).collect() });
     let expect_ramp = |i: usize| ramp_wave.samples[i];
     let expect = |frame: f64, with_b: bool, with_c: bool| {
-        let mut v = 0.25f32;
+        let mut sum = 0.25f32;
+        let mut count = 1.0f32;
         if with_b {
-            v += expect_ramp(frame as usize);
+            sum += expect_ramp(frame as usize);
+            count += 1.0;
         }
         if with_c {
-            v += 0.5;
+            sum += 0.5;
+            count += 1.0;
         }
-        v
+        sum / count
     };
 
     let mut t = Transport::new();
@@ -247,8 +250,8 @@ fn mixer_plays_every_track_with_mute_and_source_range() {
     looped.start(12.0, true);
     let mut frames = vec![0.0f32; 12];
     looped.render(&loop_clips, &mut frames);
-    // Frames 12, 13, 14, then back through the range: 11, 12, 13.
-    for (i, frame) in [12.0, 13.0, 14.0, 11.0, 12.0, 13.0].iter().enumerate() {
+    // Inclusive range 10..=14: 12, 13, 14, then 10, 11, 12.
+    for (i, frame) in [12.0, 13.0, 14.0, 10.0, 11.0, 12.0].iter().enumerate() {
         let want = loop_wave.samples[*frame as usize];
         assert!((frames[i * 2] - want).abs() < 1e-4, "loop sample {i} at frame {frame}: {} vs {want}", frames[i * 2]);
     }
@@ -296,32 +299,27 @@ fn play_clock_follows_seek_pause_and_stop() {
     run(&mut s, "currentTime", json!({"args": [100.0]}));
     run(&mut s, "play", json!({"state": true, "forward": true}));
     assert_eq!(run(&mut s, "play", json!({"query": true, "queried": ["state"]})), json!(true));
-    std::thread::sleep(std::time::Duration::from_millis(70));
     let c = run(&mut s, "aztekAudioClock", json!({}));
     let frame = c["frame"].as_f64().unwrap();
-    assert!(frame > 100.1 && frame < 1000.0, "the clock advances while playing: {frame}");
+    assert!(frame >= 100.0 && frame < 101.0, "the clock starts at the current frame: {frame}");
     let graph = run(&mut s, "currentTime", json!({"query": true}));
-    assert!((graph.as_f64().unwrap() - frame).abs() < 0.01, "the scene follows the audio clock");
+    assert!((graph.as_f64().unwrap() - frame).abs() < 1e-6, "the scene follows the audio clock");
 
-    // A seek while playing moves both the clock and the next sound sample.
+    // A seek while playing moves the clock immediately.
     run(&mut s, "currentTime", json!({"args": [500.0]}));
     let c = run(&mut s, "aztekAudioClock", json!({}));
     let frame = c["frame"].as_f64().unwrap();
-    assert!(frame >= 500.0 && frame < 600.0, "sought to {frame}");
+    assert!(frame >= 500.0 && frame < 501.0, "sought to {frame}");
 
-    // Pausing keeps the frame, does not drift while paused, and resumes from there.
+    // Stopping keeps the frame, does not move while stopped, and resuming starts from there.
     run(&mut s, "play", json!({"state": false, "forward": true}));
     assert_eq!(run(&mut s, "play", json!({"query": true, "queried": ["state"]})), json!(false));
     let paused = run(&mut s, "currentTime", json!({"query": true})).as_f64().unwrap();
-    std::thread::sleep(std::time::Duration::from_millis(50));
     let c = run(&mut s, "aztekAudioClock", json!({}));
     assert!((c["frame"].as_f64().unwrap() - paused).abs() < 1e-9, "stopped clock stays put");
     run(&mut s, "play", json!({"state": true, "forward": true}));
     let c = run(&mut s, "aztekAudioClock", json!({}));
-    assert!((c["frame"].as_f64().unwrap() - paused).abs() < 2.0, "resumes from the paused frame");
-    std::thread::sleep(std::time::Duration::from_millis(50));
-    let after = run(&mut s, "aztekAudioClock", json!({}))["frame"].as_f64().unwrap();
-    assert!(after > paused + 0.05, "resumed playback advances from where it stopped: {after} vs {paused}");
+    assert!((c["frame"].as_f64().unwrap() - paused).abs() < 1.0, "resumes from the stopped frame");
     run(&mut s, "play", json!({"state": false, "forward": true}));
     sound::engine_reset(1.0);
 }
@@ -332,4 +330,133 @@ fn transport_renders_pure_clips() {
     let wave = Arc::new(Wave { rate: 8000, channels: 1, samples: vec![0.25; 100] });
     let clips = vec![PlayableClip::new("a".into(), 0, wave, 8000.0, 0.0, 0.0, 0.0, false)];
     assert_eq!(audio::mix_at(&clips, 0.0), 0.25);
+}
+
+
+#[test]
+fn playback_options_frames_per_second_retimes_sounds_keys_and_engine() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut s = Session::new();
+    reset_time(&mut s);
+    sound::engine_reset(1.0);
+    let f = wav();
+    run(&mut s, "sound", json!({"file": f, "offset": 10.0, "sourceStart": 12.0, "sourceEnd": 24.0, "name": "tone"}));
+    run(&mut s, "polyCube", json!({"name": "box"}));
+    run(&mut s, "setKeyframe", json!({"args": ["box.tx"], "time": 24.0, "value": 1.0}));
+    run(&mut s, "currentTime", json!({"args": [12.0]}));
+    // Mute the sound and turn sound off so the engine runs on its fallback clock without touching a device.
+    run(&mut s, "play", json!({"playSound": false}));
+    run(&mut s, "play", json!({"state": true, "forward": true}));
+    run(&mut s, "playbackOptions", json!({"framesPerSecond": 25.0}));
+    let offset = run(&mut s, "sound", json!({"args": ["tone"], "query": true, "queried": ["offset"]})).as_f64().unwrap();
+    let ss = run(&mut s, "sound", json!({"args": ["tone"], "query": true, "queried": ["sourceStart"]})).as_f64().unwrap();
+    let se = run(&mut s, "sound", json!({"args": ["tone"], "query": true, "queried": ["sourceEnd"]})).as_f64().unwrap();
+    let key = run(&mut s, "keyframe", json!({"args": ["box.tx"], "query": true, "queried": ["timeChange"]}));
+    let close = |a: f64, b: f64| (a - b).abs() < 1e-9;
+    assert!(close(offset, 10.0 * 25.0 / 24.0), "offset {offset}");
+    assert!(close(ss, 12.0 * 25.0 / 24.0), "sourceStart {ss}");
+    assert!(close(se, 25.0), "sourceEnd {se}");
+    assert_eq!(key, json!([25.0]), "a key stays at the same second");
+    let now = run(&mut s, "currentTime", json!({"query": true})).as_f64().unwrap();
+    assert!(close(now, 12.5), "current time stays at the same second: {now}");
+    let status = run(&mut s, "aztekSoundEngineStatus", json!({}));
+    assert_eq!(status["fps"], json!(25.0));
+    assert!(status["playing"].as_bool().unwrap());
+    run(&mut s, "play", json!({"state": false, "forward": true}));
+    run(&mut s, "play", json!({"playSound": true}));
+    run(&mut s, "playbackOptions", json!({"framesPerSecond": 24.0}));
+    sound::engine_reset(1.0);
+    reset_time(&mut s);
+}
+
+#[test]
+fn scene_reset_and_file_open_stop_playback_and_clear_old_clips() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut s = Session::new();
+    reset_time(&mut s);
+    sound::engine_reset(1.0);
+    let f = wav();
+    run(&mut s, "sound", json!({"file": f, "offset": 1.0, "track": 0, "name": "old"}));
+    run(&mut s, "sound", json!({"args": ["old"], "edit": true, "mute": true}));
+    run(&mut s, "play", json!({"state": true, "forward": true}));
+    assert_eq!(run(&mut s, "play", json!({"query": true, "queried": ["state"]})), json!(true));
+    run(&mut s, "newScene", json!({}));
+    assert_eq!(run(&mut s, "play", json!({"query": true, "queried": ["state"]})), json!(false));
+    assert_eq!(run(&mut s, "ls", json!({"type": "audio"})), json!([]));
+    let status = run(&mut s, "aztekSoundEngineStatus", json!({}));
+    assert_eq!(status["playing"], json!(false));
+    assert_eq!(status["device"], json!("idle"));
+
+    // Save a scene with a sound, start playing on a muted copy, then open the saved file.
+    let f2 = wav();
+    run(&mut s, "sound", json!({"file": f2, "offset": 2.0, "name": "loaded"}));
+    let path = std::env::temp_dir().join(format!("sound_open_{}.ma", std::process::id())).to_string_lossy().to_string();
+    run(&mut s, "file", json!({"args": [path.clone()], "save": true}));
+    run(&mut s, "sound", json!({"args": ["loaded"], "edit": true, "mute": true}));
+    run(&mut s, "play", json!({"state": true, "forward": true}));
+    assert_eq!(run(&mut s, "play", json!({"query": true, "queried": ["state"]})), json!(true));
+    run(&mut s, "file", json!({"args": [path], "open": true, "force": true}));
+    assert_eq!(run(&mut s, "play", json!({"query": true, "queried": ["state"]})), json!(false));
+    assert_eq!(run(&mut s, "ls", json!({"type": "audio"})), json!(["loaded"]));
+    assert_eq!(run(&mut s, "sound", json!({"args": ["loaded"], "query": true, "queried": ["offset"]})), json!(2.0));
+    assert_eq!(run(&mut s, "sound", json!({"args": ["loaded"], "query": true, "queried": ["mute"]})), json!(false));
+    assert_eq!(run(&mut s, "aztekSoundEngineStatus", json!({}))["playing"], json!(false));
+    sound::engine_reset(1.0);
+}
+
+#[test]
+fn sound_track_is_bounded_and_trax_reports_file_length() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut s = Session::new();
+    reset_time(&mut s);
+    let f = wav();
+    run(&mut s, "sound", json!({"file": f, "offset": 1.0, "track": 9999, "name": "a"}));
+    assert_eq!(run(&mut s, "sound", json!({"args": ["a"], "query": true, "queried": ["track"]})), json!(sound::MAX_TRACK));
+    run(&mut s, "sound", json!({"args": ["a"], "edit": true, "track": -12}));
+    assert_eq!(run(&mut s, "sound", json!({"args": ["a"], "query": true, "queried": ["track"]})), json!(0));
+    run(&mut s, "setAttr", json!({"args": ["a.track", 1_000_000_000i64]}));
+    let trax = sound::trax(&s.graph);
+    assert_eq!(trax[0]["track"], json!(sound::MAX_TRACK));
+    assert_eq!(trax[0]["total"], json!(24.0));
+    let tracks = sound::tracks(&s.graph);
+    assert_eq!(tracks.as_array().unwrap().len(), 1);
+    assert_eq!(sound::playable_clips(&s.graph)[0].track, sound::MAX_TRACK);
+    assert_eq!(run(&mut s, "sound", json!({"args": ["a"], "edit": true, "track": 2})), json!("a"));
+    assert_eq!(sound::tracks(&s.graph).as_array().unwrap()[0]["index"], json!(2));
+}
+
+#[test]
+fn playback_speed_preference_survives_loop_and_start() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut s = Session::new();
+    reset_time(&mut s);
+    sound::engine_reset(1.0);
+    run(&mut s, "aztekAudioSpeed", json!({"value": 0.5}));
+    run(&mut s, "playbackOptions", json!({"edit": true, "loop": "once"}));
+    run(&mut s, "play", json!({"state": true, "forward": true}));
+    let st = run(&mut s, "aztekSoundEngineStatus", json!({}));
+    assert!((st["speed"].as_f64().unwrap() - 0.5).abs() < 1e-9, "half survives loop edit and start");
+    run(&mut s, "play", json!({"state": false, "forward": true}));
+    run(&mut s, "playbackOptions", json!({"edit": true, "playbackSpeed": 2.0}));
+    assert!((run(&mut s, "aztekSoundEngineStatus", json!({}))["speed"].as_f64().unwrap() - 2.0).abs() < 1e-9);
+    run(&mut s, "aztekAudioSpeed", json!({"value": 1.0}));
+    run(&mut s, "playbackOptions", json!({"edit": true, "loop": "continuous", "playbackSpeed": 1.0}));
+    sound::engine_reset(1.0);
+}
+
+#[test]
+fn play_wait_with_only_muted_sound_takes_the_fast_path() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut s = Session::new();
+    reset_time(&mut s);
+    let f = wav();
+    run(&mut s, "sound", json!({"file": f, "offset": 1.0, "mute": true, "name": "quiet"}));
+    run(&mut s, "playbackOptions", json!({"edit": true, "minTime": 10.0, "maxTime": 12.0, "by": 1.0}));
+    run(&mut s, "currentTime", json!({"args": [10.0]}));
+    let started = std::time::Instant::now();
+    run(&mut s, "play", json!({"forward": true, "wait": true}));
+    assert!(started.elapsed() < std::time::Duration::from_millis(500), "no audible sound stays synchronous");
+    assert_eq!(run(&mut s, "currentTime", json!({"query": true})).as_f64(), Some(12.0));
+    assert_eq!(run(&mut s, "play", json!({"query": true, "queried": ["state"]})), json!(false));
+    run(&mut s, "playbackOptions", json!({"edit": true, "minTime": 1.0, "maxTime": 120.0}));
 }

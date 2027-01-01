@@ -3939,19 +3939,30 @@ OBJexport, FBX, FBX export, USD Import, USD Export, Alembic); `-q -extension`, `
 - `timeControl -sound name -displaySound true` picks the sound whose waveform the time slider draws; the slider's
   right-click menu has Sound > None, each sound, and Import Audio (placed at the current frame).
 - The Soundtrack in the Trax Editor has multiple tracks, each holding several sound clips, drawn under the character
-  tracks. Dragging a clip moves it in time and between tracks; dragging its edges changes the source start or end; M or
-  the context menu mutes it; Delete removes it. Each sound keeps its offset, source range and mute.
+  tracks. Dragging a clip moves it in time and between tracks; dragging its edges changes the source start or end,
+  clamped to the WAV length; M or the context menu mutes it; Delete removes the selected clip; tracks are bounded
+  to 0..255 so a track value cannot make unbounded rows. Each sound keeps its offset, source range and mute.
 - One audio engine (`crates/aztek_scene/src/audio.rs`) owns the output device and mix for the whole application: the
   timeline, the Trax Editor and the time slider share its transport and clips. Playback follows play/stop, the playback
-  range, frame rate, looping (continuous, once, oscillate) and playback speed; seeking and scrubbing reposition the mix;
-  pause resumes from the stopped frame; stopping silences every track together. Output is opened at run time (ALSA
-  through libasound on Linux, WinMM on Windows, AudioQueue on macOS) and mixed as stereo PCM at the device rate;
-  clips start mid-sound at the matching source sample, respect source ranges and mutes, and stay aligned when the
-  timeline is retimed with `currentUnit -updateAnimation`.
-- Tests: `crates/aztek_scene/tests/sound.rs` covers the multi-track model, retiming, save/open, mix scheduling, source
-  ranges, mute, seeking, looping, pause/resume and stop. A manual check on a real Linux/PipeWire device recorded the
-  monitor output: two tones on separate tracks mixed together, a muted track was silent, and a source-range slice
-  started at the right sample. Other formats than WAV (the reference also reads AIFF) are not read.
+  range, frame rate, looping (continuous including both range endpoints, once, oscillate), the shell's playback speed
+  preference (Half and Twice survive loop edits and play starts), and the sound switch; seeking and scrubbing flush
+  queued blocks and reposition the mix; pause resumes from the last heard block; stopping flushes the device and
+  silences every track together; a new or opened scene stops playback and resets the engine and UI timer. Output is
+  opened at run time (ALSA through libasound on Linux, WinMM and AudioQueue with a bounded callback-driven buffer pool
+  on Windows and macOS) and mixed as stereo PCM at the opened device rate, with linear resampling from WAV rates;
+  several tracks are averaged so normal-level tracks do not clip. Clips start mid-sound at the matching source sample,
+  respect source ranges and mutes, and stay aligned when the timeline is retimed by `currentUnit -updateAnimation`,
+  the Time Unit control or `playbackOptions -framesPerSecond`. `play -wait` runs audible sounds through the engine;
+  with no audible sound it still steps the range synchronously.
+- Tests: `crates/aztek_scene/tests/sound.rs` and the unit tests in `audio.rs` cover the multi-track model, retiming from
+  `currentUnit` and `playbackOptions`, scene reset and file open, track bounds, mix scheduling and averaging, source
+  ranges, mute, WAV-rate resampling on 44.1 kHz devices, inclusive continuous/once/oscillate loops, speed, seeking,
+  flushing, pause/resume, stop and the no-device fallback; `tools/ui_checks/trax_soundtrack.py` drives drag, trim,
+  mute, delete, shift-marquee selection and the Time Unit control in the shell. A manual check on a real
+  Linux/PipeWire device recorded the monitor output: two tones on separate tracks mixed together, a muted track was
+  silent, a source-range slice started at the right sample and stop left silence. The Windows and macOS sinks share
+  the tested buffer pool and were type-checked, but were not run on those systems here. Other formats than WAV (the
+  reference also reads AIFF) are not read.
 
 ### Image planes (16/11/2026)
 

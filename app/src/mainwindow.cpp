@@ -2008,8 +2008,11 @@ void MainWindow::build_bottom() {
     for (U u : {U{"24 fps", 24}, U{"25 fps", 25}, U{"30 fps", 30}, U{"48 fps", 48}, U{"50 fps", 50}, U{"60 fps", 60}}) fps->addItem(u.label, u.rate);
     fps->setFixedSize(96, 20);
     connect(fps, &QComboBox::activated, this, [fps, this](int i) {
-        exec("playbackOptions", QJsonObject{{"framesPerSecond", fps->itemData(i).toDouble()}});
-        time_slider_->set_timecode(time_slider_->timecode(), fps->itemData(i).toDouble());
+        const double rate = fps->itemData(i).toDouble();
+        // A time unit change retimes keys, playback range, current time and sounds together so they stay aligned.
+        const QString unit = rate == 24 ? "film" : rate == 25 ? "pal" : rate == 30 ? "ntsc" : rate == 48 ? "show" : rate == 50 ? "palf" : "ntscf";
+        exec("currentUnit", QJsonObject{{"time", unit}});
+        time_slider_->set_timecode(time_slider_->timecode(), rate);
     });
     row2->addWidget(fps);
     row2->addSpacing(12);
