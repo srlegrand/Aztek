@@ -3952,45 +3952,60 @@ OBJexport, FBX, FBX export, USD Import, USD Export, Alembic); `-q -extension`, `
   range, frame rate, looping (continuous includes both range endpoints and holds the end for one frame interval at
   fractional stepping so frames never leave the range; once, oscillate), the shell's playback speed preference (Half
   and Twice survive loop edits and play starts), Play Every Frame (`playbackSpeed 0` steps exactly one frame per clock
-  tick without skipping frames, capped by `maxPlaybackSpeed` when above zero; continuous audio output is suspended
-  while stepping), and the sound switch; seeking and scrubbing flush queued blocks and reposition the mix; pause
-  resumes from the last heard block; stopping flushes the device and silences every track together. Device opening
-  holds the transport at its start frame, every sink write and buffer-pool acquire is bounded, a stop that arrives
-  while the audio thread is paused is acknowledged without a resume, and a stalled stop timeout leaves and returns the
-  last heard frame. A new or opened scene, batched clear or `scene_file::deserialize` stops playback, resets the
-  transport and clips, and detaches the device without waiting for a stop timeout. Output is opened at run time (ALSA
-  through nonblocking libasound on Linux, WinMM and AudioQueue with a bounded callback-driven buffer pool on Windows
-  and macOS; AudioQueue starts after the first buffer is enqueued) and mixed as stereo PCM at the opened device rate,
-  with linear resampling from WAV rates. Callback sinks address buffers by stable slot index and never reuse a slot
-  until its callback arrives; stop/flush cancel in-flight tokens, wait for their callbacks before reuse, check native
-  reset/unprepare/close/dispose results, and keep (or leak on an unclean driver) callback state until callbacks cannot
-  arrive. Every clip contributes at a fixed half gain and the sum is clamped, so overlapping, starting, ending or
-  muting a track never changes another track's level. Clips start mid-sound at the matching source sample, respect
-  source ranges and mutes, and stay aligned when the timeline is retimed by `currentUnit -updateAnimation`, the Time
-  Unit control or `playbackOptions -framesPerSecond`, which also scales scheduled character clips, their source ranges
-  and source-clip curve keys; explicit range flags in a frame-rate change are applied in the new rate after retiming,
-  and `file -importFrameRate` adopts the file's rate without retiming the existing scene. A one-shot loop keeps the
-  engine `draining` after its transport stops, and the scene/shell timer stay on the last heard frame until queued
-  blocks finish and the exact range end is applied; `play -q -state` and `play -state false` both consume the
-  self-stopped final frame and sync the scene. The shell timer rounds intervals up, derives real-time speed from the
-  engine, polls every 5 ms while draining, and updates its interval whenever speed/frames-per-second/playback options
-  change or script playback starts, so Free, Max Real-time (cap) and live transitions never leave a stale 0/24 fps
-  timer. `play -wait` runs audible sounds through the engine under a deadline that scales with the range duration
-  (2x plus 10 s margin, no low fixed cap; Free's 5 ms poll rate is accounted for generously) and restores the previous
-  loop mode, or steps the range synchronously with no audible sound.
+  tick without skipping frames, capped by `maxPlaybackSpeed` when above zero in frames per second; 0 is unlimited;
+  continuous audio output is suspended while stepping), and the sound switch; seeking and scrubbing flush queued
+  blocks and reposition the mix; pause resumes from the last heard block; stopping flushes the device and silences
+  every track together. Device opening holds the transport at its start frame, every sink write and buffer-pool
+  acquire is bounded (ALSA's nonblocking write/recover loop enforces one deadline across all recoverable errors, and
+  a failed `snd_pcm_delay` reports unknown queued frames instead of zero), a stop that arrives while the audio thread
+  is paused is acknowledged without a resume, and a stalled stop timeout leaves and returns the last heard frame.
+  Each rendered block carries the end frame captured with it through a blocking write; while a final write is still in
+  flight the engine stays `draining` and the self-stopped frame is not consumed until the block is queued and drained.
+  A device write failure snaps transport and heard frame back to the last completed block before entering the
+  wall-clock fallback, and stop in fallback returns that heard frame. A new or opened scene, batched clear or
+  `scene_file::deserialize` stops playback, resets the transport and clips, and detaches the device without waiting for
+  a stop timeout; after an open or deserialize restores the document time, range and frame rate the shared transport
+  is synchronized to them, and `clock_step` never moves the scene from a stopped or unstarted engine's stale frame.
+  Output is opened at run time (ALSA through nonblocking libasound on Linux, WinMM and AudioQueue with a bounded
+  callback-driven buffer pool on Windows and macOS; AudioQueue starts after the first buffer is enqueued) and mixed as
+  stereo PCM at the opened device rate, with linear resampling from WAV rates. Callback sinks address buffers by
+  stable slot index and never reuse a slot until its callback arrives; stop/flush cancel in-flight tokens, wait for
+  their callbacks before reuse, check native reset/unprepare/close/dispose results, and keep (or leak on an unclean
+  driver) callback state until callbacks cannot arrive. Every clip contributes at a fixed half gain and the sum is
+  clamped, so overlapping, starting, ending or muting a track never changes another track's level. Clips start
+  mid-sound at the matching source sample, respect source ranges and mutes, and stay aligned when the timeline is
+  retimed by `currentUnit -updateAnimation` or the Time Unit control, which scales keys, scheduled character clips,
+  their source ranges, source-clip curve keys, playback range and sounds; `playbackOptions -framesPerSecond` changes
+  only the playback rate and does not move animation, clips, sounds or the range; `file -importFrameRate` adopts the
+  file's rate without retiming the existing scene. A one-shot loop keeps the engine `draining` after its transport
+  stops, and the scene/shell timer stay on the last heard frame until queued blocks finish and the exact range end is
+  applied; `play -q -state` and `play -state false` both consume the self-stopped final frame and sync the scene. The
+  shell timer rounds intervals up, derives per-frame mode from the engine (`perFrame`, speed <= 0) so fractional
+  speeds such as 0.25 stay real-time, derives real-time speed from the engine, caps Max Real-time at the
+  `maxPlaybackSpeed` frame rate, polls every 5 ms while draining, and updates its interval whenever
+  speed/frames-per-second/playback options change or script playback starts, so Free, Max Real-time and live
+  transitions never leave a stale 0/24 fps timer. `play -wait` runs audible sounds through the engine under a deadline
+  that scales with the range duration (2x plus 10 s margin, no low fixed cap; Free's 5 ms poll rate and
+  `maxPlaybackSpeed` in frames per second are accounted for) and restores the previous loop mode, or steps the range
+  synchronously with no audible sound.
 - Tests: `crates/aztek_scene/tests/sound.rs` and the unit tests in `audio.rs` cover the multi-track model, retiming from
   `currentUnit` and `playbackOptions` (including explicit range flags), importFrameRate without retiming existing
   animation, scene reset, batched clear/deserialize and file open, track bounds and timeline ordering, mix scheduling
   and fixed-gain overlap/mute boundaries, source ranges, mute, WAV-rate resampling on 44.1 kHz devices, inclusive
   fractional-step continuous/once/oscillate loops, speed including Play Every Frame stepping and max-speed capping,
   seeking, flushing, pause/resume, immediate start-stop after pause, open-time transport hold, bounded sink/pool
-  stalls, stop timeout heard frame, reset without waiting, play-wait timeout/audible paths, self-stopped state sync
-  and the no-device fallback. Playback tests use an injected fake callback sink (or no audio nodes) and never open real
-  hardware; late/stale callback reuse and shutdown are covered deterministically through the callback-state slot table.
+  stalls, ALSA delay errors and recover-loop deadlines, blocking-sink final block/end-frame capture across stop
+  races, device write-failure fallback frame sync, stop timeout heard frame, reset without waiting, scene open/save
+  and deserialize transport sync, stopped-engine clock safety, live clip edits during playback, play-wait
+  timeout/audible paths, self-stopped state sync and the no-device fallback. Playback tests use injected fake sinks
+  (callback and blocking, or no audio nodes) and never open real hardware; late/stale callback reuse and shutdown are
+  covered deterministically through the callback-state slot table.
   `tools/ui_checks/trax_soundtrack.py` drives drag, actual right-trim growth/shrink and clamp, mute, delete,
   shift-marquee selection, A select-all, stale-grabbed trim, character-clip and sound retiming and the Time Unit
   control in the shell; `tools/ui_checks/audio_playback.py` checks exact Once range ends through both query and timer
-  paths, timer intervals, Max Real-time/Free rate, live speed/fps transitions and stop cleanup. A manual check on a
+  paths, timer intervals, max-playback frame-rate caps, fractional real-time speed, Max Real-time/Free rate, live
+  speed/fps transitions and stop cleanup. The Trax canvas size hint ends at the last Soundtrack row with no extra
+  header strip underneath. A manual check on a
   real Linux/PipeWire device recorded the monitor output: two tones on separate tracks mixed together, a muted track
   was silent, a source-range slice started at the right sample and stop left silence. The Windows and macOS sinks share
   the tested buffer pool/callback state and were type-checked, but were not run on those systems here. Other formats

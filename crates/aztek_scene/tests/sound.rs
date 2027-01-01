@@ -332,7 +332,7 @@ fn transport_renders_pure_clips() {
 
 
 #[test]
-fn playback_options_frames_per_second_retimes_sounds_keys_and_engine() {
+fn playback_options_frames_per_second_changes_rate_without_retiming() {
     let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut s = Session::new();
     reset_time(&mut s);
@@ -351,12 +351,12 @@ fn playback_options_frames_per_second_retimes_sounds_keys_and_engine() {
     let se = run(&mut s, "sound", json!({"args": ["tone"], "query": true, "queried": ["sourceEnd"]})).as_f64().unwrap();
     let key = run(&mut s, "keyframe", json!({"args": ["box.tx"], "query": true, "queried": ["timeChange"]}));
     let close = |a: f64, b: f64| (a - b).abs() < 1e-9;
-    assert!(close(offset, 10.0 * 25.0 / 24.0), "offset {offset}");
-    assert!(close(ss, 12.0 * 25.0 / 24.0), "sourceStart {ss}");
-    assert!(close(se, 25.0), "sourceEnd {se}");
-    assert_eq!(key, json!([25.0]), "a key stays at the same second");
+    assert!(close(offset, 10.0), "sound offset is not retimed: {offset}");
+    assert!(close(ss, 12.0), "sourceStart is not retimed: {ss}");
+    assert!(close(se, 24.0), "sourceEnd is not retimed: {se}");
+    assert_eq!(key, json!([24.0]), "key frame number is not retimed");
     let now = run(&mut s, "currentTime", json!({"query": true})).as_f64().unwrap();
-    assert!(close(now, 12.5), "current time stays at the same second: {now}");
+    assert!(close(now, 12.5), "same graph seconds at the new rate: {now}");
     let status = run(&mut s, "aztekSoundEngineStatus", json!({}));
     assert_eq!(status["fps"], json!(25.0));
     assert!(status["playing"].as_bool().unwrap());
@@ -559,15 +559,16 @@ fn playback_options_frames_per_second_keeps_explicit_range_values() {
     let q = |s: &mut Session, k: &str| run(s, "playbackOptions", json!({"query": true, "queried": [k]}));
     let qn = |s: &mut Session, k: &str| q(s, k).as_f64().unwrap();
     assert_eq!(qn(&mut s, "framesPerSecond"), 25.0);
-    assert_eq!(qn(&mut s, "minTime"), 1.0, "explicit range flags apply after retiming");
+    assert_eq!(qn(&mut s, "minTime"), 1.0);
     assert_eq!(qn(&mut s, "maxTime"), 100.0);
     assert_eq!(qn(&mut s, "animationStartTime"), 0.0);
     assert_eq!(qn(&mut s, "animationEndTime"), 300.0);
-    assert_eq!(run(&mut s, "keyframe", json!({"args": ["box.tx"], "query": true, "queried": ["timeChange"]})), json!([25.0]));
+    // playbackOptions -framesPerSecond changes only the playback rate; animation keys and sounds keep their frame
+    // numbers (currentUnit -updateAnimation does the retiming).
+    assert_eq!(run(&mut s, "keyframe", json!({"args": ["box.tx"], "query": true, "queried": ["timeChange"]})), json!([24.0]));
     assert_eq!(run(&mut s, "currentTime", json!({"query": true})), json!(12.5));
-    assert!((run(&mut s, "sound", json!({"args": ["tone"], "query": true, "queried": ["offset"]})).as_f64().unwrap() - 10.0 * 25.0 / 24.0).abs() < 1e-9);
+    assert!((run(&mut s, "sound", json!({"args": ["tone"], "query": true, "queried": ["offset"]})).as_f64().unwrap() - 10.0).abs() < 1e-9);
 
-    // Explicit only min reading is in the new rate; old seconds still retime for keys and sounds.
     run(&mut s, "playbackOptions", json!({"minTime": 2.0, "maxTime": 48.0, "framesPerSecond": 24.0}));
     assert_eq!(qn(&mut s, "minTime"), 2.0);
     assert_eq!(qn(&mut s, "maxTime"), 48.0);
@@ -684,7 +685,8 @@ fn retiming_also_scales_scheduled_character_clips_and_source_keys() {
     let value = run(&mut s, "getAttr", json!({"args": ["pCube1.tx"]})).as_f64().unwrap();
     assert!((value - 5.0).abs() < 1e-4, "retimed clip value at the same second: {value}, row {text}");
 
-    run(&mut s, "playbackOptions", json!({"framesPerSecond": 24.0, "minTime": 1.0, "maxTime": 120.0, "animationStartTime": 1.0, "animationEndTime": 200.0}));
+    run(&mut s, "currentUnit", json!({"time": "film"}));
+    run(&mut s, "playbackOptions", json!({"minTime": 1.0, "maxTime": 120.0, "animationStartTime": 1.0, "animationEndTime": 200.0}));
     let text = row(&mut s);
     let fields: Vec<f64> = text.split(',').skip(2).take(4).map(|x| x.parse::<f64>().unwrap()).collect();
     assert!((fields[0] - 1.0).abs() < 1e-6, "clip start restored {text}");
@@ -717,4 +719,65 @@ fn play_sound_flag_selects_the_displayed_sound_only() {
     assert_eq!(run(&mut s, "play", json!({"query": true, "queried": ["sound"]})), json!(""));
     sound::engine_reset(1.0);
     reset_time(&mut s);
+}
+
+#[test]
+fn scene_open_and_deserialize_sync_engine_time_and_clock_does_not_clobber_scene() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut s = Session::new();
+    reset_time(&mut s);
+    sound::engine_reset(1.0);
+    run(&mut s, "playbackOptions", json!({"minTime": 10.0, "maxTime": 50.0, "animationStartTime": 10.0, "animationEndTime": 60.0, "loop": "continuous", "playbackSpeed": 1.0, "maxPlaybackSpeed": 0.0}));
+    run(&mut s, "currentTime", json!({"args": [34.0]}));
+    let path = std::env::temp_dir().join(format!("sound_scene_time_{}.ma", std::process::id())).to_string_lossy().to_string();
+    run(&mut s, "file", json!({"args": [path.clone()], "save": true}));
+
+    let mut t = Session::new();
+    run(&mut t, "file", json!({"args": [path.clone()], "open": true, "force": true}));
+    assert_eq!(run(&mut t, "currentTime", json!({"query": true})).as_f64(), Some(34.0), "file open restores saved frame");
+    assert_eq!(run(&mut t, "playbackOptions", json!({"query": true, "queried": ["minTime"]})).as_f64(), Some(10.0));
+    assert_eq!(run(&mut t, "playbackOptions", json!({"query": true, "queried": ["maxTime"]})).as_f64(), Some(50.0));
+    let status = run(&mut t, "aztekSoundEngineStatus", json!({}));
+    assert_eq!(status["frame"].as_f64(), Some(34.0), "open aligns engine transport with loaded time");
+    let clock = run(&mut t, "aztekAudioClock", json!({}));
+    assert_eq!(clock["playing"], json!(false));
+    assert_eq!(clock["frame"].as_f64(), Some(34.0));
+    assert_eq!(run(&mut t, "currentTime", json!({"query": true})).as_f64(), Some(34.0), "clock does not clobber loaded time");
+    assert_eq!(run(&mut t, "aztekSoundEngineStatus", json!({}))["frame"].as_f64(), Some(34.0));
+
+    // Opening while the old scene is playing stops it and syncs to the loaded scene's time.
+    let mut r = Session::new();
+    reset_time(&mut r);
+    run(&mut r, "playbackOptions", json!({"minTime": 1.0, "maxTime": 120.0, "loop": "continuous", "playbackSpeed": 1.0, "maxPlaybackSpeed": 0.0}));
+    run(&mut r, "play", json!({"playSound": false}));
+    run(&mut r, "play", json!({"state": true, "forward": true}));
+    run(&mut r, "file", json!({"args": [path.clone()], "open": true, "force": true}));
+    assert_eq!(run(&mut r, "play", json!({"query": true, "queried": ["state"]})), json!(false));
+    assert_eq!(run(&mut r, "currentTime", json!({"query": true})).as_f64(), Some(34.0));
+    assert_eq!(run(&mut r, "aztekAudioClock", json!({}))["frame"].as_f64(), Some(34.0));
+
+    // scene_file::deserialize also aligns the transport with the document's time.
+    let doc = aztek_scene::scene_file::serialize(&t.graph, false);
+    let mut u = Session::new();
+    reset_time(&mut u);
+    aztek_scene::scene_file::deserialize(&mut u.graph, &doc).unwrap();
+    assert_eq!(run(&mut u, "currentTime", json!({"query": true})).as_f64(), Some(34.0));
+    assert_eq!(run(&mut u, "aztekSoundEngineStatus", json!({}))["frame"].as_f64(), Some(34.0));
+    assert_eq!(run(&mut u, "aztekAudioClock", json!({}))["frame"].as_f64(), Some(34.0));
+    assert_eq!(run(&mut u, "currentTime", json!({"query": true})).as_f64(), Some(34.0));
+
+    // A stopped/unstarted engine with a stale transport frame must not move the scene.
+    let mut v = Session::new();
+    reset_time(&mut v);
+    run(&mut v, "currentTime", json!({"args": [42.0]}));
+    sound::engine_reset(1.0);
+    let clock = run(&mut v, "aztekAudioClock", json!({}));
+    assert_eq!(clock["frame"].as_f64(), Some(42.0));
+    assert_eq!(run(&mut v, "currentTime", json!({"query": true})).as_f64(), Some(42.0));
+    run(&mut r, "play", json!({"playSound": true}));
+    sound::engine_reset(1.0);
+    reset_time(&mut s);
+    reset_time(&mut t);
+    reset_time(&mut u);
+    reset_time(&mut v);
 }

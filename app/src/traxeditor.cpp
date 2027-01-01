@@ -974,7 +974,8 @@ void TraxCanvas::move_track(int ci, int track, const QString& group, int dir) {
 }
 
 QSize TraxCanvas::sizeHint() const {
-    int h = soundtrack_top() + soundtrack_tracks() * row_h_ + header_h_;
+    // Character rows plus the Soundtrack rows; there is no header after the Soundtrack.
+    int h = soundtrack_top() + soundtrack_tracks() * row_h_;
     return QSize(900, qMax(h + 8, 240));
 }
 

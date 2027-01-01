@@ -7008,6 +7008,9 @@ pub fn open_scene(s: &mut Session, path: &str) -> Result<Vec<String>, String> {
     g.undo_stack_mut().clear();
     g.end_batch();
     let _ = s.run("flushUndo", json!({}));
+    // The document's time, range and frame rate were restored during the batch while the engine was still reset
+    // for the empty scene; align the shared transport with what was actually loaded.
+    crate::sound::scene_sync(&s.graph);
     s.scene_path = Some(path.to_string());
     s.scene_type = Some(if binary.is_some() { Format::Mb } else { Format::Ma });
     crate::shading::rewrite_texture_paths(s);

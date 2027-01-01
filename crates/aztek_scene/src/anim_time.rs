@@ -195,7 +195,7 @@ fn play_wait_timeout(range: &anim::Range, speed: f64) -> std::time::Duration {
     let per_frame = if speed > 0.0 && speed.is_finite() {
         1.0 / (fps * speed)
     } else if range.max_speed > 0.0 && range.max_speed.is_finite() {
-        1.0 / (fps * range.max_speed)
+        1.0 / range.max_speed
     } else {
         // Free per-frame play-wait polls one frame every 5 ms, with margin for a slower host loop.
         0.005
@@ -398,8 +398,19 @@ fn playback_options(s: &mut Session, a: &Args) -> CmdResult {
         });
     }
     let num = |n: &str| a.get(n).and_then(Value::as_f64);
-    let explicit_range = ["minTime", "maxTime", "animationStartTime", "animationEndTime"].iter().any(|k| num(k).is_some());
     anim::set_range(|r| {
+        if let Some(v) = num("minTime") {
+            r.min = v;
+        }
+        if let Some(v) = num("maxTime") {
+            r.max = v;
+        }
+        if let Some(v) = num("animationStartTime") {
+            r.anim_start = v;
+        }
+        if let Some(v) = num("animationEndTime") {
+            r.anim_end = v;
+        }
         if let Some(v) = a.get("loop").and_then(Value::as_str) {
             r.loop_mode = v.to_string();
         }
@@ -423,71 +434,27 @@ fn playback_options(s: &mut Session, a: &Args) -> CmdResult {
                 r.more.insert(k.to_string(), v.clone());
             }
         }
-    });
-    let old_fps = anim::fps();
-    let mut retimed = false;
-    if let Some(v) = num("framesPerSecond") {
-        if v.is_finite() && v > 0.0 && (v - old_fps).abs() > 1e-12 {
-            retime_scene(s, v, old_fps);
-            retimed = true;
-        }
-    }
-    // Explicit range flags are in the new frame rate, so they are applied after retiming existing keys, sounds
-    // and the previous range. Only values not given keep their old moments.
-    if explicit_range {
-        anim::set_range(|r| {
-            if let Some(v) = num("minTime") {
-                r.min = v;
-            }
-            if let Some(v) = num("maxTime") {
-                r.max = v;
-            }
-            if let Some(v) = num("animationStartTime") {
-                r.anim_start = v;
-            }
-            if let Some(v) = num("animationEndTime") {
-                r.anim_end = v;
-            }
-        });
-    }
-    anim::set_range(|r| {
         r.anim_start = r.anim_start.min(r.min);
         r.anim_end = r.anim_end.max(r.max);
     });
+    let old_fps = anim::fps();
+    let mut fps_changed = false;
+    if let Some(v) = num("framesPerSecond") {
+        // playbackOptions -framesPerSecond only changes the playback rate. Animation, clips, sounds and the range
+        // keep their frame values; currentUnit -updateAnimation (or the Time Unit control) does the retiming.
+        if v.is_finite() && v > 0.0 && (v - old_fps).abs() > 1e-12 {
+            anim::set_fps(v);
+            fps_changed = true;
+        }
+    }
     if let Some(v) = num("playbackSpeed") {
         crate::sound::engine_set_speed(v);
     }
     crate::sound::engine_configure();
-    if retimed {
-        crate::sound::engine_refresh(&s.graph);
+    if fps_changed {
         crate::sound::engine_seek(anim::frame(&s.graph));
     }
     Ok(Value::Null)
-}
-
-/// Retime the scene from `old_fps` to `new_fps` keeping keys, playback range, current time and sounds at the same
-/// seconds.
-fn retime_scene(s: &mut Session, new_fps: f64, old_fps: f64) {
-    let ratio = new_fps / old_fps;
-    for c in time_curves(s) {
-        let mut k = anim::keys_of(&s.graph, c);
-        for key in k.keys.iter_mut() {
-            key.t *= ratio;
-            key.in_slope /= ratio;
-            key.out_slope /= ratio;
-        }
-        let _ = anim::set_keys(&mut s.graph, c, k);
-    }
-    let round = |x: f64| if (x - x.round()).abs() < 1e-6 { x.round() } else { x };
-    anim::set_range(|r| {
-        r.min = round(r.min * ratio);
-        r.max = round(r.max * ratio);
-        r.anim_start = round(r.anim_start * ratio);
-        r.anim_end = round(r.anim_end * ratio);
-    });
-    crate::sound::retime(&mut s.graph, ratio);
-    crate::characters::retime(&mut s.graph, ratio);
-    anim::set_fps(new_fps);
 }
 
 /// Every time-based curve in the scene. Driven curves have no time in them.
@@ -711,8 +678,8 @@ pub fn register(c: &mut Commands<Session>) {
         .flag(f("animationEndTime", "aet", ArgType::Float, "Last frame of the whole animation."))
         .flag(f("loop", "l", ArgType::String, "continuous, once or oscillate.").choices(&["continuous", "once", "oscillate"]))
         .flag(f("playbackSpeed", "ps", ArgType::Float, "1 for real time, 0 for Play Every Frame (one frame per clock step, never skipped)."))
-        .flag(f("maxPlaybackSpeed", "mps", ArgType::Float, "The most frames per second playback may reach, 0 for no limit; with playbackSpeed 0, caps at this multiple of the scene frame rate."))
-        .flag(f("framesPerSecond", "fps", ArgType::Float, "Frames per second (24 by default, film)."))
+        .flag(f("maxPlaybackSpeed", "mps", ArgType::Float, "The most frames per second playback may reach, 0 for no limit."))
+        .flag(f("framesPerSecond", "fps", ArgType::Float, "Playback frame rate (24 by default, film); does not retime animation, use currentUnit -updateAnimation."))
         .flag(f("by", "by", ArgType::Float, "Frames between played frames."))
         .flag(f("view", "v", ArgType::String, "Which views update during playback: all or active.").choices(&["all", "active"]))
         .flag(f("preroll", "pp", ArgType::Float, "Stored for scripts that set it."))
@@ -805,9 +772,13 @@ mod tests {
     }
 
     fn wav_file(tag: &str, samples: usize) -> String {
+        wav_file_level(tag, samples, 0)
+    }
+
+    fn wav_file_level(tag: &str, samples: usize, level: i16) -> String {
         let path = std::env::temp_dir().join(format!("anim_{tag}_{}.wav", std::process::id())).to_string_lossy().replace('\\', "/");
         let mut bytes = b"RIFF".to_vec();
-        let data: Vec<u8> = vec![0u8; samples * 2];
+        let data: Vec<u8> = std::iter::repeat(level.to_le_bytes()).take(samples).flatten().collect();
         bytes.extend_from_slice(&(36u32 + data.len() as u32).to_le_bytes());
         bytes.extend_from_slice(b"WAVEfmt ");
         bytes.extend_from_slice(&16u32.to_le_bytes());
@@ -884,6 +855,39 @@ mod tests {
         control
     }
 
+    struct SlowCaptureSink {
+        rate: u32,
+        done: Option<crate::audio::DoneCallback>,
+        samples: Arc<Mutex<Vec<i16>>>,
+    }
+
+    impl crate::audio::AudioSink for SlowCaptureSink {
+        fn sample_rate(&self) -> u32 {
+            self.rate
+        }
+        fn callback_driven(&self) -> bool {
+            true
+        }
+        fn set_done(&mut self, done: crate::audio::DoneCallback) {
+            self.done = Some(done);
+        }
+        fn write(&mut self, samples: &[i16], token: u64) -> Result<(), String> {
+            {
+                let mut out = self.samples.lock().unwrap();
+                if out.len() < 200_000 {
+                    out.extend_from_slice(samples);
+                }
+            }
+            if let Some(done) = &self.done {
+                done(token);
+            }
+            // Pace the fake device near real time so a live edit has blocks before and after it.
+            std::thread::sleep(std::time::Duration::from_millis(2));
+            Ok(())
+        }
+        fn stop(&mut self) {}
+    }
+
     #[test]
     fn play_wait_helpers_time_out_and_bound_the_range() {
         let started = std::time::Instant::now();
@@ -916,9 +920,13 @@ mod tests {
         let realtime = play_wait_timeout(&range(121.0), 1.0);
         assert!(realtime >= std::time::Duration::from_secs(15) && realtime <= std::time::Duration::from_secs(25), "{realtime:?}");
         let mut capped = range(121.0);
-        capped.max_speed = 1.0;
+        capped.max_speed = 24.0; // frames per second, matching a 24 fps scene
         let capped_time = play_wait_timeout(&capped, 0.0);
         assert!(capped_time >= std::time::Duration::from_secs(15) && capped_time <= std::time::Duration::from_secs(25), "{capped_time:?}");
+        let mut slow = range(121.0);
+        slow.max_speed = 1.0; // one frame per second: 120 frames needs 120 s plus margin
+        let slow_time = play_wait_timeout(&slow, 0.0);
+        assert!(slow_time >= std::time::Duration::from_secs(240) && slow_time <= std::time::Duration::from_secs(260), "{slow_time:?}");
         // Long healthy ranges scale with their real duration instead of hitting a 300 s cap.
         let long = play_wait_timeout(&range(10_001.0), 1.0);
         assert!(long >= std::time::Duration::from_secs(800), "10,000 frames at 24 fps needs a long deadline: {long:?}");
@@ -1028,6 +1036,54 @@ mod tests {
         assert_eq!(status["playing"], json!(false));
         assert_eq!(status["draining"], json!(false));
         assert_eq!(status["frame"].as_f64(), Some(2.0), "engine and scene agree");
+        run(&mut s, "playbackOptions", json!({"minTime": 1.0, "maxTime": 120.0, "loop": "continuous", "playbackSpeed": 1.0, "maxPlaybackSpeed": 0.0}));
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn live_clip_edits_reach_the_playing_engine() {
+        let _engine = crate::GLOBAL_ENGINE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = SinkGuard;
+        let path = wav_file_level("live_edit", 8000, 12000);
+        let captured = Arc::new(Mutex::new(Vec::<i16>::new()));
+        let factory_samples = captured.clone();
+        crate::audio::set_test_sink(Some(Arc::new(move |rate| {
+            Ok(Box::new(SlowCaptureSink { rate, done: None, samples: factory_samples.clone() }) as Box<dyn crate::audio::AudioSink>)
+        })));
+        let mut s = Session::new();
+        run(&mut s, "currentUnit", json!({"time": "film", "updateAnimation": false}));
+        crate::sound::engine_reset(1.0);
+        run(&mut s, "play", json!({"playSound": true}));
+        run(&mut s, "sound", json!({"file": path, "offset": 1.0, "name": "tone"}));
+        run(&mut s, "playbackOptions", json!({"minTime": 1.0, "maxTime": 2.0, "loop": "continuous", "playbackSpeed": 1.0, "maxPlaybackSpeed": 0.0}));
+        run(&mut s, "currentTime", json!({"args": [1.0]}));
+        run(&mut s, "play", json!({"state": true, "forward": true}));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        loop {
+            let loud = captured.lock().unwrap().iter().any(|x| x.abs() > 500);
+            if loud {
+                break;
+            }
+            assert!(std::time::Instant::now() < deadline, "fake device captured audible playback");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        run(&mut s, "sound", json!({"args": ["tone"], "edit": true, "mute": true}));
+        let _ = crate::sound::clock_step(&mut s);
+        std::thread::sleep(std::time::Duration::from_millis(80));
+        {
+            let out = captured.lock().unwrap();
+            let tail = &out[out.len().saturating_sub(2000)..];
+            assert!(tail.iter().all(|x| *x == 0), "live mute reached the playing mixer, tail had sound");
+        }
+        run(&mut s, "sound", json!({"args": ["tone"], "edit": true, "mute": false, "sourceStart": 0.0}));
+        let _ = crate::sound::clock_step(&mut s);
+        std::thread::sleep(std::time::Duration::from_millis(80));
+        {
+            let out = captured.lock().unwrap();
+            let tail = &out[out.len().saturating_sub(2000)..];
+            assert!(tail.iter().any(|x| x.abs() > 500), "live unmute reached the playing mixer");
+        }
+        run(&mut s, "play", json!({"state": false, "forward": true}));
         run(&mut s, "playbackOptions", json!({"minTime": 1.0, "maxTime": 120.0, "loop": "continuous", "playbackSpeed": 1.0, "maxPlaybackSpeed": 0.0}));
         let _ = std::fs::remove_file(&path);
     }

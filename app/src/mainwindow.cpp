@@ -2108,10 +2108,11 @@ int MainWindow::play_timer_interval() {
     const double fps = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"framesPerSecond"}}}).toDouble(24);
     const double speed = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"playbackSpeed"}}}).toDouble(1.0);
     const double max_speed = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"maxPlaybackSpeed"}}}).toDouble(0.0);
-    if (speed < 0.5) {
-        // Play Every Frame: Free ticks one frame per event-loop turn; Max Real-time caps at maxPlaybackSpeed.
-        // Round the interval up: at 24 fps 41 ms is below the 41.666 ms frame threshold and skips every other tick.
-        if (max_speed >= 0.5) return qMax(1, int(std::ceil(1000.0 / qMax(1e-6, fps * max_speed))));
+    const bool per_frame = status.value("perFrame").toBool(!(speed > 0.0) || !std::isfinite(speed));
+    if (per_frame) {
+        // Play Every Frame: Free ticks one frame per event-loop turn; Max Real-time caps frames per second at
+        // maxPlaybackSpeed (0 unlimited). Round up so a 42 ms poll clears a 41.666 ms frame threshold.
+        if (max_speed > 0.0) return qMax(1, int(std::ceil(1000.0 / max_speed)));
         return 0;
     }
     // The engine speed covers the prefs' Half/Twice (sent through aztekAudioSpeed) and scripted overrides.
@@ -2197,10 +2198,13 @@ void MainWindow::sync_time_range() {
     const double host_speed = q("playbackSpeed");
     const double host_max_speed = q("maxPlaybackSpeed");
     QString speed_label = pref_speed;
-    if (host_speed < 0.5) {
+    // The engine treats only speed <= 0 (or non-finite) as Play Every Frame; fractional real-time speeds such as
+    // 0.25 must keep a real-time timer rather than spinning at 0 ms.
+    const bool host_per_frame = !(host_speed > 0.0) || !std::isfinite(host_speed);
+    if (host_per_frame) {
         speed_label = "Play every frame";
         if (pref_speed != speed_label) settings.setValue("prefs/playbackSpeed", speed_label);
-        const int max_flag = host_max_speed >= 0.5 ? 1 : 0;
+        const int max_flag = host_max_speed > 0.0 ? 1 : 0;
         if (settings.value("prefs/playbackMaxSpeed", 0).toInt() != max_flag) settings.setValue("prefs/playbackMaxSpeed", max_flag);
         play_every_frame_ = true;
         play_speed_ = 1.0;
@@ -3036,11 +3040,13 @@ QMenu* MainWindow::make_time_slider_menu() {
     QMenu* speed_menu = m->addMenu("Playback Speed");
     const double pbs = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"playbackSpeed"}}}).toDouble(1);
     const double max_pbs = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"maxPlaybackSpeed"}}}).toDouble(0);
-    struct Speed { const char* label; double speed; double max; };
-    for (Speed s : {Speed{"Real-time", 1, 0}, Speed{"Play Every Frame, Free", 0, 0}, Speed{"Play Every Frame, Max Real-time", 0, 1}}) {
+    struct Speed { const char* label; double speed; bool max_realtime; };
+    for (Speed s : {Speed{"Real-time", 1, false}, Speed{"Play Every Frame, Free", 0, false}, Speed{"Play Every Frame, Max Real-time", 0, true}}) {
         QAction* a = speed_menu->addAction(s.label, [this, s] { set_playback_speed(s.label); });
         a->setCheckable(true);
-        a->setChecked(qFuzzyCompare(pbs, s.speed) && qFuzzyCompare(max_pbs, s.max));
+        const bool checked = s.max_realtime ? (pbs <= 0.0 && max_pbs > 0.0)
+                                            : s.speed <= 0.0 ? (pbs <= 0.0 && max_pbs <= 0.0) : (qFuzzyCompare(pbs, s.speed) && max_pbs <= 0.0);
+        a->setChecked(checked);
     }
 
     QMenu* tick_menu = m->addMenu("Display Key Ticks");

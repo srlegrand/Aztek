@@ -88,17 +88,29 @@ def phase_timing():
     try:
         # Max Real-time (Play Every Frame capped at the scene rate) must not skip alternate timer ticks.
         cmds.file(new=True, force=True)
-        cmds.playbackOptions(minTime=1, maxTime=1000000, loop="continuous", playbackSpeed=0, maxPlaybackSpeed=1)
+        cmds.playbackOptions(minTime=1, maxTime=1000000, loop="continuous", playbackSpeed=0, maxPlaybackSpeed=24)
         cmds.currentTime(1)
         cmds.play(state=True, forward=True)
         QTest.qWait(250)
         timer = play_timer_status()
-        check("Max Real-time timer interval rounds up to 42 ms at 24 fps", timer[0] and timer[1] == 42, timer)
+        status = cmds.aztekSoundEngineStatus()
+        check("Max Real-time timer interval rounds up to 42 ms at 24 fps", timer[0] and timer[1] == 42 and status.get("perFrame") is True, (timer, status.get("perFrame")))
         t0 = float(cmds.currentTime(query=True))
         QTest.qWait(700)
         t1 = float(cmds.currentTime(query=True))
         delta_cap = t1 - t0
         check("Max Real-time advances about 24 frames a second without half-tick skipping", 11.0 <= delta_cap <= 30.0, delta_cap)
+
+        # maxPlaybackSpeed is frames per second: 12 caps at 12 fps even in a 24 fps scene.
+        cmds.playbackOptions(maxPlaybackSpeed=12)
+        QTest.qWait(250)
+        timer = play_timer_status()
+        check("maxPlaybackSpeed 12 gives an 84 ms timer", timer[0] and timer[1] == 84, timer)
+        t0 = float(cmds.currentTime(query=True))
+        QTest.qWait(600)
+        t1 = float(cmds.currentTime(query=True))
+        delta_12 = t1 - t0
+        check("maxPlaybackSpeed 12 advances about 12 frames a second", 3.0 <= delta_12 <= 12.0, delta_12)
 
         # Live transition to Free: timer must become 0 ms and advance every frame as fast as possible.
         cmds.playbackOptions(playbackSpeed=0, maxPlaybackSpeed=0)
@@ -122,6 +134,22 @@ def phase_timing():
         delta_rt = t1 - t0
         check("live real-time playback advances at the scene rate", 1.5 <= delta_rt <= 30.0, delta_rt)
 
+        # Fractional real-time speed 0.25 is NOT Play Every Frame: it keeps a 167 ms real-time timer, not a 0 ms spin.
+        cmds.playbackOptions(playbackSpeed=0.25, maxPlaybackSpeed=0)
+        QTest.qWait(250)
+        timer = play_timer_status()
+        status = cmds.aztekSoundEngineStatus()
+        check("speed 0.25 keeps a real-time 167 ms timer and perFrame false",
+              timer[0] and timer[1] == 167 and status.get("perFrame") is False, (timer, status.get("perFrame")))
+        t0 = float(cmds.currentTime(query=True))
+        QTest.qWait(800)
+        t1 = float(cmds.currentTime(query=True))
+        delta_quarter = t1 - t0
+        check("speed 0.25 advances at a quarter of the scene rate", 1.5 <= delta_quarter <= 9.0, delta_quarter)
+
+        cmds.playbackOptions(playbackSpeed=1, maxPlaybackSpeed=0)
+        QTest.qWait(250)
+
         # Live frame-rate change: interval and engine both follow the new fps while playing.
         cmds.playbackOptions(framesPerSecond=48)
         QTest.qWait(250)
@@ -139,6 +167,33 @@ def phase_timing():
         check("stop leaves no active playback timer", not timer[0], timer)
         cmds.playbackOptions(framesPerSecond=24, minTime=1, maxTime=120, loop="continuous", playbackSpeed=1, maxPlaybackSpeed=0)
         cmds.currentTime(1)
+
+        # The Playback Speed menu preference "Max Real-time" passes the scene frame rate (24 fps), not 1 fps.
+        w = window()
+        invoked = w.metaObject().invokeMethod(w, "make_time_slider_menu")
+        popup = w.property("timeSliderMenu") if invoked else None
+        def find_action(menu, label):
+            for a in menu.actions():
+                if a.text() == label:
+                    return a
+                if a.menu():
+                    hit = find_action(a.menu(), label)
+                    if hit is not None:
+                        return hit
+            return None
+        max_real = find_action(popup, "Play Every Frame, Max Real-time") if popup is not None else None
+        if max_real is not None:
+            max_real.trigger()
+            QTest.qWait(200)
+            sp = float(cmds.playbackOptions(query=True, playbackSpeed=True))
+            mp = float(cmds.playbackOptions(query=True, maxPlaybackSpeed=True))
+            check("Max Real-time preference passes the scene frame rate as maxPlaybackSpeed", near(sp, 0.0, 1e-9) and near(mp, 24.0, 1e-9), (sp, mp))
+        else:
+            check("Max Real-time preference passes the scene frame rate as maxPlaybackSpeed", False, invoked)
+        if popup is not None:
+            popup.hide()
+        cmds.playbackOptions(playbackSpeed=1, maxPlaybackSpeed=0)
+        QTest.qWait(100)
         finish()
     except Exception:
         log("FAIL phase_timing " + traceback.format_exc())

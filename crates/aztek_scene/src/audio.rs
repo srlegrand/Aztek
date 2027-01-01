@@ -47,7 +47,7 @@ pub struct TransportSettings {
     pub fps: f64,
     pub loop_mode: LoopMode,
     pub speed: f64,
-    /// Most frames a second per-frame playback may reach, as a multiple of the scene rate; 0 is no limit.
+    /// Most frames per second Play Every Frame playback may reach; 0 is no limit.
     pub max_speed: f64,
     pub sound_enabled: bool,
 }
@@ -579,6 +579,8 @@ pub struct TransportSnapshot {
     pub max_speed: f64,
     pub fps: f64,
     pub sample_rate: u32,
+    /// The engine is in Play Every Frame mode (speed <= 0 or not finite).
+    pub per_frame: bool,
     /// A one-shot loop has stopped the transport but queued blocks are still draining to the device.
     pub draining: bool,
 }
@@ -599,6 +601,8 @@ struct State {
     opening: bool,
     /// A scene reset asked the audio thread to close its device; status already reads idle.
     detach: bool,
+    /// A rendered block is in the sink's write call and has not yet been queued/reported.
+    writing: bool,
     /// When no device clock is advancing the transport, the wall clock does, from here.
     last_clock: Option<Instant>,
     /// Last Play Every Frame clock step, for maxPlaybackSpeed capping.
@@ -624,6 +628,7 @@ impl State {
             device: DeviceState::Idle,
             opening: false,
             detach: false,
+            writing: false,
             last_clock: None,
             last_step: None,
             generation: 1,
@@ -753,6 +758,37 @@ fn stop_shared_at(shared: &Arc<Shared>, timeout: Duration) -> Option<f64> {
         st.last_clock = None;
         st.last_step = None;
         if st.self_stopped {
+            // A one-shot stop is only final once the block in flight has been written/queued and drained. Wait for
+            // that instead of consuming the previous heard frame while a blocking write is still in progress.
+            let deadline = Instant::now() + timeout;
+            while (st.writing || !st.pending.is_empty()) && !st.shutdown {
+                let now = Instant::now();
+                if now >= deadline {
+                    break;
+                }
+                let (guard, _) =
+                    shared.cv.wait_timeout(st, (deadline - now).min(Duration::from_millis(5))).unwrap();
+                st = guard;
+            }
+            if st.writing {
+                // The device write is still stalled. Leave self_stopped and transport untouched so a later call
+                // can collect the exact final frame; report the last heard frame meanwhile.
+                let frame = st.heard_frame.unwrap_or(st.transport.frame);
+                drop(st);
+                shared.cv.notify_all();
+                return Some(frame);
+            }
+            if !st.pending.is_empty() {
+                // Explicit stop cancels a tail still waiting on callbacks; snap to what was heard.
+                let frame = st.heard_frame.unwrap_or(st.transport.frame);
+                st.pending.clear();
+                st.self_stopped = false;
+                st.transport.frame = frame;
+                st.heard_frame = Some(frame);
+                drop(st);
+                shared.cv.notify_all();
+                return Some(frame);
+            }
             st.self_stopped = false;
             let frame = st.heard_frame.unwrap_or(st.transport.frame);
             st.transport.frame = frame;
@@ -770,7 +806,8 @@ fn stop_shared_at(shared: &Arc<Shared>, timeout: Duration) -> Option<f64> {
         if !st.opening {
             advance_fallback_locked(&mut st, Instant::now());
         }
-        let frame = st.transport.frame;
+        let frame = st.heard_frame.unwrap_or(st.transport.frame);
+        st.transport.frame = frame;
         st.transport.stop();
         st.pending.clear();
         st.heard_frame = Some(frame);
@@ -897,7 +934,8 @@ fn step_clock_locked(st: &mut State, now: Instant) {
     }
     let cap = st.transport.max_speed;
     if cap > 0.0 && cap.is_finite() {
-        let interval = 1.0 / (st.transport.fps.max(1e-9) * cap);
+        // maxPlaybackSpeed is frames per second (0 unlimited), independent of the scene frame rate.
+        let interval = 1.0 / cap;
         if let Some(prev) = st.last_step {
             if now.saturating_duration_since(prev).as_secs_f64() < interval {
                 return;
@@ -931,7 +969,8 @@ fn snapshot_at(st: &mut State, now: Instant) -> TransportSnapshot {
         max_speed: st.transport.max_speed,
         fps: st.transport.fps,
         sample_rate: st.transport.sample_rate,
-        draining: !st.transport.playing && !st.pending.is_empty(),
+        per_frame: st.transport.per_frame(),
+        draining: !st.transport.playing && ((st.self_stopped && st.writing) || !st.pending.is_empty()),
     }
 }
 
@@ -1148,7 +1187,7 @@ where
             DrainWait,
             Open,
             Resume,
-            Write { token: u64, generation: u64 },
+            Write { token: u64, generation: u64, end_frame: f64 },
             Flush { target: u64 },
             Pause,
             Close,
@@ -1232,7 +1271,8 @@ where
                     if callback_sink {
                         st.pending.push_back(PendingBlock { token, samples: CHUNK_FRAMES, end_frame, done: false });
                     }
-                    Action::Write { token, generation }
+                    st.writing = true;
+                    Action::Write { token, generation, end_frame }
                 }
             } else {
                 let wants_audio = !st.transport.per_frame() && st.transport.sound_enabled && st.clips.iter().any(|c| !c.mute);
@@ -1373,7 +1413,7 @@ where
                 drop(st);
                 shared.cv.notify_all();
             }
-            Action::Write { token, generation } => {
+            Action::Write { token, generation, end_frame } => {
                 drain_since = None;
                 for (dst, src) in i16_buf.iter_mut().zip(f32_buf.iter()) {
                     *dst = (src.clamp(-1.0, 1.0) * 32767.0).round() as i16;
@@ -1384,29 +1424,39 @@ where
                 };
                 match result {
                     Ok(()) => {
-                        if !callback_sink {
-                            let queued = device.as_ref().and_then(|d| d.queued_frames());
-                            let mut st = shared.state.lock().unwrap();
-                            if st.generation == generation {
-                                let end_frame = st.transport.frame;
-                                st.pending.push_back(PendingBlock { token, samples: CHUNK_FRAMES, end_frame, done: false });
-                                if let Some(q) = queued {
-                                    reconcile_queued(&mut st, q);
-                                }
+                        let queued = if callback_sink { None } else { device.as_ref().and_then(|d| d.queued_frames()) };
+                        let mut st = shared.state.lock().unwrap();
+                        if !callback_sink && st.generation == generation {
+                            // Use the end frame rendered with this block, not whatever the transport says after a
+                            // concurrent stop/seek while the blocking write was in flight.
+                            st.pending.push_back(PendingBlock { token, samples: CHUNK_FRAMES, end_frame, done: false });
+                            if let Some(q) = queued {
+                                reconcile_queued(&mut st, q);
                             }
                         }
+                        st.writing = false;
+                        drop(st);
+                        shared.cv.notify_all();
                     }
                     Err(e) => {
                         let mut st = shared.state.lock().unwrap();
                         if callback_sink {
                             st.pending.retain(|b| b.token != token);
                         }
+                        // Frames rendered into blocks that were never heard are not part of the fallback timeline;
+                        // snap back to the last completed block so playback resumes from what was actually heard.
+                        let frame = st.heard_frame.unwrap_or(st.transport.frame);
+                        st.transport.frame = frame;
+                        st.heard_frame = Some(frame);
                         st.device = DeviceState::Unavailable(e);
                         st.last_clock = Some(Instant::now());
                         st.pending.clear();
+                        st.writing = false;
                         device = None;
                         paused = false;
                         callback_sink = false;
+                        drop(st);
+                        shared.cv.notify_all();
                     }
                 }
             }
@@ -1421,7 +1471,69 @@ where
 mod platform {
     use super::{AudioSink, WRITE_TIMEOUT};
     use std::ffi::{c_char, c_int, c_long, c_uint, c_void, CStr};
-    use std::time::Instant;
+    use std::time::{Duration, Instant};
+
+    const WRITE_TIMED_OUT: &str = "ALSA write timed out: the device is not consuming samples";
+
+    fn alsa_delay_frames(rc: c_int, frames: c_long) -> Option<usize> {
+        if rc < 0 || frames < 0 {
+            None
+        } else {
+            Some(frames as usize)
+        }
+    }
+
+    unsafe fn alsa_message(strerror: unsafe extern "C" fn(c_int) -> *const c_char, err: c_int) -> String {
+        let p = strerror(err);
+        if p.is_null() {
+            format!("ALSA error {err}")
+        } else {
+            CStr::from_ptr(p).to_string_lossy().into_owned()
+        }
+    }
+
+    /// Write every sample of `samples` through a nonblocking ALSA write/recover loop. The overall deadline is checked
+    /// on every iteration, including after recoveries that report success, so even a stream that keeps returning
+    /// recoverable errors cannot spin forever.
+    fn alsa_write_loop(
+        handle: *mut c_void,
+        samples: &[i16],
+        writei: unsafe extern "C" fn(*mut c_void, *const c_void, usize) -> isize,
+        recover: unsafe extern "C" fn(*mut c_void, c_int, c_int) -> c_int,
+        strerror: unsafe extern "C" fn(c_int) -> *const c_char,
+        timeout: Duration,
+    ) -> Result<(), String> {
+        const EAGAIN: isize = -11;
+        let mut offset = 0usize;
+        let deadline = Instant::now() + timeout;
+        while offset < samples.len() {
+            if Instant::now() >= deadline {
+                return Err(WRITE_TIMED_OUT.into());
+            }
+            let frames = (samples.len() - offset) / 2;
+            let n = unsafe { writei(handle, samples[offset..].as_ptr() as *const c_void, frames) };
+            if n < 0 {
+                if n == EAGAIN {
+                    std::thread::sleep(Duration::from_millis(1));
+                    continue;
+                }
+                let rc = unsafe { recover(handle, n as c_int, 0) };
+                if rc < 0 {
+                    if rc as isize == EAGAIN {
+                        std::thread::sleep(Duration::from_millis(1));
+                        continue;
+                    }
+                    return Err(unsafe { alsa_message(strerror, rc) });
+                }
+                continue;
+            }
+            if n == 0 {
+                return Err("ALSA write returned 0 frames".into());
+            }
+            offset += n as usize * 2;
+        }
+        Ok(())
+    }
 
     struct Alsa {
         _lib: libloading::Library,
@@ -1438,19 +1550,6 @@ mod platform {
     }
 
     unsafe impl Send for Alsa {}
-
-    impl Alsa {
-        fn message(&self, err: c_int) -> String {
-            unsafe {
-                let p = (self.strerror)(err);
-                if p.is_null() {
-                    format!("ALSA error {err}")
-                } else {
-                    CStr::from_ptr(p).to_string_lossy().into_owned()
-                }
-            }
-        }
-    }
 
     pub(super) fn open(preferred_rate: u32) -> Result<Box<dyn AudioSink>, String> {
         unsafe {
@@ -1501,39 +1600,7 @@ mod platform {
         }
 
         fn write(&mut self, samples: &[i16], _token: u64) -> Result<(), String> {
-            const EAGAIN: isize = -11;
-            let mut offset = 0usize;
-            let deadline = Instant::now() + WRITE_TIMEOUT;
-            while offset < samples.len() {
-                let frames = (samples.len() - offset) / 2;
-                let n = unsafe { (self.writei)(self.handle, samples[offset..].as_ptr() as *const c_void, frames) };
-                if n < 0 {
-                    if n == EAGAIN {
-                        if Instant::now() >= deadline {
-                            return Err("ALSA write timed out: the device is not consuming samples".into());
-                        }
-                        std::thread::sleep(std::time::Duration::from_millis(1));
-                        continue;
-                    }
-                    let rc = unsafe { (self.recover)(self.handle, n as c_int, 0) };
-                    if rc < 0 {
-                        if rc as isize == EAGAIN {
-                            if Instant::now() >= deadline {
-                                return Err("ALSA write timed out: the device is not consuming samples".into());
-                            }
-                            std::thread::sleep(std::time::Duration::from_millis(1));
-                            continue;
-                        }
-                        return Err(self.message(rc));
-                    }
-                    continue;
-                }
-                if n == 0 {
-                    return Err("ALSA write returned 0 frames".into());
-                }
-                offset += n as usize * 2;
-            }
-            Ok(())
+            alsa_write_loop(self.handle, samples, self.writei, self.recover, self.strerror, WRITE_TIMEOUT)
         }
 
         fn stop(&mut self) {
@@ -1547,11 +1614,7 @@ mod platform {
             let delay = self.delay?;
             let mut frames: c_long = 0;
             let rc = unsafe { delay(self.handle, &mut frames) };
-            if rc < 0 || frames < 0 {
-                Some(0)
-            } else {
-                Some(frames as usize)
-            }
+            alsa_delay_frames(rc, frames)
         }
 
         fn drained(&self) -> bool {
@@ -1566,6 +1629,49 @@ mod platform {
             unsafe {
                 (self.close)(self.handle);
             }
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use std::ptr::null_mut;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        static RECOVERS: AtomicUsize = AtomicUsize::new(0);
+
+        unsafe extern "C" fn failing_writei(_: *mut c_void, _: *const c_void, _: usize) -> isize {
+            -32 // EPIPE, a recoverable ALSA error
+        }
+
+        unsafe extern "C" fn always_recover(_: *mut c_void, _: c_int, _: c_int) -> c_int {
+            RECOVERS.fetch_add(1, Ordering::SeqCst);
+            0
+        }
+
+        unsafe extern "C" fn fake_strerror(_: c_int) -> *const c_char {
+            b"fake ALSA error\0".as_ptr() as *const c_char
+        }
+
+        #[test]
+        fn delay_errors_do_not_report_zero_queued_frames() {
+            assert_eq!(alsa_delay_frames(0, 0), Some(0));
+            assert_eq!(alsa_delay_frames(0, 128), Some(128));
+            assert_eq!(alsa_delay_frames(-5, 0), None);
+            assert_eq!(alsa_delay_frames(0, -3), None);
+        }
+
+        #[test]
+        fn write_loop_deadline_covers_recoverable_errors_that_recover_successfully() {
+            RECOVERS.store(0, Ordering::SeqCst);
+            let started = Instant::now();
+            let err = alsa_write_loop(null_mut(), &[0i16; 2], failing_writei, always_recover, fake_strerror, Duration::from_millis(15))
+                .unwrap_err();
+            let elapsed = started.elapsed();
+            assert!(err.contains("timed out"), "{err}");
+            assert!(RECOVERS.load(Ordering::SeqCst) > 0, "failing writes took the recover path");
+            assert!(elapsed >= Duration::from_millis(10), "waited until the deadline: {elapsed:?}");
+            assert!(elapsed < Duration::from_millis(300), "deadline bounded the recover loop: {elapsed:?}");
         }
     }
 }
@@ -2643,15 +2749,23 @@ mod tests {
         assert_eq!(t.frame, 1.0, "inclusive continuous step wraps max to min");
 
         let mut st = State::new();
-        st.transport.apply_settings(&TransportSettings { min: 1.0, max: 5.0, fps: 24.0, loop_mode: LoopMode::Continuous, speed: 0.0, max_speed: 1.0, sound_enabled: true });
+        st.transport.apply_settings(&TransportSettings { min: 1.0, max: 5.0, fps: 24.0, loop_mode: LoopMode::Continuous, speed: 0.0, max_speed: 24.0, sound_enabled: true });
         st.transport.start(1.0, true);
         let t0 = Instant::now();
         step_clock_locked(&mut st, t0);
         assert_eq!(st.transport.frame, 2.0, "first clock step advances one frame");
         step_clock_locked(&mut st, t0 + Duration::from_millis(10));
-        assert_eq!(st.transport.frame, 2.0, "maxPlaybackSpeed 1 caps at the scene rate, about 41.7 ms per frame");
+        assert_eq!(st.transport.frame, 2.0, "maxPlaybackSpeed 24 is 24 fps, so 10 ms is under the 41.7 ms frame interval");
         step_clock_locked(&mut st, t0 + Duration::from_millis(50));
         assert_eq!(st.transport.frame, 3.0);
+        let mut low = State::new();
+        low.transport.apply_settings(&TransportSettings { min: 1.0, max: 5.0, fps: 24.0, loop_mode: LoopMode::Continuous, speed: 0.0, max_speed: 1.0, sound_enabled: true });
+        low.transport.start(1.0, true);
+        step_clock_locked(&mut low, t0);
+        step_clock_locked(&mut low, t0 + Duration::from_millis(500));
+        assert_eq!(low.transport.frame, 2.0, "maxPlaybackSpeed 1 is one frame per second, not one scene frame");
+        step_clock_locked(&mut low, t0 + Duration::from_millis(1000));
+        assert_eq!(low.transport.frame, 3.0);
         st.transport.max_speed = 0.0;
         st.transport.start(1.0, true);
         st.last_step = None;
@@ -2975,6 +3089,197 @@ mod tests {
             assert!(st.transport.frame > 21.0, "fallback clock resumes after the stall: {}", st.transport.frame);
             st.shutdown = true;
         }
+        shared.cv.notify_all();
+        thread.join().unwrap();
+    }
+
+    #[test]
+    fn blocking_sink_keeps_the_final_block_end_frame_across_a_stop_race() {
+        struct BlockingSink {
+            rate: u32,
+            started: Arc<(Mutex<bool>, Condvar)>,
+            release: Arc<(Mutex<bool>, Condvar)>,
+            finish: Arc<(Mutex<bool>, Condvar)>,
+        }
+        impl AudioSink for BlockingSink {
+            fn sample_rate(&self) -> u32 {
+                self.rate
+            }
+            fn write(&mut self, _samples: &[i16], _token: u64) -> Result<(), String> {
+                *self.started.0.lock().unwrap() = true;
+                self.started.1.notify_all();
+                let mut open = self.release.0.lock().unwrap();
+                while !*open {
+                    open = self.release.1.wait(open).unwrap();
+                }
+                Ok(())
+            }
+            fn queued_frames(&self) -> Option<usize> {
+                if *self.finish.0.lock().unwrap() {
+                    Some(0)
+                } else {
+                    None
+                }
+            }
+            fn drained(&self) -> bool {
+                *self.finish.0.lock().unwrap()
+            }
+            fn stop(&mut self) {}
+        }
+
+        let shared = Arc::new(Shared { state: Mutex::new(State::new()), cv: Condvar::new() });
+        let started = Arc::new((Mutex::new(false), Condvar::new()));
+        let release = Arc::new((Mutex::new(false), Condvar::new()));
+        let finish = Arc::new((Mutex::new(false), Condvar::new()));
+        {
+            let mut st = shared.state.lock().unwrap();
+            let w = wave(8000, vec![0.5; 8000]);
+            st.clips = vec![PlayableClip::new("a".into(), 0, w, 8000.0, 0.0, 0.0, 24.0, false)];
+            st.transport.apply_settings(&TransportSettings { min: 1.0, max: 2.0, fps: 8000.0, loop_mode: LoopMode::Once, speed: 1.0, max_speed: 0.0, sound_enabled: true });
+            st.transport.start(1.0, true);
+            st.heard_frame = Some(1.0);
+            st.last_clock = Some(Instant::now());
+        }
+        let shared2 = shared.clone();
+        let started2 = started.clone();
+        let release2 = release.clone();
+        let finish2 = finish.clone();
+        let thread = std::thread::spawn(move || {
+            audio_thread_with(shared2, move || {
+                Ok(Box::new(BlockingSink { rate: 8000, started: started2.clone(), release: release2.clone(), finish: finish2.clone() }))
+            });
+        });
+        {
+            let mut go = started.0.lock().unwrap();
+            let deadline = Instant::now() + Duration::from_secs(2);
+            while !*go && Instant::now() < deadline {
+                let (guard, _) = started.1.wait_timeout(go, Duration::from_millis(10)).unwrap();
+                go = guard;
+            }
+            assert!(*go, "audio thread reached the blocking write");
+        }
+        {
+            let mut st = shared.state.lock().unwrap();
+            assert!(!st.transport.playing, "one-shot stopped the transport during render");
+            assert!(st.self_stopped);
+            assert!(st.writing);
+            assert!(st.pending.is_empty(), "blocking block is not pending until the write returns");
+            let snap = snapshot_at(&mut st, Instant::now());
+            assert!(snap.draining, "an in-flight final write keeps draining true");
+            assert!((snap.frame - 1.0).abs() < 1e-9, "snapshot still reports the heard frame: {}", snap.frame);
+        }
+        // A stop/query racing the blocked write must not consume self_stopped or reset the transport to frame 1.
+        let early = stop_shared_at(&shared, Duration::from_millis(15));
+        assert_eq!(early, Some(1.0), "explicit stop reports heard frame meanwhile");
+        {
+            let st = shared.state.lock().unwrap();
+            assert!(st.self_stopped, "final stop frame not consumed while write is in flight");
+            assert_eq!(st.transport.frame, 2.0, "rendered end frame stays intact");
+        }
+        *release.0.lock().unwrap() = true;
+        release.1.notify_all();
+        shared.cv.notify_all();
+        {
+            let mut st = shared.state.lock().unwrap();
+            let deadline = Instant::now() + Duration::from_secs(2);
+            while (st.writing || st.pending.is_empty()) && Instant::now() < deadline {
+                let (guard, _) = shared.cv.wait_timeout(st, Duration::from_millis(10)).unwrap();
+                st = guard;
+            }
+            assert!(!st.writing);
+            assert_eq!(st.pending.len(), 1);
+            assert_eq!(st.pending[0].end_frame, 2.0, "final block keeps the end frame captured with render");
+        }
+        *finish.0.lock().unwrap() = true;
+        finish.1.notify_all();
+        shared.cv.notify_all();
+        let final_frame = loop {
+            if let Some(frame) = stop_shared_at(&shared, Duration::from_millis(100)) {
+                break frame;
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        };
+        assert_eq!(final_frame, 2.0, "after drain the exact range end is returned");
+        {
+            let st = shared.state.lock().unwrap();
+            assert_eq!(st.transport.frame, 2.0);
+            assert_eq!(st.heard_frame, Some(2.0));
+            assert!(st.pending.is_empty());
+            assert!(!st.self_stopped);
+        }
+        {
+            let mut st = shared.state.lock().unwrap();
+            st.shutdown = true;
+        }
+        shared.cv.notify_all();
+        thread.join().unwrap();
+    }
+
+    #[test]
+    fn write_failure_enters_fallback_from_the_last_completed_block() {
+        struct OneGoodThenFailSink {
+            rate: u32,
+            writes: usize,
+            done: Option<DoneCallback>,
+        }
+        impl AudioSink for OneGoodThenFailSink {
+            fn sample_rate(&self) -> u32 {
+                self.rate
+            }
+            fn callback_driven(&self) -> bool {
+                true
+            }
+            fn set_done(&mut self, done: DoneCallback) {
+                self.done = Some(done);
+            }
+            fn write(&mut self, _samples: &[i16], token: u64) -> Result<(), String> {
+                if self.writes == 0 {
+                    self.writes += 1;
+                    if let Some(done) = &self.done {
+                        done(token);
+                    }
+                    Ok(())
+                } else {
+                    Err("audio output failed".into())
+                }
+            }
+            fn stop(&mut self) {}
+        }
+        let shared = Arc::new(Shared { state: Mutex::new(State::new()), cv: Condvar::new() });
+        {
+            let mut st = shared.state.lock().unwrap();
+            let w = wave(8000, vec![0.5; 8000]);
+            st.clips = vec![PlayableClip::new("a".into(), 0, w, 24.0, 0.0, 0.0, 24.0, false)];
+            st.transport.apply_settings(&TransportSettings { min: 0.0, max: 100.0, fps: 24.0, loop_mode: LoopMode::Continuous, speed: 1.0, max_speed: 0.0, sound_enabled: true });
+            st.transport.start(10.0, true);
+            st.heard_frame = Some(10.0);
+            st.last_clock = Some(Instant::now());
+        }
+        let shared2 = shared.clone();
+        let thread = std::thread::spawn(move || {
+            audio_thread_with(shared2, || Ok(Box::new(OneGoodThenFailSink { rate: 48000, writes: 0, done: None })));
+        });
+        let first_end = 10.0 + CHUNK_FRAMES as f64 * 24.0 / 48000.0;
+        let rendered_ahead = first_end + CHUNK_FRAMES as f64 * 24.0 / 48000.0;
+        {
+            let mut st = shared.state.lock().unwrap();
+            let deadline = Instant::now() + Duration::from_secs(2);
+            while !matches!(st.device, DeviceState::Unavailable(_)) && Instant::now() < deadline {
+                let (guard, _) = shared.cv.wait_timeout(st, Duration::from_millis(10)).unwrap();
+                st = guard;
+            }
+            assert!(matches!(&st.device, DeviceState::Unavailable(e) if e.contains("failed")), "{:?}", st.device);
+            assert!((st.transport.frame - first_end).abs() < 1e-6, "fallback starts at last completed block {} not rendered-ahead {rendered_ahead}", st.transport.frame);
+            assert!((st.heard_frame.unwrap() - first_end).abs() < 1e-6);
+            assert!(st.pending.is_empty());
+            assert!(!st.writing);
+            // Immediate stop in fallback returns the same heard frame rather than the unreported block's end.
+            // Keep the test deterministic regardless of scheduler delay between the checks.
+            st.last_clock = Some(Instant::now() + Duration::from_secs(1));
+        }
+        let stopped = stop_shared_at(&shared, Duration::from_millis(100)).expect("playing fallback stop returns a frame");
+        assert!((stopped - first_end).abs() < 0.01, "stop fallback stays on heard block: {stopped} vs {first_end}");
+        shared.state.lock().unwrap().shutdown = true;
         shared.cv.notify_all();
         thread.join().unwrap();
     }

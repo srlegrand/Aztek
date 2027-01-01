@@ -323,12 +323,18 @@ pub fn install(g: &mut Graph) {
     );
 }
 
-/// Stop playback and clear the sound engine for a scene that was just cleared or opened.
-pub fn scene_reset(g: &Graph) {
+/// Bring the shared engine to a scene's loaded time, range and frame rate with playback stopped. Used after a
+/// scene is opened or deserialized once the document's time and playback settings have been restored.
+pub fn scene_sync(g: &Graph) {
     SOUND_DIRTY.store(false, Ordering::Relaxed);
     crate::anim_time::reset_playing();
     audio::reset(crate::anim::frame(g), &transport_settings());
     audio::set_clips(Vec::new());
+}
+
+/// Stop playback and clear the sound engine for a scene that was just cleared or opened.
+pub fn scene_reset(g: &Graph) {
+    scene_sync(g);
 }
 
 /// Whether the scene has a non-muted sound clip that can sound.
@@ -388,29 +394,40 @@ pub fn engine_clock_tick() -> TransportSnapshot {
 
 /// One playback-clock step for the shell and `play -wait`: refresh changed clips, advance the transport, move the
 /// scene to its frame and keep the play state in step.
+fn apply_clock_frame(s: &mut Session, frame: f64) {
+    if !frame.is_finite() {
+        return;
+    }
+    let now = crate::anim::frame(&s.graph);
+    if (now - frame).abs() > 1e-9 {
+        crate::anim::set_frame(&mut s.graph, frame);
+        s.graph.evaluate();
+    }
+}
+
 pub fn clock_step(s: &mut Session) -> TransportSnapshot {
     refresh_if_dirty(&s.graph);
     let mut info = engine_clock_tick();
-    if !info.playing && !info.draining {
-        // One-shot playback stopped the transport; consume its final frame once the queued audio has drained so the
-        // scene lands on the exact heard range end before the shell stops its timer.
-        if let Some(frame) = engine_stop_at() {
-            if frame.is_finite() {
-                info.frame = frame;
-            }
-        }
-    }
-    if info.frame.is_finite() {
-        let now = crate::anim::frame(&s.graph);
-        if (now - info.frame).abs() > 1e-9 {
-            crate::anim::set_frame(&mut s.graph, info.frame);
-            s.graph.evaluate();
-        }
-    }
     if info.playing || info.draining {
+        apply_clock_frame(s, info.frame);
         crate::anim_time::sync_forward(info.forward);
-    } else if crate::anim_time::playing().is_some() {
-        crate::anim_time::set_playing(false, info.forward);
+    } else if let Some(frame) = engine_stop_at() {
+        // One-shot playback stopped the transport and finished draining; consume its final frame so the scene lands
+        // on the exact heard range end before the shell stops its timer.
+        if frame.is_finite() {
+            info.frame = frame;
+        }
+        apply_clock_frame(s, info.frame);
+        if crate::anim_time::playing().is_some() {
+            crate::anim_time::set_playing(false, info.forward);
+        }
+    } else {
+        // The engine is stopped or was never started; its transport frame may belong to an older scene. Leave the
+        // loaded/scrubbed scene time alone and report the scene's frame to the shell.
+        info.frame = crate::anim::frame(&s.graph);
+        if crate::anim_time::playing().is_some() {
+            crate::anim_time::set_playing(false, info.forward);
+        }
     }
     info
 }
@@ -616,7 +633,7 @@ pub fn register(c: &mut Commands<Session>) {
     c.register(
         CommandDef::<Session>::new(
             "aztekSoundEngineStatus",
-            "The shared audio engine's state: playing, forward, draining, frame, device, sampleRate, speed, fps and error.",
+            "The shared audio engine's state: playing, forward, perFrame, draining, frame, device, sampleRate, speed, fps and error.",
             |_s, _a| {
                 let info = engine_snapshot();
                 let (device, rate, error) = match &info.device {
@@ -627,6 +644,7 @@ pub fn register(c: &mut Commands<Session>) {
                 Ok(json!({
                     "playing": info.playing,
                     "forward": info.forward,
+                    "perFrame": info.per_frame,
                     "draining": info.draining,
                     "frame": info.frame,
                     "device": device,

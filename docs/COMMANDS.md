@@ -3943,7 +3943,7 @@ The playback range saved with the scene: min, max, animation start and end; empt
 
 ## aztekSoundEngineStatus
 
-The shared audio engine's state: playing, forward, draining, frame, device, sampleRate, speed, fps and error.
+The shared audio engine's state: playing, forward, perFrame, draining, frame, device, sampleRate, speed, fps and error.
 
 ## aztekSoundPeaks
 
@@ -18597,8 +18597,8 @@ The playback range (min/max), the whole animation range (ast/aet), looping and s
 | `animationEndTime` | `aet` | Last frame of the whole animation. |
 | `loop` | `l` | continuous, once or oscillate. |
 | `playbackSpeed` | `ps` | 1 for real time, 0 for Play Every Frame (one frame per clock step, never skipped). |
-| `maxPlaybackSpeed` | `mps` | The most frames per second playback may reach, 0 for no limit; with playbackSpeed 0, caps at this multiple of the scene frame rate. |
-| `framesPerSecond` | `fps` | Frames per second (24 by default, film). |
+| `maxPlaybackSpeed` | `mps` | The most frames per second playback may reach, 0 for no limit. |
+| `framesPerSecond` | `fps` | Playback frame rate (24 by default, film); does not retime animation, use currentUnit -updateAnimation. |
 | `by` | `by` | Frames between played frames. |
 | `view` | `v` | Which views update during playback: all or active. |
 | `preroll` | `pp` | Stored for scripts that set it. |
