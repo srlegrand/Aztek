@@ -212,6 +212,100 @@ fn tool_changes_clear_channel_box_picks() {
 }
 
 #[test]
+fn unrelated_tool_like_commands_keep_channel_box_picks() {
+    let mut c = Core::new();
+    ok(&mut c, "polyCube -n box; select -r box;");
+    ok(&mut c, "channelBox -e -select box.tx mainChannelBox;");
+    let picks = "channelBox -q -selectedMainAttributes mainChannelBox;";
+    assert_eq!(ok(&mut c, picks), json!(["tx"]));
+
+    // Queries and window commands whose names end in Tool are not tool activation.
+    ok(&mut c, "skinLayersTool -q -mode;");
+    assert_eq!(ok(&mut c, picks), json!(["tx"]), "skinLayersTool query keeps the pick");
+    ok(&mut c, "profilerTool -q -exists;");
+    assert_eq!(ok(&mut c, picks), json!(["tx"]), "profilerTool query keeps the pick");
+    ok(&mut c, "HIKCharacterControlsTool;");
+    assert_eq!(ok(&mut c, picks), json!(["tx"]), "the Humanoid IK window command keeps the pick");
+    ok(&mut c, "resetTool;");
+    assert_eq!(ok(&mut c, picks), json!(["tx"]), "resetTool keeps the pick");
+    assert!(c.mel_checked("setToolTo noSuchToolContext;").is_err());
+    assert_eq!(ok(&mut c, picks), json!(["tx"]), "a failed context change keeps the pick");
+
+    // A real context or tool activation still clears it.
+    ok(&mut c, "setToolTo Rotate;");
+    assert_eq!(ok(&mut c, picks), json!([]), "setToolTo clears the pick");
+    ok(&mut c, "channelBox -e -select box.tx mainChannelBox;");
+    ok(&mut c, "RotateTool;");
+    assert_eq!(ok(&mut c, picks), json!([]), "a tool command clears the pick");
+}
+
+#[test]
+fn multi_selected_side_pick_shows_the_lead_side_node() {
+    use aztek_host::camera::CamKind;
+    use aztek_host::node_manip;
+    use aztek_host::viewport::Viewport;
+
+    let mut c = Core::new();
+    ok(&mut c, "polyCube -n a; polyCube -n b; select -r b a;");
+    let lead = ok(&mut c, "channelBox -q -inputs mainChannelBox;")
+        .as_array()
+        .and_then(|a| a.first())
+        .and_then(Value::as_str)
+        .expect("the lead object's input node")
+        .to_string();
+    let history = ok(&mut c, "channelBox -q -historyObjectList mainChannelBox;");
+    let other = history.as_array().unwrap().iter().filter_map(Value::as_str).find(|n| *n != lead).expect("the other selected object's input node").to_string();
+    // Matching side plugs for several selected objects resolve to the lead object's side node, even if another
+    // object's plug comes first.
+    aztek_host::channel_box::shell_picks(&json!({"attrs": ["width"], "plugs": [format!("{other}.width"), format!("{lead}.width")]}).to_string());
+    ok(&mut c, "channelBox -e -useManips standard mainChannelBox;");
+    let mut vp = Viewport::new(CamKind::Persp);
+    vp.rect = [0.0, 0.0, 1000.0, 800.0];
+    let m = node_manip::active_manip(&mut c, &vp, 1.0).expect("side node handles");
+    assert_eq!(m.node, lead, "the lead selected object's side node is shown, not the other object's");
+    assert!(m.handles.iter().any(|h| h.attr == "width"));
+    assert_eq!(c.node_manip.active_attr.as_deref(), Some("width"));
+}
+
+#[test]
+fn viewport_selection_changes_clear_channel_box_picks() {
+    use aztek_host::view::{select_picked, CTRL, SHIFT};
+
+    let mut c = Core::new();
+    ok(&mut c, "polyCube -n a; polyCube -n b; select -r a;");
+    let picks = "channelBox -q -selectedMainAttributes mainChannelBox;";
+    ok(&mut c, "channelBox -e -select a.tx mainChannelBox;");
+    assert_eq!(ok(&mut c, picks), json!(["tx"]));
+
+    select_picked(&mut c, vec!["a".into()], 0);
+    assert_eq!(ok(&mut c, picks), json!(["tx"]), "a click on the same object keeps the pick");
+
+    select_picked(&mut c, vec!["b".into()], 0);
+    assert_eq!(ok(&mut c, picks), json!([]), "a click on another object clears the pick");
+    assert_eq!(ok(&mut c, "ls -sl;"), json!(["b"]));
+
+    select_picked(&mut c, vec!["a".into()], 0);
+    ok(&mut c, "channelBox -e -select a.tx mainChannelBox;");
+    select_picked(&mut c, vec!["b".into()], SHIFT);
+    assert_eq!(ok(&mut c, picks), json!([]), "Shift+click adding an object clears the pick");
+
+    ok(&mut c, "channelBox -e -select a.tx mainChannelBox;");
+    select_picked(&mut c, vec!["a".into()], CTRL);
+    assert_eq!(ok(&mut c, picks), json!([]), "Ctrl+click removing an object clears the pick");
+    assert_eq!(ok(&mut c, "ls -sl;"), json!(["b"]));
+
+    ok(&mut c, "select -r a;");
+    ok(&mut c, "channelBox -e -select polyCube1.width mainChannelBox;");
+    assert_eq!(c.node_manip.active_attr.as_deref(), Some("width"));
+    select_picked(&mut c, vec!["a".into()], 0);
+    assert_eq!(c.node_manip.active_attr.as_deref(), Some("width"), "a same-object click keeps the side handle");
+    select_picked(&mut c, vec![], 0);
+    assert_eq!(ok(&mut c, picks), json!([]), "an empty click clears the pick");
+    assert_eq!(c.node_manip.active_attr, None, "an empty click clears the side handle");
+    assert_eq!(ok(&mut c, "ls -sl;"), json!([]));
+}
+
+#[test]
 fn script_side_pick_shows_the_side_nodes_handles() {
     use aztek_host::camera::CamKind;
     use aztek_host::node_manip;

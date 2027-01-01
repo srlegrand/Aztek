@@ -89,6 +89,18 @@ int main() {
     aztek_undo();
     check(15);
 
+    // A real setAttr failure between two valid edits still leaves both valid edits in one undoable step.
+    aztek_free(aztek_mel("addAttr -ln badMat -dt matrix a;"));
+    az::apply_channel_slide({{"a.rz", 15}, {"a.badMat", 0}, {"b.rz", 25}}, 3, true);
+    require(az::errors == 1);
+    require(std::abs(rotation("a.rz") - 18) < 1e-6);
+    require(std::abs(rotation("b.rz") - 28) < 1e-6);
+    aztek_undo();
+    check(15);
+    aztek_free(aztek_mel("deleteAttr a.badMat;"));
+    require(az::errors == 1);
+    az::errors = 0;
+
     // A locked channel is not slid, and a mixed selection slides only what can change.
     az::exec_quiet("setAttr", {{"args", QJsonArray{"b.rz"}}, {"lock", true}});
     const double locked_start = az::exec_quiet("getAttr", {{"args", QJsonArray{"b.rz"}}}).toDouble();

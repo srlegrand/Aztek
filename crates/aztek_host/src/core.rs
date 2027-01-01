@@ -318,10 +318,10 @@ impl Core {
             let now_standard = crate::channel_box::standard_manipulators();
             if crate::channel_box::edits_picks_or_manips(&self.s, call) {
                 if now_standard {
-                    if let Some(node) = crate::channel_box::selected_side_node() {
+                    if let Some(node) = crate::channel_box::selected_side_node(&self.s) {
                         crate::node_manip::show_node(self, &node);
                     }
-                    self.node_manip.active_attr = crate::channel_box::selected_side_attr();
+                    self.node_manip.active_attr = crate::channel_box::selected_side_attr(&self.s);
                     let use_manips = crate::channel_box::edits_use_manips(&self.s, call);
                     let picked = crate::channel_box::edits_select(&self.s, call);
                     if picked || (!self.channel_standard_manipulators && use_manips) {
@@ -338,8 +338,7 @@ impl Core {
         // Changing the active tool context or invoking a UI tool deselects the picked Channel Box channels, lets
         // the highlighted side handle go and cancels any temporary channel override.
         let context = crate::ctx_cmds::current();
-        let tool_command = ok && activates_tool(name);
-        if context != self.active_tool_context || tool_command {
+        if ok && (context != self.active_tool_context || activates_tool(name)) {
             self.active_tool_context = context;
             crate::channel_box::clear_picks();
             self.node_manip.active_attr = None;
@@ -1037,9 +1036,59 @@ thread_local! {
     static UI_REQUESTS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
-/// Runtime commands that switch the active tool, alongside changes of the current context.
+/// Runtime commands that switch the active tool, alongside changes of the current context. Names merely ending in
+/// `Tool` (queries, windows and plugin commands such as `skinLayersTool`, `profilerTool`, `HIKCharacterControlsTool`
+/// and `resetTool`) are not tool activation.
 fn activates_tool(name: &str) -> bool {
-    name == "ShowManipulators" || name == "SculptMeshActivateBrushSculpt" || name.ends_with("Tool") || name.ends_with("ToolOptions")
+    if matches!(name, "ShowManipulators" | "SculptMeshActivateBrushSculpt" | "artSetToolAndSelectAttr") {
+        return true;
+    }
+    if let Some(n) = crate::runtime_names::find(name) {
+        use crate::runtime_names::Run;
+        return matches!(n.run, Run::Tool(_) | Run::Options(_) | Run::Brush(_));
+    }
+    matches!(
+        name,
+        "SelectTool"
+            | "MoveTool"
+            | "RotateTool"
+            | "ScaleTool"
+            | "LassoTool"
+            | "PaintSelectTool"
+            | "ShortestEdgePathTool"
+            | "JointTool"
+            | "InsertJointTool"
+            | "IKHandleTool"
+            | "IKSplineHandleTool"
+            | "MultiCutTool"
+            | "SplitEdgeRingTool"
+            | "OffsetEdgeLoopTool"
+            | "TargetWeldTool"
+            | "SlideEdgeTool"
+            | "PolyCreaseTool"
+            | "CreatePolygonTool"
+            | "AppendToPolygonTool"
+            | "QuadDrawTool"
+            | "SetCutSewUVTool"
+            | "CVCurveTool"
+            | "EPCurveTool"
+            | "ArtPaintSkinWeightsTool"
+            | "ArtPaintAttrTool"
+            | "TumbleTool"
+            | "TrackTool"
+            | "DollyTool"
+            | "ZoomTool"
+            | "RollTool"
+            | "YawPitchTool"
+            | "InteractiveGroomTool"
+            | "InsertEdgeLoopTool"
+            | "ArtPaintSkinWeightsToolOptions"
+            | "ArtPaintAttrToolOptions"
+            | "JointToolOptions"
+            | "IKHandleToolOptions"
+            | "IKSplineHandleToolOptions"
+            | "EditMembershipTool"
+    )
 }
 
 pub const UI_COMMANDS: &[(&str, &str)] = &[

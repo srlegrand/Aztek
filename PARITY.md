@@ -1663,24 +1663,29 @@ A Channel Box middle drag across selected objects commits all the edited channel
 
 Picked translate channels in the Channel Box turn the Move manipulator to the parent's axes, whatever orientation it is
 set to, as those channels are values in the parent's space; letting them go turns it back. With nothing selected the
-Channel Box lets its picked channels go, so clicking empty space ends it, as in the reference. A normal left click in a
-view otherwise keeps the picked channels, their highlight and a side handle, so a middle drag still slides the picked
-editable channel (01/01/2027, #2236). Changing the active tool or manipulator, through a tool button, menu item,
-hotkey, context or tool command, deselects the picked channels, clears the active side handle and cancels any temporary
-channel override, so the active tool takes the middle drag and a fresh pick re-enables channel interaction. A picked
-INPUTS or OUTPUTS channel's Show Manipulator handle is let go when the pick changes to a main channel, the pick is
-cleared, the row is collapsed or another object is selected without a matching side row, the active tool changes, or
-the Channel Box leaves Standard Manipulators. A script's `channelBox -select` of a side channel shows that node's
-handles, as clicking its INPUTS or OUTPUTS button does. Edit Attribute and Delete Attributes resolve each picked side
-channel to its own input or output node, including several side channels at once. Locked, plainly connected,
-display-layer driven, unknown plugs, whole vectors with a driven or locked component, and driven channels that setAttr
-does not hold (pairBlend, choice, constraints, IK, expressions and other non-animation connections) stay out of the
-Channel Box slide, including channels keyed behind a pairBlend. Keyed channels directly on animation curves, and
-channels routed through animation layers, mute nodes or clip channels, still slide at the current frame. Standard
-Manipulators applies the temporary channel manipulator and lights a picked side node's Show Manipulator handle;
-Invisible Manipulators keeps the middle-drag slider and hides and does not use the temporary manipulator or side
-handle; No Manipulators takes the sliders, temporary manipulator and side handle all away and disables the slider
-speed and hyperbolic controls. Channel Box setting buttons and menus read the live settings, script changes persist,
+Channel Box lets its picked channels go, so clicking empty space ends it, as in the reference. A left click in a view
+that leaves the selection unchanged keeps the picked channels, their highlight and a side handle, so a middle drag
+still slides the picked editable channel (01/01/2027, #2236). A left click, double-click or marquee that changes the
+selection, or clears it to empty, lets the picked channels go; Alt, middle and right navigation leave them alone.
+Changing the active tool or manipulator, through a tool button, menu item, hotkey, context or tool command,
+deselects the picked channels, clears the active side handle and cancels any temporary channel override, so the active
+tool takes the middle drag and a fresh pick re-enables channel interaction. A picked INPUTS or OUTPUTS channel's Show
+Manipulator handle highlight is let go when the pick changes to a main channel, the pick is cleared, another object is
+selected without a matching side row, the active tool changes, or the Channel Box leaves Standard Manipulators; an
+ordinary row pick is also let go when its row is collapsed, while a script pick or a renamed side channel keeps its
+side node's plug and highlighted handle across a collapsed row until that node leaves the selection's side rows. A
+script's `channelBox -select` of a side channel shows that node's handles, as clicking its INPUTS or OUTPUTS button
+does. Edit Attribute and Delete Attributes resolve each picked side channel to its own input or output node, including
+several side channels at once. Locked, plainly connected, display-layer driven, unknown plugs, whole vectors with a
+driven or locked component, and driven channels that setAttr does not hold (pairBlend, choice, constraints, IK,
+expressions and other non-animation connections) stay out of the Channel Box slide, including channels keyed behind a
+pairBlend. Keyed channels directly on animation curves, and channels routed through animation layers, mute nodes or clip
+channels, still slide at the current frame. Standard Manipulators applies the temporary channel manipulator and lights
+a picked side node's Show Manipulator handle; Invisible Manipulators keeps the middle-drag slider, hides and does not
+use the temporary channel manipulator, and clears the side handle highlight; No Manipulators takes the sliders and
+temporary channel manipulator away, clears the side handle highlight, and disables the slider speed and hyperbolic
+controls. In both Invisible and No Manipulators the Show Manipulator tool still draws the side node's own handles.
+Channel Box setting buttons and menus read the live settings of their own box, script changes persist for the main box,
 and Reset to Default updates the live settings as well as the saved ones.
 
 A selected joint draws its transform hint: red X, green Y and blue Z from its centre out to its ball, without the
@@ -4490,9 +4495,10 @@ the ghost modes and Package into Assets are greyed because the feature is not in
 current-layer marker or membership count, and a channel's label and value widths are not draggable. The manipulator
 switch above the channels now has No, Invisible and Standard modes (#310, #2236): Standard uses the picked transform
 channel's temporary manipulator and lights a picked INPUTS or OUTPUTS Show Manipulator handle, Invisible keeps the
-middle-drag slider while hiding and not using the manipulator, and No Manipulators takes both away and disables the
-slider speed and hyperbolic controls. The switch and its Settings menu read the live mode, and changes are saved for
-the next session.
+middle-drag slider, hides and does not use the temporary manipulator and clears the side handle highlight, and No
+Manipulators takes the slider and temporary manipulator away, clears the side handle highlight and disables the slider
+speed and hyperbolic controls; the Show Manipulator tool still draws the side node's handles in both modes. The switch
+and its Settings menu read the live mode of their own Channel Box, and main box changes are saved for the next session.
 
 ### The status line to the reference's own definition (23/11/2026)
 

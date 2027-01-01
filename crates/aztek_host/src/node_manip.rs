@@ -184,13 +184,6 @@ pub struct State {
     action_press: bool,
 }
 
-impl State {
-    /// Whether a Show Manipulator handle is grabbed, as a left drag starts.
-    pub(crate) fn grabbing(&self) -> bool {
-        self.grab.is_some()
-    }
-}
-
 fn get(s: &mut Session, node: &str, attr: &str) -> f64 {
     // Handles work in stored units (centimetres, radians), including when the view draws them outside a stored call.
     let v = aztek_ops::units::stored(|| s.run("getAttr", json!({"args": [format!("{node}.{attr}")]})));

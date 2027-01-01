@@ -4,10 +4,11 @@
 Usage: channel_box_middle_mouse.py build/Aztek/AppRun
 
 Runs on an X display; without one, run with QT_QPA_PLATFORM=offscreen and AZTEK_VIEWPORT=opengl.
-Edits an attribute in the Channel Box, clicks in the viewport, and checks that the picked channel and its highlight
-stay so the next middle drag still slides it. Changing the active tool deselects the picked channel so the active
-manipulator takes the next middle drag. Locked and non-holdable channels do not take the middle-drag slider, and the
-Channel Box slider itself still works while its channel stays picked.
+Edits an attribute in the Channel Box, clicks in the viewport, and checks that a same-object click keeps the picked
+channel and its highlight so the next middle drag still slides it, while a click, marquee or double-click that changes
+the selection lets the pick go. Changing the active tool deselects the picked channel so the active manipulator takes
+the next middle drag. Locked and non-holdable channels do not take the middle-drag slider, and the Channel Box slider
+itself still works while its channel stays picked.
 """
 import os
 from pathlib import Path
@@ -110,10 +111,10 @@ def edit_field(w, attr, text):
     wait(360)
 
 
-def click_view(v, pos=None):
+def click_view(v, pos=None, mods=QtCore.Qt.NoModifier):
     if pos is None:
         pos = v.rect().center()
-    QTest.mouseClick(v, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, pos)
+    QTest.mouseClick(v, QtCore.Qt.LeftButton, mods, pos)
     wait(260)
 
 
@@ -203,9 +204,19 @@ def menu_action(menu, label):
     return None
 
 
+def main_channel_box(w):
+    return next((x for x in w.findChildren(QtWidgets.QWidget)
+                 if x.isVisible() and x.objectName() == "channelBox" and
+                 x.property("azControl") == "mainChannelBox"), None)
+
+
+def channel_box_button(cb, object_name):
+    return next((b for b in cb.findChildren(QtWidgets.QToolButton)
+                 if b.objectName() == object_name), None)
+
+
 def channel_menu_action(w, label):
-    cb = next((x for x in w.findChildren(QtWidgets.QWidget)
-               if x.isVisible() and x.objectName() == "channelBox"), None)
+    cb = main_channel_box(w)
     if cb is None:
         return None
     edit = next((m for m in cb.findChildren(QtWidgets.QMenu)
@@ -242,6 +253,27 @@ def drag_left(w, dx, dy, start=None):
         send(v, QtCore.QEvent.MouseMove, x0 + dx * i / 4, y0 + dy * i / 4, QtCore.Qt.NoButton, QtCore.Qt.LeftButton)
     send(v, QtCore.QEvent.MouseButtonRelease, x0 + dx, y0 + dy, QtCore.Qt.LeftButton, QtCore.Qt.NoButton)
     wait(280)
+
+
+def drag_rect(w, start, end):
+    v = viewport(w)
+    v.setFocus()
+    wait(80)
+    x0, y0 = (start.x(), start.y()) if hasattr(start, "x") else start
+    x1, y1 = (end.x(), end.y()) if hasattr(end, "x") else end
+    send(v, QtCore.QEvent.MouseButtonPress, x0, y0, QtCore.Qt.LeftButton, QtCore.Qt.LeftButton)
+    for i in range(1, 5):
+        send(v, QtCore.QEvent.MouseMove, x0 + (x1 - x0) * i / 4, y0 + (y1 - y0) * i / 4,
+             QtCore.Qt.NoButton, QtCore.Qt.LeftButton)
+    send(v, QtCore.QEvent.MouseButtonRelease, x1, y1, QtCore.Qt.LeftButton, QtCore.Qt.NoButton)
+    wait(280)
+
+
+def ortho_screen(v, wx, wy, width=20.0):
+    aspect = max(1, v.width()) / max(1, v.height())
+    px = (wx / width + 0.5) * v.width()
+    py = (0.5 - wy / (width / aspect)) * v.height()
+    return QtCore.QPoint(int(round(px)), int(round(py)))
 
 
 def run():
@@ -284,6 +316,115 @@ def run():
         check("one undo restores the channel after the post-click slide",
               abs(float(cmds.getAttr("box.translateX")) - 2.5) < 1e-4,
               cmds.getAttr("box.translateX"))
+
+        # A viewport click that changes the object selection or clears it lets the pick go; a click on the same object
+        # keeps it, so the middle drag still slides. Alt, middle and right navigation leave the selection and pick alone.
+        cmds.polyCube(name="selOther", width=3, height=3, depth=3)
+        mel_q("move 10 0 0 selOther;")
+        mel_q("viewPlace -eye 0 0 20 -lookAt 0 0 0 -up 0 1 0 -o -ow 40 persp;")
+        wait(420)
+        v = viewport(w)
+        other_pos = ortho_screen(v, 10.0, 0.0, 40.0)
+        center_pos = ortho_screen(v, 0.0, 0.0, 40.0)
+        box_surface_pos = ortho_screen(v, 0.0, -3.0, 40.0)
+        empty_pos = ortho_screen(v, 16.0, 0.0, 40.0)
+        check("orthographic check view places the other cube", other_pos.x() > v.width() * 0.65 and
+              center_pos.x() > v.width() * 0.45 and center_pos.x() < v.width() * 0.55,
+              (other_pos.x(), center_pos.x(), v.width(), v.height()))
+
+        cmds.select("box", replace=True)
+        wait(220)
+        QTest.mouseClick(channel_label(w, "translateX"), QtCore.Qt.LeftButton)
+        wait(180)
+        click_view(v, other_pos)
+        check("viewport click on another object selects it", list(cmds.ls(selection=True) or []) == ["selOther"],
+              cmds.ls(selection=True))
+        check("viewport click on another object clears the Channel Box pick", picks() == [], picks())
+        check("viewport click on another object clears the label highlight",
+              not bool(channel_label(w, "translateX").property("picked")))
+
+        cmds.select("box", replace=True)
+        wait(220)
+        QTest.mouseClick(channel_label(w, "translateX"), QtCore.Qt.LeftButton)
+        wait(180)
+        click_view(v, box_surface_pos)
+        check("viewport click on the same object keeps it selected", list(cmds.ls(selection=True) or []) == ["box"],
+              cmds.ls(selection=True))
+        check("viewport click on the same object keeps the Channel Box pick", picks() == ["tx"], picks())
+        check("viewport click on the same object keeps the label highlight",
+              bool(channel_label(w, "translateX").property("picked")))
+        before_tx = float(cmds.getAttr("box.translateX"))
+        drag_middle(w, 80, 0)
+        check("middle drag after a same-object click still slides the pick",
+              abs(float(cmds.getAttr("box.translateX")) - before_tx) > 0.1, cmds.getAttr("box.translateX"))
+        cmds.undo()
+        wait(220)
+
+        cmds.select("box", replace=True)
+        wait(220)
+        QTest.mouseClick(channel_label(w, "translateX"), QtCore.Qt.LeftButton)
+        wait(180)
+        click_view(v, empty_pos)
+        check("viewport click on empty space clears the selection", list(cmds.ls(selection=True) or []) == [],
+              cmds.ls(selection=True))
+        check("viewport click on empty space clears the Channel Box pick", picks() == [], picks())
+        check("viewport click on empty space removes the picked channel row",
+              not any(l.isVisible() for l in w.findChildren(QtWidgets.QLabel) if l.objectName() == "channelName"))
+
+        cmds.select("box", replace=True)
+        wait(220)
+        QTest.mouseClick(channel_label(w, "translateX"), QtCore.Qt.LeftButton)
+        wait(180)
+        click_view(v, other_pos, QtCore.Qt.ShiftModifier)
+        check("Shift+click adds another object to the selection",
+              set(cmds.ls(selection=True) or []) == {"box", "selOther"}, cmds.ls(selection=True))
+        check("Shift+click adding another object clears the Channel Box pick", picks() == [], picks())
+
+        cmds.select("box", "selOther", replace=True)
+        wait(220)
+        QTest.mouseClick(channel_label(w, "translateX"), QtCore.Qt.LeftButton)
+        wait(180)
+        click_view(v, center_pos, QtCore.Qt.ControlModifier)
+        check("Ctrl+click removes an object from the selection",
+              list(cmds.ls(selection=True) or []) == ["selOther"], cmds.ls(selection=True))
+        check("Ctrl+click removing an object clears the Channel Box pick", picks() == [], picks())
+
+        cmds.select("box", replace=True)
+        wait(220)
+        QTest.mouseClick(channel_label(w, "translateX"), QtCore.Qt.LeftButton)
+        wait(180)
+        drag_rect(w, ortho_screen(v, 8.0, 2.2, 40.0), ortho_screen(v, 12.2, -2.2, 40.0))
+        check("marquee selects the other object", list(cmds.ls(selection=True) or []) == ["selOther"],
+              cmds.ls(selection=True))
+        check("marquee changing the selection clears the Channel Box pick", picks() == [], picks())
+
+        cmds.select("box", replace=True)
+        wait(220)
+        QTest.mouseClick(channel_label(w, "translateX"), QtCore.Qt.LeftButton)
+        wait(180)
+        QTest.mouseDClick(v, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, box_surface_pos)
+        wait(260)
+        check("double click on the same object keeps the pick", picks() == ["tx"], picks())
+        send(v, QtCore.QEvent.MouseButtonPress, other_pos.x(), other_pos.y(),
+             QtCore.Qt.LeftButton, QtCore.Qt.LeftButton)
+        send(v, QtCore.QEvent.MouseButtonRelease, other_pos.x(), other_pos.y(),
+             QtCore.Qt.LeftButton, QtCore.Qt.NoButton)
+        send(v, QtCore.QEvent.MouseButtonDblClick, other_pos.x(), other_pos.y(),
+             QtCore.Qt.LeftButton, QtCore.Qt.LeftButton)
+        send(v, QtCore.QEvent.MouseButtonRelease, other_pos.x(), other_pos.y(),
+             QtCore.Qt.LeftButton, QtCore.Qt.NoButton)
+        wait(260)
+        check("double click selecting another object clears the pick", picks() == [], picks())
+        check("double click selects the other object", list(cmds.ls(selection=True) or []) == ["selOther"],
+              cmds.ls(selection=True))
+
+        mel_q("delete selOther;")
+        cmds.select("box", replace=True)
+        mel_q("viewSet -home persp; viewPlace -p persp; viewFit -all;")
+        wait(420)
+        QTest.mouseClick(channel_label(w, "translateX"), QtCore.Qt.LeftButton)
+        wait(180)
+        check("same-object pick restored before the tool checks", picks() == ["tx"], picks())
 
         # Activating Rotate from its tool button deselects the picked channel and lets the active tool take over.
         toolbox = w.findChild(QtWidgets.QToolBar, "toolbox")
@@ -716,21 +857,29 @@ def run():
         check("Alt+click in the view keeps the picked channel", picks() == ["tx"], picks())
         cmds.setAttr("box.translateX", lock=False)
 
-        # A keyed pairBlend-driven channel does not swallow the drag: it falls through to the manipulator.
+        # A keyed pairBlend-driven channel does not swallow the drag: it falls through to the manipulator. A second
+        # selected object whose translateX is locked keeps the slide off both channels, so the Move handle's Z drag
+        # has to change that object's Z to prove the drag reached the manipulator.
         mel_q("SelectTool")
         mel_q("manipMoveContext -e -ah 2 Move")
-        mel_q("polyCube -n pbBox; pairBlend -n pbBlend -node pbBox -attribute translate; "
-              "setAttr pbBlend.weight 0; setKeyframe -t 1 -v 2 pbBox.tx; currentTime 1; select -r pbBox;")
+        mel_q("polyCube -n pbOther; setAttr -lock true pbOther.tx; "
+              "polyCube -n pbBox; pairBlend -n pbBlend -node pbBox -attribute translate; "
+              "setAttr pbBlend.weight 0; setKeyframe -t 1 -v 2 pbBox.tx; currentTime 1; select -r pbOther pbBox;")
         wait(420)
         check("keyed pairBlend channel has its keyed value",
               abs(float(cmds.getAttr("pbBox.translateX")) - 2.0) < 1e-4, cmds.getAttr("pbBox.translateX"))
         QTest.mouseClick(channel_label(w, "translateX"), QtCore.Qt.LeftButton)
         wait(220)
         check("pairBlend translateX picked", picks() == ["tx"], picks())
+        other_z_before = float(cmds.getAttr("pbOther.translateZ"))
         drag_middle(w, 80, 0)
         check("keyed pairBlend channel does not slide",
               abs(float(cmds.getAttr("pbBox.translateX")) - 2.0) < 1e-4,
               cmds.getAttr("pbBox.translateX"))
+        check("pairBlend fall-through drags the Move manipulator",
+              abs(float(cmds.getAttr("pbOther.translateZ")) - other_z_before) > 1e-3,
+              (other_z_before, cmds.getAttr("pbOther.translateZ")))
+        mel_q("delete pbOther;")
 
         # Edit Attribute on an INPUTS channel keeps its host plug; a failed rename keeps the old pick.
         cmds.select("box", replace=True)
@@ -993,7 +1142,7 @@ def run():
               abs(float(cmds.getAttr("box.rotateY"))) > 1e-3 and
               abs(float(cmds.getAttr("box.translateZ"))) < 1e-4,
               (cmds.getAttr("box.rotateY"), cmds.getAttr("box.translateZ")))
-        mel_q("window cbTestWin; formLayout cbTestForm; channelBox cb1;")
+        mel_q("window cbTestWin; formLayout cbTestForm; channelBox cb1; showWindow cbTestWin;")
         wait(500)
         cmds.setAttr("box.rotateY", 0)
         cmds.setAttr("box.translateZ", 0)
@@ -1003,6 +1152,62 @@ def run():
               abs(float(cmds.getAttr("box.translateZ"))) < 1e-4 and
               abs(float(cmds.getAttr("box.translateX")) - 2.0) < 1e-4,
               (cmds.getAttr("box.rotateY"), cmds.getAttr("box.translateZ"), cmds.getAttr("box.translateX")))
+
+        # A script-created Channel Box reads and changes its own live settings and keeps its own top buttons, icons and
+        # Show filters; it never drives the main Channel Box or its saved Qt settings.
+        mel_q("channelBox -e -useManips standard -speed 1.0 -hyperbolic 0 mainChannelBox; "
+              "channelBox -e -useManips none cb1;")
+        wait(420)
+        main_cb = main_channel_box(w)
+        cb1_cb = next((x for x in app.allWidgets()
+                       if x.isVisible() and x.objectName() == "channelBox" and x is not main_cb), None)
+        check("script-created Channel Box widget is listed", main_cb is not None and cb1_cb is not None)
+        if main_cb is not None and cb1_cb is not None:
+            cb1_manip = channel_box_button(cb1_cb, "cbManipsButton")
+            cb1_speed = channel_box_button(cb1_cb, "cbSpeedButton")
+            cb1_hyper = channel_box_button(cb1_cb, "cbHyperbolicButton")
+            main_manip = channel_box_button(main_cb, "cbManipsButton")
+            main_speed = channel_box_button(main_cb, "cbSpeedButton")
+            main_hyper = channel_box_button(main_cb, "cbHyperbolicButton")
+            check("both Channel Boxes list their setting buttons",
+                  None not in (cb1_manip, cb1_speed, cb1_hyper, main_manip, main_speed, main_hyper))
+            if None not in (cb1_manip, cb1_speed, cb1_hyper, main_manip, main_speed, main_hyper):
+                check("cb1 shows No Manipulators while main stays Standard",
+                      mel_q("channelBox -q -useManips cb1") == "none" and
+                      mel_q("channelBox -q -useManips mainChannelBox") == "standard" and
+                      cb1_manip.property("manipulators") == 0 and
+                      main_manip.property("manipulators") == 2,
+                      (mel_q("channelBox -q -useManips cb1"), mel_q("channelBox -q -useManips mainChannelBox"),
+                       cb1_manip.property("manipulators"), main_manip.property("manipulators")))
+                check("cb1 No Manipulators shows its own icon",
+                      cb1_manip.icon().cacheKey() != main_manip.icon().cacheKey())
+                check("cb1 No Manipulators disables only cb1's speed and hyperbolic buttons",
+                      not cb1_speed.isEnabled() and not cb1_hyper.isEnabled() and
+                      main_speed.isEnabled() and main_hyper.isEnabled(),
+                      (cb1_speed.isEnabled(), cb1_hyper.isEnabled(), main_speed.isEnabled(), main_hyper.isEnabled()))
+                QTest.mouseClick(cb1_manip, QtCore.Qt.LeftButton)
+                wait(300)
+                check("cb1 manipulator button advances cb1 only",
+                      mel_q("channelBox -q -useManips cb1") == "invisible" and
+                      mel_q("channelBox -q -useManips mainChannelBox") == "standard" and
+                      cb1_manip.property("manipulators") == 1 and
+                      main_manip.property("manipulators") == 2 and
+                      cb1_speed.isEnabled() and cb1_hyper.isEnabled())
+                QTest.mouseClick(cb1_speed, QtCore.Qt.LeftButton)
+                wait(300)
+                check("cb1 speed button changes cb1 only",
+                      abs(float(mel_q("channelBox -q -speed cb1")) - 10.0) < 1e-6 and
+                      abs(float(mel_q("channelBox -q -speed mainChannelBox")) - 1.0) < 1e-6 and
+                      cb1_speed.property("speed") == 3 and main_speed.property("speed") == 2,
+                      (mel_q("channelBox -q -speed cb1"), mel_q("channelBox -q -speed mainChannelBox")))
+                QTest.mouseClick(cb1_manip, QtCore.Qt.LeftButton)
+                wait(300)
+                check("cb1 manipulator button returns cb1 to Standard only",
+                      mel_q("channelBox -q -useManips cb1") == "standard" and
+                      mel_q("channelBox -q -useManips mainChannelBox") == "standard" and
+                      cb1_manip.property("manipulators") == 2)
+        mel_q("deleteUI -window cbTestWin;")
+        wait(220)
         cmds.setAttr("box.translateX", lock=False)
 
         # Returning to Standard in one event-loop tick restores the picked transform channel's temporary tool.
@@ -1279,6 +1484,149 @@ QtCore.QTimer.singleShot(900, run)
             print("\n".join(plines))
             print("persisted app log:", persist_log.read_text()[-2000:])
             ok = False
+    if ok:
+        # Fresh profile: a script change with no selection persists to the next startup.
+        fresh_result = work / "fresh_result.txt"
+        fresh_set_driver = work / "fresh_set_driver.py"
+        fresh_set_mel = work / "fresh_set.mel"
+        fresh_check_driver = work / "fresh_check_driver.py"
+        fresh_check_mel = work / "fresh_check.mel"
+        fresh_set_driver.write_text(r'''
+import os
+from PySide6 import QtCore, QtWidgets
+from PySide6.QtTest import QTest
+import maya.cmds as cmds
+import maya.mel as mel
+
+RESULT = os.environ["CHANNEL_FRESH_RESULT"]
+open(RESULT, "w").close()
+app = QtWidgets.QApplication.instance()
+failures = []
+
+
+def log(s):
+    with open(RESULT, "a") as f:
+        f.write(str(s) + "\n")
+
+
+def check(name, ok, detail=""):
+    log(("ok   " if ok else "FAIL ") + name + ((" " + str(detail)) if detail != "" else ""))
+    if not ok:
+        failures.append(name)
+
+
+def wait(ms=160):
+    QTest.qWait(ms)
+    app.processEvents()
+
+
+def mel_q(expr):
+    return mel.eval(expr + ";")
+
+
+def run():
+    try:
+        w = next(x for x in app.topLevelWidgets() if x.objectName() == "MayaWindow")
+        w.resize(1700, 1050)
+        w.show()
+        wait(600)
+        cmds.file(new=True, force=True)
+        wait(160)
+        check("fresh profile starts with no selection", list(cmds.ls(selection=True) or []) == [],
+              cmds.ls(selection=True))
+        mel_q("channelBox -e -useManips none mainChannelBox;")
+        wait(500)
+        check("script change with no selection is live",
+              mel_q("channelBox -q -useManips mainChannelBox") == "none",
+              mel_q("channelBox -q -useManips mainChannelBox"))
+        QtCore.QSettings().sync()
+        check("no fresh script failures", not failures, failures)
+    except Exception:
+        import traceback
+        log("FAIL exception\n" + traceback.format_exc())
+        failures.append("exception")
+    log("DONE PASS" if not failures else "DONE FAIL")
+    app.exit(0)
+
+
+QtCore.QTimer.singleShot(900, run)
+''')
+        fresh_check_driver.write_text(r'''
+import os
+from PySide6 import QtCore, QtWidgets
+from PySide6.QtTest import QTest
+import maya.mel as mel
+
+RESULT = os.environ["CHANNEL_FRESH_RESULT"]
+open(RESULT, "w").close()
+app = QtWidgets.QApplication.instance()
+failures = []
+
+
+def log(s):
+    with open(RESULT, "a") as f:
+        f.write(str(s) + "\n")
+
+
+def check(name, ok, detail=""):
+    log(("ok   " if ok else "FAIL ") + name + ((" " + str(detail)) if detail != "" else ""))
+    if not ok:
+        failures.append(name)
+
+
+def wait(ms=160):
+    QTest.qWait(ms)
+    app.processEvents()
+
+
+def mel_q(expr):
+    return mel.eval(expr + ";")
+
+
+def run():
+    try:
+        w = next(x for x in app.topLevelWidgets() if x.objectName() == "MayaWindow")
+        w.resize(1700, 1050)
+        w.show()
+        wait(700)
+        check("no-selection script change seeded on restart",
+              mel_q("channelBox -q -useManips mainChannelBox") == "none",
+              mel_q("channelBox -q -useManips mainChannelBox"))
+        check("no-selection script change still has no selection",
+              list(__import__("maya.cmds").cmds.ls(selection=True) or []) == [])
+        check("no fresh restart failures", not failures, failures)
+    except Exception:
+        import traceback
+        log("FAIL exception\n" + traceback.format_exc())
+        failures.append("exception")
+    log("DONE PASS" if not failures else "DONE FAIL")
+    app.exit(0)
+
+
+QtCore.QTimer.singleShot(900, run)
+''')
+        fresh_set_mel.write_text('python("exec(open(\'%s\').read())");\n' % fresh_set_driver.as_posix())
+        fresh_check_mel.write_text('python("exec(open(\'%s\').read())");\n' % fresh_check_driver.as_posix())
+        fresh_env = dict(env, CHANNEL_FRESH_RESULT=str(fresh_result),
+                         XDG_CONFIG_HOME=str(work / "fresh_config"), XDG_DATA_HOME=str(work / "fresh_data"),
+                         AZTEK_PREFS=str(work / "fresh_prefs"), AZTEK_APP_DIR=str(work / "fresh_app"))
+        for label, mel_file in (("fresh set", fresh_set_mel), ("fresh restart", fresh_check_mel)):
+            fresh_log = work / (mel_file.stem + ".log")
+            with open(fresh_log, "w") as flog:
+                try:
+                    subprocess.run([BIN, "--script", str(mel_file)], env=fresh_env, stdout=flog, stderr=flog, timeout=60, check=False)
+                except subprocess.TimeoutExpired:
+                    pass
+            try:
+                flines = fresh_result.read_text().splitlines()
+            except OSError:
+                flines = []
+            if not flines or flines[-1] != "DONE PASS" or any(line.startswith("FAIL") for line in flines):
+                print(label + " check:")
+                print("\n".join(flines))
+                print(label + " app log:", fresh_log.read_text()[-2000:])
+                ok = False
+                break
     print("channel_box_middle_mouse: " + ("PASS" if ok else "FAIL") + " (" + str(work) + ")")
 finally:
     if ok:

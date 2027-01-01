@@ -529,6 +529,10 @@ impl LiveOpts {
 }
 
 pub fn set_channel_space(on: bool) -> bool {
+    // A fresh pick of translate channels applies the parent-space override again after a tool activation.
+    if on {
+        channel_picks_changed();
+    }
     set_channel_tool(if on { "parent" } else { "" })
 }
 

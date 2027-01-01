@@ -132,6 +132,10 @@ private:
     QJsonObject options_;
     // The live useManips value last seen, so a change alone resyncs the channel space.
     int last_manipulators_ = -1;
+    // The Show menu's filters: each script-created box keeps its own; the main box also keeps them in QSettings.
+    QString show_type_ = "all";
+    QString filter_ = "all";
+    bool invert_filter_ = false;
 };
 
 class LayerEditor : public Panel {

@@ -388,14 +388,32 @@ bool ViewportWidget::event(QEvent* e) {
     return QWidget::event(e);
 }
 
+namespace {
+QStringList view_selection() {
+    QStringList out;
+    for (const QJsonValue& v : ask("ls", QJsonObject{{"selection", true}, {"flatten", true}}).toArray()) out << v.toString();
+    return out;
+}
+
+// A left press, release, double click or marquee that changes the selection lets the Channel Box pick go. A click
+// that leaves the selection alone keeps the pick, so a middle drag still slides the picked channel.
+void clear_channel_pick_if_selection_changed(const QStringList& before) {
+    if (selected_channels().isEmpty()) return;
+    if (view_selection() != before) clear_channel_selection();
+}
+} // namespace
+
 void ViewportWidget::mouse(int kind, QMouseEvent* e) {
     if (!id_) return;
+    const bool left = e->button() == Qt::LeftButton;
+    const QStringList before = left ? view_selection() : QStringList();
     double dpr = devicePixelRatioF();
     QPointF p = e->position() * dpr;
     QElapsedTimer t;
     t.start();
     int r = aztek_view_mouse(id_, kind, kind == 1 ? 0 : button_of(e->button()), p.x(), p.y(), mods_of(e->modifiers()), buttons_of(e->buttons()));
     profile_line(QString("mouse %1").arg(kind), t);
+    if (left) clear_channel_pick_if_selection_changed(before);
     if (r) update();
 }
 
@@ -530,10 +548,13 @@ void ViewportWidget::flush_move() {
     if (!move_queued_) return;
     move_queued_ = false;
     if (!id_) return;
+    const bool left = (move_buttons_ & 1) != 0;
+    const QStringList before = left ? view_selection() : QStringList();
     QElapsedTimer t;
     t.start();
     int r = aztek_view_mouse(id_, 1, 0, move_at_.x(), move_at_.y(), move_mods_, move_buttons_);
     profile_line("mouse 1", t);
+    if (left) clear_channel_pick_if_selection_changed(before);
     if (r) update();
 }
 void ViewportWidget::mouseReleaseEvent(QMouseEvent* e) {

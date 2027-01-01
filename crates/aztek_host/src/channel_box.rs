@@ -302,26 +302,40 @@ pub(crate) fn standard_manipulators() -> bool {
     manipulators_mode() == "standard"
 }
 
-fn selected_side_plug() -> Option<(String, String)> {
-    PICKS.with(|p| {
-        let p = p.borrow();
-        let last = p.attrs.last()?;
-        p.plugs.iter().rev().find_map(|plug| {
-            let (node, attr) = plug.rsplit_once('.')?;
-            (attr == last).then(|| (node.to_string(), attr.to_string()))
-        })
+fn matching_side_plug<'a>(plugs: &'a [String], last: &'a str) -> impl Iterator<Item = (String, String)> + 'a {
+    plugs.iter().filter_map(move |plug| {
+        let (node, attr) = plug.rsplit_once('.')?;
+        (attr == last).then(|| (node.to_string(), attr.to_string()))
     })
+}
+
+fn selected_side_plug(s: &Session) -> Option<(String, String)> {
+    let (last, plugs) = PICKS.with(|p| {
+        let p = p.borrow();
+        Some((p.attrs.last()?.clone(), p.plugs.clone()))
+    })?;
+    // In a multi-object selection the plugs list the matching INPUTS or OUTPUTS of every selected object. Prefer the
+    // lead selected object's side node; otherwise the first matching plug (the shell lists the lead first).
+    if let Some(&id) = s.graph.selection().last() {
+        let lead: Vec<NodeId> = inputs_of(s, id).into_iter().chain(outputs_of(s, id)).collect();
+        let names: Vec<String> = lead.iter().map(|&i| s.graph.path(i)).collect();
+        if let Some(found) = matching_side_plug(&plugs, &last).find(|(node, _)| names.contains(node)) {
+            return Some(found);
+        }
+    }
+    let found = matching_side_plug(&plugs, &last).next();
+    found
 }
 
 /// The attribute of the last picked side-node channel (INPUTS or OUTPUTS), when it is one: its Show Manipulator handle
 /// is the active one.
-pub(crate) fn selected_side_attr() -> Option<String> {
-    selected_side_plug().map(|(_, attr)| attr)
+pub(crate) fn selected_side_attr(s: &Session) -> Option<String> {
+    selected_side_plug(s).map(|(_, attr)| attr)
 }
 
 /// The node of the last picked side-node channel (INPUTS or OUTPUTS), when it is one.
-pub(crate) fn selected_side_node() -> Option<String> {
-    selected_side_plug().map(|(node, _)| node)
+pub(crate) fn selected_side_node(s: &Session) -> Option<String> {
+    selected_side_plug(s).map(|(node, _)| node)
 }
 
 /// The attribute of the last picked channel, main or side, for the temporary transform tool it supplies.
