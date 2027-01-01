@@ -666,8 +666,9 @@ Added or fixed for it:
   parent constraint, rotation from another). A deformer can be in a chain twice, at two geometry indices. Binary files hold
   nurbsSurface and lattice values both ways; trimmed and rational surfaces in them are still left out, with a warning. What drives an aim,
   tangent or normal constraint's aimVector, upVector or worldUpVector is read and written. A follicle's parameterU and parameterV
-  default to 0, as in the reference: files leave a 0 out. FK controls carried by a joint IK solves apply when IK is off. A wrap from a file binds to the driver's base
-  shape (`.bp`), since files hold no binding; a curve driver's base is not read, so that wrap binds to the curve as it is. Skin, cluster
+  default to 0, as in the reference: files leave a 0 out. FK controls carried by a joint IK solves apply when IK is off. A wrap from a file, which
+  holds no binding, binds each driver at its base shape (`.bp`), or where the driver is when the file has no base for it (01/01/2027). A curve
+  driver's base is not read, so the curve too is bound where it is. Skin, cluster
   and blendShape on a lattice are still left out.
 - `transformGeometry`, makeNurbCircle and makeNurbPlane in files; curve `.cp[k]` drivable; `blendWeighted` and `pointOnCurveInfo` read.
 - Deformers on curves and surfaces: `nurbsToPoints` and `pointsToNurbs` carry the CVs through skinCluster, blendShape, wire and tweak.
@@ -8347,8 +8348,20 @@ the plain Layout action and the Toolkit button. Classic is matched at startup an
 `-preScaleMode`, `-layoutScaleMode`, `-tileAssignMode`, tile and pack box flags are now applied.
 Pack Together collects the selected shells of every selected object into one packing set, matching the result of
 combining the objects first and leaving no overlap between objects. Pack Separately packs each object into the same
-region independently, so separate objects overlap. Stack Similar stacks matching shells before packing. Unfold3D
-checks non-manifold geometry and refuses to run without Fix non-manifold geometry, which cleans it first.
+region independently, so separate objects overlap. Stack Similar stacks matching shells before packing only when
+their aligned UV shapes match; different UV shapes pack independently. Unfold3D checks non-manifold geometry and
+refuses to run without Fix non-manifold geometry, which cleans it first.
 
 Checked by `crates/aztek_scene/tests/uv.rs`, `crates/aztek_host/tests/option_boxes.rs`, `tools/check_app.sh` and the
 offscreen UI check `tools/ui_checks/uv_layout_options.py`.
+
+## UV Editor Shift-left options (01/01/2027, #2227)
+
+In the UV Editor, Shift-left click on a tool bar, UV Toolkit, option control or menu button opens that control's
+options window when one exists. The available windows are the eight UV mapping windows, Auto-Seams, Layout, Unfold,
+Pin UVs Options and Pin Tool Settings; the normal button or menu action does not also run. A control without an options
+window, including the tool bar display toggles, Cut, Symmetrize, Create Empty UV Set and menu items whose option box is
+still `Not implemented yet`, logs `// Warning: <name>: no options window available //` in the Script Editor and does not
+run its normal action. Disabled controls are left alone and are neither triggered nor warned about. Verified by
+`tools/ui_checks/uv_editor.py build/aztek`.
+>>>>>>> origin/main
