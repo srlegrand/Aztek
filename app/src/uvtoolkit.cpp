@@ -494,10 +494,19 @@ protected:
         }
         QMenu::leaveEvent(e);
     }
-    void mouseReleaseEvent(QMouseEvent* e) override {
+    void mousePressEvent(QMouseEvent* e) override {
+        shift_action_ = nullptr;
         if (e->button() == Qt::LeftButton && (e->modifiers() & Qt::ShiftModifier)) {
             QAction* a = actionAt(e->position().toPoint());
-            if (a && !a->isSeparator() && a->isVisible() && a->isEnabled()) {
+            if (a && !a->isSeparator() && a->isVisible() && a->isEnabled()) shift_action_ = a;
+        }
+        QMenu::mousePressEvent(e);
+    }
+    void mouseReleaseEvent(QMouseEvent* e) override {
+        if (shift_action_ && e->button() == Qt::LeftButton) {
+            QAction* a = shift_action_;
+            shift_action_ = nullptr;
+            if (a && actionAt(e->position().toPoint()) == a && !a->isSeparator() && a->isVisible() && a->isEnabled()) {
                 const bool available = a->property("optionBox").toBool() && a->property("optionEnabled").toBool();
                 auto fn = available ? uv_menu_option_action(a) : std::function<void()>{};
                 if (fn) {
@@ -511,9 +520,9 @@ protected:
                     uv_warn_no_options(label.isEmpty() ? QStringLiteral("UV Editor menu item") : label);
                     close();
                 }
-                e->accept();
-                return;
             }
+            e->accept();
+            return;
         }
         for (QAction* a : actions()) {
             if (!a->property("optionBox").toBool() || !a->isVisible() || a->menu()) continue;
@@ -538,6 +547,7 @@ protected:
     }
 private:
     bool option_tip_shown_ = false;
+    QPointer<QAction> shift_action_;
 };
 
 class UvSetHandle : public QWidget {
@@ -1756,7 +1766,7 @@ QWidget* UvEditor::build_toolkit() {
             symBtn->setIcon(uv_icon("tk_symmetrize", 22));
             symBtn->setFixedSize(24, 22);
             symBtn->setAutoRaise(true);
-            symBtn->setToolTip("Symmetrize: Mirror UVs across an axis using topological symmetry.\nShift + LMB: Options.");
+            symBtn->setToolTip("Symmetrize: Mirror UVs across an axis using topological symmetry.");
             connect(symBtn, &QToolButton::clicked, this, [this] { symmetrize(); });
             if (auto* row = qobject_cast<QHBoxLayout*>(v->itemAt(v->count() - 1)->layout())) row->addWidget(symBtn);
         }
@@ -3142,7 +3152,7 @@ QWidget* UvEditor::build_toolkit() {
         auto* top = new QHBoxLayout();
         top->setSpacing(2);
         top->addStretch(1);
-        QToolButton* createBtn = make_tk_button("uvset_create", "Create empty UV set\nShift + LMB: Options", "uvTkUVSetCreateBtn");
+        QToolButton* createBtn = make_tk_button("uvset_create", "Create empty UV set", "uvTkUVSetCreateBtn");
         QToolButton* copyBtn = make_tk_button("uvset_copy", "Copy the selected face's UVs from the active UVset to the specified UVset", "uvTkUVSetCopyToBtn");
         QToolButton* dupBtn = make_tk_button("uvset_duplicate", "Duplicate UV Set", "uvTkUVSetDuplicateBtn");
         QToolButton* propBtn = make_tk_button("uvset_propagate", "Propagate UV Set: Copy current UV set to all selected meshes that do not contain this UV set", "uvTkUVSetPropagateBtn");

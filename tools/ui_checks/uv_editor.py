@@ -1618,6 +1618,19 @@ def main():
             QTest.qWait(220)
             if m.isVisible(): m.close()
             return act
+        def shift_press_release_menu_row(menu_name, label):
+            m = top_menu(menu_name)
+            if m is None: return None
+            m.aboutToShow.emit()
+            act = next((a for a in m.actions() if a.text().replace("&", "").split("\t")[0] == label), None)
+            if act is None: return None
+            m.popup(QtCore.QPoint(140, 140)); QTest.qWait(100)
+            r = m.actionGeometry(act)
+            QTest.mousePress(m, QtCore.Qt.LeftButton, QtCore.Qt.ShiftModifier, r.center())
+            QTest.mouseRelease(m, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, r.center())
+            QTest.qWait(220)
+            if m.isVisible(): m.close()
+            return act
 
         # Available mapping button opens its mapping options window without running the projection.
         ensure_fold("Create")
@@ -1751,6 +1764,18 @@ def main():
               all_near(uvs("menuShiftFlip"), menu_flip_before) and
               "// Warning: Flip: no options window available //" in menu_flip_history,
               (menu_flip_history[-200:], uvs("menuShiftFlip"), menu_flip_before))
+
+        cmds.polyCube(name="menuShiftCut"); cmds.select("menuShiftCut.f[*]", replace=True); QTest.qWait(200)
+        cut_nodes_before = len(cmds.ls(type="polyMapCut") or [])
+        cut_uv_before = uvs("menuShiftCut")
+        clear_history()
+        shift_press_release_menu_row("Cut/Sew", "Cut")
+        menu_cut_history = history_text()
+        check("Shift press then release without Shift on a menu row is consumed",
+              len(cmds.ls(type="polyMapCut") or []) == cut_nodes_before and
+              all_near(uvs("menuShiftCut"), cut_uv_before) and
+              "// Warning: Cut: no options window available //" in menu_cut_history,
+              (len(cmds.ls(type="polyMapCut") or []), cut_nodes_before, menu_cut_history[-200:]))
 
         # Distinct rendered icons for toolkit buttons.
         imgs = {}
