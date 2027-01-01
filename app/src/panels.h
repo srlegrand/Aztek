@@ -127,6 +127,8 @@ private:
     QToolButton *manip_button_ = nullptr, *speed_button_ = nullptr, *hyperbolic_button_ = nullptr;
     // The settings channelBox gave this box (labelWidth, fieldWidth...).
     QJsonObject options_;
+    // The live useManips value last seen, so a change alone resyncs the channel space.
+    int last_manipulators_ = -1;
 };
 
 class LayerEditor : public Panel {

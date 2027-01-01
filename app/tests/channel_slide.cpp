@@ -118,4 +118,46 @@ int main() {
     require(az::apply_channel_slide({{"b.tx", 0.0}}, 5.0, false) == 0);
     require(std::abs(az::exec_quiet("getAttr", {{"args", QJsonArray{"b.tx"}}}).toDouble() - 3.0) < 1e-6);
     require(az::errors == 1);
+
+    // A display-layer driven channel is not slid; setAttr refuses it too.
+    az::exec_quiet("createDisplayLayer", {{"args", QJsonArray{"b"}}, {"name", "slideLayer"}});
+    const double layer_before = az::exec_quiet("getAttr", {{"args", QJsonArray{"b.overrideDisplayType"}}}).toDouble();
+    require(az::apply_channel_slide({{"b.overrideDisplayType", layer_before}}, 2.0, false) == 0);
+    require(std::abs(az::exec_quiet("getAttr", {{"args", QJsonArray{"b.overrideDisplayType"}}}).toDouble() - layer_before) < 1e-6);
+    require(az::errors == 1);
+
+    // A channel in an animation layer slides through its routing at the current frame.
+    aztek_free(aztek_mel("animLayer -at a.rx slideLayerA; setKeyframe -al slideLayerA -t 1 -v 4 a.rx; currentTime 1;"));
+    const double layered_start = az::exec_quiet("getAttr", {{"args", QJsonArray{"a.rx"}}}).toDouble();
+    require(std::abs(layered_start - 4.0) < 1e-6);
+    require(az::apply_channel_slide({{"a.rx", layered_start}}, 2.0, false) == 1);
+    require(std::abs(az::exec_quiet("getAttr", {{"args", QJsonArray{"a.rx"}}}).toDouble() - 6.0) < 1e-6);
+    aztek_retract();
+    az::apply_channel_slide({{"a.rx", layered_start}}, 2.0, true);
+    require(std::abs(az::exec_quiet("getAttr", {{"args", QJsonArray{"a.rx"}}}).toDouble() - 6.0) < 1e-6);
+    aztek_undo();
+    require(std::abs(az::exec_quiet("getAttr", {{"args", QJsonArray{"a.rx"}}}).toDouble() - layered_start) < 1e-6);
+
+    // A muted channel slides through its mute routing.
+    aztek_free(aztek_mel("setAttr a.ry 5; mute a.ry;"));
+    require(az::apply_channel_slide({{"a.ry", 5.0}}, 2.0, false) == 1);
+    require(std::abs(az::exec_quiet("getAttr", {{"args", QJsonArray{"a.ry"}}}).toDouble() - 7.0) < 1e-6);
+    aztek_retract();
+    az::apply_channel_slide({{"a.ry", 5.0}}, 2.0, true);
+    require(std::abs(az::exec_quiet("getAttr", {{"args", QJsonArray{"a.ry"}}}).toDouble() - 7.0) < 1e-6);
+    aztek_undo();
+    require(std::abs(az::exec_quiet("getAttr", {{"args", QJsonArray{"a.ry"}}}).toDouble() - 5.0) < 1e-6);
+    aztek_free(aztek_mel("mute -d -f a.ry;"));
+
+    // A clip-channel routed channel slides like a curve at the current frame.
+    aztek_free(aztek_mel("polyCube -n clipBox; setKeyframe -t 1 -v 0 -at tx clipBox; setKeyframe -t 10 -v 10 -at tx clipBox; character -n clipHero clipBox.tx; clip -n walkClip -s 1 -end 10 clipHero; currentTime 1;"));
+    const double clip_start = az::exec_quiet("getAttr", {{"args", QJsonArray{"clipBox.tx"}}}).toDouble();
+    require(az::apply_channel_slide({{"clipBox.tx", clip_start}}, 3.0, false) == 1);
+    require(std::abs(az::exec_quiet("getAttr", {{"args", QJsonArray{"clipBox.tx"}}}).toDouble() - clip_start - 3.0) < 1e-6);
+    aztek_retract();
+    az::apply_channel_slide({{"clipBox.tx", clip_start}}, 3.0, true);
+    require(std::abs(az::exec_quiet("getAttr", {{"args", QJsonArray{"clipBox.tx"}}}).toDouble() - clip_start - 3.0) < 1e-6);
+    aztek_undo();
+    require(std::abs(az::exec_quiet("getAttr", {{"args", QJsonArray{"clipBox.tx"}}}).toDouble() - clip_start) < 1e-6);
+    require(az::errors == 1);
 }

@@ -10,6 +10,7 @@ Channel Box slider itself still works while its channel stays picked.
 """
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -109,10 +110,10 @@ def click_view(v, pos=None):
     wait(260)
 
 
-def send(view, kind, x, y, button, buttons):
+def send(view, kind, x, y, button, buttons, mods=QtCore.Qt.NoModifier):
     local = QtCore.QPointF(float(x), float(y))
     glob = QtCore.QPointF(view.mapToGlobal(QtCore.QPoint(int(x), int(y))))
-    ev = QtGui.QMouseEvent(kind, local, glob, button, buttons, QtCore.Qt.NoModifier)
+    ev = QtGui.QMouseEvent(kind, local, glob, button, buttons, mods)
     QtWidgets.QApplication.sendEvent(view, ev)
     app.processEvents()
 
@@ -135,6 +136,21 @@ def drag_middle(w, dx, dy, start=None):
 def drag_rotate(w, dx=120):
     v = viewport(w)
     drag_middle(w, dx, 0, (v.width() * 0.5, v.height() * 0.5 + 140.0))
+
+
+def drag_left(w, dx, dy, start=None):
+    v = viewport(w)
+    v.setFocus()
+    wait(80)
+    if start is None:
+        x0, y0 = v.width() * 0.5, v.height() * 0.5
+    else:
+        x0, y0 = start
+    send(v, QtCore.QEvent.MouseButtonPress, x0, y0, QtCore.Qt.LeftButton, QtCore.Qt.LeftButton)
+    for i in range(1, 5):
+        send(v, QtCore.QEvent.MouseMove, x0 + dx * i / 4, y0 + dy * i / 4, QtCore.Qt.NoButton, QtCore.Qt.LeftButton)
+    send(v, QtCore.QEvent.MouseButtonRelease, x0 + dx, y0 + dy, QtCore.Qt.LeftButton, QtCore.Qt.NoButton)
+    wait(280)
 
 
 def run():
@@ -216,6 +232,29 @@ def run():
         check("one undo restores the slid channel", abs(float(cmds.getAttr("box.translateX")) - 2.0) < 1e-4,
               cmds.getAttr("box.translateX"))
 
+        # A left drag on the temporary channel manipulator uses its displayed tool and keeps the pick.
+        mel_q("SelectTool")
+        cmds.setAttr("box.translateX", 0)
+        cmds.setAttr("box.translateY", 0)
+        cmds.setAttr("box.translateZ", 0)
+        cmds.setAttr("box.rotateX", 0)
+        cmds.setAttr("box.rotateY", 0)
+        cmds.setAttr("box.rotateZ", 0)
+        cmds.select("box", replace=True)
+        mel_q("viewFit -all")
+        wait(380)
+        QTest.mouseClick(channel_label(w, "translateX"), QtCore.Qt.LeftButton)
+        wait(220)
+        check("translateX picked for the temporary manipulator", picks() == ["tx"], picks())
+        v = viewport(w)
+        drag_left(w, 60, 40, (v.width() * 0.5, v.height() * 0.5))
+        moved = (abs(float(cmds.getAttr("box.translateX"))) + abs(float(cmds.getAttr("box.translateY"))) +
+                 abs(float(cmds.getAttr("box.translateZ"))))
+        check("left drag on the temporary channel manipulator moves the object", moved > 1e-2, moved)
+        check("left drag on the temporary channel manipulator keeps the pick", picks() == ["tx"], picks())
+        click_view(viewport(w))
+        check("plain viewport click still clears the pick after the drag", picks() == [], picks())
+
         # A keyed channel still slides at the current frame, where setAttr holds the value.
         cmds.polyCube(name="keyed", width=4, height=4, depth=4)
         cmds.select("keyed", replace=True)
@@ -251,13 +290,19 @@ def run():
                 wait(220)
                 check("INPUTS channel is picked", history_picks() == ["width"], history_picks())
                 width_before = float(cmds.getAttr("polyCube1.width"))
+                v = viewport(w)
+                drag_point = (v.width() * 0.12, v.height() * 0.88)
+                drag_middle(w, 80, 0, drag_point)
+                check("middle drag while INPUTS width is picked manipulates it",
+                      abs(float(cmds.getAttr("polyCube1.width")) - width_before) > 0.1,
+                      (width_before, cmds.getAttr("polyCube1.width")))
+                width_before = float(cmds.getAttr("polyCube1.width"))
                 click_view(viewport(w))
                 check("viewport click clears the INPUTS channel pick", history_picks() == [], history_picks())
                 label = input_label(w, "width")
                 check("viewport click removes the INPUTS highlight",
                       label is not None and not bool(label.property("picked")))
-                v = viewport(w)
-                drag_middle(w, 80, 0, (v.width() * 0.12, v.height() * 0.88))
+                drag_middle(w, 80, 0, drag_point)
                 check("Show Manipulator middle drag no longer takes the old INPUTS handle",
                       abs(float(cmds.getAttr("polyCube1.width")) - width_before) < 1e-4,
                       (width_before, cmds.getAttr("polyCube1.width")))
@@ -298,6 +343,50 @@ def run():
               abs(float(cmds.getAttr("box.translateX")) - 2.0) > 0.1,
               cmds.getAttr("box.translateX"))
 
+        # Activating Rotate while a channel is picked cancels the override across the next Channel Box refresh.
+        click_view(viewport(w))
+        mel_q("SelectTool")
+        cmds.select("box", replace=True)
+        cmds.setAttr("box.translateX", 2.0)
+        cmds.setAttr("box.translateY", 0)
+        cmds.setAttr("box.translateZ", 0)
+        cmds.setAttr("box.rotateX", 0)
+        cmds.setAttr("box.rotateY", 0)
+        cmds.setAttr("box.rotateZ", 0)
+        cmds.setAttr("box.translateX", lock=True)
+        mel_q("manipRotateContext -e -ah 1 Rotate")
+        mel_q("manipMoveContext -e -ah 2 Move")
+        wait(360)
+        QTest.mouseClick(channel_label(w, "translateX"), QtCore.Qt.LeftButton)
+        wait(220)
+        check("locked translateX picked before activating Rotate", picks() == ["tx"], picks())
+        mel_q("RotateTool")
+        wait(560)
+        check("tool activation keeps the picked channel", picks() == ["tx"], picks())
+        cmds.setAttr("box.rotateY", 0)
+        cmds.setAttr("box.translateZ", 0)
+        drag_rotate(w)
+        check("activated Rotate stays active across the refresh",
+              abs(float(cmds.getAttr("box.rotateY"))) > 1e-3 and
+              abs(float(cmds.getAttr("box.translateZ"))) < 1e-4 and
+              abs(float(cmds.getAttr("box.translateX")) - 2.0) < 1e-4,
+              (cmds.getAttr("box.translateX"), cmds.getAttr("box.translateZ"), cmds.getAttr("box.rotateY")))
+        cmds.setAttr("box.rotateY", 0)
+        cmds.setAttr("box.translateZ", 0)
+        QTest.mouseClick(channel_label(w, "translateX"), QtCore.Qt.LeftButton)
+        wait(220)
+        drag_rotate(w)
+        check("fresh pick re-enables the channel override",
+              abs(float(cmds.getAttr("box.translateZ"))) > 1e-3 and
+              abs(float(cmds.getAttr("box.rotateY"))) < 1e-4,
+              (cmds.getAttr("box.translateZ"), cmds.getAttr("box.rotateY")))
+
+        # Alt+click navigation leaves the picked channel alone.
+        QTest.mouseClick(viewport(w), QtCore.Qt.LeftButton, QtCore.Qt.AltModifier, QtCore.QPoint(60, 60))
+        wait(260)
+        check("Alt+click in the view keeps the picked channel", picks() == ["tx"], picks())
+        cmds.setAttr("box.translateX", lock=False)
+
         check("no check failures", not failures, failures)
     except Exception:
         log("FAIL exception\n" + traceback.format_exc())
@@ -315,18 +404,22 @@ env = dict(os.environ, CHANNEL_MIDDLE_RESULT=str(result),
            AZTEK_PREFS=str(work / "prefs"), AZTEK_APP_DIR=str(work / "app"))
 env.setdefault("QT_QPA_PLATFORM", "xcb" if os.environ.get("DISPLAY") else "offscreen")
 log_path = work / "app.log"
-with open(log_path, "w") as log:
-    try:
-        subprocess.run([BIN, "--script", str(mel)], env=env, stdout=log, stderr=log, timeout=90, check=False)
-    except subprocess.TimeoutExpired:
-        pass
+ok = False
 try:
-    lines = result.read_text().splitlines()
-except OSError:
-    lines = []
-if not lines or lines[-1] != "DONE PASS" or any(line.startswith("FAIL") for line in lines):
-    print("\n".join(lines))
-    print("app log:", log_path.read_text()[-3000:])
-ok = bool(lines) and lines[-1] == "DONE PASS" and not any(line.startswith("FAIL") for line in lines)
-print("channel_box_middle_mouse: " + ("PASS" if ok else "FAIL") + " (" + str(work) + ")")
+    with open(log_path, "w") as log:
+        try:
+            subprocess.run([BIN, "--script", str(mel)], env=env, stdout=log, stderr=log, timeout=90, check=False)
+        except subprocess.TimeoutExpired:
+            pass
+    try:
+        lines = result.read_text().splitlines()
+    except OSError:
+        lines = []
+    if not lines or lines[-1] != "DONE PASS" or any(line.startswith("FAIL") for line in lines):
+        print("\n".join(lines))
+        print("app log:", log_path.read_text()[-3000:])
+    ok = bool(lines) and lines[-1] == "DONE PASS" and not any(line.startswith("FAIL") for line in lines)
+    print("channel_box_middle_mouse: " + ("PASS" if ok else "FAIL") + " (" + str(work) + ")")
+finally:
+    shutil.rmtree(work, ignore_errors=True)
 sys.exit(0 if ok else 1)

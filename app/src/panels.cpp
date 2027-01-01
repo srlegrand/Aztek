@@ -1163,8 +1163,11 @@ void ChannelBox::apply_flags(const QJsonObject& props) {
 }
 
 void ChannelBox::refresh() {
+    const int live_manipulators = channel_box_manipulators();
+    bool sync_channel_space = last_manipulators_ != live_manipulators;
+    last_manipulators_ = live_manipulators;
     if (manip_button_) {
-        const int m = channel_box_manipulators();
+        const int m = live_manipulators;
         manip_button_->setIcon(icon(m == 0 ? "channelBoxNoManips" : m == 1 ? "channelBoxInvisibleManips" : "channelBoxManips"));
         static const char* speed_icons[] = {"channelBoxSlowest", "channelBoxSlow", "channelBoxMedium", "channelBoxFast"};
         speed_button_->setIcon(icon(speed_icons[qBound(0, cb_setting("speed", 2).toInt(), 3)]));
@@ -1184,6 +1187,7 @@ void ChannelBox::refresh() {
             g_input_plugs.clear();
             for (const QJsonValue& a : pk["attrs"].toArray()) g_channel_sel << a.toString();
             for (const QJsonValue& p : pk["plugs"].toArray()) g_input_plugs.insert(p.toString().section('.', -1), p.toString());
+            sync_channel_space = true;
         }
     }
     options_ = cb["options"].toObject();
@@ -1201,6 +1205,7 @@ void ChannelBox::refresh() {
     if (cb.isEmpty()) {
         // Nothing selected: the reference's message, and the picked channels go too, as in the reference (#136).
         if (!g_channel_sel.isEmpty()) clear_channel_selection();
+        else if (sync_channel_space) tell_channel_space();
         lay->addStretch(1);
         auto* msg = new QLabel("Select objects in the scene to view, edit and set keyframes on channels (attributes)", body_);
         msg->setObjectName("channelEmpty");
@@ -1311,7 +1316,8 @@ void ChannelBox::refresh() {
     lay->addStretch(1);
     scroll_->setWidget(body_);
     scroll_->verticalScrollBar()->setValue(scroll);
-    tell_channel_space();
+    // Only script picks or a change of manipulators resync here; tool activation cancels the override until a new pick.
+    if (sync_channel_space) tell_channel_space();
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

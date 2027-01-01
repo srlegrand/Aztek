@@ -3345,6 +3345,7 @@ impl View {
             "haroldResolution" => json!((self.harold_scale * 100.0).round()),
             "grid" => json!(self.show_grid),
             "dragging" => json!(self.vp.drag.is_some() || self.nav.is_some() || self.marquee.is_some()),
+            "manipDrag" => json!(self.vp.drag.is_some()),
             "brushDragged" => json!(self.brush_dragged),
             "camState" => {
                 let c = &self.vp.cam;
