@@ -95,6 +95,10 @@ def history_picks():
     return list(mel_q("channelBox -q -selectedHistoryAttributes mainChannelBox") or [])
 
 
+def output_picks():
+    return list(mel_q("channelBox -q -selectedOutputAttributes mainChannelBox") or [])
+
+
 def edit_field(w, attr, text):
     f = channel_field(w, attr)
     QTest.mouseClick(f, QtCore.Qt.LeftButton)
@@ -118,6 +122,46 @@ def send(view, kind, x, y, button, buttons, mods=QtCore.Qt.NoModifier):
     ev = QtGui.QMouseEvent(kind, local, glob, button, buttons, mods)
     QtWidgets.QApplication.sendEvent(view, ev)
     app.processEvents()
+
+
+def alive(widget):
+    try:
+        return widget is not None and widget.isVisible()
+    except RuntimeError:
+        return False
+
+
+def activate(w):
+    w.activateWindow()
+    w.raise_()
+    QtWidgets.QApplication.setActiveWindow(w)
+    wait(120)
+
+
+def ensure_visible(widget):
+    parent = widget.parentWidget() if widget is not None else None
+    while parent is not None:
+        if isinstance(parent, QtWidgets.QScrollArea):
+            parent.ensureWidgetVisible(widget, 0, 0)
+            wait(140)
+            return
+        parent = parent.parentWidget()
+
+
+def drag_label(w, start_label, end_label, hold_ms=180):
+    start = start_label.rect().center()
+    end_global = QtCore.QPointF(end_label.mapToGlobal(end_label.rect().center()))
+    QTest.mousePress(start_label, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, start)
+    wait(hold_ms)
+    if alive(start_label):
+        local = QtCore.QPointF(start_label.mapFromGlobal(end_global.toPoint()))
+        move = QtGui.QMouseEvent(QtCore.QEvent.MouseMove, local, end_global,
+                                 QtCore.Qt.NoButton, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier)
+        QtWidgets.QApplication.sendEvent(start_label, move)
+        app.processEvents()
+    if alive(start_label):
+        QTest.mouseRelease(start_label, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, start)
+    wait(240)
 
 
 def drag_middle(w, dx, dy, start=None):
@@ -412,17 +456,59 @@ def run():
             mel_q("channelBox -e -useManips standard mainChannelBox;")
             wait(200)
 
-        # The picked side plugs follow another object's expanded INPUTS hierarchy on refresh.
+        # The picked side plugs follow another object's expanded INPUTS hierarchy without ever pointing at the old node.
         cmds.select("keyed", replace=True)
         wait(340)
+        check("selecting another object clears the old side pick", history_picks() == [], history_picks())
         next_button = next((b for b in w.findChildren(QtWidgets.QPushButton)
                             if b.isVisible() and b.objectName() == "channelNodeButton"), None)
         check("second object's INPUTS node button is listed", next_button is not None)
+        second_name = next_button.text() if next_button is not None else ""
         if next_button is not None:
             QTest.mouseClick(next_button, QtCore.Qt.LeftButton)
             wait(380)
             check("expanded second INPUTS lists its width channel", input_label(w, "width") is not None)
             check("expanded INPUTS hierarchy updates host side plugs", history_picks() == ["width"], history_picks())
+            collapse = input_node_button(w, second_name)
+            check("second object's INPUTS node button is back", collapse is not None)
+            if collapse is not None:
+                QTest.mouseClick(collapse, QtCore.Qt.LeftButton)
+                wait(360)
+                check("collapsing the other INPUTS clears its side pick", history_picks() == [], history_picks())
+
+        # A collapsed side pick never lets Edit or Delete fall back to the previous object's node.
+        cmds.select("box", replace=True)
+        wait(320)
+        if input_label(w, "staleA") is None:
+            mel_q("addAttr -ln staleA -at double -k 1 polyCube1;")
+            wait(360)
+        stale = input_label(w, "staleA")
+        check("INPUTS stale attribute is listed", stale is not None)
+        if stale is not None:
+            QTest.mouseClick(stale, QtCore.Qt.LeftButton)
+            wait(180)
+            check("INPUTS stale attribute picked", history_picks() == ["staleA"], history_picks())
+            cmds.select("keyed", replace=True)
+            wait(360)
+            check("collapsed other object reports no stale side pick", history_picks() == [], history_picks())
+            action = channel_edit_action(w, "Edit Attribute")
+            check("Edit Attribute available with a collapsed stale pick", action is not None)
+            if action is not None:
+                QtCore.QTimer.singleShot(140, lambda: rename_in_dialog("renamedStale"))
+                action.trigger()
+                wait(320)
+                check("collapsed stale Edit Attribute leaves the previous object alone",
+                      bool(cmds.attributeQuery("staleA", node="polyCube1", exists=True)) and
+                      not bool(cmds.attributeQuery("renamedStale", node="polyCube1", exists=True)))
+            action = channel_edit_action(w, "Delete Attributes")
+            check("Delete Attributes available with a collapsed stale pick", action is not None)
+            if action is not None:
+                action.trigger()
+                wait(360)
+                check("collapsed stale Delete Attributes leaves the previous object alone",
+                      bool(cmds.attributeQuery("staleA", node="polyCube1", exists=True)))
+            mel_q("deleteAttr polyCube1.staleA;")
+            wait(200)
 
         # No Manipulators from a live channelBox command clears the temporary override and tool at once.
         cmds.select("box", replace=True)
@@ -458,6 +544,64 @@ def run():
         check("middle drag slides again after Standard Manipulators returns",
               abs(float(cmds.getAttr("box.translateX")) - 2.0) > 0.1,
               cmds.getAttr("box.translateX"))
+
+        # Invisible Manipulators keeps the middle-drag slider but hides and does not use the temporary manipulator.
+        click_view(viewport(w))
+        cmds.select("box", replace=True)
+        mel_q("SelectTool")
+        cmds.setAttr("box.translateX", 0)
+        cmds.setAttr("box.translateY", 0)
+        cmds.setAttr("box.translateZ", 0)
+        cmds.setAttr("box.rotateX", 0)
+        cmds.setAttr("box.rotateY", 0)
+        cmds.setAttr("box.rotateZ", 0)
+        mel_q("channelBox -e -useManips invisible mainChannelBox")
+        check("Invisible Manipulators is live at once",
+              mel_q("channelBox -q -useManips mainChannelBox") == "invisible")
+        QTest.mouseClick(channel_label(w, "translateX"), QtCore.Qt.LeftButton)
+        wait(180)
+        check("translateX picked under Invisible Manipulators", picks() == ["tx"], picks())
+        v = viewport(w)
+        drag_left(w, 60, 40, (v.width() * 0.5, v.height() * 0.5))
+        moved_invisible = (abs(float(cmds.getAttr("box.translateX"))) + abs(float(cmds.getAttr("box.translateY"))) +
+                           abs(float(cmds.getAttr("box.translateZ"))))
+        check("Invisible Manipulators does not use a temporary channel manipulator",
+              moved_invisible < 1e-4, moved_invisible)
+        cmds.setAttr("box.translateX", 2.0)
+        cmds.setAttr("box.rotateY", 0)
+        QTest.mouseClick(channel_label(w, "translateX"), QtCore.Qt.LeftButton)
+        wait(180)
+        check("translateX picked again under Invisible Manipulators", picks() == ["tx"], picks())
+        drag_middle(w, 80, 0)
+        check("middle drag slides under Invisible Manipulators",
+              abs(float(cmds.getAttr("box.translateX")) - 2.0) > 0.1 and
+              abs(float(cmds.getAttr("box.rotateY"))) < 1e-4,
+              (cmds.getAttr("box.translateX"), cmds.getAttr("box.rotateY")))
+        cmds.undo()
+        wait(220)
+
+        mel_q("channelBox -e -useManips standard mainChannelBox")
+        check("Standard Manipulators returns after Invisible",
+              mel_q("channelBox -q -useManips mainChannelBox") == "standard")
+        click_view(viewport(w))
+        cmds.select("box", replace=True)
+        mel_q("SelectTool")
+        cmds.setAttr("box.translateX", 0)
+        cmds.setAttr("box.translateY", 0)
+        cmds.setAttr("box.translateZ", 0)
+        cmds.setAttr("box.rotateX", 0)
+        cmds.setAttr("box.rotateY", 0)
+        cmds.setAttr("box.rotateZ", 0)
+        mel_q("viewFit -all")
+        wait(320)
+        QTest.mouseClick(channel_label(w, "translateX"), QtCore.Qt.LeftButton)
+        wait(180)
+        v = viewport(w)
+        drag_left(w, 60, 40, (v.width() * 0.5, v.height() * 0.5))
+        moved_standard = (abs(float(cmds.getAttr("box.translateX"))) + abs(float(cmds.getAttr("box.translateY"))) +
+                          abs(float(cmds.getAttr("box.translateZ"))))
+        check("Standard Manipulators uses the temporary channel manipulator again live",
+              moved_standard > 1e-2, moved_standard)
 
         # Activating Rotate while a channel is picked cancels the override across the next Channel Box refresh.
         click_view(viewport(w))
@@ -605,6 +749,157 @@ def run():
             cmds.select("box2", replace=True)
             wait(360)
             check("deleted pick does not carry to another object with that attribute", picks() == [], picks())
+
+        # Pressing and holding then dragging across INPUTS labels must not rebuild them mid-press.
+        cmds.select("box", replace=True)
+        wait(320)
+        if input_label(w, "width") is None:
+            btn = input_node_button(w, "polyCube1")
+            if btn is not None:
+                QTest.mouseClick(btn, QtCore.Qt.LeftButton)
+                wait(320)
+        width_label = input_label(w, "width")
+        height_label = input_label(w, "height")
+        check("INPUTS width and height labels listed for a label drag",
+              width_label is not None and height_label is not None)
+        if width_label is not None and height_label is not None:
+            ensure_visible(height_label)
+            width_label = input_label(w, "width")
+            height_label = input_label(w, "height")
+            drag_label(w, width_label, height_label, 180)
+            check("held INPUTS label stays alive across the drag",
+                  alive(width_label) and input_label(w, "width") is width_label)
+            check("drag across INPUTS labels selects the run",
+                  history_picks() == ["width", "height"], history_picks())
+
+        # OUTPUTS labels behave the same, and deleting several side channels targets their own output node.
+        mel_q("createNode polyCube -n outNode; connectAttr box.tx outNode.width; "
+              "addAttr -ln outA -at double -k 1 outNode; addAttr -ln outB -at double -k 1 outNode;")
+        cmds.select("box", replace=True)
+        wait(400)
+        out_btn = input_node_button(w, "outNode")
+        check("OUTPUTS node button is listed", out_btn is not None)
+        if out_btn is not None:
+            QTest.mouseClick(out_btn, QtCore.Qt.LeftButton)
+            wait(380)
+            out_a = input_label(w, "outA")
+            out_b = input_label(w, "outB")
+            check("OUTPUTS channels are listed", out_a is not None and out_b is not None)
+            if out_a is not None and out_b is not None:
+                ensure_visible(out_b)
+                out_a = input_label(w, "outA")
+                out_b = input_label(w, "outB")
+                drag_label(w, out_a, out_b, 180)
+                check("held OUTPUTS label stays alive across the drag",
+                      alive(out_a) and input_label(w, "outA") is out_a)
+                check("drag across OUTPUTS labels selects the run",
+                      output_picks() == ["outA", "outB"], output_picks())
+                action = channel_edit_action(w, "Delete Attributes")
+                check("Delete Attributes available for multiple OUTPUTS channels", action is not None)
+                if action is not None:
+                    action.trigger()
+                    wait(420)
+                    check("Delete Attributes removes both OUTPUTS channels",
+                          not bool(cmds.attributeQuery("outA", node="outNode", exists=True)) and
+                          not bool(cmds.attributeQuery("outB", node="outNode", exists=True)))
+                    check("Delete Attributes clears OUTPUTS picks", output_picks() == [], output_picks())
+                    check("Delete Attributes leaves the object channels alone",
+                          bool(cmds.attributeQuery("width", node="polyCube1", exists=True)) and
+                          bool(cmds.attributeQuery("translateX", node="box", exists=True)))
+        mel_q("delete outNode;")
+        cmds.select("box", replace=True)
+        wait(360)
+
+        # Deleting several INPUTS channels also targets their input node.
+        mel_q("addAttr -ln multiA -at double -k 1 polyCube1; addAttr -ln multiB -at double -k 1 polyCube1;")
+        cmds.select("box", replace=True)
+        wait(360)
+        if input_label(w, "multiA") is None:
+            btn = input_node_button(w, "polyCube1")
+            if btn is not None:
+                QTest.mouseClick(btn, QtCore.Qt.LeftButton)
+                wait(320)
+        multi_a = input_label(w, "multiA")
+        multi_b = input_label(w, "multiB")
+        check("INPUTS multi attributes are listed", multi_a is not None and multi_b is not None)
+        if multi_a is not None and multi_b is not None:
+            QTest.mouseClick(multi_a, QtCore.Qt.LeftButton)
+            wait(160)
+            QTest.mouseClick(multi_b, QtCore.Qt.LeftButton, QtCore.Qt.ControlModifier)
+            wait(180)
+            check("two INPUTS channels are selected", history_picks() == ["multiA", "multiB"], history_picks())
+            action = channel_edit_action(w, "Delete Attributes")
+            check("Delete Attributes available for multiple INPUTS channels", action is not None)
+            if action is not None:
+                action.trigger()
+                wait(400)
+                check("Delete Attributes removes both INPUTS channels",
+                      not bool(cmds.attributeQuery("multiA", node="polyCube1", exists=True)) and
+                      not bool(cmds.attributeQuery("multiB", node="polyCube1", exists=True)))
+                check("Delete Attributes clears INPUTS picks", history_picks() == [], history_picks())
+
+        # A Channel Box value field keeps keyboard focus across the restyle that changes the side handle.
+        cmds.select("box", replace=True)
+        wait(320)
+        if input_label(w, "width") is None:
+            btn = input_node_button(w, "polyCube1")
+            if btn is not None:
+                QTest.mouseClick(btn, QtCore.Qt.LeftButton)
+                wait(320)
+        width_for_focus = input_label(w, "width")
+        if width_for_focus is not None:
+            QTest.mouseClick(width_for_focus, QtCore.Qt.LeftButton)
+            wait(180)
+            check("INPUTS width picked before field focus check", history_picks() == ["width"], history_picks())
+        field = channel_field(w, "translateX")
+        ensure_visible(field)
+        field = channel_field(w, "translateX")
+        activate(w)
+        QTest.mouseClick(field, QtCore.Qt.LeftButton)
+        wait(240)
+        check("Channel Box field keeps keyboard focus across a pick change",
+              alive(field) and app.focusWidget() is field,
+              (alive(field), type(app.focusWidget()).__name__ if app.focusWidget() else None,
+               field.objectName() if alive(field) else None))
+        if alive(field) and app.focusWidget() is field:
+            field.selectAll()
+            QTest.keyClicks(field, "3.25")
+            QTest.keyClick(field, QtCore.Qt.Key_Return)
+            wait(260)
+        check("focused Channel Box field still commits its value",
+              abs(float(cmds.getAttr("box.translateX")) - 3.25) < 1e-4,
+              cmds.getAttr("box.translateX"))
+
+        # A Layer Editor color swatch also keeps keyboard focus across the same restyle.
+        mel_q("createDisplayLayer -n focusLayer;")
+        wait(360)
+        dock = w.findChild(QtWidgets.QWidget, "channelDock")
+        if dock is not None:
+            for tabs_widget in dock.findChildren(QtWidgets.QTabWidget):
+                for i in range(tabs_widget.count()):
+                    if tabs_widget.tabText(i) == "Display":
+                        tabs_widget.setCurrentIndex(i)
+            wait(240)
+        swatch = next((b for b in w.findChildren(QtWidgets.QToolButton)
+                       if b.property("layerSwatch") and b.isVisible()), None)
+        check("Layer Editor displays a color swatch", swatch is not None)
+        if swatch is not None:
+            click_view(viewport(w))
+            wait(220)
+            swatch = next((b for b in w.findChildren(QtWidgets.QToolButton)
+                           if b.property("layerSwatch") and b.isVisible()), swatch)
+            activate(w)
+            swatch.setFocus(QtCore.Qt.TabFocusReason)
+            wait(100)
+            check("Layer Editor swatch takes keyboard focus", app.focusWidget() is swatch,
+                  type(app.focusWidget()).__name__ if app.focusWidget() else None)
+            width_now = input_label(w, "width")
+            if width_now is not None:
+                QTest.mouseClick(width_now, QtCore.Qt.LeftButton)
+                wait(240)
+            check("Layer Editor swatch keeps keyboard focus across a side pick",
+                  alive(swatch) and app.focusWidget() is swatch,
+                  (alive(swatch), type(app.focusWidget()).__name__ if app.focusWidget() else None))
 
         check("no check failures", not failures, failures)
     except Exception:

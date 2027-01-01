@@ -244,12 +244,14 @@ pub(crate) fn channel_state(g: &Graph, p: &PlugRef) -> &'static str {
     ""
 }
 
-/// Whether a Channel Box channel can take the virtual slider: not locked, not driven by a plain connection or a
-/// display layer, and driven only by the animation sources `setAttr` holds at the current frame (curves, layer/mute
-/// routing, clip channels). PairBlend, choice, constraint and IK drivers do not hold the channel's value and stay out.
+/// Whether a Channel Box channel can take the virtual slider: an input channel that is not locked, not driven by a
+/// plain connection or a display layer, and driven only by the animation sources `setAttr` holds at the current frame
+/// (curves, layer/mute routing, clip channels). PairBlend, choice, constraint and IK drivers do not hold the channel's
+/// value and stay out. Unknown plugs stay out, as setAttr rejects them, and so does a whole Vec3 with any driven
+/// component even when the whole plug itself has no source.
 pub fn channel_slideable(g: &Graph, plug: &str) -> bool {
-    let Ok(p) = g.plug(plug) else { return true };
-    if g.is_locked(&p) || aztek_scene::draw_style::driven_by_layer(g, &p) {
+    let Ok(p) = g.plug(plug) else { return false };
+    if !g.attr(&p).has(flags::INPUT) || g.is_locked(&p) || aztek_scene::draw_style::driven_by_layer(g, &p) {
         return false;
     }
     if let Some(src) = g.source(&p) {
@@ -262,6 +264,14 @@ pub fn channel_slideable(g: &Graph, plug: &str) -> bool {
     if p.component >= 0 {
         if let Some(src) = g.source(&p.whole()) {
             return aztek_scene::anim_layers::is_routing(g, src.node);
+        }
+        return true;
+    }
+    if g.attr(&p).ty == PlugType::Vec3 {
+        for c in 0..3 {
+            if g.source(&PlugRef { component: c, ..p }).is_some() {
+                return false;
+            }
         }
     }
     true

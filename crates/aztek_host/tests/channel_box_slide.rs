@@ -28,6 +28,9 @@ fn channel_slideable_matches_what_set_attr_holds() {
     let mut c = Core::new();
     ok(&mut c, "polyCube -n box; polyCube -n other; select -r box;");
     assert!(slideable(&c, "box.tx"), "a plain channel slides");
+    assert!(slideable(&c, "box.translate"), "a plain whole vector slides");
+    assert!(!slideable(&c, "nosuch.tx"), "an unknown plug stays out");
+    assert!(!slideable(&c, "box.nosuch"), "an unknown attribute stays out");
 
     ok(&mut c, "setAttr -lock true box.tx;");
     assert!(!slideable(&c, "box.tx"), "a locked channel stays out");
@@ -55,6 +58,11 @@ fn channel_slideable_matches_what_set_attr_holds() {
     ok(&mut c, "polyCube -n a; polyCube -n b; connectAttr a.tx b.tx;");
     assert!(!slideable(&c, "b.tx"), "a plainly connected channel stays out");
 
+    ok(&mut c, "group -em -n conT; group -em -n conD; pointConstraint -st x conT conD;");
+    assert!(!slideable(&c, "conD.translate"), "a whole vector with a driven component stays out");
+    assert!(c.mel_checked("setAttr conD.translate 1 2 3;").is_err(), "setAttr rejects a whole vector with driven components");
+    assert!(slideable(&c, "conD.translateX"), "the undriven component of that vector still slides");
+
     ok(&mut c, "createDisplayLayer -n layerB b;");
     assert!(!slideable(&c, "b.overrideDisplayType"), "a display-layer driven channel stays out");
 
@@ -81,17 +89,70 @@ fn script_picks_and_no_manipulators_keep_the_side_handle_in_step() {
     ok(&mut c, "polyCube -n box; select -r box;");
     ok(&mut c, "channelBox -e -select polyCube1.width mainChannelBox;");
     assert_eq!(c.node_manip.active_attr.as_deref(), Some("width"), "a picked side channel lights its handle");
+    // The shell's live setting query must not touch the handle or picks.
+    let queried = c.exec("channelBox", json!({"query": true, "args": ["mainChannelBox"], "useManips": true})).unwrap();
+    assert_eq!(queried, json!("standard"));
+    assert_eq!(c.node_manip.active_attr.as_deref(), Some("width"), "a query keeps the active side handle");
+    assert_eq!(ok(&mut c, "channelBox -q -selectedHistoryAttributes mainChannelBox;"), json!(["width"]));
+    // With the handle already let go, a query never restores it from the still-picked side plug.
+    c.node_manip.active_attr = None;
+    let _ = c.exec("channelBox", json!({"query": true, "args": ["mainChannelBox"], "useManips": true})).unwrap();
+    assert_eq!(c.node_manip.active_attr, None, "a query never restores a cleared side handle");
+    assert_eq!(ok(&mut c, "channelBox -q -selectedHistoryAttributes mainChannelBox;"), json!(["width"]));
+    // A fresh edit pick lights it again.
+    ok(&mut c, "channelBox -e -select polyCube1.width mainChannelBox;");
+    assert_eq!(c.node_manip.active_attr.as_deref(), Some("width"));
     ok(&mut c, "channelBox -e -select box.tx mainChannelBox;");
     assert_eq!(c.node_manip.active_attr, None, "picking a main channel lets the side handle go");
     ok(&mut c, "channelBox -e -select polyCube1.width mainChannelBox;");
     assert_eq!(c.node_manip.active_attr.as_deref(), Some("width"));
+    ok(&mut c, "channelBox -e -useManips invisible mainChannelBox;");
+    assert_eq!(c.node_manip.active_attr, None, "Invisible Manipulators clears the side handle at once");
+    ok(&mut c, "channelBox -e -useManips standard mainChannelBox;");
+    assert_eq!(c.node_manip.active_attr.as_deref(), Some("width"), "Standard restores the picked side handle");
     ok(&mut c, "channelBox -e -useManips none mainChannelBox;");
     assert_eq!(c.node_manip.active_attr, None, "No Manipulators clears the side handle at once");
     ok(&mut c, "channelBox -e -useManips standard mainChannelBox;");
     ok(&mut c, "channelBox -e -select polyCube1.width mainChannelBox;");
     assert_eq!(c.node_manip.active_attr.as_deref(), Some("width"));
+    // Editing or querying another Channel Box never changes the main Channel Box's handle.
+    ok(&mut c, "window; formLayout form; channelBox cb1;");
+    ok(&mut c, "channelBox -e -useManips none cb1;");
+    assert_eq!(c.node_manip.active_attr.as_deref(), Some("width"), "another Channel Box leaves the main side handle alone");
+    let _ = c.exec("channelBox", json!({"query": true, "args": ["cb1"], "useManips": true})).unwrap();
+    assert_eq!(c.node_manip.active_attr.as_deref(), Some("width"), "querying another Channel Box leaves the main handle alone");
     ok(&mut c, "select -cl;");
     assert_eq!(c.node_manip.active_attr, None, "clearing the selection clears the side handle");
+}
+
+#[test]
+fn manipulator_modes_control_the_channel_tool_override() {
+    use aztek_host::camera::CamKind;
+    use aztek_host::viewport::{set_channel_tool, Tool, Viewport};
+
+    let mut c = Core::new();
+    ok(&mut c, "polyCube -n box; select -r box;");
+    let mut vp = Viewport::new(CamKind::Persp);
+    vp.tool = Tool::Select;
+    assert!(set_channel_tool("translateX"), "Standard applies the channel tool");
+    vp.update_frame(&mut c.s);
+    assert_eq!(vp.eff_tool(), Tool::Move, "Standard moves with the picked translate channel");
+    ok(&mut c, "channelBox -e -useManips none mainChannelBox;");
+    assert!(!set_channel_tool("translateX"), "No Manipulators applies no channel tool");
+    vp.update_frame(&mut c.s);
+    assert_eq!(vp.eff_tool(), Tool::Select, "No Manipulators keeps the active tool");
+    ok(&mut c, "channelBox -e -useManips standard mainChannelBox;");
+    assert!(set_channel_tool("translateX"), "Standard applies it again");
+    vp.update_frame(&mut c.s);
+    assert_eq!(vp.eff_tool(), Tool::Move);
+    ok(&mut c, "channelBox -e -useManips invisible mainChannelBox;");
+    assert!(!set_channel_tool("translateX"), "Invisible Manipulators applies no channel tool");
+    vp.update_frame(&mut c.s);
+    assert_eq!(vp.eff_tool(), Tool::Select, "Invisible Manipulators keeps the active tool");
+    ok(&mut c, "channelBox -e -useManips standard mainChannelBox;");
+    assert!(set_channel_tool("translateX"), "Standard restores the override");
+    vp.update_frame(&mut c.s);
+    assert_eq!(vp.eff_tool(), Tool::Move);
 }
 
 #[test]
@@ -100,7 +161,7 @@ fn ui_channel_slideable_query_reports_each_state() {
     let scene = CString::new("file -f -new; polyCube -n plain; polyCube -n locked; setAttr -lock true locked.tx; polyCube -n keyed; setKeyframe -t 1 -v 2 -at tx keyed; currentTime 1; polyCube -n pb; pairBlend -n pbBlend -node pb -attribute translate; setAttr pbBlend.weight 0; setKeyframe -t 1 -v 2 pb.tx; currentTime 1; polyCube -n a; polyCube -n b; connectAttr a.tx b.tx; createDisplayLayer -n layerB b;").unwrap();
     aztek_free(aztek_mel(scene.as_ptr()));
     assert_eq!(
-        ui_query("uiChannelSlideable", r#"["plain.tx","locked.tx","keyed.tx","pb.tx","b.tx","b.overrideDisplayType"]"#),
-        json!([true, false, true, false, false, false])
+        ui_query("uiChannelSlideable", r#"["plain.tx","locked.tx","keyed.tx","pb.tx","b.tx","b.overrideDisplayType","nosuch.tx"]"#),
+        json!([true, false, true, false, false, false, false])
     );
 }

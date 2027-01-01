@@ -530,9 +530,10 @@ pub fn set_channel_space(on: bool) -> bool {
     set_channel_tool(if on { "parent" } else { "" })
 }
 
-/// The temporary channel manipulator, ignored immediately while the live Channel Box is set to No Manipulators.
+/// The temporary channel manipulator, ignored immediately unless the live Channel Box is set to Standard Manipulators.
+/// Invisible keeps the middle-drag slider and No Manipulators takes both away, but neither applies the tool override.
 fn channel_tool() -> Option<Tool> {
-    if crate::channel_box::no_manipulators() {
+    if !crate::channel_box::standard_manipulators() {
         None
     } else {
         CHANNEL_TOOL.get()
@@ -540,7 +541,7 @@ fn channel_tool() -> Option<Tool> {
 }
 
 pub fn set_channel_tool(attr: &str) -> bool {
-    let tool = if attr.is_empty() || crate::channel_box::no_manipulators() {
+    let tool = if attr.is_empty() || !crate::channel_box::standard_manipulators() {
         None
     } else {
         match attr {

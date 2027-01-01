@@ -291,9 +291,15 @@ pub(crate) fn selected_curve_names(s: &mut Session) -> Vec<String> {
     r.as_array().map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default()
 }
 
-/// Whether the application's Channel Box is set to No Manipulators: a picked channel then takes no manipulator or axis.
-pub(crate) fn no_manipulators() -> bool {
-    box_path(MAIN).and_then(|p| control_prop(&p, "useManips")).is_some_and(|v| text(&v) == "none")
+/// The application's Channel Box manipulators setting: none, invisible or standard.
+fn manipulators_mode() -> String {
+    box_path(MAIN).and_then(|p| control_prop(&p, "useManips")).map(|v| text(&v)).filter(|s| !s.is_empty()).unwrap_or_else(|| "standard".to_string())
+}
+
+/// Whether the application's Channel Box uses Standard Manipulators: only then does a picked channel take a temporary
+/// manipulator or a highlighted side handle. Invisible keeps the middle-drag slider without the manipulator.
+pub(crate) fn standard_manipulators() -> bool {
+    manipulators_mode() == "standard"
 }
 
 /// The attribute of the last picked side-node channel (INPUTS or OUTPUTS), when it is one: its Show Manipulator handle
@@ -306,10 +312,16 @@ pub(crate) fn selected_side_attr() -> Option<String> {
     })
 }
 
-/// Whether a channelBox command changes the picked channels or the live manipulators setting.
+/// Whether a channelBox call edits the picked channels or the live manipulators setting of the main Channel Box.
+/// Queries, including the shell asking for -useManips, and edits to another box never change the scene state here.
 pub(crate) fn edits_picks_or_manips(s: &Session, call: &Value) -> bool {
     let o = long_keys(s, call);
-    o.contains_key("select") || o.contains_key("useManips")
+    if o.contains_key("query") || !truth(o.get("edit").unwrap_or(&Value::Null)) {
+        return false;
+    }
+    let target = o.get("args").and_then(Value::as_array).and_then(|a| a.first()).and_then(Value::as_str).unwrap_or(MAIN);
+    let (Some(path), Some(main)) = (box_path(target), box_path(MAIN)) else { return false; };
+    path == main && (o.contains_key("select") || o.contains_key("useManips"))
 }
 
 // A deselection and reselection can both happen before the shell next refreshes.

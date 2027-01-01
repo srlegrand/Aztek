@@ -304,15 +304,15 @@ impl Core {
         if ok && crate::script_jobs::replaces_scene(name, call) {
             self.node_manip = Default::default();
         }
-        // No Manipulators takes the temporary channel manipulator and highlighted side handle away at once, so a drag
-        // before the next panel refresh does not use them. A script's pick change updates the highlighted side handle
-        // or lets it go, and an empty selection clears it.
-        if ok && name == "channelBox" {
-            if crate::channel_box::no_manipulators() {
+        // Non-standard manipulators take the temporary channel manipulator and highlighted side handle away at once,
+        // so a drag before the next panel refresh does not use them. A script's pick change on the main Channel Box
+        // updates the highlighted side handle or lets it go; queries and other boxes never change it.
+        if ok && name == "channelBox" && crate::channel_box::edits_picks_or_manips(&self.s, call) {
+            if crate::channel_box::standard_manipulators() {
+                self.node_manip.active_attr = crate::channel_box::selected_side_attr();
+            } else {
                 crate::viewport::set_channel_tool("");
                 self.node_manip.active_attr = None;
-            } else if crate::channel_box::edits_picks_or_manips(&self.s, call) {
-                self.node_manip.active_attr = crate::channel_box::selected_side_attr();
             }
         }
         if self.s.graph.selection().is_empty() {

@@ -80,10 +80,12 @@ int main() {
     check(15);
     require(az::errors == 0);
 
-    // A failed edit between two valid ones must leave one undoable step.
+    // An unknown plug is skipped without an error; the valid siblings still make one undoable step.
+    require(az::apply_channel_slide({{"missing.rz", 0}}, 3, true) == 0);
     az::apply_channel_slide({{"a.rz", 15}, {"missing.rz", 0}, {"b.rz", 25}}, 3, true);
-    require(az::errors == 1);
-    check(18);
+    require(az::errors == 0);
+    require(std::abs(rotation("a.rz") - 18) < 1e-6);
+    require(std::abs(rotation("b.rz") - 28) < 1e-6);
     aztek_undo();
     check(15);
 
@@ -100,7 +102,7 @@ int main() {
     aztek_undo();
     check(15);
     az::exec_quiet("setAttr", {{"args", QJsonArray{"b.rz"}}, {"lock", false}});
-    require(az::errors == 1);
+    require(az::errors == 0);
 
     // A keyed channel still slides at the current frame, where setAttr holds the value.
     az::exec_quiet("setKeyframe", {{"args", QJsonArray{"a.ty"}}, {"time", 1.0}, {"value", 2.0}});
@@ -117,14 +119,18 @@ int main() {
     az::exec_quiet("setAttr", {{"args", QJsonArray{"a.tx", 3.0}}});
     require(az::apply_channel_slide({{"b.tx", 0.0}}, 5.0, false) == 0);
     require(std::abs(az::exec_quiet("getAttr", {{"args", QJsonArray{"b.tx"}}}).toDouble() - 3.0) < 1e-6);
-    require(az::errors == 1);
+
+    // A whole Vec3 with a driven component is not slid, as setAttr rejects it too.
+    aztek_free(aztek_mel("group -em -n conT; group -em -n conD; pointConstraint -st x conT conD;"));
+    require(az::apply_channel_slide({{"conD.translate", 0.0}}, 5.0, true) == 0);
+    require(az::errors == 0);
 
     // A display-layer driven channel is not slid; setAttr refuses it too.
     az::exec_quiet("createDisplayLayer", {{"args", QJsonArray{"b"}}, {"name", "slideLayer"}});
     const double layer_before = az::exec_quiet("getAttr", {{"args", QJsonArray{"b.overrideDisplayType"}}}).toDouble();
     require(az::apply_channel_slide({{"b.overrideDisplayType", layer_before}}, 2.0, false) == 0);
     require(std::abs(az::exec_quiet("getAttr", {{"args", QJsonArray{"b.overrideDisplayType"}}}).toDouble() - layer_before) < 1e-6);
-    require(az::errors == 1);
+    require(az::errors == 0);
 
     // A channel in an animation layer slides through its routing at the current frame.
     aztek_free(aztek_mel("animLayer -at a.rx slideLayerA; setKeyframe -al slideLayerA -t 1 -v 4 a.rx; currentTime 1;"));
@@ -159,5 +165,5 @@ int main() {
     require(std::abs(az::exec_quiet("getAttr", {{"args", QJsonArray{"clipBox.tx"}}}).toDouble() - clip_start - 3.0) < 1e-6);
     aztek_undo();
     require(std::abs(az::exec_quiet("getAttr", {{"args", QJsonArray{"clipBox.tx"}}}).toDouble() - clip_start) < 1e-6);
-    require(az::errors == 1);
+    require(az::errors == 0);
 }

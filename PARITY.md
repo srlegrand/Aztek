@@ -1666,12 +1666,16 @@ set to, as those channels are values in the parent's space; letting them go turn
 Channel Box lets its picked channels go, so clicking empty space ends it, as in the reference. Clicking in a view also
 lets the picked channels go even when the selection stays the same (01/01/2027, #2236), so a middle drag works the
 active manipulator handle instead of the Channel Box attribute last edited. A picked INPUTS or OUTPUTS channel's Show
-Manipulator handle is let go when the pick changes to a main channel, the pick is cleared, or No Manipulators is set.
-Locked, plainly connected, display-layer driven and driven channels that setAttr does not hold (pairBlend, choice,
-constraints, IK, expressions and other non-animation connections) stay out of the Channel Box slide, including channels
-keyed behind a pairBlend. Keyed channels directly on animation curves, and channels routed through animation layers,
-mute nodes or clip channels, still slide at the current frame. Under No Manipulators, picked channels take neither the
-middle-drag slider nor a temporary manipulator or axis, and the side handle is cleared.
+Manipulator handle is let go when the pick changes to a main channel, the pick is cleared, the row is collapsed or
+another object is selected without a matching side row, or the Channel Box leaves Standard Manipulators. Edit Attribute
+and Delete Attributes resolve each picked side channel to its own input or output node, including several side channels
+at once. Locked, plainly connected, display-layer driven, unknown plugs, whole vectors with a driven component, and
+driven channels that setAttr does not hold (pairBlend, choice, constraints, IK, expressions and other non-animation
+connections) stay out of the Channel Box slide, including channels keyed behind a pairBlend. Keyed channels directly on
+animation curves, and channels routed through animation layers, mute nodes or clip channels, still slide at the current
+frame. Standard Manipulators applies the temporary channel manipulator and lights a picked side node's Show Manipulator
+handle; Invisible Manipulators keeps the middle-drag slider and hides and does not use the temporary manipulator or side
+handle; No Manipulators takes the sliders, temporary manipulator and side handle all away.
 
 A selected joint draws its transform hint: red X, green Y and blue Z from its centre out to its ball, without the
 letters Local Rotation Axes have, in object mode only.
@@ -4477,9 +4481,10 @@ Not done: the Show menu's Selected Type(s), Select Attributes, Create Entry and 
 attribute filters are the four above rather than the reference's dynamic filter list. `Add New Objects to Current
 Layer`, `Auto Overrides`, the Anim Export Layer/Branch, Membership, Template Curves of Locked Layers, Buttons on Right,
 the ghost modes and Package into Assets are greyed because the feature is not in Aztek. The Display layer list has no
-current-layer marker or membership count, and a channel's label and value widths are not draggable. The
-manipulator switch above the channels is greyed: the reference draws the manipulator of the channel selected in the
-Channel Box, and Aztek has no per-attribute manipulators yet (#310).
+current-layer marker or membership count, and a channel's label and value widths are not draggable. The manipulator
+switch above the channels now has No, Invisible and Standard modes (#310, #2236): Standard uses the picked transform
+channel's temporary manipulator and lights a picked INPUTS or OUTPUTS Show Manipulator handle, Invisible keeps the
+middle-drag slider while hiding and not using the manipulator, and No Manipulators takes both away.
 
 ### The status line to the reference's own definition (23/11/2026)
 
