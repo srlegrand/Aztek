@@ -2094,6 +2094,18 @@ void MainWindow::build_bottom() {
 // ---------------------------------------------------------------------------------------------------------------------
 // State
 
+int MainWindow::play_timer_interval() {
+    const double fps = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"framesPerSecond"}}}).toDouble(24);
+    const double speed = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"playbackSpeed"}}}).toDouble(1.0);
+    const double max_speed = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"maxPlaybackSpeed"}}}).toDouble(0.0);
+    if (speed < 0.5) {
+        // Play Every Frame: Free ticks one frame per event-loop turn; Max Real-time caps at maxPlaybackSpeed.
+        if (max_speed >= 0.5) return qMax(1, int(1000.0 / qMax(1.0, fps * max_speed)));
+        return 0;
+    }
+    return int(1000.0 / qMax(1.0, fps * play_speed_));
+}
+
 void MainWindow::toggle_play(int dir) {
     if (play_timer_->isActive() && play_dir_ == dir) {
         stop_play();
@@ -2101,8 +2113,7 @@ void MainWindow::toggle_play(int dir) {
     }
     play_dir_ = dir;
     ask("play", QJsonObject{{"state", true}, {"forward", dir > 0}});
-    double fps = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"framesPerSecond"}}}).toDouble(24);
-    play_timer_->setInterval(int(1000 / qMax(1.0, fps * play_speed_)));
+    play_timer_->setInterval(play_timer_interval());
     play_timer_->start();
     show_play_state();
 }
@@ -2331,8 +2342,7 @@ void MainWindow::refresh_state() {
     bool script_plays = ask("play", QJsonObject{{"query", true}, {"queried", QJsonArray{"state"}}}).toBool();
     if (script_plays && !play_timer_->isActive()) {
         play_dir_ = ask("play", QJsonObject{{"query", true}, {"queried", QJsonArray{"forward"}}}).toBool(true) ? 1 : -1;
-        const double fps = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"framesPerSecond"}}}).toDouble(24);
-        play_timer_->setInterval(int(1000 / qMax(1.0, fps * play_speed_)));
+        play_timer_->setInterval(play_timer_interval());
         play_timer_->start();
         show_play_state();
     } else if (!script_plays && play_timer_->isActive()) {

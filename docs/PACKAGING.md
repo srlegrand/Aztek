@@ -126,7 +126,9 @@ Sound playback loads `libasound.so.2` with dlopen, so it is declared by hand and
 system, which every desktop Linux installation has; without it the application runs and plays sound silently with
 the engine reporting `device: unavailable`. On Windows the sound goes through WinMM (`winmm`, linked into the program)
 and on macOS through AudioToolbox (a system framework). `packaging/linux/smoke-test.sh` checks `libvulkan.so.1` and,
-for installed packages, `libasound.so.2` in the clean container.
+for installed packages, `libasound.so.2` in the clean container. The AppImage clean-container check skips the ALSA
+probe because its minimal container has no desktop ALSA library; unpacked AppImages use the system's `libasound.so.2`
+like the tar.gz.
 
 Aztek runs through X11 only (`QT_QPA_PLATFORM=xcb`, XWayland on a Wayland session).
 

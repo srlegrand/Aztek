@@ -3722,7 +3722,7 @@ For the shell's playback timer: advances the shared audio transport, moves the s
 
 ## aztekAudioSpeed
 
-For the shell: the playback speed multiplier (0 for playback that does not drop frames, 1 real time, 0.5 half, 2 twice).
+For the shell: the playback speed multiplier (0 for Play Every Frame, one frame per clock step without dropping frames; 1 real time, 0.5 half, 2 twice).
 
 | Flag | Short | Description |
 | --- | --- | --- |
@@ -18578,7 +18578,7 @@ Start or stop playback: -st on or off, -f forward or back. -w plays the range th
 | `edit` | `e` | Change the flags named. |
 | `forward` | `f` | Play forwards (on by default). |
 | `state` | `st` | Playing or not. |
-| `wait` | `w` | Play through before returning. |
+| `wait` | `w` | Play through before returning, bounded by a timeout; leaves the last heard frame. |
 | `record` | `rec` | Accepted for existing scripts: there are no dynamics to record. |
 | `sound` | `s` | The sound (audio node) played along: the one the time slider shows. |
 | `playSound` | `ps` | Whether the sound plays along during playback (on). |
@@ -18596,8 +18596,8 @@ The playback range (min/max), the whole animation range (ast/aet), looping and s
 | `animationStartTime` | `ast` | First frame of the whole animation. |
 | `animationEndTime` | `aet` | Last frame of the whole animation. |
 | `loop` | `l` | continuous, once or oscillate. |
-| `playbackSpeed` | `ps` | 1 for real time, 0 for every frame. |
-| `maxPlaybackSpeed` | `mps` | The most frames per second playback may reach, 0 for no limit. |
+| `playbackSpeed` | `ps` | 1 for real time, 0 for Play Every Frame (one frame per clock step, never skipped). |
+| `maxPlaybackSpeed` | `mps` | The most frames per second playback may reach, 0 for no limit; with playbackSpeed 0, caps at this multiple of the scene frame rate. |
 | `framesPerSecond` | `fps` | Frames per second (24 by default, film). |
 | `by` | `by` | Frames between played frames. |
 | `view` | `v` | Which views update during playback: all or active. |

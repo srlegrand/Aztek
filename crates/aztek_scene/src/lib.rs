@@ -1,5 +1,8 @@
 //! Aztek's scene graph: dependency graph, transform hierarchy, plugs, node types, naming and the scene document.
 
+#[cfg(test)]
+pub(crate) static GLOBAL_ENGINE_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 pub mod alembic;
 pub mod gpu_cache;
 pub mod skin_layers;

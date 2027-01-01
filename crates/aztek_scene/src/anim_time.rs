@@ -186,6 +186,73 @@ pub(crate) fn play_sound_enabled() -> bool {
     PLAY_SOUND.load(Ordering::Relaxed)
 }
 
+/// How long `play -wait` may block for a range at the engine's current speed before cancelling and returning.
+fn play_wait_timeout(range: &anim::Range, speed: f64) -> std::time::Duration {
+    let span = (range.max - range.min).abs();
+    let fps = anim::fps().max(1e-9);
+    let rate = if speed > 0.0 && speed.is_finite() {
+        fps * speed
+    } else if range.max_speed > 0.0 && range.max_speed.is_finite() {
+        fps * range.max_speed
+    } else {
+        // Free per-frame play-wait advances one frame per 5 ms poll.
+        200.0
+    };
+    let expected = span / rate.max(1e-9);
+    std::time::Duration::from_secs_f64((expected + 2.0).clamp(1.0, 300.0))
+}
+
+/// Poll `done` until it is true or `timeout` passes; used by `play -wait` so a stalled device cannot block a script
+/// forever.
+fn wait_until(mut done: impl FnMut() -> bool, timeout: std::time::Duration) -> bool {
+    let deadline = std::time::Instant::now() + timeout;
+    loop {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        if done() {
+            return true;
+        }
+        if std::time::Instant::now() >= deadline {
+            return false;
+        }
+    }
+}
+
+/// Run the audible `play -wait` path with an explicit timeout. On timeout the engine is stopped and the scene is
+/// left at the last heard frame, with the previous loop mode restored and the command returning an error.
+fn play_wait_audible(s: &mut Session, range: &anim::Range, forward: bool, timeout: std::time::Duration) -> CmdResult {
+    let loop_before = range.loop_mode.clone();
+    let start_frame = anim::frame(&s.graph);
+    anim::set_range(|r| r.loop_mode = "once".into());
+    crate::sound::engine_start(&s.graph, start_frame, forward);
+    set_playing(true, forward);
+    let finished = wait_until(
+        || {
+            let info = crate::sound::clock_step(s);
+            !info.playing && !crate::sound::engine_is_draining()
+        },
+        timeout,
+    );
+    // On completion this consumes the Once stop frame; on timeout it stops the engine at the last heard frame
+    // instead of forcing the range's end.
+    let stopped = crate::sound::engine_stop_at();
+    let frame = stopped
+        .or_else(|| {
+            let snap = crate::sound::engine_snapshot();
+            snap.frame.is_finite().then_some(snap.frame)
+        })
+        .unwrap_or(start_frame);
+    anim::set_frame(&mut s.graph, frame);
+    s.graph.evaluate();
+    anim::set_range(|r| r.loop_mode = loop_before);
+    crate::sound::engine_configure();
+    crate::sound::engine_seek(frame);
+    set_playing(false, forward);
+    if !finished {
+        fail!("play: -wait timed out after {:.1}s", timeout.as_secs_f64());
+    }
+    Ok(Value::Null)
+}
+
 fn play(s: &mut Session, a: &Args) -> CmdResult {
     if a.bool("query") {
         let info = crate::sound::engine_snapshot();
@@ -227,29 +294,14 @@ fn play(s: &mut Session, a: &Args) -> CmdResult {
     let state = a.get("state").and_then(Value::as_bool).unwrap_or(true);
     if a.bool("wait") && state {
         // Runs through the range once, then stops, as -w blocks in the reference. With an audible sound it runs
-        // the engine in real time so the sound is heard; with no sound to play it advances frames directly.
+        // the engine in real time so the sound is heard, bounded by a timeout; with no sound to play it advances
+        // frames directly.
         let r = anim::range();
         let audible = play_sound_enabled() && crate::sound::has_audible_clips(&s.graph);
         if audible {
-            let loop_before = r.loop_mode.clone();
-            anim::set_range(|range| range.loop_mode = "once".into());
-            crate::sound::engine_start(&s.graph, anim::frame(&s.graph), forward);
-            set_playing(true, forward);
-            loop {
-                std::thread::sleep(std::time::Duration::from_millis(5));
-                let info = crate::sound::clock_step(s);
-                if !info.playing && !crate::sound::engine_is_draining() {
-                    break;
-                }
-            }
-            let end = if forward { r.max } else { r.min };
-            anim::set_frame(&mut s.graph, end);
-            s.graph.evaluate();
-            crate::sound::engine_seek(end);
-            anim::set_range(|range| range.loop_mode = loop_before);
-            crate::sound::engine_configure();
-            set_playing(false, forward);
-            return Ok(Value::Null);
+            let speed = crate::sound::engine_snapshot().speed;
+            let timeout = play_wait_timeout(&r, speed);
+            return play_wait_audible(s, &r, forward, timeout);
         }
         crate::sound::engine_stop();
         let by = r.by.abs().max(1e-3);
@@ -274,7 +326,17 @@ fn play(s: &mut Session, a: &Args) -> CmdResult {
         crate::sound::engine_start(&s.graph, start_frame, forward);
         set_playing(true, forward);
     } else {
-        if let Some(frame) = crate::sound::engine_stop_at() {
+        let was_active = was_playing || playing().is_some();
+        let stopped = crate::sound::engine_stop_at();
+        let frame = stopped.or_else(|| {
+            if was_active {
+                let snap = crate::sound::engine_snapshot();
+                snap.frame.is_finite().then_some(snap.frame)
+            } else {
+                None
+            }
+        });
+        if let Some(frame) = frame {
             if frame.is_finite() {
                 anim::set_frame(&mut s.graph, frame);
                 s.graph.evaluate();
@@ -320,19 +382,8 @@ fn playback_options(s: &mut Session, a: &Args) -> CmdResult {
         });
     }
     let num = |n: &str| a.get(n).and_then(Value::as_f64);
+    let explicit_range = ["minTime", "maxTime", "animationStartTime", "animationEndTime"].iter().any(|k| num(k).is_some());
     anim::set_range(|r| {
-        if let Some(v) = num("minTime") {
-            r.min = v;
-        }
-        if let Some(v) = num("maxTime") {
-            r.max = v;
-        }
-        if let Some(v) = num("animationStartTime") {
-            r.anim_start = v;
-        }
-        if let Some(v) = num("animationEndTime") {
-            r.anim_end = v;
-        }
         if let Some(v) = a.get("loop").and_then(Value::as_str) {
             r.loop_mode = v.to_string();
         }
@@ -356,8 +407,6 @@ fn playback_options(s: &mut Session, a: &Args) -> CmdResult {
                 r.more.insert(k.to_string(), v.clone());
             }
         }
-        r.anim_start = r.anim_start.min(r.min);
-        r.anim_end = r.anim_end.max(r.max);
     });
     let old_fps = anim::fps();
     let mut retimed = false;
@@ -367,6 +416,28 @@ fn playback_options(s: &mut Session, a: &Args) -> CmdResult {
             retimed = true;
         }
     }
+    // Explicit range flags are in the new frame rate, so they are applied after retiming existing keys, sounds
+    // and the previous range. Only values not given keep their old moments.
+    if explicit_range {
+        anim::set_range(|r| {
+            if let Some(v) = num("minTime") {
+                r.min = v;
+            }
+            if let Some(v) = num("maxTime") {
+                r.max = v;
+            }
+            if let Some(v) = num("animationStartTime") {
+                r.anim_start = v;
+            }
+            if let Some(v) = num("animationEndTime") {
+                r.anim_end = v;
+            }
+        });
+    }
+    anim::set_range(|r| {
+        r.anim_start = r.anim_start.min(r.min);
+        r.anim_end = r.anim_end.max(r.max);
+    });
     if let Some(v) = num("playbackSpeed") {
         crate::sound::engine_set_speed(v);
     }
@@ -616,8 +687,8 @@ pub fn register(c: &mut Commands<Session>) {
         .flag(f("animationStartTime", "ast", ArgType::Float, "First frame of the whole animation."))
         .flag(f("animationEndTime", "aet", ArgType::Float, "Last frame of the whole animation."))
         .flag(f("loop", "l", ArgType::String, "continuous, once or oscillate.").choices(&["continuous", "once", "oscillate"]))
-        .flag(f("playbackSpeed", "ps", ArgType::Float, "1 for real time, 0 for every frame."))
-        .flag(f("maxPlaybackSpeed", "mps", ArgType::Float, "The most frames per second playback may reach, 0 for no limit."))
+        .flag(f("playbackSpeed", "ps", ArgType::Float, "1 for real time, 0 for Play Every Frame (one frame per clock step, never skipped)."))
+        .flag(f("maxPlaybackSpeed", "mps", ArgType::Float, "The most frames per second playback may reach, 0 for no limit; with playbackSpeed 0, caps at this multiple of the scene frame rate."))
         .flag(f("framesPerSecond", "fps", ArgType::Float, "Frames per second (24 by default, film)."))
         .flag(f("by", "by", ArgType::Float, "Frames between played frames."))
         .flag(f("view", "v", ArgType::String, "Which views update during playback: all or active.").choices(&["all", "active"]))
@@ -640,7 +711,7 @@ pub fn register(c: &mut Commands<Session>) {
         ))
         .flag(f("forward", "f", ArgType::Bool, "Play forwards (on by default)."))
         .flag(f("state", "st", ArgType::Bool, "Playing or not."))
-        .flag(f("wait", "w", ArgType::Bool, "Play through before returning."))
+        .flag(f("wait", "w", ArgType::Bool, "Play through before returning, bounded by a timeout; leaves the last heard frame."))
         .flag(f("record", "rec", ArgType::Bool, "Accepted for existing scripts: there are no dynamics to record."))
         .flag(f("sound", "s", ArgType::String, "The sound (audio node) played along: the one the time slider shows."))
         .flag(f("playSound", "ps", ArgType::Bool, "Whether the sound plays along during playback (on)."))
@@ -699,4 +770,89 @@ pub fn register(c: &mut Commands<Session>) {
 /// Metres in one stored unit: what's stored is centimetres, whatever the scene shows.
 pub fn metres_per_unit() -> f64 {
     0.01
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn play_wait_helpers_time_out_and_bound_the_range() {
+        let started = std::time::Instant::now();
+        assert!(!wait_until(|| false, std::time::Duration::from_millis(12)), "a stuck wait reports timeout");
+        assert!(started.elapsed() >= std::time::Duration::from_millis(8));
+        let mut polls = 0;
+        assert!(wait_until(
+            || {
+                polls += 1;
+                polls >= 2
+            },
+            std::time::Duration::from_millis(500)
+        ));
+        let range = || anim::Range {
+            min: 1.0,
+            max: 121.0,
+            anim_start: 1.0,
+            anim_end: 200.0,
+            loop_mode: "once".into(),
+            speed: 1.0,
+            default_in: anim::Tangent::Auto,
+            default_out: anim::Tangent::Auto,
+            default_weighted: false,
+            by: 1.0,
+            view: "all".into(),
+            max_speed: 0.0,
+            preroll: 0.0,
+            more: Default::default(),
+        };
+        let realtime = play_wait_timeout(&range(), 1.0);
+        assert!(realtime >= std::time::Duration::from_secs(5) && realtime <= std::time::Duration::from_secs(7), "{realtime:?}");
+        let mut capped = range();
+        capped.max_speed = 1.0;
+        let capped_time = play_wait_timeout(&capped, 0.0);
+        assert!(capped_time >= std::time::Duration::from_secs(5) && capped_time <= std::time::Duration::from_secs(7), "{capped_time:?}");
+        assert!(play_wait_timeout(&range(), 0.0) >= std::time::Duration::from_secs(1));
+    }
+
+    #[test]
+    fn audible_play_wait_timeout_cancels_restores_loop_and_keeps_the_heard_frame() {
+        let _engine = crate::GLOBAL_ENGINE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let path = std::env::temp_dir().join(format!("anim_wait_timeout_{}.wav", std::process::id())).to_string_lossy().replace('\\', "/");
+        let mut bytes = b"RIFF".to_vec();
+        let data: Vec<u8> = vec![0u8; 160]; // 80 silent 16-bit mono samples at 8 kHz.
+        bytes.extend_from_slice(&(36u32 + data.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(b"WAVEfmt ");
+        bytes.extend_from_slice(&16u32.to_le_bytes());
+        bytes.extend_from_slice(&1u16.to_le_bytes());
+        bytes.extend_from_slice(&1u16.to_le_bytes());
+        bytes.extend_from_slice(&8000u32.to_le_bytes());
+        bytes.extend_from_slice(&16000u32.to_le_bytes());
+        bytes.extend_from_slice(&2u16.to_le_bytes());
+        bytes.extend_from_slice(&16u16.to_le_bytes());
+        bytes.extend_from_slice(b"data");
+        bytes.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        bytes.extend(data);
+        std::fs::write(&path, bytes).unwrap();
+        let mut s = Session::new();
+        fn run(s: &mut Session, name: &str, call: Value) -> Value {
+            s.run(name, call).unwrap_or_else(|e| panic!("{name}: {e}"))
+        }
+        run(&mut s, "currentUnit", json!({"time": "film", "updateAnimation": false}));
+        crate::sound::engine_reset(1.0);
+        run(&mut s, "play", json!({"playSound": true}));
+        run(&mut s, "sound", json!({"file": path, "offset": 1.0, "name": "tone"}));
+        run(&mut s, "playbackOptions", json!({"minTime": 1.0, "maxTime": 100.0, "loop": "continuous", "playbackSpeed": 0.0, "maxPlaybackSpeed": 0.0}));
+        run(&mut s, "currentTime", json!({"args": [1.0]}));
+        let range = anim::range();
+        let result = play_wait_audible(&mut s, &range, true, std::time::Duration::from_millis(20));
+        assert!(result.is_err(), "a range that cannot finish in the timeout fails instead of hanging");
+        assert_eq!(s.run("playbackOptions", json!({"query": true, "queried": ["loop"]})).unwrap(), json!("continuous"));
+        assert_eq!(s.run("play", json!({"query": true, "queried": ["state"]})).unwrap(), json!(false));
+        let now = s.run("currentTime", json!({"query": true})).unwrap().as_f64().unwrap();
+        assert!(now >= 1.0 && now < 100.0, "timeout leaves the last heard frame, not the range end: {now}");
+        assert!(!crate::sound::engine_is_playing());
+        run(&mut s, "playbackOptions", json!({"minTime": 1.0, "maxTime": 120.0, "loop": "continuous", "playbackSpeed": 1.0, "maxPlaybackSpeed": 0.0}));
+        crate::sound::engine_reset(1.0);
+        let _ = std::fs::remove_file(&path);
+    }
 }

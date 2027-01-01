@@ -185,23 +185,38 @@ pub fn trax(g: &Graph) -> Value {
     json!(out)
 }
 
-/// The Soundtrack's tracks, each with the sound clips on it, in order.
-pub fn tracks(g: &Graph) -> Value {
+/// The Soundtrack's tracks from an existing `trax` list: each track's clips are sorted along the timeline.
+pub fn tracks_from_trax(list: &Value) -> Value {
     let mut by_track: BTreeMap<i64, Vec<Value>> = BTreeMap::new();
-    if let Value::Array(list) = trax(g) {
+    if let Value::Array(list) = list {
         for item in list {
             let track = item.get("track").and_then(Value::as_i64).unwrap_or(0).max(0);
-            by_track.entry(track).or_default().push(item);
+            by_track.entry(track).or_default().push(item.clone());
         }
     }
     let out: Vec<Value> = by_track
         .into_iter()
-        .map(|(track, sounds)| {
+        .map(|(track, mut sounds)| {
+            sounds.sort_by(|a, b| {
+                let key = |v: &Value| {
+                    (
+                        v.get("start").and_then(Value::as_f64).unwrap_or(0.0),
+                        v.get("offset").and_then(Value::as_f64).unwrap_or(0.0),
+                        v.get("name").and_then(Value::as_str).unwrap_or("").to_string(),
+                    )
+                };
+                key(a).partial_cmp(&key(b)).unwrap_or(std::cmp::Ordering::Equal)
+            });
             let name = if track == 0 { "Soundtrack".to_string() } else { format!("Soundtrack {}", track + 1) };
             json!({ "index": track, "name": name, "sounds": sounds })
         })
         .collect();
     json!(out)
+}
+
+/// The Soundtrack's tracks, each with the sound clips on it sorted by timeline start.
+pub fn tracks(g: &Graph) -> Value {
+    tracks_from_trax(&trax(g))
 }
 
 /// The clips the mixer schedules, resolved at the scene's current frame rate.
@@ -263,20 +278,34 @@ pub fn transport_settings() -> TransportSettings {
         fps: crate::anim::fps(),
         loop_mode: LoopMode::from_name(&r.loop_mode),
         speed: r.speed,
+        max_speed: r.max_speed,
         sound_enabled: crate::anim_time::play_sound_enabled(),
     }
 }
 
 static SOUND_DIRTY: AtomicBool = AtomicBool::new(false);
 
+fn clear_playback() {
+    SOUND_DIRTY.store(false, Ordering::Relaxed);
+    crate::anim_time::reset_playing();
+    audio::reset(crate::anim::range().min, &transport_settings());
+}
+
 /// Watch the graph for sound changes so a playing engine picks up mute, source range, offset and moved clips.
+/// Clearing is heard immediately even inside a batch, so `scene_file::deserialize` and batched clears stop playback
+/// instead of coalescing to a plain Reset.
 pub fn install(g: &mut Graph) {
+    g.add_listener(
+        Arc::new(|_g, change, _id| {
+            if change == Change::Cleared {
+                clear_playback();
+            }
+        }),
+        true,
+    );
     g.add_listener(
         Arc::new(|g, change, id| {
             if change == Change::Cleared {
-                SOUND_DIRTY.store(false, Ordering::Relaxed);
-                crate::anim_time::reset_playing();
-                audio::reset(crate::anim::range().min, &transport_settings());
                 return;
             }
             let dirty = match change {
@@ -353,11 +382,15 @@ pub fn engine_tick() -> TransportSnapshot {
     audio::tick()
 }
 
+pub fn engine_clock_tick() -> TransportSnapshot {
+    audio::clock_tick()
+}
+
 /// One playback-clock step for the shell and `play -wait`: refresh changed clips, advance the transport, move the
 /// scene to its frame and keep the play state in step.
 pub fn clock_step(s: &mut Session) -> TransportSnapshot {
     refresh_if_dirty(&s.graph);
-    let info = engine_tick();
+    let info = engine_clock_tick();
     if info.frame.is_finite() {
         let now = crate::anim::frame(&s.graph);
         if (now - info.frame).abs() > 1e-9 {
@@ -561,7 +594,7 @@ pub fn register(c: &mut Commands<Session>) {
     c.register(
         CommandDef::<Session>::new(
             "aztekAudioSpeed",
-            "For the shell: the playback speed multiplier (0 for playback that does not drop frames, 1 real time, 0.5 half, 2 twice).",
+            "For the shell: the playback speed multiplier (0 for Play Every Frame, one frame per clock step without dropping frames; 1 real time, 0.5 half, 2 twice).",
             |_s, a| {
                 let v = a.get("value").and_then(Value::as_f64).unwrap_or(1.0);
                 engine_set_speed(v);

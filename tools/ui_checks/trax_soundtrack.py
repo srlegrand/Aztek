@@ -100,22 +100,61 @@ def phase_trax():
         QTest.qWait(200)
         check("M unmutes it again", cmds.sound("lead", query=True, mute=True) is False)
 
-        # Drag the right edge past the WAV's 24-frame length: sourceEnd stays at the file length.
+        # Set a short source range, then drag its right edge past the WAV's 24-frame length: sourceEnd grows from
+        # 20 to the file's 24 and length from 8 to 12 (an actual change, not just a pass-through bound).
         app.processEvents()
-        end = cmds.sound("lead", query=True, offset=True) + cmds.sound("lead", query=True, length=True)
+        cmds.sound("lead", edit=True, sourceStart=12, sourceEnd=20)
+        QTest.qWait(200)
+        app.processEvents()
+        canvas = [w for w in app.allWidgets() if w.objectName() == "traxCanvas"][0]
+        tpp, x_of = geometry(canvas)
+        off = cmds.sound("lead", query=True, offset=True)
+        length_before = cmds.sound("lead", query=True, length=True)
+        end = off + length_before
         right = int(x_of(end)) - 3
         QTest.mousePress(canvas, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(right, 56))
         QTest.mouseMove(canvas, QtCore.QPoint(right + 220, 56))
         QTest.mouseRelease(canvas, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(right + 220, 56))
         QTest.qWait(250)
         se = cmds.sound("lead", query=True, sourceEnd=True)
-        off = cmds.sound("lead", query=True, offset=True)
         length = cmds.sound("lead", query=True, length=True)
-        check("right trim clamps sourceEnd to the WAV length", se <= 24.0 + 1e-6 and length <= 24.0 + 1e-6 and off + length <= off + 24.0 + 1e-6, (se, length, off))
+        check("right trim grows sourceEnd to the WAV length and actually changes it",
+              near(length_before, 8.0, 1e-4) and near(se, 24.0, 0.05) and near(length, 12.0, 0.05), (length_before, se, length))
+
+        # Drag the right edge left again: sourceEnd and length shrink.
+        app.processEvents()
+        canvas = [w for w in app.allWidgets() if w.objectName() == "traxCanvas"][0]
+        tpp, x_of = geometry(canvas)
+        end = off + length
+        right = int(x_of(end)) - 3
+        QTest.mousePress(canvas, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(right, 56))
+        QTest.mouseMove(canvas, QtCore.QPoint(right - 120, 56))
+        QTest.mouseRelease(canvas, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(right - 120, 56))
+        QTest.qWait(250)
+        se2 = cmds.sound("lead", query=True, sourceEnd=True)
+        length2 = cmds.sound("lead", query=True, length=True)
+        check("right trim shorter changes sourceEnd and length", se2 < 23.5 and length2 < 11.5 and length2 >= 1.0 - 1e-6, (se2, length2))
+
+        # Drag far past the start: a sound keeps at least one source frame, never an empty or inverted range.
+        app.processEvents()
+        canvas = [w for w in app.allWidgets() if w.objectName() == "traxCanvas"][0]
+        tpp, x_of = geometry(canvas)
+        end = off + length2
+        right = int(x_of(end)) - 3
+        QTest.mousePress(canvas, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(right, 56))
+        QTest.mouseMove(canvas, QtCore.QPoint(right - 1200, 56))
+        QTest.mouseRelease(canvas, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(right - 1200, 56))
+        QTest.qWait(250)
+        se3 = cmds.sound("lead", query=True, sourceEnd=True)
+        length3 = cmds.sound("lead", query=True, length=True)
+        ss3 = cmds.sound("lead", query=True, sourceStart=True)
+        check("right trim refuses an empty source range", near(se3, ss3 + 1.0, 1e-4) and near(length3, 1.0, 1e-4), (ss3, se3, length3))
 
         # Delete the selected sound.
         app.processEvents()
-        QTest.mouseClick(canvas, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(int(x_of(off + 2)), 64))
+        canvas = [w for w in app.allWidgets() if w.objectName() == "traxCanvas"][0]
+        tpp, x_of = geometry(canvas)
+        QTest.mouseClick(canvas, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(int(x_of(off + 0.5)), 64))
         QTest.keyClick(canvas, QtCore.Qt.Key_Delete)
         QTest.qWait(250)
         check("Delete removes the selected sound", "lead" not in cmds.ls(type="audio") and "step" in cmds.ls(type="audio"), cmds.ls(type="audio"))
@@ -141,6 +180,7 @@ def phase_marquee():
         # Select the Soundtrack sound on row 0 (below the character header and its one track row: y 44..70).
         QTest.mouseClick(canvas, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(int(x_of(8)), 58))
         QTest.qWait(150)
+        scheduler = cmds.ls(type="clipScheduler")[0]
         # Shift-marquee the character clip on its track row (y 19..41), which must take selection away from the sound.
         QTest.mousePress(canvas, QtCore.Qt.LeftButton, QtCore.Qt.ShiftModifier, QtCore.QPoint(int(x_of(0)), 22))
         QTest.mouseMove(canvas, QtCore.QPoint(int(x_of(26)), 40))
@@ -148,7 +188,26 @@ def phase_marquee():
         QTest.qWait(200)
         QTest.keyClick(canvas, QtCore.Qt.Key_Delete)
         QTest.qWait(250)
-        check("shift-marquee clip selection clears the sound selection so Delete removes the clip", "ghost" in cmds.ls(type="audio"), cmds.ls(type="audio"))
+        rows = cmds.clipSchedule(scheduler, query=True)
+        check("shift-marquee clip selection clears the sound selection so Delete removes the clip",
+              "ghost" in cmds.ls(type="audio") and len(rows) == 0, (cmds.ls(type="audio"), rows))
+
+        # Re-add a character clip, select the sound, then press A (select all clips). Delete must remove the
+        # selected clips, not the sound that was selected before A.
+        cmds.clip("hero_c", name="walk2", startTime=1, endTime=24)
+        QTest.qWait(300)
+        app.processEvents()
+        canvas = [w for w in app.allWidgets() if w.objectName() == "traxCanvas"][0]
+        tpp, x_of = geometry(canvas)
+        QTest.mouseClick(canvas, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(int(x_of(8)), 58))
+        QTest.qWait(150)
+        QTest.keyClick(canvas, QtCore.Qt.Key_A)
+        QTest.qWait(150)
+        QTest.keyClick(canvas, QtCore.Qt.Key_Delete)
+        QTest.qWait(250)
+        rows = cmds.clipSchedule(scheduler, query=True)
+        check("Key_A select-all clears the sound selection so Delete removes clips, not the sound",
+              "ghost" in cmds.ls(type="audio") and len(rows) == 0, (cmds.ls(type="audio"), rows))
         QtCore.QTimer.singleShot(200, phase_fps)
     except Exception:
         log("FAIL phase_marquee " + traceback.format_exc())

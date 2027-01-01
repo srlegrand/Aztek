@@ -283,6 +283,7 @@ private:
     void update_title();
     void toggle_play(int dir);
     void stop_play();
+    int play_timer_interval();
     void sync_time_range();
     // The Range Slider's Character Set and Anim Layer selectors, backed by currentCharacters and the animation
     // layers. Choosing one writes the same state the editors and commands read.

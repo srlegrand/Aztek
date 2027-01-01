@@ -1618,11 +1618,7 @@ void TraxCanvas::keyPressEvent(QKeyEvent* e) {
     if (e->key() == Qt::Key_F) {
         frame_all();
     } else if (e->key() == Qt::Key_A) {
-        sel_.clear();
-        for (int ci = 0; ci < chars_.size(); ++ci)
-            for (int ki = 0; ki < chars_[ci].clips.size(); ++ki) sel_.insert({ci, ki});
-        sync_selection();
-        update();
+        select_all();
     } else if (e->key() == Qt::Key_M && sel_sound_ >= 0) {
         toggle_sound_mute();
     } else if (e->key() == Qt::Key_Delete || e->key() == Qt::Key_Backspace) {
