@@ -245,21 +245,26 @@ pub(crate) fn channel_state(g: &Graph, p: &PlugRef) -> &'static str {
 }
 
 /// Whether a Channel Box channel can take the virtual slider: not locked, not driven by a plain connection or a
-/// display layer, while animation curves and layer, mute or clip-channel routing, which setAttr holds at the current
-/// frame, slide.
-pub(crate) fn channel_slideable(g: &Graph, plug: &str) -> bool {
+/// display layer, and driven only by the animation sources `setAttr` holds at the current frame (curves, layer/mute
+/// routing, clip channels). PairBlend, choice, constraint and IK drivers do not hold the channel's value and stay out.
+pub fn channel_slideable(g: &Graph, plug: &str) -> bool {
     let Ok(p) = g.plug(plug) else { return true };
     if g.is_locked(&p) || aztek_scene::draw_style::driven_by_layer(g, &p) {
         return false;
     }
-    let src = g.source(&p).or_else(|| if p.component >= 0 { g.source(&p.whole()) } else { None });
-    let Some(src) = src else { return true };
-    let node = src.node;
-    aztek_scene::anim::is_curve(g, node)
-        || aztek_scene::anim_layers::is_routing(g, node)
-        || aztek_scene::characters::is_clip_channel(g, node)
-        || aztek_scene::anim::curve_of(g, &p).is_some()
-        || !aztek_scene::anim_layers::chain(g, &p).is_empty()
+    if let Some(src) = g.source(&p) {
+        // A whole vector takes setAttr's vector driven hook, which holds only through layer/mute routing.
+        if p.component < 0 && g.attr(&p).ty == PlugType::Vec3 {
+            return aztek_scene::anim_layers::is_routing(g, src.node);
+        }
+        return aztek_scene::anim::holds(g, &src);
+    }
+    if p.component >= 0 {
+        if let Some(src) = g.source(&p.whole()) {
+            return aztek_scene::anim_layers::is_routing(g, src.node);
+        }
+    }
+    true
 }
 
 /// The selected clips in the Trax Editor, as the Graph Editor sees them: scheduled clips only.

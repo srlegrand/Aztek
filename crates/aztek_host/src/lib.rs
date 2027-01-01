@@ -537,7 +537,10 @@ pub extern "C" fn aztek_query(what: *const c_char, arg: *const c_char) -> *mut c
     let (what, arg) = (cstr(what), cstr(arg));
     with(|h| {
         let c = &mut h.core;
-        c.s.graph.evaluate();
+        // Choosing which channels may slide reads connections and locks only; a drag asks on every move.
+        if what != "uiChannelSlideable" {
+            c.s.graph.evaluate();
+        }
         out_json(match what.as_str() {
             "outliner" => query::outliner(c, &arg),
             "channelBox" => {
@@ -1063,7 +1066,7 @@ pub extern "C" fn aztek_view_set(id: i32, key: *const c_char, value: *const c_ch
             let keep = if on.contains(&id) { Some(id) } else { on.iter().copied().min() };
             for i in on.into_iter().filter(|&i| Some(i) != keep) {
                 use_view(h, i, |core, view| {
-                    let before = view.get("haroldState")["before"].clone();
+                    let before = view.get(core, "haroldState")["before"].clone();
                     view.set(core, "renderer", &before);
                 });
             }
@@ -1075,7 +1078,7 @@ pub extern "C" fn aztek_view_set(id: i32, key: *const c_char, value: *const c_ch
 #[no_mangle]
 pub extern "C" fn aztek_view_get(id: i32, key: *const c_char) -> *mut c_char {
     let key = cstr(key);
-    with(|h| out_json(use_view(h, id, |_, v| v.get(&key)).unwrap_or(Value::Null)))
+    with(|h| out_json(use_view(h, id, |core, v| v.get(core, &key)).unwrap_or(Value::Null)))
 }
 
 /// Whether a view drawn by Harold has more to show: 1 to draw it again, 0 not yet, -1 when another renderer draws it.

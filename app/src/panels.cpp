@@ -851,17 +851,21 @@ void fill_edit_menu(QMenu* m, const QString& node, std::function<void()> refresh
         if (ok && !to.isEmpty() && to != a) {
             exec("renameAttr", QJsonObject{{"args", QJsonArray{node + "." + a, to}}});
             g_channel_sel = {to};
+            g_input_plugs.clear();
+            g_channel_anchor = to;
+            restyle_channel_labels();
             refresh();
         }
     })->setEnabled(g_channel_sel.size() == 1 && have);
     QAction* dup = m->addAction("Duplicate Attribute");
     dup->setEnabled(false);
     dup->setToolTip("Not in Aztek yet.");
-    m->addAction("Delete Attributes", [node] {
+    m->addAction("Delete Attributes", [node, refresh] {
         exec_quiet("undoInfo", QJsonObject{{"openChunk", true}});
         for (const QString& a : g_channel_sel) exec("deleteAttr", QJsonObject{{"args", QJsonArray{node + "." + a}}});
         exec_quiet("undoInfo", QJsonObject{{"closeChunk", true}});
-        g_channel_sel.clear();
+        clear_channel_selection();
+        refresh();
     })->setEnabled(any);
     // Assets (containers) are not in Aztek: these stay off.
     for (const char* label : {"Publish to Asset", "Unpublish from Asset", "Lock Unpublished Attributes", "Unlock Unpublished Attributes"}) {

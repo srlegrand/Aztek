@@ -22,8 +22,10 @@ driver = work / "driver.py"
 mel = work / "driver.mel"
 
 driver.write_text(r'''
+import json
 import os
 import traceback
+import _aztek
 from PySide6 import QtCore, QtGui, QtWidgets
 from PySide6.QtTest import QTest
 import maya.cmds as cmds
@@ -136,6 +138,35 @@ def drag_middle(w, dx, dy, start=None):
 def drag_rotate(w, dx=120):
     v = viewport(w)
     drag_middle(w, dx, 0, (v.width() * 0.5, v.height() * 0.5 + 140.0))
+
+
+def manip_handle(w, attr):
+    v = viewport(w)
+    data = json.loads(_aztek.node_manip_widget(int(v.property("viewId"))))
+    return next((h for h in data.get("handles", [])
+                 if h.get("attr") == attr and h.get("screenLogical")), None)
+
+
+def channel_edit_action(w, label):
+    cb = next((x for x in w.findChildren(QtWidgets.QWidget)
+               if x.isVisible() and x.objectName() == "channelBox"), None)
+    if cb is None:
+        return None
+    edit = next((m for m in cb.findChildren(QtWidgets.QMenu)
+                 if m.title().replace("&", "") == "Edit"), None)
+    if edit is None:
+        return None
+    edit.aboutToShow.emit()
+    wait(100)
+    return next((a for a in edit.actions() if a.text().replace("&", "") == label), None)
+
+
+def rename_in_dialog(name):
+    for top in app.topLevelWidgets():
+        if isinstance(top, QtWidgets.QInputDialog) and top.isVisible():
+            top.setTextValue(name)
+            top.accept()
+            return
 
 
 def drag_left(w, dx, dy, start=None):
@@ -273,9 +304,12 @@ def run():
               abs(float(cmds.getAttr("keyed.translateX")) - 2.0) < 1e-4,
               cmds.getAttr("keyed.translateX"))
 
-        # A picked INPUTS channel lights its Show Manipulator handle; a viewport click lets it go too.
+        # A picked INPUTS channel lights its Show Manipulator handle; dragging it keeps the pick, and a viewport click
+        # lets both go.
         cmds.select("box", replace=True)
         wait(220)
+        mel_q("viewFit")
+        wait(300)
         mel_q("ShowManipulators")
         wait(280)
         button = input_node_button(w, "polyCube1")
@@ -289,6 +323,20 @@ def run():
                 QTest.mouseClick(label, QtCore.Qt.LeftButton)
                 wait(220)
                 check("INPUTS channel is picked", history_picks() == ["width"], history_picks())
+                handle = manip_handle(w, "width")
+                check("INPUTS Show Manipulator width handle is shown", handle is not None)
+                if handle is not None:
+                    v = viewport(w)
+                    hx, hy = handle["screenLogical"]
+                    cx, cy = v.width() * 0.5, v.height() * 0.5
+                    ux, uy = hx - cx, hy - cy
+                    length = max((ux * ux + uy * uy) ** 0.5, 1.0)
+                    width_before = float(cmds.getAttr("polyCube1.width"))
+                    drag_left(w, 60 * ux / length, 60 * uy / length, (hx, hy))
+                    check("left drag on the INPUTS Show Manipulator handle changes width",
+                          abs(float(cmds.getAttr("polyCube1.width")) - width_before) > 0.05,
+                          (width_before, cmds.getAttr("polyCube1.width")))
+                    check("INPUTS handle drag keeps the picked channel", history_picks() == ["width"], history_picks())
                 width_before = float(cmds.getAttr("polyCube1.width"))
                 v = viewport(w)
                 drag_point = (v.width() * 0.12, v.height() * 0.88)
@@ -387,6 +435,61 @@ def run():
         check("Alt+click in the view keeps the picked channel", picks() == ["tx"], picks())
         cmds.setAttr("box.translateX", lock=False)
 
+        # A keyed pairBlend-driven channel does not swallow the drag: it falls through to the manipulator.
+        mel_q("polyCube -n pbBox; pairBlend -n pbBlend -node pbBox -attribute translate; "
+              "setAttr pbBlend.weight 0; setKeyframe -t 1 -v 2 pbBox.tx; currentTime 1; select -r pbBox;")
+        wait(420)
+        check("keyed pairBlend channel has its keyed value",
+              abs(float(cmds.getAttr("pbBox.translateX")) - 2.0) < 1e-4, cmds.getAttr("pbBox.translateX"))
+        QTest.mouseClick(channel_label(w, "translateX"), QtCore.Qt.LeftButton)
+        wait(220)
+        check("pairBlend translateX picked", picks() == ["tx"], picks())
+        mel_q("manipRotateContext -e -ah 1 Rotate")
+        mel_q("RotateTool")
+        wait(420)
+        cmds.setAttr("pbBox.rotateY", 0)
+        drag_rotate(w)
+        check("keyed pairBlend channel falls through to the manipulator",
+              abs(float(cmds.getAttr("pbBox.rotateY"))) > 1e-3 and
+              abs(float(cmds.getAttr("pbBox.translateX")) - 2.0) < 1e-4,
+              (cmds.getAttr("pbBox.translateX"), cmds.getAttr("pbBox.rotateY")))
+
+        # Edit Attribute and Delete Attributes resync the host picks.
+        cmds.select("box", replace=True)
+        mel_q("addAttr -ln customA -at double -k 1 -dv 1 box;")
+        wait(360)
+        QTest.mouseClick(channel_label(w, "customA"), QtCore.Qt.LeftButton)
+        wait(220)
+        check("added custom attribute picked", picks() == ["customA"], picks())
+        action = channel_edit_action(w, "Edit Attribute")
+        check("Edit Attribute action is available", action is not None)
+        if action is not None:
+            QtCore.QTimer.singleShot(140, lambda: rename_in_dialog("renamedA"))
+            action.trigger()
+            wait(420)
+            check("Edit Attribute renames the attribute",
+                  bool(cmds.attributeQuery("renamedA", node="box", exists=True)))
+            check("Edit Attribute resyncs the host picks", picks() == ["renamedA"], picks())
+            label = channel_label(w, "renamedA")
+            check("Edit Attribute keeps the renamed channel picked",
+                  label is not None and bool(label.property("picked")))
+        mel_q("polyCube -n box2; addAttr -ln doomedA -at double -k 1 box box2; select -r box;")
+        wait(460)
+        QTest.mouseClick(channel_label(w, "doomedA"), QtCore.Qt.LeftButton)
+        wait(220)
+        check("attribute to delete picked", picks() == ["doomedA"], picks())
+        action = channel_edit_action(w, "Delete Attributes")
+        check("Delete Attributes action is available", action is not None)
+        if action is not None:
+            action.trigger()
+            wait(460)
+            check("Delete Attributes removes the attribute",
+                  not bool(cmds.attributeQuery("doomedA", node="box", exists=True)))
+            check("Delete Attributes clears the host picks", picks() == [], picks())
+            cmds.select("box2", replace=True)
+            wait(360)
+            check("deleted pick does not carry to another object with that attribute", picks() == [], picks())
+
         check("no check failures", not failures, failures)
     except Exception:
         log("FAIL exception\n" + traceback.format_exc())
@@ -421,5 +524,6 @@ try:
     ok = bool(lines) and lines[-1] == "DONE PASS" and not any(line.startswith("FAIL") for line in lines)
     print("channel_box_middle_mouse: " + ("PASS" if ok else "FAIL") + " (" + str(work) + ")")
 finally:
-    shutil.rmtree(work, ignore_errors=True)
+    if ok:
+        shutil.rmtree(work, ignore_errors=True)
 sys.exit(0 if ok else 1)

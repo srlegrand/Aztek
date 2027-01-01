@@ -3306,7 +3306,7 @@ impl View {
         self.needs_redraw = true;
     }
 
-    pub fn get(&self, key: &str) -> Value {
+    pub fn get(&self, core: &crate::core::Core, key: &str) -> Value {
         match key {
             "camera" => json!(self.cam_node),
             "tool" => json!(format!("{:?}", self.vp.tool).to_lowercase()),
@@ -3345,7 +3345,7 @@ impl View {
             "haroldResolution" => json!((self.harold_scale * 100.0).round()),
             "grid" => json!(self.show_grid),
             "dragging" => json!(self.vp.drag.is_some() || self.nav.is_some() || self.marquee.is_some()),
-            "manipDrag" => json!(self.vp.drag.is_some()),
+            "manipDrag" => json!(self.vp.drag.is_some() || core.node_manip.grabbing()),
             "brushDragged" => json!(self.brush_dragged),
             "camState" => {
                 let c = &self.vp.cam;
