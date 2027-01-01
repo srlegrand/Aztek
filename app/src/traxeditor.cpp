@@ -1931,14 +1931,21 @@ void TraxEditor::build_menus(QMenuBar* mb) {
 }
 
 void TraxEditor::add_clip_actions(QMenu* m) {
-    const QString sound_name = canvas_->selected_sound_name();
-    if (!sound_name.isEmpty()) {
+    // Sound actions live in one submenu so the top Edit menu has them from startup (when nothing is selected yet)
+    // and the context menu does not grow three extra entries every time a Soundtrack clip is picked.
+    auto* sound = m->addMenu("Sound");
+    QObject::connect(sound, &QMenu::aboutToShow, this, [this, sound] {
+        sound->clear();
+        const QString sound_name = canvas_->selected_sound_name();
+        if (sound_name.isEmpty()) {
+            sound->addAction("Select a Soundtrack clip")->setEnabled(false);
+            return;
+        }
         const bool muted = canvas_->selected_sound_muted();
-        m->addAction(muted ? "Unmute Sound" : "Mute Sound", [this] { canvas_->toggle_sound_mute(); });
-        m->addAction("Delete Sound", [this] { canvas_->delete_selected(); });
-        m->addAction("Select Sound Node", [this, sound_name] { exec("select", QJsonObject{{"args", QJsonArray{sound_name}}, {"replace", true}}); });
-        m->addSeparator();
-    }
+        sound->addAction(muted ? "Unmute Sound" : "Mute Sound", [this] { canvas_->toggle_sound_mute(); });
+        sound->addAction("Delete Sound", [this] { canvas_->delete_selected(); });
+        sound->addAction("Select Sound Node", [this, sound_name] { exec("select", QJsonObject{{"args", QJsonArray{sound_name}}, {"replace", true}}); });
+    });
     auto* channels = m->addMenu("Clip Channels");
     connect(channels, &QMenu::aboutToShow, this, [this, channels] {
         qDeleteAll(channels->findChildren<QMenu*>(QString(), Qt::FindDirectChildrenOnly));

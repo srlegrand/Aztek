@@ -81,6 +81,8 @@ def phase_once():
         cmds.playbackOptions(minTime=1, maxTime=120, loop="continuous", playbackSpeed=1, maxPlaybackSpeed=0)
         QtCore.QTimer.singleShot(200, phase_timing)
     except Exception:
+        global failed
+        failed = True
         log("FAIL phase_once " + traceback.format_exc())
         finish()
 
@@ -192,10 +194,62 @@ def phase_timing():
             check("Max Real-time preference passes the scene frame rate as maxPlaybackSpeed", False, invoked)
         if popup is not None:
             popup.hide()
+
+        # Max Real-time cap follows a Time Unit change 24 -> 25 fps instead of staying at the old 24 fps cap, and
+        # the menu marks Max Real-time only when the cap matches the scene rate.
+        fps = [x for x in QtWidgets.QApplication.instance().allWidgets() if x.objectName() == "fpsBox"][0]
+        i25 = fps.findData(25.0)
+        if i25 < 0:
+            i25 = 1
+        fps.setCurrentIndex(i25)
+        fps.activated.emit(i25)
+        QTest.qWait(250)
+        fps_now = float(cmds.playbackOptions(query=True, framesPerSecond=True))
+        sp = float(cmds.playbackOptions(query=True, playbackSpeed=True))
+        mp = float(cmds.playbackOptions(query=True, maxPlaybackSpeed=True))
+        invoked = w.metaObject().invokeMethod(w, "make_time_slider_menu")
+        popup2 = w.property("timeSliderMenu") if invoked else None
+        mr2 = find_action(popup2, "Play Every Frame, Max Real-time") if popup2 is not None else None
+        check("Time Unit 24->25 moves the Max Real-time cap to 25 and keeps the menu checked",
+              near(fps_now, 25.0) and near(sp, 0.0) and near(mp, 25.0, 1e-9) and mr2 is not None and mr2.isChecked(),
+              (fps_now, sp, mp, bool(mr2 and mr2.isChecked())))
+        if popup2 is not None:
+            popup2.hide()
+        cmds.currentTime(1)
+        cmds.play(state=True, forward=True)
+        QTest.qWait(250)
+        timer = play_timer_status()
+        status = cmds.aztekSoundEngineStatus()
+        check("25 fps Max Real-time timer is 40 ms and per-frame capped",
+              timer[0] and timer[1] == 40 and status.get("perFrame") is True and near(float(status.get("fps", 0)), 25.0),
+              (timer, status.get("perFrame"), status.get("fps")))
+        t0 = float(cmds.currentTime(query=True))
+        QTest.qWait(600)
+        t1 = float(cmds.currentTime(query=True))
+        delta_25 = t1 - t0
+        check("25 fps Max Real-time advances near 25 frames a second", 8.0 <= delta_25 <= 25.0, delta_25)
+        cmds.play(state=False)
+        QTest.qWait(150)
+        # Restore 24 fps and the Real-time preference; the cap and menu follow back.
+        fps.setCurrentIndex(0)
+        fps.activated.emit(0)
+        QTest.qWait(200)
+        invoked = w.metaObject().invokeMethod(w, "make_time_slider_menu")
+        popup3 = w.property("timeSliderMenu") if invoked else None
+        real = find_action(popup3, "Real-time") if popup3 is not None else None
+        if real is not None:
+            real.trigger()
+        if popup3 is not None:
+            popup3.hide()
+        QTest.qWait(150)
+        sp = float(cmds.playbackOptions(query=True, playbackSpeed=True))
+        mp = float(cmds.playbackOptions(query=True, maxPlaybackSpeed=True))
+        check("restoring 24 fps and Real-time restores playback speed 1 and an unlimited cap", near(sp, 1.0, 1e-9) and near(mp, 0.0, 1e-9), (sp, mp))
         cmds.playbackOptions(playbackSpeed=1, maxPlaybackSpeed=0)
         QTest.qWait(100)
         finish()
     except Exception:
+        failed = True
         log("FAIL phase_timing " + traceback.format_exc())
         finish()
 

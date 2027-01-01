@@ -77,6 +77,16 @@ def phase_trax():
     try:
         app = QtWidgets.QApplication.instance()
         canvas = [w for w in app.allWidgets() if w.objectName() == "traxCanvas"][0]
+        edit_sound = None
+        for bar in app.allWidgets():
+            if not isinstance(bar, QtWidgets.QMenuBar):
+                continue
+            for act in bar.actions():
+                if act.text() == "Edit" and act.menu():
+                    hit = next((x for x in act.menu().actions() if x.text() == "Sound" and x.menu()), None)
+                    if hit is not None:
+                        edit_sound = hit.menu()
+        check("Trax top Edit menu has a Sound submenu at startup", edit_sound is not None)
         tpp, x_of = geometry(canvas)
         # Rows: no character, so track 0 is y 0..26, track 1 is 26..52, track 2 is 52..78.
         before_shot = os.path.join(WORK, "trax_soundtrack.png")

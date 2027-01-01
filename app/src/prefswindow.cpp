@@ -635,6 +635,7 @@ void MainWindow::apply_prefs() {
     const double host_speed = play_every_frame_ ? 0.0 : 1.0;
     // maxPlaybackSpeed is a frame rate (frames per second): Max Real-time caps at the scene's current rate.
     const double scene_fps = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"framesPerSecond"}}}).toDouble(24.0);
+    last_scene_fps_ = scene_fps;
     const double host_max_speed = play_every_frame_ && s.value("prefs/playbackMaxSpeed", 0).toInt() != 0 ? scene_fps : 0.0;
     exec_quiet("playbackOptions", QJsonObject{{"playbackSpeed", host_speed}, {"maxPlaybackSpeed", host_max_speed}});
     exec_quiet("aztekAudioSpeed", QJsonObject{{"value", play_every_frame_ ? 0.0 : play_speed_}});

@@ -188,7 +188,9 @@ pub(crate) fn play_sound_enabled() -> bool {
 
 /// How long `play -wait` may block for a range at the engine's current speed before cancelling and returning.
 /// The deadline scales with the range's real duration and has a generous margin for scheduler/device jitter and
-/// draining; it is not capped at a small fixed value that would make healthy long ranges fail.
+/// draining; it is not capped at a small fixed value that would make healthy long ranges fail. In Play Every Frame
+/// capped mode the engine catches up multiple frames on a late 5 ms poll tick, so caps above 200 fps still scale with
+/// `maxPlaybackSpeed`; Free's one-frame-per-poll rate uses 5 ms per frame instead.
 fn play_wait_timeout(range: &anim::Range, speed: f64) -> std::time::Duration {
     let span = (range.max - range.min).abs();
     let fps = anim::fps().max(1e-9);
@@ -232,7 +234,8 @@ fn play_wait_audible(s: &mut Session, range: &anim::Range, forward: bool, timeou
     let finished = wait_until(
         || {
             let info = crate::sound::clock_step(s);
-            !info.playing && !crate::sound::engine_is_draining()
+            // Draining includes a final blocking write still in flight, not just queued callback blocks.
+            !info.playing && !info.draining
         },
         timeout,
     );
@@ -452,7 +455,12 @@ fn playback_options(s: &mut Session, a: &Args) -> CmdResult {
     }
     crate::sound::engine_configure();
     if fps_changed {
-        crate::sound::engine_seek(anim::frame(&s.graph));
+        // Clips cache the frame rate they were resolved at; refresh them so duration and resampling follow the new
+        // scene rate, and reposition the live transport at the scene's current time under the new rate.
+        crate::sound::engine_refresh(&s.graph);
+        if crate::sound::engine_is_playing() {
+            crate::sound::engine_seek(anim::frame(&s.graph));
+        }
     }
     Ok(Value::Null)
 }
@@ -795,6 +803,28 @@ mod tests {
         path
     }
 
+    fn wav_file_ramp(tag: &str, samples: usize) -> String {
+        let path = std::env::temp_dir().join(format!("anim_{tag}_{}.wav", std::process::id()));
+        let data: Vec<u8> = (0..samples)
+            .flat_map(|i| ((i as f32 / samples as f32 * 16000.0) as i16).to_le_bytes())
+            .collect();
+        let mut bytes = b"RIFF".to_vec();
+        bytes.extend_from_slice(&(36u32 + data.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(b"WAVEfmt ");
+        bytes.extend_from_slice(&16u32.to_le_bytes());
+        bytes.extend_from_slice(&1u16.to_le_bytes());
+        bytes.extend_from_slice(&1u16.to_le_bytes());
+        bytes.extend_from_slice(&8000u32.to_le_bytes());
+        bytes.extend_from_slice(&16000u32.to_le_bytes());
+        bytes.extend_from_slice(&2u16.to_le_bytes());
+        bytes.extend_from_slice(&16u16.to_le_bytes());
+        bytes.extend_from_slice(b"data");
+        bytes.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        bytes.extend(data);
+        std::fs::write(&path, bytes).unwrap();
+        path.to_string_lossy().to_string()
+    }
+
     #[derive(Clone)]
     struct SinkControl {
         auto: bool,
@@ -934,6 +964,11 @@ mod tests {
         // Free per-frame stepping polls every 5 ms; a slow host loop still gets generous margin.
         let free = play_wait_timeout(&range(10_001.0), 0.0);
         assert!(free >= std::time::Duration::from_secs(100), "per-frame long range deadline: {free:?}");
+        // A high maxPlaybackSpeed (>200 fps) still scales with the cap, not with one frame per 5 ms poll.
+        let mut fast = range(5001.0);
+        fast.max_speed = 6000.0;
+        let fast_time = play_wait_timeout(&fast, 0.0);
+        assert!(fast_time >= std::time::Duration::from_secs(11) && fast_time <= std::time::Duration::from_secs(13), "{fast_time:?}");
     }
 
     #[test]
@@ -1086,5 +1121,193 @@ mod tests {
         run(&mut s, "play", json!({"state": false, "forward": true}));
         run(&mut s, "playbackOptions", json!({"minTime": 1.0, "maxTime": 120.0, "loop": "continuous", "playbackSpeed": 1.0, "maxPlaybackSpeed": 0.0}));
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn live_fps_change_and_import_refresh_mixer_clips_and_resampling() {
+        let _engine = crate::GLOBAL_ENGINE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = SinkGuard;
+        let path = wav_file_ramp("live_fps", 8000);
+        let _control = install_fake_sink(true);
+        let mut s = Session::new();
+        run(&mut s, "currentUnit", json!({"time": "film", "updateAnimation": false}));
+        crate::sound::engine_reset(1.0);
+        run(&mut s, "play", json!({"playSound": true}));
+        run(&mut s, "sound", json!({"file": path.clone(), "offset": 1.0, "sourceStart": 0.0, "sourceEnd": 12.0, "name": "tone"}));
+        run(&mut s, "playbackOptions", json!({"minTime": 1.0, "maxTime": 120.0, "loop": "continuous", "playbackSpeed": 1.0, "maxPlaybackSpeed": 0.0}));
+        run(&mut s, "currentTime", json!({"args": [1.0]}));
+        run(&mut s, "play", json!({"state": true, "forward": true}));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        loop {
+            if matches!(crate::sound::engine_snapshot().device, crate::audio::DeviceState::Active(_)) {
+                break;
+            }
+            assert!(std::time::Instant::now() < deadline, "fake sink opened");
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        let w = crate::sound::wave(&path).unwrap();
+        let expected = |local: f64, fps: f64| {
+            let pos = local * w.rate as f64 / fps;
+            let i0 = pos.floor() as usize;
+            let frac = (pos - i0 as f64) as f32;
+            w.samples[i0] + (w.samples[i0 + 1] - w.samples[i0]) * frac
+        };
+        let before = crate::audio::test_clips();
+        assert_eq!(before.len(), 1);
+        assert!((before[0].fps - 24.0).abs() < 1e-12);
+        assert!((before[0].sample_at(7.0).unwrap() - expected(6.0, 24.0)).abs() < 1e-5);
+        // Live change while the device is active: the cached clip fps is refreshed, changing duration/resampling.
+        run(&mut s, "playbackOptions", json!({"framesPerSecond": 25.0}));
+        let after = crate::audio::test_clips();
+        assert_eq!(after.len(), 1);
+        let clip = &after[0];
+        assert!((clip.fps - 25.0).abs() < 1e-12, "live clip fps refreshed: {}", clip.fps);
+        assert!((clip.length_frames() - 12.0).abs() < 1e-9);
+        assert!((clip.length_frames() / clip.fps - 0.48).abs() < 1e-9, "12 frames at 25 fps is 0.48 s");
+        let got = clip.sample_at(7.0).unwrap();
+        assert!((got - expected(6.0, 25.0)).abs() < 1e-5, "resampling follows 25 fps: {got} vs {}", expected(6.0, 25.0));
+        assert!((got - expected(6.0, 24.0)).abs() > 1e-4, "not still sampling at the stale 24 fps rate");
+        let mut t = crate::audio::Transport::new();
+        t.sample_rate = 48000;
+        t.apply_settings(&crate::audio::TransportSettings {
+            min: 1.0,
+            max: 120.0,
+            fps: 25.0,
+            loop_mode: crate::audio::LoopMode::Continuous,
+            speed: 1.0,
+            max_speed: 0.0,
+            sound_enabled: true,
+        });
+        t.start(1.0, true);
+        let mut out = vec![0.0f32; 2 * 2400];
+        t.render(&after, &mut out);
+        for k in [0usize, 1, 500, 1200, 2399] {
+            let frame = 1.0 + k as f64 * 25.0 / 48000.0;
+            assert!((out[k * 2] - crate::audio::mix_at(&after, frame)).abs() < 1e-5, "rendered frame {frame}");
+        }
+        run(&mut s, "play", json!({"state": false, "forward": true}));
+        run(&mut s, "playbackOptions", json!({"minTime": 1.0, "maxTime": 120.0, "loop": "continuous", "playbackSpeed": 1.0, "maxPlaybackSpeed": 0.0, "framesPerSecond": 24.0}));
+        crate::sound::engine_reset(1.0);
+
+        // importFrameRate while playing: existing mixer clips refresh to 25 fps and the transport seeks to the
+        // scene's current time in the new rate (0.5 s * 25 = 12.5).
+        let src_path = std::env::temp_dir().join(format!("anim_fps_src_{}.ma", std::process::id())).to_string_lossy().to_string();
+        {
+            let mut src = Session::new();
+            run(&mut src, "currentUnit", json!({"time": "pal", "updateAnimation": false}));
+            run(&mut src, "file", json!({"args": [src_path.clone()], "save": true}));
+        }
+        let mut imp = Session::new();
+        run(&mut imp, "currentUnit", json!({"time": "film", "updateAnimation": false}));
+        crate::sound::engine_reset(1.0);
+        run(&mut imp, "sound", json!({"file": path.clone(), "offset": 1.0, "sourceStart": 0.0, "sourceEnd": 12.0, "name": "tone"}));
+        run(&mut imp, "currentTime", json!({"args": [12.0]}));
+        run(&mut imp, "play", json!({"playSound": false}));
+        run(&mut imp, "play", json!({"state": true, "forward": true}));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        loop {
+            if matches!(crate::sound::engine_snapshot().device, crate::audio::DeviceState::Idle) && crate::sound::engine_is_playing() {
+                // Sound is off, so the fallback clock runs with no device open.
+                break;
+            }
+            assert!(std::time::Instant::now() < deadline, "fallback playback started");
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        run(&mut imp, "file", json!({"args": [src_path.clone()], "import": true, "importFrameRate": true, "importTimeRange": "keep"}));
+        assert_eq!(run(&mut imp, "playbackOptions", json!({"query": true, "queried": ["framesPerSecond"]})), json!(25.0));
+        let imported = crate::audio::test_clips();
+        assert_eq!(imported.len(), 1);
+        assert!((imported[0].fps - 25.0).abs() < 1e-12, "importFrameRate refreshed clip fps: {}", imported[0].fps);
+        assert!((imported[0].sample_at(7.0).unwrap() - expected(6.0, 25.0)).abs() < 1e-5);
+        let snap = crate::sound::engine_snapshot();
+        assert!(snap.playing);
+        let graph_frame = anim::frame(&imp.graph);
+        assert!((graph_frame - 12.5).abs() < 1e-6, "scene time preserved in seconds: {graph_frame}");
+        assert!((snap.frame - graph_frame).abs() < 0.25, "playing transport seeked to current scene frame: {} vs {graph_frame}", snap.frame);
+        assert!((snap.fps - 25.0).abs() < 1e-12);
+        run(&mut imp, "play", json!({"state": false, "forward": true}));
+        run(&mut imp, "play", json!({"playSound": true}));
+        run(&mut imp, "playbackOptions", json!({"framesPerSecond": 24.0}));
+        crate::sound::engine_reset(1.0);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(&src_path);
+    }
+
+    #[test]
+    fn audible_play_wait_waits_for_a_blocking_final_write_and_high_cap_per_frame_finishes() {
+        let _engine = crate::GLOBAL_ENGINE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = SinkGuard;
+        let path = wav_file("wait_blocking", 800);
+        // Blocking sink: the first/only write blocks beyond the 300 ms stop timeout, then reports drained.
+        struct BlockingWriteSink {
+            rate: u32,
+            block_ms: u64,
+            drained: Arc<std::sync::atomic::AtomicBool>,
+            write_finished: Arc<std::sync::atomic::AtomicBool>,
+        }
+        impl crate::audio::AudioSink for BlockingWriteSink {
+            fn sample_rate(&self) -> u32 {
+                self.rate
+            }
+            fn write(&mut self, _samples: &[i16], _token: u64) -> Result<(), String> {
+                std::thread::sleep(std::time::Duration::from_millis(self.block_ms));
+                self.drained.store(true, std::sync::atomic::Ordering::SeqCst);
+                self.write_finished.store(true, std::sync::atomic::Ordering::SeqCst);
+                Ok(())
+            }
+            fn stop(&mut self) {}
+            fn queued_frames(&self) -> Option<usize> {
+                Some(0)
+            }
+            fn drained(&self) -> bool {
+                self.drained.load(std::sync::atomic::Ordering::SeqCst)
+            }
+        }
+        let drained = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let write_finished = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let d2 = drained.clone();
+        let wf2 = write_finished.clone();
+        crate::audio::set_test_sink(Some(Arc::new(move |rate| {
+            Ok(Box::new(BlockingWriteSink { rate, block_ms: 500, drained: d2.clone(), write_finished: wf2.clone() })
+                as Box<dyn crate::audio::AudioSink>)
+        })));
+        let mut s = Session::new();
+        run(&mut s, "currentUnit", json!({"time": "film", "updateAnimation": false}));
+        crate::sound::engine_reset(1.0);
+        run(&mut s, "play", json!({"playSound": true}));
+        run(&mut s, "sound", json!({"file": path.clone(), "offset": 1.0, "name": "tone"}));
+        // One frame at 8000 fps is 6 samples at 48 kHz: the final block stops the transport before its blocked write.
+        run(&mut s, "playbackOptions", json!({"minTime": 1.0, "maxTime": 1.0, "loop": "once", "playbackSpeed": 1.0, "maxPlaybackSpeed": 0.0, "framesPerSecond": 8000.0}));
+        run(&mut s, "currentTime", json!({"args": [1.0]}));
+        let started = std::time::Instant::now();
+        run(&mut s, "play", json!({"forward": true, "wait": true}));
+        let elapsed = started.elapsed();
+        assert!(write_finished.load(std::sync::atomic::Ordering::SeqCst), "play -wait returned after the final write completed");
+        assert!(elapsed >= std::time::Duration::from_millis(450), "waited for the blocked final write, not the stop timeout: {elapsed:?}");
+        let now = run(&mut s, "currentTime", json!({"query": true})).as_f64().unwrap();
+        assert!((now - 1.0).abs() < 1e-6, "one-frame Once range ends at its last frame: {now}");
+        crate::audio::set_test_sink(None);
+        run(&mut s, "playbackOptions", json!({"minTime": 1.0, "maxTime": 120.0, "loop": "continuous", "playbackSpeed": 1.0, "maxPlaybackSpeed": 0.0, "framesPerSecond": 24.0}));
+        crate::sound::engine_reset(1.0);
+        let _ = std::fs::remove_file(&path);
+
+        // Play Every Frame with a high maxPlaybackSpeed (>200 fps) catches up on each 5 ms poll, so the deadline
+        // scales with the cap and play -wait completes instead of timing out at a 200 fps poll ceiling.
+        let path2 = wav_file("wait_fast_cap", 800);
+        let mut fast = Session::new();
+        run(&mut fast, "currentUnit", json!({"time": "film", "updateAnimation": false}));
+        crate::sound::engine_reset(1.0);
+        run(&mut fast, "play", json!({"playSound": true}));
+        run(&mut fast, "sound", json!({"file": path2.clone(), "offset": 1.0, "name": "tone"}));
+        run(&mut fast, "playbackOptions", json!({"minTime": 1.0, "maxTime": 5001.0, "loop": "continuous", "playbackSpeed": 0.0, "maxPlaybackSpeed": 6000.0}));
+        run(&mut fast, "currentTime", json!({"args": [1.0]}));
+        let t0 = std::time::Instant::now();
+        run(&mut fast, "play", json!({"forward": true, "wait": true}));
+        assert!(t0.elapsed() < std::time::Duration::from_secs(5), "high cap PEF play -wait used catch-up: {:?}", t0.elapsed());
+        let done = run(&mut fast, "currentTime", json!({"query": true})).as_f64().unwrap();
+        assert!((done - 5001.0).abs() < 1e-6, "PEF play -wait reached the range end: {done}");
+        run(&mut fast, "playbackOptions", json!({"minTime": 1.0, "maxTime": 120.0, "loop": "continuous", "playbackSpeed": 1.0, "maxPlaybackSpeed": 0.0, "framesPerSecond": 24.0}));
+        crate::sound::engine_reset(1.0);
+        let _ = std::fs::remove_file(&path2);
     }
 }

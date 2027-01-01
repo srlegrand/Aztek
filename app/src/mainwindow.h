@@ -285,6 +285,7 @@ private:
     void stop_play();
     int play_timer_interval();
     void update_play_timer_interval();
+    void sync_max_realtime_cap(double fps);
     void sync_time_range();
     // The Range Slider's Character Set and Anim Layer selectors, backed by currentCharacters and the animation
     // layers. Choosing one writes the same state the editors and commands read.
@@ -372,6 +373,8 @@ private:
     InViewEditor* in_view_ = nullptr;
     bool play_every_frame_ = false;
     double play_speed_ = 1.0;
+    // Last scene frame rate seen by sync_time_range; lets a Max Real-time cap follow Time Unit/open changes.
+    double last_scene_fps_ = 0.0;
     QString loop_mode_ = "Continuous";
     QString time_display_ = "frame";
     QComboBox* fps_box_ = nullptr;

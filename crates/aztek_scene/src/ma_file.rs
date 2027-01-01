@@ -4078,6 +4078,7 @@ fn build(s: &mut Session, doc: &Doc, import: bool) -> Vec<String> {
     let prior: Vec<NodeId> = s.graph.selection().to_vec();
     let take_rate = import && IMPORT_FRAME_RATE.with(Cell::get);
     let fps = if import && !take_rate { anim::fps() } else { doc.fps.unwrap_or_else(anim::fps) };
+    let mut fps_changed = false;
     if !import || take_rate {
         if let Some(f) = doc.fps {
             // Adopting the file's frame rate changes the scene's rate only; it must not retime existing keys,
@@ -4085,6 +4086,7 @@ fn build(s: &mut Session, doc: &Doc, import: bool) -> Vec<String> {
             if (f - anim::fps()).abs() > 1e-12 {
                 anim::set_fps(f);
                 crate::sound::engine_configure();
+                fps_changed = true;
             }
             anim::set_drop_frame(doc.drop_frame);
         }
@@ -4350,6 +4352,14 @@ fn build(s: &mut Session, doc: &Doc, import: bool) -> Vec<String> {
         g.select(&prior, SelectMode::Replace);
     } else {
         g.select(&[], SelectMode::Replace);
+    }
+    if import && fps_changed {
+        // Refresh the live mixer's clips for the adopted frame rate (their cached fps would otherwise keep the
+        // old duration/resampling) and keep a playing transport at the scene's current time.
+        crate::sound::engine_refresh(&s.graph);
+        if crate::sound::engine_is_playing() {
+            crate::sound::engine_seek(anim::frame(&s.graph));
+        }
     }
     warnings
 }

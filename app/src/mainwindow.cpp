@@ -2018,6 +2018,8 @@ void MainWindow::build_bottom() {
         // A time unit change retimes keys, playback range, current time and sounds together so they stay aligned.
         const QString unit = rate == 24 ? "film" : rate == 25 ? "pal" : rate == 30 ? "ntsc" : rate == 48 ? "show" : rate == 50 ? "palf" : "ntscf";
         exec("currentUnit", QJsonObject{{"time", unit}});
+        const double now_fps = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"framesPerSecond"}}}).toDouble(rate);
+        sync_max_realtime_cap(now_fps);
         update_play_timer_interval();
         time_slider_->set_timecode(time_slider_->timecode(), rate);
     });
@@ -2166,12 +2168,29 @@ void MainWindow::show_play_state() {
     }
 }
 
+// The Max Real-time preference stores one flag, not a frame rate: keep its maxPlaybackSpeed cap in step with the
+// scene's current rate when Time Unit or opening a scene changes the frame rate. An explicit script cap that did not
+// track the previous scene rate is left alone.
+void MainWindow::sync_max_realtime_cap(double fps) {
+    QSettings settings;
+    const bool max_realtime = settings.value("prefs/playbackSpeed", "Real-time").toString() == "Play every frame" &&
+                              settings.value("prefs/playbackMaxSpeed", 0).toInt() != 0;
+    const double pbs = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"playbackSpeed"}}}).toDouble(1.0);
+    const double mps = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"maxPlaybackSpeed"}}}).toDouble(0.0);
+    if (max_realtime && pbs <= 0.0 && mps > 0.0 && last_scene_fps_ > 0.0 && std::abs(mps - last_scene_fps_) < 1e-9 &&
+        std::abs(fps - last_scene_fps_) > 1e-9) {
+        exec_quiet("playbackOptions", QJsonObject{{"maxPlaybackSpeed", fps}});
+    }
+    last_scene_fps_ = fps;
+}
+
 void MainWindow::sync_time_range() {
     const QString scene_display = ask("animDisplay", QJsonObject{{"query", true}, {"queried", QJsonArray{"timeCode"}}}).toString("frame");
     if (scene_display != time_display_) apply_time_display(scene_display);
+    const double scene_fps = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"framesPerSecond"}}}).toDouble(24);
+    sync_max_realtime_cap(scene_fps);
     if (fps_box_) {
-        double fr = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"framesPerSecond"}}}).toDouble(24);
-        int i = fps_box_->findData(fr);
+        int i = fps_box_->findData(scene_fps);
         if (i >= 0) fps_box_->setCurrentIndex(i);
     }
     auto q = [](const char* flag) {
@@ -2245,11 +2264,10 @@ void MainWindow::sync_time_range() {
     }
     range_slider_->set(ast, mn, mx, aet);
     time_slider_->set_range(mn, mx);
-    const double fr = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"framesPerSecond"}}}).toDouble(24);
     const bool field_tc = time_display_ == "fulltimecode";
-    for (TimeField* sb : {current_frame_, anim_start_, anim_end_}) sb->set_timecode(field_tc, fr);
-    time_slider_->set_timecode(time_display_ != "frame", fr);
-    range_slider_->set_timecode(time_display_ != "frame", fr);
+    for (TimeField* sb : {current_frame_, anim_start_, anim_end_}) sb->set_timecode(field_tc, scene_fps);
+    time_slider_->set_timecode(time_display_ != "frame", scene_fps);
+    range_slider_->set_timecode(time_display_ != "frame", scene_fps);
     update_play_timer_interval();
 }
 
@@ -3040,11 +3058,14 @@ QMenu* MainWindow::make_time_slider_menu() {
     QMenu* speed_menu = m->addMenu("Playback Speed");
     const double pbs = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"playbackSpeed"}}}).toDouble(1);
     const double max_pbs = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"maxPlaybackSpeed"}}}).toDouble(0);
+    const double menu_fps = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"framesPerSecond"}}}).toDouble(24);
     struct Speed { const char* label; double speed; bool max_realtime; };
     for (Speed s : {Speed{"Real-time", 1, false}, Speed{"Play Every Frame, Free", 0, false}, Speed{"Play Every Frame, Max Real-time", 0, true}}) {
         QAction* a = speed_menu->addAction(s.label, [this, s] { set_playback_speed(s.label); });
         a->setCheckable(true);
-        const bool checked = s.max_realtime ? (pbs <= 0.0 && max_pbs > 0.0)
+        // Max Real-time means capped at the scene's current rate; an explicit script cap that differs is not shown
+        // as that preference.
+        const bool checked = s.max_realtime ? (pbs <= 0.0 && max_pbs > 0.0 && std::abs(max_pbs - menu_fps) < 1e-6)
                                             : s.speed <= 0.0 ? (pbs <= 0.0 && max_pbs <= 0.0) : (qFuzzyCompare(pbs, s.speed) && max_pbs <= 0.0);
         a->setChecked(checked);
     }
