@@ -104,6 +104,9 @@ QStringList selected_channel_plugs();
 QStringList selected_input_plugs();
 // The main Channel Box's live manipulators setting: 0 none, 1 invisible, 2 standard.
 int channel_box_manipulators();
+// The main Channel Box's live slider speed setting: 0 slowest, 1 slow, 2 medium, 3 fast; and its hyperbolic switch.
+int channel_box_speed();
+bool channel_box_hyperbolic();
 void clear_channel_selection();
 
 class ChannelBox : public Panel {

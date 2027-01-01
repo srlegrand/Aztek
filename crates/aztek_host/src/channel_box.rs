@@ -302,26 +302,52 @@ pub(crate) fn standard_manipulators() -> bool {
     manipulators_mode() == "standard"
 }
 
-/// The attribute of the last picked side-node channel (INPUTS or OUTPUTS), when it is one: its Show Manipulator handle
-/// is the active one.
-pub(crate) fn selected_side_attr() -> Option<String> {
+fn selected_side_plug() -> Option<(String, String)> {
     PICKS.with(|p| {
         let p = p.borrow();
         let last = p.attrs.last()?;
-        p.plugs.iter().any(|plug| plug.rsplit_once('.').is_some_and(|(_, a)| a == last)).then(|| last.clone())
+        p.plugs.iter().rev().find_map(|plug| {
+            let (node, attr) = plug.rsplit_once('.')?;
+            (attr == last).then(|| (node.to_string(), attr.to_string()))
+        })
     })
+}
+
+/// The attribute of the last picked side-node channel (INPUTS or OUTPUTS), when it is one: its Show Manipulator handle
+/// is the active one.
+pub(crate) fn selected_side_attr() -> Option<String> {
+    selected_side_plug().map(|(_, attr)| attr)
+}
+
+/// The node of the last picked side-node channel (INPUTS or OUTPUTS), when it is one.
+pub(crate) fn selected_side_node() -> Option<String> {
+    selected_side_plug().map(|(node, _)| node)
+}
+
+/// The attribute of the last picked channel, main or side, for the temporary transform tool it supplies.
+pub(crate) fn picked_channel_attr() -> Option<String> {
+    PICKS.with(|p| p.borrow().attrs.last().cloned())
+}
+
+fn main_edit_call(s: &Session, call: &Value) -> Option<Map<String, Value>> {
+    let o = long_keys(s, call);
+    if o.contains_key("query") || !truth(o.get("edit").unwrap_or(&Value::Null)) {
+        return None;
+    }
+    let target = o.get("args").and_then(Value::as_array).and_then(|a| a.first()).and_then(Value::as_str).unwrap_or(MAIN);
+    let (path, main) = (box_path(target)?, box_path(MAIN)?);
+    (path == main).then_some(o)
 }
 
 /// Whether a channelBox call edits the picked channels or the live manipulators setting of the main Channel Box.
 /// Queries, including the shell asking for -useManips, and edits to another box never change the scene state here.
 pub(crate) fn edits_picks_or_manips(s: &Session, call: &Value) -> bool {
-    let o = long_keys(s, call);
-    if o.contains_key("query") || !truth(o.get("edit").unwrap_or(&Value::Null)) {
-        return false;
-    }
-    let target = o.get("args").and_then(Value::as_array).and_then(|a| a.first()).and_then(Value::as_str).unwrap_or(MAIN);
-    let (Some(path), Some(main)) = (box_path(target), box_path(MAIN)) else { return false; };
-    path == main && (o.contains_key("select") || o.contains_key("useManips"))
+    main_edit_call(s, call).is_some_and(|o| o.contains_key("select") || o.contains_key("useManips"))
+}
+
+/// Whether a channelBox edit of the main Channel Box changes its live manipulators setting.
+pub(crate) fn edits_use_manips(s: &Session, call: &Value) -> bool {
+    main_edit_call(s, call).is_some_and(|o| o.contains_key("useManips"))
 }
 
 // A deselection and reselection can both happen before the shell next refreshes.
@@ -333,6 +359,7 @@ pub(crate) fn clear_picks() {
             p.attrs.clear();
             p.plugs.clear();
             p.serial += 1;
+            crate::viewport::channel_picks_changed();
         }
     });
 }
@@ -341,10 +368,15 @@ pub(crate) fn clear_picks() {
 pub fn shell_picks(arg: &str) {
     let v: Value = serde_json::from_str(arg).unwrap_or(Value::Null);
     let list = |k: &str| v[k].as_array().map(|a| a.iter().map(text).collect::<Vec<_>>()).unwrap_or_default();
+    let (attrs, plugs) = (list("attrs"), list("plugs"));
     PICKS.with(|p| {
         let mut p = p.borrow_mut();
-        p.attrs = list("attrs");
-        p.plugs = list("plugs");
+        let changed = p.attrs != attrs || p.plugs != plugs;
+        p.attrs = attrs;
+        p.plugs = plugs;
+        if changed {
+            crate::viewport::channel_picks_changed();
+        }
     });
 }
 
@@ -374,6 +406,7 @@ fn select(s: &mut Session, path: &str, items: &[String]) {
         p.attrs = attrs;
         p.plugs = plugs;
         p.serial += 1;
+        crate::viewport::channel_picks_changed();
     });
 }
 

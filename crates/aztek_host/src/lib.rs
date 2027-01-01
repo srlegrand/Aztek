@@ -615,8 +615,12 @@ pub extern "C" fn aztek_query(what: *const c_char, arg: *const c_char) -> *mut c
                 }
                 json!(changed)
             }
+            "uiChannelFreshPick" => {
+                crate::viewport::channel_picks_changed();
+                Value::Null
+            }
             "uiToolChanged" => {
-                crate::viewport::set_channel_tool("");
+                crate::viewport::cancel_channel_tool();
                 ctx_cmds::shell_tool_changed(&arg);
                 // The shell drains the queued axis orientation when the version changes.
                 if matches!(arg.as_str(), "move" | "rotate" | "scale") {

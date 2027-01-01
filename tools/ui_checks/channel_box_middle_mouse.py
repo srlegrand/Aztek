@@ -191,7 +191,18 @@ def manip_handle(w, attr):
                  if h.get("attr") == attr and h.get("screenLogical")), None)
 
 
-def channel_edit_action(w, label):
+def menu_action(menu, label):
+    for action in menu.actions():
+        if action.text().replace("&", "") == label:
+            return action
+        if action.menu() is not None:
+            found = menu_action(action.menu(), label)
+            if found is not None:
+                return found
+    return None
+
+
+def channel_menu_action(w, label):
     cb = next((x for x in w.findChildren(QtWidgets.QWidget)
                if x.isVisible() and x.objectName() == "channelBox"), None)
     if cb is None:
@@ -201,8 +212,12 @@ def channel_edit_action(w, label):
     if edit is None:
         return None
     edit.aboutToShow.emit()
-    wait(100)
-    return next((a for a in edit.actions() if a.text().replace("&", "") == label), None)
+    wait(120)
+    return menu_action(edit, label)
+
+
+def channel_edit_action(w, label):
+    return channel_menu_action(w, label)
 
 
 def rename_in_dialog(name):
@@ -901,6 +916,176 @@ def run():
                   alive(swatch) and app.focusWidget() is swatch,
                   (alive(swatch), type(app.focusWidget()).__name__ if app.focusWidget() else None))
 
+        # A script-created Channel Box does not re-enable an override cancelled by activating a tool.
+        cmds.select("box", replace=True)
+        cmds.setAttr("box.translateX", 2.0)
+        cmds.setAttr("box.translateX", lock=True)
+        cmds.setAttr("box.translateY", 0)
+        cmds.setAttr("box.translateZ", 0)
+        cmds.setAttr("box.rotateX", 0)
+        cmds.setAttr("box.rotateY", 0)
+        cmds.setAttr("box.rotateZ", 0)
+        mel_q("SelectTool")
+        wait(200)
+        QTest.mouseClick(channel_label(w, "translateX"), QtCore.Qt.LeftButton)
+        wait(180)
+        check("locked translateX picked before script box", picks() == ["tx"], picks())
+        mel_q("RotateTool")
+        wait(420)
+        check("tool activation keeps the locked pick", picks() == ["tx"], picks())
+        cmds.setAttr("box.rotateY", 0)
+        cmds.setAttr("box.translateZ", 0)
+        drag_rotate(w)
+        check("Rotate is active before the script-created box",
+              abs(float(cmds.getAttr("box.rotateY"))) > 1e-3 and
+              abs(float(cmds.getAttr("box.translateZ"))) < 1e-4,
+              (cmds.getAttr("box.rotateY"), cmds.getAttr("box.translateZ")))
+        mel_q("window cbTestWin; formLayout cbTestForm; channelBox cb1;")
+        wait(500)
+        cmds.setAttr("box.rotateY", 0)
+        cmds.setAttr("box.translateZ", 0)
+        drag_rotate(w)
+        check("script-created Channel Box leaves Rotate active",
+              abs(float(cmds.getAttr("box.rotateY"))) > 1e-3 and
+              abs(float(cmds.getAttr("box.translateZ"))) < 1e-4 and
+              abs(float(cmds.getAttr("box.translateX")) - 2.0) < 1e-4,
+              (cmds.getAttr("box.rotateY"), cmds.getAttr("box.translateZ"), cmds.getAttr("box.translateX")))
+        cmds.setAttr("box.translateX", lock=False)
+
+        # Returning to Standard in one event-loop tick restores the picked transform channel's temporary tool.
+        cmds.select("box", replace=True)
+        cmds.setAttr("box.translateX", 0)
+        cmds.setAttr("box.translateY", 0)
+        cmds.setAttr("box.translateZ", 0)
+        cmds.setAttr("box.rotateX", 0)
+        cmds.setAttr("box.rotateY", 0)
+        cmds.setAttr("box.rotateZ", 0)
+        mel_q("SelectTool")
+        mel_q("channelBox -e -useManips standard mainChannelBox;")
+        mel_q("viewFit -all")
+        wait(340)
+        QTest.mouseClick(channel_label(w, "translateX"), QtCore.Qt.LeftButton)
+        wait(180)
+        check("translateX picked for one-tick Standard return", picks() == ["tx"], picks())
+        mel_q("channelBox -e -useManips none mainChannelBox; channelBox -e -useManips standard mainChannelBox;")
+        wait(180)
+        check("one-tick Standard return keeps the pick", picks() == ["tx"], picks())
+        v = viewport(w)
+        drag_left(w, 60, 40, (v.width() * 0.5, v.height() * 0.5))
+        moved = (abs(float(cmds.getAttr("box.translateX"))) + abs(float(cmds.getAttr("box.translateY"))) +
+                 abs(float(cmds.getAttr("box.translateZ"))))
+        check("one-tick Standard return restores the temporary channel manipulator", moved > 1e-2, moved)
+
+        # A script side-channel pick shows that side node's handles even with newer handle-bearing history.
+        mel_q("SelectTool")
+        cmds.select("box", replace=True)
+        mel_q("select box.f[0]; polyExtrudeFacet -ltz 1; select -cl;")
+        wait(220)
+        json.loads(_aztek.node_manip_widget(int(viewport(w).property("viewId"))))
+        mel_q("select -r box;")
+        wait(160)
+        mel_q("ShowManipulators")
+        wait(300)
+        mel_q("channelBox -e -select polyCube1.width mainChannelBox;")
+        wait(240)
+        data = json.loads(_aztek.node_manip_widget(int(viewport(w).property("viewId"))))
+        check("script side pick targets the picked input node", data.get("node") == "polyCube1", data.get("node"))
+        check("script side pick shows the side channel handle", manip_handle(w, "width") is not None)
+        check("script side pick keeps the history pick", history_picks() == ["width"], history_picks())
+        mel_q("SelectTool")
+        wait(180)
+
+        # Channel Box setting controls read and write the live values, persist script changes and reset the live control.
+        mel_q("channelBox -e -useManips standard mainChannelBox; channelBox -e -speed 1.0 mainChannelBox; "
+              "channelBox -e -hyperbolic 0 mainChannelBox;")
+        wait(320)
+        manip_btn = next((b for b in w.findChildren(QtWidgets.QToolButton)
+                          if b.isVisible() and b.objectName() == "cbManipsButton"), None)
+        speed_btn = next((b for b in w.findChildren(QtWidgets.QToolButton)
+                          if b.isVisible() and b.objectName() == "cbSpeedButton"), None)
+        hyper_btn = next((b for b in w.findChildren(QtWidgets.QToolButton)
+                          if b.isVisible() and b.objectName() == "cbHyperbolicButton"), None)
+        check("Channel Box setting buttons are listed",
+              manip_btn is not None and speed_btn is not None and hyper_btn is not None)
+        if manip_btn is not None and speed_btn is not None and hyper_btn is not None:
+            mel_q("channelBox -e -useManips none mainChannelBox;")
+            wait(300)
+            check("script sets No Manipulators live", mel_q("channelBox -q -useManips mainChannelBox") == "none",
+                  mel_q("channelBox -q -useManips mainChannelBox"))
+            check("No Manipulators disables speed and hyperbolic buttons",
+                  not speed_btn.isEnabled() and not hyper_btn.isEnabled(),
+                  (speed_btn.isEnabled(), hyper_btn.isEnabled()))
+            action = channel_menu_action(w, "No Manipulators")
+            check("Settings menu checks live No Manipulators", action is not None and action.isChecked())
+            hyper_setting = channel_menu_action(w, "Hyperbolic")
+            fast_setting = channel_menu_action(w, "Fast")
+            check("No Manipulators disables speed and hyperbolic menu entries",
+                  hyper_setting is not None and not hyper_setting.isEnabled() and
+                  fast_setting is not None and not fast_setting.isEnabled(),
+                  (hyper_setting.isEnabled() if hyper_setting is not None else None,
+                   fast_setting.isEnabled() if fast_setting is not None else None))
+            QTest.mouseClick(manip_btn, QtCore.Qt.LeftButton)
+            wait(300)
+            check("manipulator button advances from live No Manipulators to Invisible",
+                  mel_q("channelBox -q -useManips mainChannelBox") == "invisible",
+                  mel_q("channelBox -q -useManips mainChannelBox"))
+            check("Invisible Manipulators enables speed and hyperbolic buttons",
+                  speed_btn.isEnabled() and hyper_btn.isEnabled(),
+                  (speed_btn.isEnabled(), hyper_btn.isEnabled()))
+            QTest.mouseClick(manip_btn, QtCore.Qt.LeftButton)
+            wait(300)
+            check("manipulator button continues live to Standard",
+                  mel_q("channelBox -q -useManips mainChannelBox") == "standard",
+                  mel_q("channelBox -q -useManips mainChannelBox"))
+            mel_q("channelBox -e -speed 10.0 mainChannelBox;")
+            wait(300)
+            QTest.mouseClick(speed_btn, QtCore.Qt.LeftButton)
+            wait(300)
+            check("speed button cycles from live Fast to Slowest",
+                  abs(float(mel_q("channelBox -q -speed mainChannelBox")) - 0.01) < 1e-6,
+                  mel_q("channelBox -q -speed mainChannelBox"))
+            mel_q("channelBox -e -hyperbolic 1 mainChannelBox;")
+            wait(300)
+            check("hyperbolic button reflects script-enabled live Hyperbolic", hyper_btn.isChecked())
+            QTest.mouseClick(hyper_btn, QtCore.Qt.LeftButton)
+            wait(300)
+            check("hyperbolic button toggles the live setting off",
+                  not bool(mel_q("channelBox -q -hyperbolic mainChannelBox")),
+                  mel_q("channelBox -q -hyperbolic mainChannelBox"))
+            mel_q("channelBox -e -useManips none mainChannelBox; channelBox -e -speed 10.0 mainChannelBox; "
+                  "channelBox -e -hyperbolic 1 mainChannelBox; channelBox -e -precision 5 mainChannelBox; "
+                  "channelBox -e -showNamespace 0 mainChannelBox;")
+            wait(360)
+            reset = channel_menu_action(w, "Reset to Default")
+            check("Reset to Default action is listed", reset is not None)
+            if reset is not None:
+                reset.trigger()
+                wait(360)
+                check("Reset restores Standard Manipulators live",
+                      mel_q("channelBox -q -useManips mainChannelBox") == "standard",
+                      mel_q("channelBox -q -useManips mainChannelBox"))
+                check("Reset restores Medium speed live",
+                      abs(float(mel_q("channelBox -q -speed mainChannelBox")) - 1.0) < 1e-6,
+                      mel_q("channelBox -q -speed mainChannelBox"))
+                check("Reset restores Hyperbolic off live",
+                      not bool(mel_q("channelBox -q -hyperbolic mainChannelBox")),
+                      mel_q("channelBox -q -hyperbolic mainChannelBox"))
+                check("Reset restores precision live",
+                      int(mel_q("channelBox -q -precision mainChannelBox")) == 3,
+                      mel_q("channelBox -q -precision mainChannelBox"))
+                check("Reset restores Show Namespace live",
+                      bool(mel_q("channelBox -q -showNamespace mainChannelBox")),
+                      mel_q("channelBox -q -showNamespace mainChannelBox"))
+                check("Reset re-enables speed and hyperbolic buttons",
+                      speed_btn.isEnabled() and hyper_btn.isEnabled())
+
+        # Leave a known live state persisted for the next process to seed from saved settings.
+        mel_q("channelBox -e -useManips invisible mainChannelBox; channelBox -e -speed 10.0 mainChannelBox; "
+              "channelBox -e -hyperbolic 1 mainChannelBox; channelBox -e -precision 5 mainChannelBox; "
+              "channelBox -e -showNamespace 0 mainChannelBox; channelBox -e -niceNames 0 -longNames 1 mainChannelBox;")
+        wait(480)
+        QtCore.QSettings().sync()
+
         check("no check failures", not failures, failures)
     except Exception:
         log("FAIL exception\n" + traceback.format_exc())
@@ -933,6 +1118,114 @@ try:
         print("\n".join(lines))
         print("app log:", log_path.read_text()[-3000:])
     ok = bool(lines) and lines[-1] == "DONE PASS" and not any(line.startswith("FAIL") for line in lines)
+    if ok:
+        persist_result = work / "persist_result.txt"
+        persist_driver = work / "persist_driver.py"
+        persist_mel = work / "persist.mel"
+        persist_driver.write_text(r'''
+import os
+from pathlib import Path
+import traceback
+from PySide6 import QtCore, QtWidgets
+from PySide6.QtTest import QTest
+import maya.mel as mel
+
+RESULT = os.environ["CHANNEL_PERSIST_RESULT"]
+open(RESULT, "w").close()
+app = QtWidgets.QApplication.instance()
+failures = []
+
+
+def log(s):
+    with open(RESULT, "a") as f:
+        f.write(str(s) + "\n")
+
+
+def check(name, ok, detail=""):
+    log(("ok   " if ok else "FAIL ") + name + ((" " + str(detail)) if detail != "" else ""))
+    if not ok:
+        failures.append(name)
+
+
+def wait(ms=160):
+    QTest.qWait(ms)
+    app.processEvents()
+
+
+def mel_q(expr):
+    return mel.eval(expr + ";")
+
+
+def run():
+    try:
+        w = next(x for x in app.topLevelWidgets() if x.objectName() == "MayaWindow")
+        w.resize(1700, 1050)
+        w.show()
+        wait(600)
+        check("persisted Invisible Manipulators seeded",
+              mel_q("channelBox -q -useManips mainChannelBox") == "invisible",
+              mel_q("channelBox -q -useManips mainChannelBox"))
+        check("persisted Fast speed seeded",
+              abs(float(mel_q("channelBox -q -speed mainChannelBox")) - 10.0) < 1e-6,
+              mel_q("channelBox -q -speed mainChannelBox"))
+        check("persisted Hyperbolic seeded", bool(mel_q("channelBox -q -hyperbolic mainChannelBox")))
+        check("persisted precision seeded",
+              int(mel_q("channelBox -q -precision mainChannelBox")) == 5,
+              mel_q("channelBox -q -precision mainChannelBox"))
+        check("persisted Show Namespace seeded", not bool(mel_q("channelBox -q -showNamespace mainChannelBox")))
+        check("persisted Channel Names seeded",
+              bool(mel_q("channelBox -q -longNames mainChannelBox")) and
+              not bool(mel_q("channelBox -q -niceNames mainChannelBox")))
+        manip_btn = next((b for b in w.findChildren(QtWidgets.QToolButton)
+                          if b.isVisible() and b.objectName() == "cbManipsButton"), None)
+        speed_btn = next((b for b in w.findChildren(QtWidgets.QToolButton)
+                          if b.isVisible() and b.objectName() == "cbSpeedButton"), None)
+        hyper_btn = next((b for b in w.findChildren(QtWidgets.QToolButton)
+                          if b.isVisible() and b.objectName() == "cbHyperbolicButton"), None)
+        check("seeded Channel Box buttons are listed",
+              manip_btn is not None and speed_btn is not None and hyper_btn is not None)
+        if manip_btn is not None and speed_btn is not None and hyper_btn is not None:
+            check("seeded Invisible Manipulators enables speed and hyperbolic buttons",
+                  speed_btn.isEnabled() and hyper_btn.isEnabled(),
+                  (speed_btn.isEnabled(), hyper_btn.isEnabled()))
+            check("seeded Hyperbolic button is checked", hyper_btn.isChecked())
+            QTest.mouseClick(manip_btn, QtCore.Qt.LeftButton)
+            wait(300)
+            check("seeded manipulator button advances Invisible to Standard",
+                  mel_q("channelBox -q -useManips mainChannelBox") == "standard",
+                  mel_q("channelBox -q -useManips mainChannelBox"))
+            QTest.mouseClick(speed_btn, QtCore.Qt.LeftButton)
+            wait(300)
+            check("seeded speed button cycles Fast to Slowest",
+                  abs(float(mel_q("channelBox -q -speed mainChannelBox")) - 0.01) < 1e-6,
+                  mel_q("channelBox -q -speed mainChannelBox"))
+        check("no persisted startup failures", not failures, failures)
+    except Exception:
+        log("FAIL exception\n" + traceback.format_exc())
+        failures.append("exception")
+    log("DONE PASS" if not failures else "DONE FAIL")
+    app.exit(0)
+
+
+QtCore.QTimer.singleShot(900, run)
+''')
+        persist_mel.write_text('python("exec(open(\'%s\').read())");\n' % persist_driver.as_posix())
+        penv = dict(env, CHANNEL_PERSIST_RESULT=str(persist_result))
+        persist_log = work / "persist.log"
+        with open(persist_log, "w") as plog:
+            try:
+                subprocess.run([BIN, "--script", str(persist_mel)], env=penv, stdout=plog, stderr=plog, timeout=60, check=False)
+            except subprocess.TimeoutExpired:
+                pass
+        try:
+            plines = persist_result.read_text().splitlines()
+        except OSError:
+            plines = []
+        if not plines or plines[-1] != "DONE PASS" or any(line.startswith("FAIL") for line in plines):
+            print("persisted startup check:")
+            print("\n".join(plines))
+            print("persisted app log:", persist_log.read_text()[-2000:])
+            ok = False
     print("channel_box_middle_mouse: " + ("PASS" if ok else "FAIL") + " (" + str(work) + ")")
 finally:
     if ok:

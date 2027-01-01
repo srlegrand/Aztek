@@ -71,6 +71,9 @@ pub struct Core {
     settings: Settings,
     /// The optionVars as last saved.
     saved_vars: std::collections::BTreeMap<String, Value>,
+    /// Whether the main Channel Box used Standard Manipulators after the last command, to restore the picked channel
+    /// tool when a command returns to Standard in one tick.
+    channel_standard_manipulators: bool,
 }
 
 /// The world settings commands change: the up axis and the current units.
@@ -95,7 +98,7 @@ impl Settings {
 
 impl Core {
     pub fn new() -> Core {
-        let mut c = Core { s: Session::new(), log: Vec::new(), log_read: 0, version: 1, preview: Vec::new(), mel_state: Default::default(), in_idle: false, node_manip: Default::default(), multi_cut: None, settings: Settings::now(), saved_vars: Default::default() };
+        let mut c = Core { s: Session::new(), log: Vec::new(), log_read: 0, version: 1, preview: Vec::new(), mel_state: Default::default(), in_idle: false, node_manip: Default::default(), multi_cut: None, settings: Settings::now(), saved_vars: Default::default(), channel_standard_manipulators: crate::channel_box::standard_manipulators() };
         c.s.graph.add_listener(std::sync::Arc::new(|g, change, _| {
             use aztek_scene::graph::Change;
             if matches!(change, Change::Selection | Change::Cleared) && g.selection().is_empty() {
@@ -160,7 +163,7 @@ impl Core {
 
     /// A core around a session moved here while Python is called back from inside a command: no UI commands of its own.
     pub(crate) fn nested(s: Session) -> Core {
-        Core { s, log: Vec::new(), log_read: 0, version: 1, preview: Vec::new(), mel_state: Default::default(), in_idle: false, node_manip: Default::default(), multi_cut: None, settings: Settings::now(), saved_vars: Default::default() }
+        Core { s, log: Vec::new(), log_read: 0, version: 1, preview: Vec::new(), mel_state: Default::default(), in_idle: false, node_manip: Default::default(), multi_cut: None, settings: Settings::now(), saved_vars: Default::default(), channel_standard_manipulators: crate::channel_box::standard_manipulators() }
     }
 
     /// A new scene has the default cameras and sets, as the reference's does. Cheap when they're there.
@@ -306,14 +309,29 @@ impl Core {
         }
         // Non-standard manipulators take the temporary channel manipulator and highlighted side handle away at once,
         // so a drag before the next panel refresh does not use them. A script's pick change on the main Channel Box
-        // updates the highlighted side handle or lets it go; queries and other boxes never change it.
-        if ok && name == "channelBox" && crate::channel_box::edits_picks_or_manips(&self.s, call) {
-            if crate::channel_box::standard_manipulators() {
-                self.node_manip.active_attr = crate::channel_box::selected_side_attr();
-            } else {
-                crate::viewport::set_channel_tool("");
-                self.node_manip.active_attr = None;
+        // shows a picked side node's handles and updates the highlighted handle, or lets it go; queries and other
+        // boxes never change it. Returning to Standard restores the picked transform channel's temporary tool unless a
+        // tool activation cancelled it, even when none and standard arrive in one event-loop tick.
+        if ok && name == "channelBox" {
+            let now_standard = crate::channel_box::standard_manipulators();
+            if crate::channel_box::edits_picks_or_manips(&self.s, call) {
+                if now_standard {
+                    if let Some(node) = crate::channel_box::selected_side_node() {
+                        crate::node_manip::show_node(self, &node);
+                    }
+                    self.node_manip.active_attr = crate::channel_box::selected_side_attr();
+                    if !self.channel_standard_manipulators
+                        && crate::channel_box::edits_use_manips(&self.s, call)
+                    {
+                        let attr = crate::channel_box::picked_channel_attr().unwrap_or_default();
+                        crate::viewport::set_channel_tool(&attr);
+                    }
+                } else {
+                    crate::viewport::set_channel_tool("");
+                    self.node_manip.active_attr = None;
+                }
             }
+            self.channel_standard_manipulators = now_standard;
         }
         if self.s.graph.selection().is_empty() {
             self.node_manip.active_attr = None;

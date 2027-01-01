@@ -63,6 +63,10 @@ fn channel_slideable_matches_what_set_attr_holds() {
     assert!(c.mel_checked("setAttr conD.translate 1 2 3;").is_err(), "setAttr rejects a whole vector with driven components");
     assert!(slideable(&c, "conD.translateX"), "the undriven component of that vector still slides");
 
+    ok(&mut c, "group -em -n lockVec; setAttr -lock true lockVec.translateY;");
+    assert!(!slideable(&c, "lockVec.translate"), "a whole vector with a locked component stays out");
+    assert!(slideable(&c, "lockVec.translateX"), "the unlocked component of that vector still slides");
+
     ok(&mut c, "createDisplayLayer -n layerB b;");
     assert!(!slideable(&c, "b.overrideDisplayType"), "a display-layer driven channel stays out");
 
@@ -130,29 +134,77 @@ fn manipulator_modes_control_the_channel_tool_override() {
     use aztek_host::camera::CamKind;
     use aztek_host::viewport::{set_channel_tool, Tool, Viewport};
 
+    aztek_init();
     let mut c = Core::new();
     ok(&mut c, "polyCube -n box; select -r box;");
     let mut vp = Viewport::new(CamKind::Persp);
     vp.tool = Tool::Select;
-    assert!(set_channel_tool("translateX"), "Standard applies the channel tool");
+    ok(&mut c, "channelBox -e -select box.translateX mainChannelBox;");
+    assert!(set_channel_tool("translateX"), "a picked translate channel applies Move under Standard");
     vp.update_frame(&mut c.s);
     assert_eq!(vp.eff_tool(), Tool::Move, "Standard moves with the picked translate channel");
+
     ok(&mut c, "channelBox -e -useManips none mainChannelBox;");
-    assert!(!set_channel_tool("translateX"), "No Manipulators applies no channel tool");
     vp.update_frame(&mut c.s);
     assert_eq!(vp.eff_tool(), Tool::Select, "No Manipulators keeps the active tool");
-    ok(&mut c, "channelBox -e -useManips standard mainChannelBox;");
-    assert!(set_channel_tool("translateX"), "Standard applies it again");
+    assert!(!set_channel_tool("translateX"), "No Manipulators applies no channel tool");
     vp.update_frame(&mut c.s);
-    assert_eq!(vp.eff_tool(), Tool::Move);
+    assert_eq!(vp.eff_tool(), Tool::Select);
+    ok(&mut c, "channelBox -e -useManips standard mainChannelBox;");
+    vp.update_frame(&mut c.s);
+    assert_eq!(vp.eff_tool(), Tool::Move, "returning Standard restores the picked channel tool by command");
+
+    // None and Standard in one tick still restore the picked channel's temporary tool.
+    ok(&mut c, "channelBox -e -useManips none mainChannelBox; channelBox -e -useManips standard mainChannelBox;");
+    vp.update_frame(&mut c.s);
+    assert_eq!(vp.eff_tool(), Tool::Move, "returning Standard in one tick restores the picked channel tool");
+
     ok(&mut c, "channelBox -e -useManips invisible mainChannelBox;");
-    assert!(!set_channel_tool("translateX"), "Invisible Manipulators applies no channel tool");
     vp.update_frame(&mut c.s);
     assert_eq!(vp.eff_tool(), Tool::Select, "Invisible Manipulators keeps the active tool");
-    ok(&mut c, "channelBox -e -useManips standard mainChannelBox;");
-    assert!(set_channel_tool("translateX"), "Standard restores the override");
+    assert!(!set_channel_tool("translateX"), "Invisible Manipulators applies no channel tool");
     vp.update_frame(&mut c.s);
-    assert_eq!(vp.eff_tool(), Tool::Move);
+    assert_eq!(vp.eff_tool(), Tool::Select);
+    ok(&mut c, "channelBox -e -useManips standard mainChannelBox;");
+    vp.update_frame(&mut c.s);
+    assert_eq!(vp.eff_tool(), Tool::Move, "Standard restores the override after Invisible");
+
+    // Activating another tool cancels the override; returning Standard leaves the active tool alone.
+    let (key, val) = (CString::new("uiToolChanged").unwrap(), CString::new("rotate").unwrap());
+    aztek_free(aztek_query(key.as_ptr(), val.as_ptr()));
+    vp.tool = Tool::Rotate;
+    vp.update_frame(&mut c.s);
+    assert_eq!(vp.eff_tool(), Tool::Rotate, "tool activation cancels the channel override");
+    ok(&mut c, "channelBox -e -useManips none mainChannelBox; channelBox -e -useManips standard mainChannelBox;");
+    vp.update_frame(&mut c.s);
+    assert_eq!(vp.eff_tool(), Tool::Rotate, "returning Standard respects the tool-activation cancellation");
+
+    // A fresh pick lets returning Standard apply the picked channel tool again.
+    ok(&mut c, "select -cl; select -r box; channelBox -e -select box.tx mainChannelBox;");
+    ok(&mut c, "channelBox -e -useManips none mainChannelBox; channelBox -e -useManips standard mainChannelBox;");
+    vp.update_frame(&mut c.s);
+    assert_eq!(vp.eff_tool(), Tool::Move, "a fresh pick re-enables the override on returning Standard");
+    ok(&mut c, "select -cl; channelBox -e -useManips none mainChannelBox; channelBox -e -useManips standard mainChannelBox;");
+    vp.tool = Tool::Select;
+    vp.update_frame(&mut c.s);
+    assert_eq!(vp.eff_tool(), Tool::Select, "returning Standard with no pick applies no tool");
+}
+
+#[test]
+fn script_side_pick_shows_the_side_nodes_handles() {
+    use aztek_host::camera::CamKind;
+    use aztek_host::node_manip;
+    use aztek_host::viewport::Viewport;
+
+    let mut c = Core::new();
+    ok(&mut c, "polyCube -n box; select -r box.f[0]; polyExtrudeFacet -ltz 1; select -r box;");
+    ok(&mut c, "channelBox -e -select polyCube1.width mainChannelBox;");
+    let mut vp = Viewport::new(CamKind::Persp);
+    vp.rect = [0.0, 0.0, 1000.0, 800.0];
+    let m = node_manip::active_manip(&mut c, &vp, 1.0).expect("side node handles");
+    assert_eq!(m.node, "polyCube1", "script pick targets the side node, not the newer extrude history");
+    assert!(m.handles.iter().any(|h| h.attr == "width"), "the side channel handle is shown: {:?}", m.handles.iter().map(|h| &h.attr).collect::<Vec<_>>());
+    assert_eq!(c.node_manip.active_attr.as_deref(), Some("width"), "the picked side channel is highlighted");
 }
 
 #[test]

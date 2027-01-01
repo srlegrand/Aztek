@@ -1064,7 +1064,7 @@ Show Manipulator (T, `showManipCtx`, `crates/aztek_host/src/node_manip.rs`). Han
 - polyCube, polySphere, polyCylinder, polyCone, polyTorus, polyPlane: size handles.
 - polyPlanarProj, polyCylProj, polySphProj: now hold `projectionCenter`, `rotate`, `projectionWidth`, `projectionHeight`, `imageCenter`, `imageScale`, `projectionHorizontalSweep`. The stored UVs stand until an attribute changes, then the node reprojects from them.
 - bend, flare (with its missing `endFlareZ`), sine, squash, twist, wave on their own attributes; softMod `falloffCenter` and `falloffRadius` with its circle; sculpt; ikHandle `poleVector` and `twist`; camera `centerOfInterest`. Any other object gets translate arrows, which covers cluster handles and lattices.
-- Picking a node or channel under INPUTS shows that node's handles; a highlighted channel lights its handle and a middle drag anywhere takes it.
+- Picking a node or channel under INPUTS shows that node's handles; a highlighted channel lights its handle and a middle drag anywhere takes it. A script side-channel pick shows that side node's handles the same way.
 
 In-view editor: rows named per node type (Thickness, Offset, Divisions, Keep Faces Together and so on), the labels drag as virtual sliders, the fields take typing, and they follow the handles. It no longer opens for every `poly` line a script prints. `polyBevel3 -fraction` is new, and a bare Bevel now goes by fraction 0.5.
 
@@ -1667,15 +1667,18 @@ Channel Box lets its picked channels go, so clicking empty space ends it, as in 
 lets the picked channels go even when the selection stays the same (01/01/2027, #2236), so a middle drag works the
 active manipulator handle instead of the Channel Box attribute last edited. A picked INPUTS or OUTPUTS channel's Show
 Manipulator handle is let go when the pick changes to a main channel, the pick is cleared, the row is collapsed or
-another object is selected without a matching side row, or the Channel Box leaves Standard Manipulators. Edit Attribute
-and Delete Attributes resolve each picked side channel to its own input or output node, including several side channels
-at once. Locked, plainly connected, display-layer driven, unknown plugs, whole vectors with a driven component, and
-driven channels that setAttr does not hold (pairBlend, choice, constraints, IK, expressions and other non-animation
-connections) stay out of the Channel Box slide, including channels keyed behind a pairBlend. Keyed channels directly on
-animation curves, and channels routed through animation layers, mute nodes or clip channels, still slide at the current
-frame. Standard Manipulators applies the temporary channel manipulator and lights a picked side node's Show Manipulator
-handle; Invisible Manipulators keeps the middle-drag slider and hides and does not use the temporary manipulator or side
-handle; No Manipulators takes the sliders, temporary manipulator and side handle all away.
+another object is selected without a matching side row, or the Channel Box leaves Standard Manipulators. A script's
+`channelBox -select` of a side channel shows that node's handles, as clicking its INPUTS or OUTPUTS button does. Edit
+Attribute and Delete Attributes resolve each picked side channel to its own input or output node, including several
+side channels at once. Locked, plainly connected, display-layer driven, unknown plugs, whole vectors with a driven or
+locked component, and driven channels that setAttr does not hold (pairBlend, choice, constraints, IK, expressions and
+other non-animation connections) stay out of the Channel Box slide, including channels keyed behind a pairBlend. Keyed
+channels directly on animation curves, and channels routed through animation layers, mute nodes or clip channels, still
+slide at the current frame. Standard Manipulators applies the temporary channel manipulator and lights a picked side
+node's Show Manipulator handle; Invisible Manipulators keeps the middle-drag slider and hides and does not use the
+temporary manipulator or side handle; No Manipulators takes the sliders, temporary manipulator and side handle all
+away and disables the slider speed and hyperbolic controls. Channel Box setting buttons and menus read the live
+settings, script changes persist, and Reset to Default updates the live settings as well as the saved ones.
 
 A selected joint draws its transform hint: red X, green Y and blue Z from its centre out to its ball, without the
 letters Local Rotation Axes have, in object mode only.
@@ -4484,7 +4487,9 @@ the ghost modes and Package into Assets are greyed because the feature is not in
 current-layer marker or membership count, and a channel's label and value widths are not draggable. The manipulator
 switch above the channels now has No, Invisible and Standard modes (#310, #2236): Standard uses the picked transform
 channel's temporary manipulator and lights a picked INPUTS or OUTPUTS Show Manipulator handle, Invisible keeps the
-middle-drag slider while hiding and not using the manipulator, and No Manipulators takes both away.
+middle-drag slider while hiding and not using the manipulator, and No Manipulators takes both away and disables the
+slider speed and hyperbolic controls. The switch and its Settings menu read the live mode, and changes are saved for
+the next session.
 
 ### The status line to the reference's own definition (23/11/2026)
 

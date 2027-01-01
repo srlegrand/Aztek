@@ -125,6 +125,12 @@ int main() {
     require(az::apply_channel_slide({{"conD.translate", 0.0}}, 5.0, true) == 0);
     require(az::errors == 0);
 
+    // A whole Vec3 with one locked component is not slid, as setAttr rejects changing it.
+    aztek_free(aztek_mel("group -em -n lockVec; setAttr -lock true lockVec.translateY;"));
+    require(az::apply_channel_slide({{"lockVec.translate", 0.0}}, 5.0, true) == 0);
+    require(az::apply_channel_slide({{"lockVec.translateY", 0.0}}, 5.0, true) == 0);
+    require(az::errors == 0);
+
     // A display-layer driven channel is not slid; setAttr refuses it too.
     az::exec_quiet("createDisplayLayer", {{"args", QJsonArray{"b"}}, {"name", "slideLayer"}});
     const double layer_before = az::exec_quiet("getAttr", {{"args", QJsonArray{"b.overrideDisplayType"}}}).toDouble();

@@ -484,6 +484,8 @@ const PIVOT_RING: f32 = 1.22;
 thread_local! {
     // Independent of highlighted channels and the regular tool's saved settings.
     static CHANNEL_TOOL: std::cell::Cell<Option<Tool>> = const { std::cell::Cell::new(None) };
+    // Set when activating another tool cancels the picked channel's override, until a fresh pick.
+    static CHANNEL_TOOL_CANCELLED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// The Live Constraint Options: the wire drawn over a mesh built on the live surface and its colour, the mesh's own colour
@@ -533,11 +535,22 @@ pub fn set_channel_space(on: bool) -> bool {
 /// The temporary channel manipulator, ignored immediately unless the live Channel Box is set to Standard Manipulators.
 /// Invisible keeps the middle-drag slider and No Manipulators takes both away, but neither applies the tool override.
 fn channel_tool() -> Option<Tool> {
-    if !crate::channel_box::standard_manipulators() {
+    if !crate::channel_box::standard_manipulators() || CHANNEL_TOOL_CANCELLED.with(|c| c.get()) {
         None
     } else {
         CHANNEL_TOOL.get()
     }
+}
+
+/// Activating another tool cancels the picked channel's temporary manipulator until a fresh pick.
+pub fn cancel_channel_tool() {
+    CHANNEL_TOOL.set(None);
+    CHANNEL_TOOL_CANCELLED.with(|c| c.set(true));
+}
+
+/// A fresh pick lets the picked channel's temporary manipulator apply again.
+pub fn channel_picks_changed() {
+    CHANNEL_TOOL_CANCELLED.with(|c| c.set(false));
 }
 
 pub fn set_channel_tool(attr: &str) -> bool {
@@ -551,6 +564,10 @@ pub fn set_channel_tool(attr: &str) -> bool {
             _ => None,
         }
     };
+    // A cursor over a non-transform channel still clears any old override through the None path.
+    if tool.is_some() && CHANNEL_TOOL_CANCELLED.with(|c| c.get()) {
+        return false;
+    }
     CHANNEL_TOOL.replace(tool) != tool
 }
 
