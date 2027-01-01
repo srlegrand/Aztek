@@ -530,6 +530,18 @@ pub extern "C" fn aztek_version() -> u64 {
     with(|h| h.core.version)
 }
 
+/// The object selection's change counter: pair with `aztek_component_selection_serial` for a cheap selection check.
+#[no_mangle]
+pub extern "C" fn aztek_object_selection_serial() -> u64 {
+    with(|h| query::selection_revision(&h.core).0)
+}
+
+/// The component selection's change counter: pair with `aztek_object_selection_serial`.
+#[no_mangle]
+pub extern "C" fn aztek_component_selection_serial() -> u64 {
+    with(|h| query::selection_revision(&h.core).1)
+}
+
 /// Scene snapshots: "outliner" (arg "shapes" to include shapes), "channelBox", "attributeEditor" (arg: node path or
 /// empty for the lead selection), "layers", "state", "commands".
 #[no_mangle]

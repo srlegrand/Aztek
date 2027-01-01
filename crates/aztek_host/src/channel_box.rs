@@ -369,6 +369,14 @@ pub(crate) fn edits_select(s: &Session, call: &Value) -> bool {
     main_edit_call(s, call).is_some_and(|o| o.contains_key("select"))
 }
 
+/// Whether the main Channel Box has any picked channels: the shell only tracks selection changes for those picks.
+pub(crate) fn has_picks() -> bool {
+    PICKS.with(|p| {
+        let p = p.borrow();
+        !p.attrs.is_empty() || !p.plugs.is_empty()
+    })
+}
+
 // A deselection and reselection can both happen before the shell next refreshes.
 pub(crate) fn clear_picks() {
     crate::viewport::set_channel_tool("");

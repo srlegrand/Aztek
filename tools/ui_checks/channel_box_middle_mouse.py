@@ -26,6 +26,7 @@ mel = work / "driver.mel"
 driver.write_text(r'''
 import json
 import os
+import time
 import traceback
 import _aztek
 from PySide6 import QtCore, QtGui, QtWidgets
@@ -274,6 +275,17 @@ def ortho_screen(v, wx, wy, width=20.0):
     px = (wx / width + 0.5) * v.width()
     py = (0.5 - wy / (width / aspect)) * v.height()
     return QtCore.QPoint(int(round(px)), int(round(py)))
+
+
+def ten_left_moves(v):
+    v.setFocus()
+    wait(80)
+    x0, y0 = v.width() * 0.25, v.height() * 0.25
+    start = time.perf_counter()
+    for i in range(10):
+        send(v, QtCore.QEvent.MouseMove, x0 + i * 2.0, y0 + i, QtCore.Qt.NoButton, QtCore.Qt.LeftButton)
+        QTest.qWait(1)
+    return (time.perf_counter() - start) * 1000.0
 
 
 def run():
@@ -1342,6 +1354,32 @@ def run():
               "channelBox -e -hyperbolic 1 mainChannelBox; channelBox -e -precision 5 mainChannelBox; "
               "channelBox -e -showNamespace 0 mainChannelBox; channelBox -e -niceNames 0 -longNames 1 mainChannelBox;")
         wait(480)
+        QtCore.QSettings().sync()
+
+        # Huge component selections are never flattened for selection-change tracking: viewport moves stay fast both
+        # with no Channel Box pick and with one, and the same selection keeps the pick.
+        mel_q("polyPlane -n perfPlane -w 10 -h 10 -sx 1000 -sy 100; select -r perfPlane.f[0:99999];")
+        wait(460)
+        mel_q("channelBox -e -select nosuch.tx mainChannelBox;")
+        wait(320)
+        check("huge component selection starts without a Channel Box pick", picks() == [], picks())
+        check("huge component selection has no highlighted pick",
+              not bool(channel_label(w, "translateX").property("picked")))
+        v = viewport(w)
+        no_pick_ms = ten_left_moves(v)
+        check("ten left moves over 100000 faces without a pick stay fast", no_pick_ms < 200.0,
+              f"{no_pick_ms:.1f}ms")
+        mel_q("channelBox -e -select perfPlane.tx mainChannelBox;")
+        wait(360)
+        check("huge component selection picks a Channel Box channel", picks() == ["tx"], picks())
+        check("huge component selection highlights the picked channel",
+              bool(channel_label(w, "translateX").property("picked")))
+        pick_ms = ten_left_moves(v)
+        check("ten left moves over 100000 faces with a pick stay fast", pick_ms < 200.0,
+              f"{pick_ms:.1f}ms")
+        check("same selection after the moves keeps the Channel Box pick", picks() == ["tx"], picks())
+        mel_q("channelBox -e -select nosuch.tx mainChannelBox; delete perfPlane; select -cl;")
+        wait(280)
         QtCore.QSettings().sync()
 
         check("no check failures", not failures, failures)

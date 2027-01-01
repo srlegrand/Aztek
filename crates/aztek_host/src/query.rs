@@ -1059,6 +1059,18 @@ pub fn layers(core: &Core) -> Value {
     Value::Array(out)
 }
 
+/// Cheap selection change counters: object selection and component selection (including component mode). Equal pairs mean
+/// the selection list did not change, without listing it.
+pub fn selection_revision(core: &Core) -> (u64, u64) {
+    let g = &core.s.graph;
+    let components = if aztek_scene::components::mode(g) == aztek_scene::components::ComponentMode::Object {
+        0
+    } else {
+        aztek_scene::components::selection_serial(g)
+    };
+    (g.selection_serial(), components)
+}
+
 pub fn state(core: &Core) -> Value {
     let g = &core.s.graph;
     let mode = if components::is_multi(g) { "multi" } else if components::is_uv_shell(g) { "uvShell" } else { components::mode_name(components::mode(g)) };

@@ -306,6 +306,41 @@ fn viewport_selection_changes_clear_channel_box_picks() {
 }
 
 #[test]
+fn huge_component_selection_uses_a_cheap_revision_and_clears_only_on_change() {
+    use aztek_host::query::selection_revision;
+    use aztek_host::view::select_picked;
+
+    let mut c = Core::new();
+    ok(&mut c, "polyPlane -n big -w 10 -h 10 -sx 1000 -sy 100; select -r big.f[0:99999];");
+    let picks = "channelBox -q -selectedMainAttributes mainChannelBox;";
+
+    let token = selection_revision(&c);
+    let at = std::time::Instant::now();
+    for _ in 0..10_000 {
+        assert_eq!(selection_revision(&c), token);
+    }
+    assert!(at.elapsed().as_secs_f64() < 0.5, "selection revision with 100000 faces without picks took {:?}", at.elapsed());
+
+    ok(&mut c, "channelBox -e -select big.tx mainChannelBox;");
+    assert_eq!(ok(&mut c, picks), json!(["tx"]));
+    let with_pick = selection_revision(&c);
+    let at = std::time::Instant::now();
+    for _ in 0..10_000 {
+        assert_eq!(selection_revision(&c), with_pick);
+    }
+    assert!(at.elapsed().as_secs_f64() < 0.5, "selection revision with 100000 faces and a pick took {:?}", at.elapsed());
+
+    let before = selection_revision(&c);
+    select_picked(&mut c, vec!["big.f[0:99999]".into()], 0);
+    assert_eq!(selection_revision(&c), before, "selecting the same huge component range keeps the revision");
+    assert_eq!(ok(&mut c, picks), json!(["tx"]), "the same component selection keeps the Channel Box pick");
+
+    select_picked(&mut c, vec!["big.f[0]".into()], 0);
+    assert_ne!(selection_revision(&c), before);
+    assert_eq!(ok(&mut c, picks), json!([]), "a changed component selection clears the Channel Box pick");
+}
+
+#[test]
 fn script_side_pick_shows_the_side_nodes_handles() {
     use aztek_host::camera::CamKind;
     use aztek_host::node_manip;
