@@ -530,6 +530,15 @@ pub fn set_channel_space(on: bool) -> bool {
     set_channel_tool(if on { "parent" } else { "" })
 }
 
+/// The temporary channel manipulator, ignored immediately while the live Channel Box is set to No Manipulators.
+fn channel_tool() -> Option<Tool> {
+    if crate::channel_box::no_manipulators() {
+        None
+    } else {
+        CHANNEL_TOOL.get()
+    }
+}
+
 pub fn set_channel_tool(attr: &str) -> bool {
     let tool = if attr.is_empty() || crate::channel_box::no_manipulators() {
         None
@@ -2392,7 +2401,7 @@ impl Viewport {
 
     /// Whether the tool has a manipulator.
     fn manipulates(&self) -> bool {
-        self.disp.manipulators && !self.bare && matches!(CHANNEL_TOOL.get().unwrap_or(self.tool), Tool::Move | Tool::Rotate | Tool::Scale)
+        self.disp.manipulators && !self.bare && matches!(channel_tool().unwrap_or(self.tool), Tool::Move | Tool::Rotate | Tool::Scale)
     }
 
     /// Display > Polygons: border, hard and crease edges, face and vertex normals, as lines over the mesh.
@@ -4490,12 +4499,12 @@ impl Viewport {
         if self.pivot_mode && self.manipulates() {
             Tool::Move
         } else {
-            CHANNEL_TOOL.get().unwrap_or(self.tool)
+            channel_tool().unwrap_or(self.tool)
         }
     }
 
     fn effective_axis_mode(&self) -> &str {
-        match CHANNEL_TOOL.get() {
+        match channel_tool() {
             Some(Tool::Move) => "parent",
             Some(Tool::Rotate) => "gimbal",
             Some(Tool::Scale) => "object",

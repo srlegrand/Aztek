@@ -1664,12 +1664,14 @@ A Channel Box middle drag across selected objects commits all the edited channel
 Picked translate channels in the Channel Box turn the Move manipulator to the parent's axes, whatever orientation it is
 set to, as those channels are values in the parent's space; letting them go turns it back. With nothing selected the
 Channel Box lets its picked channels go, so clicking empty space ends it, as in the reference. Clicking in a view also
-lets the picked channels and any INPUTS channel's Show Manipulator handle go even when the selection stays the same
-(01/01/2027, #2236), so a middle drag works the active manipulator handle instead of the Channel Box attribute last
-edited. Locked, plainly connected, display-layer driven and pairBlend, choice, constraint or IK driven channels stay
-out of the Channel Box slide, while keyed channels, clip-channel routing and animation layer or mute routing still
-slide at the current frame. Under No Manipulators, picked channels take neither the middle-drag slider nor a temporary
-manipulator or axis.
+lets the picked channels go even when the selection stays the same (01/01/2027, #2236), so a middle drag works the
+active manipulator handle instead of the Channel Box attribute last edited. A picked INPUTS or OUTPUTS channel's Show
+Manipulator handle is let go when the pick changes to a main channel, the pick is cleared, or No Manipulators is set.
+Locked, plainly connected, display-layer driven and driven channels that setAttr does not hold (pairBlend, choice,
+constraints, IK, expressions and other non-animation connections) stay out of the Channel Box slide, including channels
+keyed behind a pairBlend. Keyed channels directly on animation curves, and channels routed through animation layers,
+mute nodes or clip channels, still slide at the current frame. Under No Manipulators, picked channels take neither the
+middle-drag slider nor a temporary manipulator or axis, and the side handle is cleared.
 
 A selected joint draws its transform hint: red X, green Y and blue Z from its centre out to its ball, without the
 letters Local Rotation Axes have, in object mode only.

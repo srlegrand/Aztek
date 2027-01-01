@@ -606,8 +606,11 @@ pub extern "C" fn aztek_query(what: *const c_char, arg: *const c_char) -> *mut c
             // in lost the keyboard and a drag down the names lost its label. The shell redraws the views on a change.
             "uiChannelSpace" => json!(crate::viewport::set_channel_tool(&arg)),
             "uiShowManipAttr" => {
-                c.node_manip.active_attr = if arg.is_empty() { None } else { Some(arg.clone()) };
-                c.version += 1;
+                let want = if arg.is_empty() { None } else { Some(arg.clone()) };
+                if c.node_manip.active_attr != want {
+                    c.node_manip.active_attr = want;
+                    c.version += 1;
+                }
                 Value::Null
             }
             "uiToolChanged" => {

@@ -355,7 +355,77 @@ def run():
                       abs(float(cmds.getAttr("polyCube1.width")) - width_before) < 1e-4,
                       (width_before, cmds.getAttr("polyCube1.width")))
 
-        # No Manipulators from a live channelBox command disables the slider and the channel's axis override.
+        # Picking a main channel after INPUTS, a script pick replacement and No Manipulators all let the side handle go.
+        cmds.select("box", replace=True)
+        wait(220)
+        if input_label(w, "width") is None:
+            btn = input_node_button(w, "polyCube1")
+            if btn is not None:
+                QTest.mouseClick(btn, QtCore.Qt.LeftButton)
+                wait(320)
+        lab = input_label(w, "width")
+        check("INPUTS width available for stale-handle checks", lab is not None)
+        if lab is not None:
+            QTest.mouseClick(lab, QtCore.Qt.LeftButton)
+            wait(180)
+            check("INPUTS width picked again", history_picks() == ["width"], history_picks())
+            QTest.mouseClick(channel_label(w, "translateX"), QtCore.Qt.LeftButton)
+            wait(180)
+            check("main channel replaces the INPUTS pick",
+                  picks() == ["tx"] and history_picks() == [], (picks(), history_picks()))
+            cmds.setAttr("box.translateX", lock=True)
+            wait(140)
+            v = viewport(w)
+            drag_point = (v.width() * 0.12, v.height() * 0.88)
+            width_before = float(cmds.getAttr("polyCube1.width"))
+            drag_middle(w, 80, 0, drag_point)
+            check("main pick clears the stale INPUTS Show Manipulator handle",
+                  abs(float(cmds.getAttr("polyCube1.width")) - width_before) < 1e-4,
+                  (width_before, cmds.getAttr("polyCube1.width")))
+            cmds.setAttr("box.translateX", lock=False)
+            wait(140)
+            QTest.mouseClick(input_label(w, "width"), QtCore.Qt.LeftButton)
+            wait(180)
+            check("INPUTS width picked before script replacement", history_picks() == ["width"], history_picks())
+            mel_q("channelBox -e -select box.translateX mainChannelBox;")
+            wait(160)
+            check("script pick selects the main channel", picks() == ["tx"], picks())
+            cmds.setAttr("box.translateX", lock=True)
+            wait(140)
+            width_before = float(cmds.getAttr("polyCube1.width"))
+            drag_middle(w, 80, 0, drag_point)
+            check("script pick replacement clears the stale INPUTS handle",
+                  abs(float(cmds.getAttr("polyCube1.width")) - width_before) < 1e-4,
+                  (width_before, cmds.getAttr("polyCube1.width")))
+            cmds.setAttr("box.translateX", lock=False)
+            QTest.mouseClick(input_label(w, "width"), QtCore.Qt.LeftButton)
+            wait(180)
+            check("INPUTS width picked before No Manipulators", history_picks() == ["width"], history_picks())
+            width_before = float(cmds.getAttr("polyCube1.width"))
+            mel_q("channelBox -e -useManips none mainChannelBox;")
+            check("No Manipulators is set live", mel_q("channelBox -q -useManips mainChannelBox") == "none",
+                  mel_q("channelBox -q -useManips mainChannelBox"))
+            drag_middle(w, 80, 0, drag_point)
+            check("No Manipulators clears the INPUTS Show Manipulator handle at once",
+                  abs(float(cmds.getAttr("polyCube1.width")) - width_before) < 1e-4,
+                  (width_before, cmds.getAttr("polyCube1.width")))
+            mel_q("channelBox -e -useManips standard mainChannelBox;")
+            wait(200)
+
+        # The picked side plugs follow another object's expanded INPUTS hierarchy on refresh.
+        cmds.select("keyed", replace=True)
+        wait(340)
+        next_button = next((b for b in w.findChildren(QtWidgets.QPushButton)
+                            if b.isVisible() and b.objectName() == "channelNodeButton"), None)
+        check("second object's INPUTS node button is listed", next_button is not None)
+        if next_button is not None:
+            QTest.mouseClick(next_button, QtCore.Qt.LeftButton)
+            wait(380)
+            check("expanded second INPUTS lists its width channel", input_label(w, "width") is not None)
+            check("expanded INPUTS hierarchy updates host side plugs", history_picks() == ["width"], history_picks())
+
+        # No Manipulators from a live channelBox command clears the temporary override and tool at once.
+        cmds.select("box", replace=True)
         cmds.setAttr("box.translateX", 2.0)
         cmds.setAttr("box.translateY", 0)
         cmds.setAttr("box.translateZ", 0)
@@ -364,28 +434,26 @@ def run():
         cmds.setAttr("box.rotateZ", 0)
         mel_q("manipRotateContext -e -ah 1 Rotate")
         mel_q("RotateTool")
-        mel_q("channelBox -e -useManips none mainChannelBox")
-        wait(420)
-        check("No Manipulators is set live", mel_q("channelBox -q -useManips mainChannelBox") == "none",
-              mel_q("channelBox -q -useManips mainChannelBox"))
+        wait(200)
         QTest.mouseClick(channel_label(w, "translateX"), QtCore.Qt.LeftButton)
-        wait(240)
-        check("translateX can still be picked under No Manipulators", picks() == ["tx"], picks())
+        wait(180)
+        check("translateX picked before No Manipulators", picks() == ["tx"], picks())
+        mel_q("channelBox -e -useManips none mainChannelBox")
+        check("No Manipulators is live at once", mel_q("channelBox -q -useManips mainChannelBox") == "none")
         drag_rotate(w)
-        check("middle drag under No Manipulators follows Rotate, not the picked axis",
+        check("middle drag immediately after No Manipulators follows Rotate, not the picked axis",
               abs(float(cmds.getAttr("box.rotateY"))) > 1e-3 and
               abs(float(cmds.getAttr("box.translateX")) - 2.0) < 1e-4,
               (cmds.getAttr("box.translateX"), cmds.getAttr("box.rotateY")))
+        check("translateX stays picked under No Manipulators", picks() == ["tx"], picks())
 
         mel_q("channelBox -e -useManips standard mainChannelBox")
-        wait(420)
         check("Standard Manipulators is restored live",
               mel_q("channelBox -q -useManips mainChannelBox") == "standard")
         cmds.setAttr("box.translateX", 2.0)
         cmds.setAttr("box.rotateY", 0)
-        wait(220)
         QTest.mouseClick(channel_label(w, "translateX"), QtCore.Qt.LeftButton)
-        wait(220)
+        wait(180)
         drag_middle(w, 80, 0)
         check("middle drag slides again after Standard Manipulators returns",
               abs(float(cmds.getAttr("box.translateX")) - 2.0) > 0.1,
@@ -453,6 +521,54 @@ def run():
               abs(float(cmds.getAttr("pbBox.rotateY"))) > 1e-3 and
               abs(float(cmds.getAttr("pbBox.translateX")) - 2.0) < 1e-4,
               (cmds.getAttr("pbBox.translateX"), cmds.getAttr("pbBox.rotateY")))
+
+        # Edit Attribute on an INPUTS channel keeps its host plug; a failed rename keeps the old pick.
+        cmds.select("box", replace=True)
+        wait(300)
+        if input_label(w, "width") is None:
+            btn = input_node_button(w, "polyCube1")
+            if btn is not None:
+                QTest.mouseClick(btn, QtCore.Qt.LeftButton)
+                wait(320)
+        mel_q("addAttr -ln inputA -at double -k 1 polyCube1;")
+        wait(360)
+        input_a = input_label(w, "inputA")
+        check("INPUTS added attribute is listed", input_a is not None)
+        if input_a is not None:
+            QTest.mouseClick(input_a, QtCore.Qt.LeftButton)
+            wait(180)
+            check("INPUTS added attribute is picked", history_picks() == ["inputA"], history_picks())
+            action = channel_edit_action(w, "Edit Attribute")
+            check("Edit Attribute is available for an INPUTS channel", action is not None)
+            if action is not None:
+                QtCore.QTimer.singleShot(140, lambda: rename_in_dialog("renamedInput"))
+                action.trigger()
+                wait(420)
+                check("INPUTS attribute is renamed",
+                      bool(cmds.attributeQuery("renamedInput", node="polyCube1", exists=True)))
+                check("INPUTS rename keeps the host side plug", history_picks() == ["renamedInput"], history_picks())
+                label = input_label(w, "renamedInput")
+                check("INPUTS renamed channel stays picked",
+                      label is not None and bool(label.property("picked")))
+        mel_q("addAttr -ln inputB -at double -k 1 polyCube1;")
+        wait(360)
+        input_b = input_label(w, "inputB")
+        check("second INPUTS added attribute is listed", input_b is not None)
+        if input_b is not None:
+            QTest.mouseClick(input_b, QtCore.Qt.LeftButton)
+            wait(180)
+            check("second INPUTS added attribute is picked", history_picks() == ["inputB"], history_picks())
+            action = channel_edit_action(w, "Edit Attribute")
+            if action is not None:
+                QtCore.QTimer.singleShot(140, lambda: rename_in_dialog("height"))
+                action.trigger()
+                wait(320)
+                check("failed INPUTS rename keeps the attribute",
+                      bool(cmds.attributeQuery("inputB", node="polyCube1", exists=True)))
+                check("failed rename keeps the old pick", history_picks() == ["inputB"], history_picks())
+                label = input_label(w, "inputB")
+                check("failed rename keeps the old highlight",
+                      label is not None and bool(label.property("picked")))
 
         # Edit Attribute and Delete Attributes resync the host picks.
         cmds.select("box", replace=True)

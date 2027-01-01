@@ -296,6 +296,22 @@ pub(crate) fn no_manipulators() -> bool {
     box_path(MAIN).and_then(|p| control_prop(&p, "useManips")).is_some_and(|v| text(&v) == "none")
 }
 
+/// The attribute of the last picked side-node channel (INPUTS or OUTPUTS), when it is one: its Show Manipulator handle
+/// is the active one.
+pub(crate) fn selected_side_attr() -> Option<String> {
+    PICKS.with(|p| {
+        let p = p.borrow();
+        let last = p.attrs.last()?;
+        p.plugs.iter().any(|plug| plug.rsplit_once('.').is_some_and(|(_, a)| a == last)).then(|| last.clone())
+    })
+}
+
+/// Whether a channelBox command changes the picked channels or the live manipulators setting.
+pub(crate) fn edits_picks_or_manips(s: &Session, call: &Value) -> bool {
+    let o = long_keys(s, call);
+    o.contains_key("select") || o.contains_key("useManips")
+}
+
 // A deselection and reselection can both happen before the shell next refreshes.
 pub(crate) fn clear_picks() {
     crate::viewport::set_channel_tool("");

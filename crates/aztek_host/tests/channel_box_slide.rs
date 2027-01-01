@@ -57,6 +57,41 @@ fn channel_slideable_matches_what_set_attr_holds() {
 
     ok(&mut c, "createDisplayLayer -n layerB b;");
     assert!(!slideable(&c, "b.overrideDisplayType"), "a display-layer driven channel stays out");
+
+    ok(&mut c, "polyCube -n tgt; polyCube -n con; pointConstraint tgt con;");
+    assert_eq!(ok(&mut c, "nodeType `listConnections -s 1 -d 0 con.tx`;"), json!("pointConstraint"));
+    assert!(!slideable(&c, "con.tx"), "a constraint-driven channel stays out");
+
+    ok(&mut c, "joint -n j1 -p 0 0 0; joint -n j2 -p 0 5 0; ikHandle -sj j1 -ee j2 -n ik;");
+    assert_eq!(ok(&mut c, "nodeType `listConnections -s 1 -d 0 j1.rotateX`;"), json!("ikSolve"));
+    assert!(!slideable(&c, "j1.rotateX"), "an IK-driven channel stays out");
+
+    ok(&mut c, "polyCube -n ch; choice -at ch.tx -sa time1.outTime -t 1 ch;");
+    assert_eq!(ok(&mut c, "nodeType `listConnections -s 1 -d 0 ch.tx`;"), json!("choice"));
+    assert!(!slideable(&c, "ch.tx"), "a choice-driven channel stays out");
+
+    ok(&mut c, "polyCube -n expr; expression -s \"expr.tx = 2;\" -o expr -ae 1 -uc all -n exprDriver;");
+    assert_eq!(ok(&mut c, "nodeType `listConnections -s 1 -d 0 expr.tx`;"), json!("expression"));
+    assert!(!slideable(&c, "expr.tx"), "an expression-driven channel stays out");
+}
+
+#[test]
+fn script_picks_and_no_manipulators_keep_the_side_handle_in_step() {
+    let mut c = Core::new();
+    ok(&mut c, "polyCube -n box; select -r box;");
+    ok(&mut c, "channelBox -e -select polyCube1.width mainChannelBox;");
+    assert_eq!(c.node_manip.active_attr.as_deref(), Some("width"), "a picked side channel lights its handle");
+    ok(&mut c, "channelBox -e -select box.tx mainChannelBox;");
+    assert_eq!(c.node_manip.active_attr, None, "picking a main channel lets the side handle go");
+    ok(&mut c, "channelBox -e -select polyCube1.width mainChannelBox;");
+    assert_eq!(c.node_manip.active_attr.as_deref(), Some("width"));
+    ok(&mut c, "channelBox -e -useManips none mainChannelBox;");
+    assert_eq!(c.node_manip.active_attr, None, "No Manipulators clears the side handle at once");
+    ok(&mut c, "channelBox -e -useManips standard mainChannelBox;");
+    ok(&mut c, "channelBox -e -select polyCube1.width mainChannelBox;");
+    assert_eq!(c.node_manip.active_attr.as_deref(), Some("width"));
+    ok(&mut c, "select -cl;");
+    assert_eq!(c.node_manip.active_attr, None, "clearing the selection clears the side handle");
 }
 
 #[test]

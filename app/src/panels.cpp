@@ -278,17 +278,41 @@ int channel_box_manipulators() {
     return s == "none" ? 0 : s == "invisible" ? 1 : 2;
 }
 
-void tell_channel_space() {
-    // The core answers channelBox -q -selectedMainAttributes and the rest from these.
+// Send the picked channels, their side-node plugs and the highlighted side channel's Show Manipulator handle. Safe to
+// call on every refresh: it never changes the temporary tool override.
+void sync_channel_picks(int manips) {
     QJsonArray attrs, plugs;
     for (const QString& a : g_channel_sel) attrs.append(a);
     for (const QString& p : selected_input_plugs()) plugs.append(p);
     query("uiChannelPicks", QString::fromUtf8(QJsonDocument(QJsonObject{{"attrs", attrs}, {"plugs", plugs}}).toJson(QJsonDocument::Compact)));
-    // The last picked transform channel supplies a temporary manipulator, except under No Manipulators.
-    const QString attr = channel_box_manipulators() == 0 || g_channel_sel.isEmpty() ? QString() : g_channel_sel.last();
+    QString active;
+    if (manips != 0 && !g_channel_sel.isEmpty()) {
+        const QString last = g_channel_sel.last();
+        bool side = g_input_plugs.contains(last);
+        if (!side)
+            for (QLabel* l : g_channel_labels)
+                if (l->property("attr").toString() == last && l->property("inputPlug").isValid()) {
+                    side = true;
+                    break;
+                }
+        if (side) active = last;
+    }
+    query("uiShowManipAttr", active);
+}
+
+// The last picked transform channel supplies a temporary manipulator, except under No Manipulators. Only pick changes
+// and a change of the setting call this: activating a tool cancels the override until the next pick.
+void sync_channel_tool(int manips) {
+    const QString attr = manips == 0 || g_channel_sel.isEmpty() ? QString() : g_channel_sel.last();
     if (query("uiChannelSpace", attr).toBool())
         for (QWidget* w : QApplication::allWidgets())
             if (auto* v = qobject_cast<ViewportWidget*>(w)) v->update();
+}
+
+void tell_channel_space() {
+    const int manips = channel_box_manipulators();
+    sync_channel_picks(manips);
+    sync_channel_tool(manips);
 }
 
 namespace {
@@ -299,8 +323,6 @@ void clear_channel_selection() {
     g_channel_sel.clear();
     g_input_plugs.clear();
     g_channel_anchor.clear();
-    // A picked INPUTS channel lights its Show Manipulator handle: let the handle go with the pick.
-    query("uiShowManipAttr", QString());
     restyle_channel_labels();
 }
 
@@ -442,12 +464,13 @@ protected:
     void mouseReleaseEvent(QMouseEvent* e) override {
         QLabel::mouseReleaseEvent(e);
         if (e->button() != Qt::LeftButton || !property("inputPlug").isValid()) return;
-        // Showing the handle is deferred to the release. Doing it on the press changed the tool under the mouse and
-        // stopped a drag down the input names after the first label, the same reason the attribute is lit here.
+        // Showing the node's handles is deferred to the release. Doing it on the press changed the tool under the mouse
+        // and stopped a drag down the input names after the first label.
         QString plug = property("inputPlug").toString();
         const int manips = channel_box_manipulators();
         if (manips == 2) query("uiShowManip", plug.section('.', 0, -2));
-        query("uiShowManipAttr", manips == 0 ? QString() : plug.section('.', -1));
+        // show_node lets the highlighted handle go; the pick sync lights this one again.
+        sync_channel_picks(manips);
     }
 };
 
@@ -848,14 +871,27 @@ void fill_edit_menu(QMenu* m, const QString& node, std::function<void()> refresh
         const QString a = g_channel_sel.first();
         bool ok = false;
         const QString to = QInputDialog::getText(main_window_widget(), "Edit Attribute", "Name:", QLineEdit::Normal, a, &ok).trimmed();
-        if (ok && !to.isEmpty() && to != a) {
-            exec("renameAttr", QJsonObject{{"args", QJsonArray{node + "." + a, to}}});
-            g_channel_sel = {to};
-            g_input_plugs.clear();
-            g_channel_anchor = to;
-            restyle_channel_labels();
-            refresh();
+        if (!ok || to.isEmpty() || to == a) return;
+        // A side node's channel keeps its plug new name across the restyle and the rebuild below.
+        QString old_plug = g_input_plugs.value(a);
+        if (old_plug.isEmpty()) {
+            for (QLabel* l : g_channel_labels)
+                if (l->property("attr").toString() == a && l->property("inputPlug").isValid()) {
+                    old_plug = l->property("inputPlug").toString();
+                    break;
+                }
         }
+        const QJsonValue renamed = exec("renameAttr", QJsonObject{{"args", QJsonArray{node + "." + a, to}}});
+        if (renamed.isUndefined()) return;
+        g_channel_sel = {to};
+        g_channel_anchor = to;
+        g_input_plugs.clear();
+        if (!old_plug.isEmpty()) {
+            const QString side_node = old_plug.section('.', 0, -2);
+            g_input_plugs.insert(to, side_node.isEmpty() ? to : side_node + "." + to);
+        }
+        restyle_channel_labels();
+        refresh();
     })->setEnabled(g_channel_sel.size() == 1 && have);
     QAction* dup = m->addAction("Duplicate Attribute");
     dup->setEnabled(false);
@@ -989,7 +1025,22 @@ ChannelBox::ChannelBox(QWidget* parent, const QString& name) : Panel(parent), na
     connect(edit, &QMenu::aboutToShow, edit, [this, edit] {
         edit->clear();
         const QJsonArray sel = state()["selection"].toArray();
-        const QString lead = sel.isEmpty() ? QString() : sel.last().toString().section('.', 0, 0);
+        QString lead = sel.isEmpty() ? QString() : sel.last().toString().section('.', 0, 0);
+        // A picked INPUTS or OUTPUTS channel belongs to its side node for Edit Attribute and Delete Attributes.
+        if (g_channel_sel.size() == 1) {
+            const QString a = g_channel_sel.first();
+            QString side;
+            for (QLabel* l : g_channel_labels)
+                if (l->property("attr").toString() == a && l->property("inputPlug").isValid()) {
+                    side = l->property("node").toString();
+                    break;
+                }
+            if (side.isEmpty()) {
+                const QString plug = g_input_plugs.value(a);
+                if (!plug.isEmpty()) side = plug.section('.', 0, -2);
+            }
+            if (!side.isEmpty()) lead = side;
+        }
         fill_edit_menu(edit, lead, [this] { refresh(); }, false);
     });
     // Object: the selected objects; picking one shows it here.
@@ -1208,8 +1259,12 @@ void ChannelBox::refresh() {
     lay->setSpacing(1);
     if (cb.isEmpty()) {
         // Nothing selected: the reference's message, and the picked channels go too, as in the reference (#136).
-        if (!g_channel_sel.isEmpty()) clear_channel_selection();
-        else if (sync_channel_space) tell_channel_space();
+        if (!g_channel_sel.isEmpty()) {
+            clear_channel_selection();
+        } else {
+            sync_channel_picks(live_manipulators);
+            if (sync_channel_space) sync_channel_tool(live_manipulators);
+        }
         lay->addStretch(1);
         auto* msg = new QLabel("Select objects in the scene to view, edit and set keyframes on channels (attributes)", body_);
         msg->setObjectName("channelEmpty");
@@ -1320,8 +1375,10 @@ void ChannelBox::refresh() {
     lay->addStretch(1);
     scroll_->setWidget(body_);
     scroll_->verticalScrollBar()->setValue(scroll);
-    // Only script picks or a change of manipulators resync here; tool activation cancels the override until a new pick.
-    if (sync_channel_space) tell_channel_space();
+    // Picks and plugs follow the rebuilt rows safely every time; only script picks or a change of manipulators resync
+    // the temporary tool override, so activating a tool cancels it until a new pick.
+    sync_channel_picks(live_manipulators);
+    if (sync_channel_space) sync_channel_tool(live_manipulators);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
