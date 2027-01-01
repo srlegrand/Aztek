@@ -1008,6 +1008,29 @@ fn layout_stack_similar_stacks_duplicate_shells() {
 }
 
 #[test]
+fn layout_stack_similar_does_not_stack_different_uv_shapes() {
+    let mut s = Session::new();
+    let call = json!({
+        "shellSpacing": 0.0, "tileMargin": 0.0, "rotateStep": 0.0, "preScaleMode": 0,
+        "layoutScaleMode": 1,
+    });
+    run(&mut s, "polyPlane", json!({"name": "a", "subdivisionsX": 1, "subdivisionsY": 1}));
+    run(&mut s, "polyPlane", json!({"name": "b", "subdivisionsX": 1, "subdivisionsY": 1}));
+    run(&mut s, "polyEditUV", json!({"args": ["b"], "scaleU": 2.0, "scaleV": 0.5, "pivotU": 0.0, "pivotV": 0.0}));
+    let mut together = call;
+    together["args"] = json!(["a", "b"]);
+    together["stackSimilar"] = json!(true);
+    run(&mut s, "u3dLayout", together);
+    let (a, b) = (uvs(&mut s, "a"), uvs(&mut s, "b"));
+    assert!(in_unit(&a), "first shell outside the unit tile: {a:?}");
+    assert!(in_unit(&b), "different UV shape must pack independently: {b:?}");
+    let (ba, bb) = (bbox(&a), bbox(&b));
+    assert!(boxes_disjoint(ba, bb), "different UV shapes overlap: {ba:?} {bb:?}");
+    let (b0, b1, b2, b3) = bb;
+    close((b1 - b0) / (b3 - b2), 4.0, "the rectangle keeps its 4:1 UV aspect ratio");
+}
+
+#[test]
 fn layout_pre_scale_modes_set_shell_ratios() {
     let ratio = |mode: i64| -> f64 {
         let mut s = Session::new();

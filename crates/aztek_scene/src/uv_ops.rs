@@ -809,25 +809,47 @@ fn chart_signature(ch: &aztek_uv::chart::Chart) -> Option<Vec<i64>> {
         return None;
     }
     let inv = 1.0 / area.sqrt();
-    let mut tris: Vec<[i64; 3]> = Vec::with_capacity(ch.tris.len());
-    for t in &ch.tris {
-        let (p0, p1, p2) = (ch.pos[t[0] as usize], ch.pos[t[1] as usize], ch.pos[t[2] as usize]);
-        let mut l = [
-            (p1 - p0).length() * inv,
-            (p2 - p1).length() * inv,
-            (p0 - p2).length() * inv,
-        ];
+    let rounded = |l: &mut [f64; 3]| -> [i64; 3] {
         l.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-        tris.push([(l[0] * 1000.0).round() as i64, (l[1] * 1000.0).round() as i64, (l[2] * 1000.0).round() as i64]);
+        [(l[0] * 1000.0).round() as i64, (l[1] * 1000.0).round() as i64, (l[2] * 1000.0).round() as i64]
+    };
+    let mut tris: Vec<[i64; 6]> = Vec::with_capacity(ch.tris.len());
+    for t in &ch.tris {
+        let (i0, i1, i2) = (t[0] as usize, t[1] as usize, t[2] as usize);
+        let (p0, p1, p2) = (ch.pos[i0], ch.pos[i1], ch.pos[i2]);
+        let mut world = [(p1 - p0).length() * inv, (p2 - p1).length() * inv, (p0 - p2).length() * inv];
+        let (u0, u1, u2) = (ch.uv[i0], ch.uv[i1], ch.uv[i2]);
+        let mut uv = [(u1 - u0).length() * inv, (u2 - u1).length() * inv, (u0 - u2).length() * inv];
+        let w = rounded(&mut world);
+        let u = rounded(&mut uv);
+        tris.push([w[0], w[1], w[2], u[0], u[1], u[2]]);
     }
     tris.sort_unstable();
-    let mut sig = Vec::with_capacity(tris.len() * 3 + 2);
+    let mut sig = Vec::with_capacity(tris.len() * 6 + 2);
     sig.push(ch.tris.len() as i64);
     sig.push(ch.boundary_loops().len() as i64);
     for t in tris {
         sig.extend_from_slice(&t);
     }
     Some(sig)
+}
+
+fn normalized_uv_points(ch: &aztek_uv::chart::Chart) -> Vec<DVec2> {
+    let area = ch.area_uv().abs();
+    if area <= 1e-12 {
+        return Vec::new();
+    }
+    let center = ch.uv_centroid();
+    let inv = 1.0 / area.sqrt();
+    let mut points: Vec<DVec2> = ch.uv.iter().map(|p| (*p - center) * inv).collect();
+    points.sort_by(|a, b| a.x.total_cmp(&b.x).then_with(|| a.y.total_cmp(&b.y)));
+    points
+}
+
+fn aligned_uv_shapes_match(rep: &aztek_uv::chart::Chart, dup: &aztek_uv::chart::Chart) -> bool {
+    let a = normalized_uv_points(rep);
+    let b = normalized_uv_points(dup);
+    a.len() == b.len() && a.iter().zip(&b).all(|(p, q)| (*p - *q).length() <= 1e-3)
 }
 
 fn align_similar_chart(dup: &mut aztek_uv::chart::Chart, rep: &aztek_uv::chart::Chart) {
@@ -891,7 +913,12 @@ fn build_pieces(charts: &mut [aztek_uv::chart::Chart], p: &Pack) -> Vec<Piece> {
                 if rep_area <= 1e-12 || a <= 1e-12 || (a - rep_area).abs() > rep_area * 0.01 {
                     continue;
                 }
-                align_similar_chart(&mut charts[j], &rep);
+                let mut aligned = charts[j].clone();
+                align_similar_chart(&mut aligned, &rep);
+                if !aligned_uv_shapes_match(&rep, &aligned) {
+                    continue;
+                }
+                charts[j] = aligned;
                 taken[j] = true;
                 members.push(j);
             }
