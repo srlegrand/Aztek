@@ -8364,4 +8364,3 @@ window, including the tool bar display toggles, Cut, Symmetrize, Create Empty UV
 still `Not implemented yet`, logs `// Warning: <name>: no options window available //` in the Script Editor and does not
 run its normal action. Disabled controls are left alone and are neither triggered nor warned about. Verified by
 `tools/ui_checks/uv_editor.py build/aztek`.
->>>>>>> origin/main
