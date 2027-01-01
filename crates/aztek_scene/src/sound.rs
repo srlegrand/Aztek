@@ -2,15 +2,17 @@
 //! frames, and the waveform the time slider draws (timeControl -sound and -displaySound). Reading WAV is Aztek's own:
 //! PCM at 8, 16, 24 or 32 bits and 32-bit float, any number of channels.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use aztek_ops::{fail, ArgType, CmdResult, CommandDef, Commands, FlagDef};
 use serde_json::{json, Value};
 
-use crate::graph::Graph;
+use crate::audio::{self, LoopMode, PlayableClip, TransportSettings, TransportSnapshot};
+use crate::graph::{Change, Graph};
 use crate::node::{types, NodeType};
-use crate::plug::{flags, AttrDef, NodeId, PlugType, PlugValue};
+use crate::plug::{flags, AttrDef, NodeId, PlugRef, PlugType, PlugValue};
 use crate::session::Session;
 
 pub const TYPE: &str = "audio";
@@ -117,6 +119,7 @@ pub fn register_types() {
                 store("sourceEnd", "se", PlugType::Float, PlugValue::Float(0.0), "Where in the file it ends, frames; 0 the end of the file."),
                 store("mute", "mu", PlugType::Bool, PlugValue::Bool(false), "Silent."),
                 store("order", "ord", PlugType::Int, PlugValue::Int(0), "Its place among sounds."),
+                store("track", "tr", PlugType::Int, PlugValue::Int(0), "The Soundtrack track it sits on; 0 is the first."),
             ],
             create: Some(Arc::new(|| Box::new(crate::node::Plain))),
             ..Default::default()
@@ -126,6 +129,18 @@ pub fn register_types() {
 
 fn val(g: &Graph, id: NodeId, attr: &str) -> PlugValue {
     g.node(id).and_then(|n| n.ty().attr_index(attr).map(|i| n.data().value(i).clone())).unwrap_or(PlugValue::Float(0.0))
+}
+
+fn raw_val(g: &Graph, id: NodeId, attr: &str) -> Option<PlugValue> {
+    g.node(id).and_then(|n| n.ty().attr_index(attr).map(|i| n.data().value(i).clone()))
+}
+
+fn val_int(g: &Graph, id: NodeId, attr: &str) -> i64 {
+    match raw_val(g, id, attr) {
+        Some(PlugValue::Int(v)) => v,
+        Some(v) => v.scalar().unwrap_or(0.0) as i64,
+        None => 0,
+    }
 }
 
 /// (start frame, end frame, file seconds at the start) of an audio node, or None when its file can't be read.
@@ -141,7 +156,7 @@ pub fn span(g: &Graph, id: NodeId) -> Option<(f64, f64, f64, Arc<Wave>)> {
     Some((off, off + (se - ss), ss / fps, w))
 }
 
-/// The Soundtrack as the Trax Editor draws it: each audio node's name, file, timeline range and source range.
+/// The Soundtrack as the Trax Editor draws it: each audio node's name, file, track, timeline range and source range.
 pub fn trax(g: &Graph) -> Value {
     let mut out = Vec::new();
     for id in g.nodes() {
@@ -153,6 +168,8 @@ pub fn trax(g: &Graph) -> Value {
             "name": g.path(id),
             "start": start,
             "end": end,
+            "offset": val(g, id, "offset").as_float(),
+            "track": val_int(g, id, "track").max(0),
             "sourceStart": val(g, id, "sourceStart").as_float(),
             "sourceEnd": val(g, id, "sourceEnd").as_float(),
             "mute": val(g, id, "mute").as_bool(),
@@ -160,6 +177,166 @@ pub fn trax(g: &Graph) -> Value {
         }));
     }
     json!(out)
+}
+
+/// The Soundtrack's tracks, each with the sound clips on it, in order.
+pub fn tracks(g: &Graph) -> Value {
+    let mut by_track: BTreeMap<i64, Vec<Value>> = BTreeMap::new();
+    if let Value::Array(list) = trax(g) {
+        for item in list {
+            let track = item.get("track").and_then(Value::as_i64).unwrap_or(0).max(0);
+            by_track.entry(track).or_default().push(item);
+        }
+    }
+    let out: Vec<Value> = by_track
+        .into_iter()
+        .map(|(track, sounds)| {
+            let name = if track == 0 { "Soundtrack".to_string() } else { format!("Soundtrack {}", track + 1) };
+            json!({ "index": track, "name": name, "sounds": sounds })
+        })
+        .collect();
+    json!(out)
+}
+
+/// The clips the mixer schedules, resolved at the scene's current frame rate.
+pub fn playable_clips(g: &Graph) -> Vec<PlayableClip> {
+    let fps = crate::anim::fps();
+    let mut out = Vec::new();
+    for id in g.nodes() {
+        let Some(node) = g.node(id) else { continue };
+        if !node.ty().is_a(TYPE) {
+            continue;
+        }
+        let path = val(g, id, "filename").as_str().to_string();
+        let Ok(w) = wave(&path) else { continue };
+        let mute = matches!(raw_val(g, id, "mute"), Some(PlugValue::Bool(true)));
+        out.push(PlayableClip::new(
+            g.path(id),
+            val_int(g, id, "track").max(0),
+            w,
+            fps,
+            val(g, id, "offset").as_float(),
+            val(g, id, "sourceStart").as_float(),
+            val(g, id, "sourceEnd").as_float(),
+            mute,
+        ));
+    }
+    out.sort_by(|a, b| a.track.cmp(&b.track).then(a.offset.total_cmp(&b.offset)).then(a.name.cmp(&b.name)));
+    out
+}
+
+/// Scale the timeline frames an audio node sits at (offset and source range) when the scene is retimed, keeping
+/// the sound at the same seconds on the new timeline. A sourceEnd of 0 means the end of the file and stays 0.
+pub fn retime(g: &mut Graph, ratio: f64) {
+    if !ratio.is_finite() || ratio <= 0.0 || (ratio - 1.0).abs() < 1e-12 {
+        return;
+    }
+    let ids: Vec<NodeId> = g.nodes().into_iter().filter(|&id| g.node(id).is_some_and(|n| n.ty().is_a(TYPE))).collect();
+    for id in ids {
+        for attr in ["offset", "sourceStart", "sourceEnd"] {
+            let Some(index) = g.node(id).and_then(|n| n.ty().attr_index(attr)) else { continue };
+            let Some(PlugValue::Float(v)) = raw_val(g, id, attr) else { continue };
+            let v = if attr == "sourceEnd" && v == 0.0 { 0.0 } else { v * ratio };
+            let _ = g.set_value(PlugRef::new(id, index as i32), PlugValue::Float(v));
+        }
+    }
+}
+
+/// Keep the typed track number a whole track; negative numbers go to the first track.
+pub fn clamp_track(v: i64) -> i64 {
+    v.max(0)
+}
+
+/// The transport settings the scene's playback options give.
+pub fn transport_settings() -> TransportSettings {
+    let r = crate::anim::range();
+    TransportSettings {
+        min: r.min,
+        max: r.max,
+        fps: crate::anim::fps(),
+        loop_mode: LoopMode::from_name(&r.loop_mode),
+        speed: r.speed,
+        sound_enabled: crate::anim_time::play_sound_enabled(),
+    }
+}
+
+static SOUND_DIRTY: AtomicBool = AtomicBool::new(false);
+
+/// Watch the graph for sound changes so a playing engine picks up mute, source range, offset and moved clips.
+pub fn install(g: &mut Graph) {
+    g.add_listener(
+        Arc::new(|g, change, id| {
+            let dirty = match change {
+                Change::Created => g.node(id).is_some_and(|n| n.ty().is_a(TYPE)),
+                Change::Deleted | Change::Reset => true,
+                Change::Renamed | Change::Attrs => g.node(id).is_some_and(|n| n.ty().is_a(TYPE)),
+                Change::Value | Change::Connection => g.node(id).is_some_and(|n| n.ty().is_a(TYPE)),
+                _ => false,
+            };
+            if dirty {
+                SOUND_DIRTY.store(true, Ordering::Relaxed);
+            }
+        }),
+        false,
+    );
+}
+
+pub fn refresh_if_dirty(g: &Graph) {
+    if SOUND_DIRTY.swap(false, Ordering::Relaxed) && audio::is_playing() {
+        audio::set_clips(playable_clips(g));
+    }
+}
+
+pub fn engine_configure() {
+    audio::configure(&transport_settings());
+}
+
+pub fn engine_set_speed(speed: f64) {
+    audio::set_speed(speed);
+}
+
+pub fn engine_set_sound_enabled(on: bool) {
+    let mut settings = transport_settings();
+    settings.sound_enabled = on;
+    audio::configure(&settings);
+}
+
+pub fn engine_start(g: &Graph, frame: f64, forward: bool) {
+    SOUND_DIRTY.store(false, Ordering::Relaxed);
+    audio::start(frame, forward, &transport_settings(), playable_clips(g));
+}
+
+pub fn engine_stop() {
+    audio::stop();
+}
+
+pub fn engine_stop_at() -> Option<f64> {
+    audio::stop_at()
+}
+
+pub fn engine_seek(frame: f64) {
+    audio::seek(frame);
+}
+
+pub fn engine_refresh(g: &Graph) {
+    SOUND_DIRTY.store(false, Ordering::Relaxed);
+    audio::set_clips(playable_clips(g));
+}
+
+pub fn engine_tick() -> TransportSnapshot {
+    audio::tick()
+}
+
+pub fn engine_snapshot() -> TransportSnapshot {
+    audio::snapshot()
+}
+
+pub fn engine_is_playing() -> bool {
+    audio::is_playing()
+}
+
+pub fn engine_reset(frame: f64) {
+    audio::reset(frame, &transport_settings());
 }
 
 /// The waveform between two frames in count buckets: each bucket's lowest and highest sample.
@@ -218,7 +395,7 @@ pub fn register(c: &mut Commands<Session>) {
         CommandDef::<Session>::new(
             "sound",
             "Makes a sound (an audio node) from -file, starting at frame -offset, or with -edit or -query changes or reads one: \
-             -file, -offset, -sourceStart, -sourceEnd, -mute, -endTime and -length (frames, query). Only WAV files are read.",
+             -file, -offset, -sourceStart, -sourceEnd, -mute, -track, -endTime and -length (frames, query). Only WAV files are read.",
             |s, a| {
                 let names = a.named();
                 if a.bool("query") {
@@ -241,6 +418,8 @@ pub fn register(c: &mut Commands<Session>) {
                         json!(val(g, id, "sourceStart").as_float())
                     } else if asked("sourceEnd") {
                         json!(val(g, id, "sourceEnd").as_float())
+                    } else if asked("track") {
+                        json!(val_int(g, id, "track").max(0))
                     } else {
                         fail!("sound: query what?")
                     });
@@ -267,6 +446,10 @@ pub fn register(c: &mut Commands<Session>) {
                 if let Some(v) = a.get("mute").and_then(Value::as_bool) {
                     s.run("setAttr", json!({"args": [format!("{node}.mute"), v]}))?;
                 }
+                if let Some(v) = a.get("track").and_then(|v| v.as_i64().or_else(|| v.as_f64().map(|f| f as i64))) {
+                    s.run("setAttr", json!({"args": [format!("{node}.track"), clamp_track(v)]}))?;
+                }
+                refresh_if_dirty(&s.graph);
                 Ok(json!(node))
             },
         )
@@ -276,6 +459,7 @@ pub fn register(c: &mut Commands<Session>) {
         .flag(FlagDef::new("sourceStart", "ss", ArgType::Float, Value::Null, "Where in the file it starts, frames."))
         .flag(FlagDef::new("sourceEnd", "se", ArgType::Float, Value::Null, "Where in the file it ends, frames."))
         .flag(FlagDef::new("mute", "m", ArgType::Bool, Value::Null, "Silent."))
+        .flag(FlagDef::new("track", "tr", ArgType::Int, Value::Null, "The Soundtrack track it sits on; 0 is the first."))
         .flag(FlagDef::new("name", "n", ArgType::String, Value::Null, "Its name."))
         .flag(FlagDef::new("length", "l", ArgType::Bool, Value::Null, "Query: its length in frames."))
         .flag(FlagDef::new("endTime", "et", ArgType::Bool, Value::Null, "Query: the frame it ends at."))
@@ -306,6 +490,67 @@ pub fn register(c: &mut Commands<Session>) {
         .flag(FlagDef::new("end", "e", ArgType::Float, Value::Null, "Last frame."))
         .flag(FlagDef::new("count", "c", ArgType::Int, Value::Null, "Buckets."))
         .flag(FlagDef::new("sound", "snd", ArgType::String, Value::Null, "The sound (audio node) to read, instead of the time slider's."))
+        .undoable(false),
+    );
+    c.register(
+        CommandDef::<Session>::new(
+            "aztekAudioClock",
+            "For the shell's playback timer: advances the shared audio transport, moves the scene to its frame and returns \
+             {frame, playing, forward}.",
+            |s, _a| {
+                refresh_if_dirty(&s.graph);
+                let info = engine_tick();
+                if info.frame.is_finite() {
+                    let now = crate::anim::frame(&s.graph);
+                    if (now - info.frame).abs() > 1e-9 {
+                        crate::anim::set_frame(&mut s.graph, info.frame);
+                        s.graph.evaluate();
+                    }
+                }
+                if info.playing {
+                    crate::anim_time::sync_forward(info.forward);
+                } else if crate::anim_time::playing().is_some() {
+                    crate::anim_time::set_playing(false, info.forward);
+                }
+                Ok(json!({"frame": info.frame, "playing": info.playing, "forward": info.forward}))
+            },
+        )
+        .undoable(false),
+    );
+    c.register(
+        CommandDef::<Session>::new(
+            "aztekAudioSpeed",
+            "For the shell: the effective playback speed in timeline frames per second, 0 for playback that does not drop frames.",
+            |_s, a| {
+                let v = a.get("value").and_then(Value::as_f64).unwrap_or(1.0);
+                engine_set_speed(v);
+                Ok(Value::Null)
+            },
+        )
+        .flag(FlagDef::new("value", "v", ArgType::Float, Value::Null, "The speed multiplier."))
+        .undoable(false),
+    );
+    c.register(
+        CommandDef::<Session>::new(
+            "aztekSoundEngineStatus",
+            "The shared audio engine's state: playing, forward, frame, device, sampleRate and error.",
+            |_s, _a| {
+                let info = engine_snapshot();
+                let (device, rate, error) = match &info.device {
+                    audio::DeviceState::Idle => ("idle", 0u32, Value::Null),
+                    audio::DeviceState::Active(rate) => ("active", *rate, Value::Null),
+                    audio::DeviceState::Unavailable(e) => ("unavailable", 0u32, json!(e)),
+                };
+                Ok(json!({
+                    "playing": info.playing,
+                    "forward": info.forward,
+                    "frame": info.frame,
+                    "device": device,
+                    "sampleRate": rate,
+                    "error": error,
+                }))
+            },
+        )
         .undoable(false),
     );
 }

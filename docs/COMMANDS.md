@@ -3,7 +3,7 @@
 Generated from the command registry by `cargo run -p aztek_host --example gen_commands`; do not edit by hand.
 Commands take the reference's flags, long or short, in MEL and in Python (`aztek.cmds` or `maya.cmds`).
 
-1592 commands.
+1595 commands.
 
 ## AL_usdmaya_LayerCreateLayer
 
@@ -3716,6 +3716,18 @@ Autosave settings, kept between sessions: -enable, -interval (seconds), -limitBa
 | `destinationFolder` | `df` | With -q: the folder autosaves go to. |
 | `query` | `q` | Read a setting. |
 
+## aztekAudioClock
+
+For the shell's playback timer: advances the shared audio transport, moves the scene to its frame and returns {frame, playing, forward}.
+
+## aztekAudioSpeed
+
+For the shell: the effective playback speed in timeline frames per second, 0 for playback that does not drop frames.
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `value` | `v` | The speed multiplier. |
+
 ## aztekChangeLightType
 
 The Attribute Editor's Type menu: the light's shape becomes another type under the same transform, with the same name, keeping what the two types share.
@@ -3928,6 +3940,10 @@ Arguments: meshes (the selection when none)
 ## aztekSavedPlaybackRange
 
 The playback range saved with the scene: min, max, animation start and end; empty when the scene has none.
+
+## aztekSoundEngineStatus
+
+The shared audio engine's state: playing, forward, frame, device, sampleRate and error.
 
 ## aztekSoundPeaks
 
@@ -28278,7 +28294,7 @@ Arguments: the strings
 
 ## sound
 
-Makes a sound (an audio node) from -file, starting at frame -offset, or with -edit or -query changes or reads one: -file, -offset, -sourceStart, -sourceEnd, -mute, -endTime and -length (frames, query). Only WAV files are read.
+Makes a sound (an audio node) from -file, starting at frame -offset, or with -edit or -query changes or reads one: -file, -offset, -sourceStart, -sourceEnd, -mute, -track, -endTime and -length (frames, query). Only WAV files are read.
 
 Arguments: sound
 
@@ -28289,6 +28305,7 @@ Arguments: sound
 | `sourceStart` | `ss` | Where in the file it starts, frames. |
 | `sourceEnd` | `se` | Where in the file it ends, frames. |
 | `mute` | `m` | Silent. |
+| `track` | `tr` | The Soundtrack track it sits on; 0 is the first. |
 | `name` | `n` | Its name. |
 | `length` | `l` | Query: its length in frames. |
 | `endTime` | `et` | Query: the frame it ends at. |

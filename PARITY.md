@@ -3928,18 +3928,30 @@ OBJexport, FBX, FBX export, USD Import, USD Export, Alembic); `-q -extension`, `
 `-writeSupport`, `-loaded` and `-defaultOptions` (empty) of one. `file -import` and `-open` read Alembic by `-type
 "Alembic"` or a `.abc` name, through AbcImport, as the reference's Alembic translator does; it does not write.
 
-### Sound (16/11/2026)
+### Sound and Soundtrack (01/01/2027, #2012)
 
 ![The waveform in the time slider](docs/sound-waveform.png)
 
-- `audio` node (filename, offset, sourceStart, sourceEnd, mute, order) and the `sound` command: `-file`, `-offset`,
-  `-sourceStart`, `-sourceEnd`, `-mute`, `-name`, `-edit`, and `-q` with those, `-length` and `-endTime` (frames).
-  WAV is read by Aztek's own code: PCM at 8, 16, 24 and 32 bits and 32-bit float, any channels (mixed down).
+- `audio` node (filename, offset, sourceStart, sourceEnd, mute, order, track) and the `sound` command: `-file`, `-offset`,
+  `-sourceStart`, `-sourceEnd`, `-mute`, `-track`, `-name`, `-edit`, and `-q` with those, `-length` and `-endTime` (frames).
+  WAV is read by Aztek's own code: PCM at 8, 16, 24 and 32 bits and 32-bit float, any channels (mixed down). Sounds and
+  their tracks save in `.ma`.
 - `timeControl -sound name -displaySound true` picks the sound whose waveform the time slider draws; the slider's
-  right-click menu has Sound > None, each sound, and Import Audio (placed at the current frame). Sounds save in `.ma`.
-- Not yet: hearing it. Playback, scrubbing and sync need an audio output library (Qt Multimedia, or a Rust crate over
-  ALSA, CoreAudio and WASAPI), which is a dependency for every package; it waits on srlegrand's choice. Other formats than
-  WAV (the reference also reads AIFF) are not read.
+  right-click menu has Sound > None, each sound, and Import Audio (placed at the current frame).
+- The Soundtrack in the Trax Editor has multiple tracks, each holding several sound clips, drawn under the character
+  tracks. Dragging a clip moves it in time and between tracks; dragging its edges changes the source start or end; M or
+  the context menu mutes it; Delete removes it. Each sound keeps its offset, source range and mute.
+- One audio engine (`crates/aztek_scene/src/audio.rs`) owns the output device and mix for the whole application: the
+  timeline, the Trax Editor and the time slider share its transport and clips. Playback follows play/stop, the playback
+  range, frame rate, looping (continuous, once, oscillate) and playback speed; seeking and scrubbing reposition the mix;
+  pause resumes from the stopped frame; stopping silences every track together. Output is opened at run time (ALSA
+  through libasound on Linux, WinMM on Windows, AudioQueue on macOS) and mixed as stereo PCM at the device rate;
+  clips start mid-sound at the matching source sample, respect source ranges and mutes, and stay aligned when the
+  timeline is retimed with `currentUnit -updateAnimation`.
+- Tests: `crates/aztek_scene/tests/sound.rs` covers the multi-track model, retiming, save/open, mix scheduling, source
+  ranges, mute, seeking, looping, pause/resume and stop. A manual check on a real Linux/PipeWire device recorded the
+  monitor output: two tones on separate tracks mixed together, a muted track was silent, and a source-range slice
+  started at the right sample. Other formats than WAV (the reference also reads AIFF) are not read.
 
 ### Image planes (16/11/2026)
 

@@ -1832,27 +1832,22 @@ void MainWindow::build_bottom() {
     play_timer_ = new QTimer(this);
     play_timer_->setInterval(1000 / 24);
     connect(play_timer_, &QTimer::timeout, this, [this] {
-        // Real time goes by the clock, dropping frames to keep up; every frame goes one at a time.
-        double t;
-        if (play_every_frame_) {
-            t = time_slider_->time() + play_dir_;
-        } else {
-            double fr = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"framesPerSecond"}}}).toDouble(24);
-            t = play_started_frame_ + play_dir_ * (QDateTime::currentMSecsSinceEpoch() - play_started_ms_) / 1000.0 * fr * play_speed_;
-        }
-        double a = time_slider_->start(), b = time_slider_->end();
-        if (t > b || t < a) {
-            if (loop_mode_ == "Once") {
-                time_slider_->set_time(t > b ? b : a, false);
-                stop_play();
-                return;
-            }
-            if (loop_mode_ == "Oscillate") play_dir_ = -play_dir_;
-            t = loop_mode_ == "Oscillate" ? (t > b ? b : a) : (t > b ? a : b);
-            play_started_frame_ = t;
-            play_started_ms_ = QDateTime::currentMSecsSinceEpoch();
-        }
+        // The audio engine's transport is the playback clock for the timeline and every sound view.
+        const QJsonObject tr = exec_quiet("aztekAudioClock", QJsonObject{}).toObject();
+        if (tr.isEmpty()) return;
+        const double t = tr["frame"].toDouble(time_slider_->time());
+        play_dir_ = tr["forward"].toBool(play_dir_ > 0) ? 1 : -1;
+        time_slider_->blockSignals(true);
         time_slider_->set_time(t, false);
+        time_slider_->blockSignals(false);
+        current_frame_->blockSignals(true);
+        current_frame_->setValue(int(t));
+        current_frame_->blockSignals(false);
+        if (!tr["playing"].toBool()) {
+            play_timer_->stop();
+            show_play_state();
+        }
+        Host::get()->poke();
     });
     // The step and range buttons stop playback first (#199).
     play->addAction(icon("first"), "Go to Start of Playback Range", [this] { go_to_time(time_slider_->start()); });
@@ -2105,8 +2100,6 @@ void MainWindow::toggle_play(int dir) {
     ask("play", QJsonObject{{"state", true}, {"forward", dir > 0}});
     double fps = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"framesPerSecond"}}}).toDouble(24);
     play_timer_->setInterval(int(1000 / qMax(1.0, fps * play_speed_)));
-    play_started_ms_ = QDateTime::currentMSecsSinceEpoch();
-    play_started_frame_ = time_slider_->time();
     play_timer_->start();
     show_play_state();
 }
@@ -2114,7 +2107,16 @@ void MainWindow::toggle_play(int dir) {
 void MainWindow::stop_play() {
     play_timer_->stop();
     ask("play", QJsonObject{{"state", false}});
+    // The play command left the scene on the transport's last frame; show it at once.
+    const double now = ask("currentTime", QJsonObject{{"query", true}}).toDouble(time_slider_->time());
+    time_slider_->blockSignals(true);
+    time_slider_->set_time(now, false);
+    time_slider_->blockSignals(false);
+    current_frame_->blockSignals(true);
+    current_frame_->setValue(int(now));
+    current_frame_->blockSignals(false);
     show_play_state();
+    Host::get()->poke();
 }
 
 void MainWindow::show_play_state() {
@@ -2324,10 +2326,16 @@ void MainWindow::refresh_state() {
     sync_panels();
     // A script may have started or stopped playback with the play command.
     bool script_plays = ask("play", QJsonObject{{"query", true}, {"queried", QJsonArray{"state"}}}).toBool();
-    if (script_plays && !play_timer_->isActive())
-        toggle_play(ask("play", QJsonObject{{"query", true}, {"queried", QJsonArray{"forward"}}}).toBool(true) ? 1 : -1);
-    else if (!script_plays && play_timer_->isActive())
+    if (script_plays && !play_timer_->isActive()) {
+        play_dir_ = ask("play", QJsonObject{{"query", true}, {"queried", QJsonArray{"forward"}}}).toBool(true) ? 1 : -1;
+        const double fps = ask("playbackOptions", QJsonObject{{"query", true}, {"queried", QJsonArray{"framesPerSecond"}}}).toDouble(24);
+        play_timer_->setInterval(int(1000 / qMax(1.0, fps * play_speed_)));
+        play_timer_->start();
+        show_play_state();
+    } else if (!script_plays && play_timer_->isActive()) {
         play_timer_->stop();
+        show_play_state();
+    }
     // The time: scripts may have moved it, changed the range or set keys.
     double now = ask("currentTime", QJsonObject{{"query", true}}).toDouble(1);
     sync_time_range();

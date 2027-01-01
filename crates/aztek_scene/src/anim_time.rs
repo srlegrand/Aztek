@@ -139,6 +139,13 @@ pub fn set_playing(on: bool, forward: bool) {
     crate::draw_style::set_play_direction(if !on { 0 } else if forward { 1 } else { -1 });
 }
 
+/// Keeps the play direction in step with an oscillating looping playback.
+pub(crate) fn sync_forward(forward: bool) {
+    if PLAY_FORWARD.swap(forward, Ordering::Relaxed) != forward && PLAYING.load(Ordering::Relaxed) {
+        crate::draw_style::set_play_direction(if forward { 1 } else { -1 });
+    }
+}
+
 #[derive(Clone, Debug)]
 struct SliderState {
     range: Option<(f64, f64)>,
@@ -169,10 +176,15 @@ pub fn slider_shows_layer_weight() -> bool {
 /// play -playSound: whether the sound plays along (on until a script turns it off).
 static PLAY_SOUND: AtomicBool = AtomicBool::new(true);
 
+pub(crate) fn play_sound_enabled() -> bool {
+    PLAY_SOUND.load(Ordering::Relaxed)
+}
+
 fn play(s: &mut Session, a: &Args) -> CmdResult {
     if a.bool("query") {
+        let info = crate::sound::engine_snapshot();
         if queried(a, &["forward"]) {
-            return Ok(json!(PLAY_FORWARD.load(Ordering::Relaxed)));
+            return Ok(json!(if info.playing { info.forward } else { PLAY_FORWARD.load(Ordering::Relaxed) }));
         }
         if queried(a, &["playSound"]) {
             return Ok(json!(PLAY_SOUND.load(Ordering::Relaxed)));
@@ -183,10 +195,17 @@ fn play(s: &mut Session, a: &Args) -> CmdResult {
         if queried(a, &["record"]) {
             return Ok(json!(false));
         }
-        return Ok(json!(PLAYING.load(Ordering::Relaxed)));
+        // The engine is the application's playback clock; keep the draw direction in step with it.
+        if info.playing {
+            sync_forward(info.forward);
+        } else if PLAYING.load(Ordering::Relaxed) {
+            set_playing(false, info.forward);
+        }
+        return Ok(json!(info.playing));
     }
     if let Some(on) = a.get("playSound").and_then(Value::as_bool) {
         PLAY_SOUND.store(on, Ordering::Relaxed);
+        crate::sound::engine_set_sound_enabled(on);
     }
     if let Some(snd) = a.get("sound").and_then(Value::as_str) {
         // The sound played along: the one the time slider shows.
@@ -202,6 +221,7 @@ fn play(s: &mut Session, a: &Args) -> CmdResult {
     let state = a.get("state").and_then(Value::as_bool).unwrap_or(true);
     if a.bool("wait") && state {
         // Runs through the range once, then stops, as -w blocks in the reference.
+        crate::sound::engine_stop();
         let r = anim::range();
         let by = r.by.abs().max(1e-3);
         let (mut t, end, step) = if forward { (anim::frame(&s.graph), r.max, by) } else { (anim::frame(&s.graph), r.min, -by) };
@@ -210,14 +230,33 @@ fn play(s: &mut Session, a: &Args) -> CmdResult {
             anim::set_frame(&mut s.graph, t);
             s.graph.evaluate();
         }
+        crate::sound::engine_seek(t);
         set_playing(false, forward);
         return Ok(Value::Null);
     }
-    set_playing(state, forward);
+    let was_playing = crate::sound::engine_is_playing();
+    if state {
+        let start_frame = if was_playing {
+            let info = crate::sound::engine_tick();
+            info.frame
+        } else {
+            anim::frame(&s.graph)
+        };
+        crate::sound::engine_start(&s.graph, start_frame, forward);
+        set_playing(true, forward);
+    } else {
+        if let Some(frame) = crate::sound::engine_stop_at() {
+            if frame.is_finite() {
+                anim::set_frame(&mut s.graph, frame);
+                s.graph.evaluate();
+            }
+        }
+        set_playing(false, forward);
+    }
     Ok(Value::Null)
 }
 
-fn playback_options(a: &Args) -> CmdResult {
+fn playback_options(s: &Session, a: &Args) -> CmdResult {
     if a.bool("query") {
         let r = anim::range();
         return Ok(if queried(a, &["maxTime"]) {
@@ -291,8 +330,13 @@ fn playback_options(a: &Args) -> CmdResult {
         r.anim_start = r.anim_start.min(r.min);
         r.anim_end = r.anim_end.max(r.max);
     });
+    let old_fps = anim::fps();
     if let Some(v) = num("framesPerSecond") {
         anim::set_fps(v);
+    }
+    crate::sound::engine_configure();
+    if (anim::fps() - old_fps).abs() > 1e-12 {
+        crate::sound::engine_refresh(&s.graph);
     }
     Ok(Value::Null)
 }
@@ -351,12 +395,15 @@ fn current_unit(s: &mut Session, a: &Args) -> CmdResult {
                     r.anim_start = round(r.anim_start * ratio);
                     r.anim_end = round(r.anim_end * ratio);
                 });
+                crate::sound::retime(&mut s.graph, ratio);
                 anim::set_fps(new);
             } else {
                 // The frame numbers stay; the animation runs at the new rate.
                 anim::set_fps(new);
                 anim::set_frame(&mut s.graph, frame);
             }
+            crate::sound::engine_configure();
+            crate::sound::engine_refresh(&s.graph);
         }
         anim::set_drop_frame(drop);
     }
@@ -485,6 +532,7 @@ pub fn register(c: &mut Commands<Session>) {
                     if a.get("update").and_then(Value::as_bool) != Some(false) {
                         s.graph.evaluate();
                     }
+                    crate::sound::engine_seek(t);
                 }
                 Ok(anim::frame_json(anim::frame(&s.graph)))
             },
@@ -499,7 +547,7 @@ pub fn register(c: &mut Commands<Session>) {
         query_flags(Cmd::new(
             "playbackOptions",
             "The playback range (min/max), the whole animation range (ast/aet), looping and speed. In query mode returns the flag asked about.",
-            |_s, a| playback_options(a),
+            |s, a| playback_options(s, a),
         ))
         .flag(f("minTime", "min", ArgType::Float, "First frame of the playback range."))
         .flag(f("maxTime", "max", ArgType::Float, "Last frame of the playback range."))
