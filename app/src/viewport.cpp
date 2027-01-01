@@ -399,10 +399,18 @@ void ViewportWidget::mouse(int kind, QMouseEvent* e) {
     if (r) update();
 }
 
+namespace {
+bool channel_plug_settable(const QString& plug);
+}
+
 void ViewportWidget::mousePressEvent(QMouseEvent* e) {
     flush_move();
     setFocus();
     emit activated(this);
+    // Clicking in the view lets the picked Channel Box channels go, as the reference does: middle-drag then takes the
+    // active manipulator handle instead of the attribute that was picked before.
+    if (e->button() == Qt::LeftButton && !(e->modifiers() & Qt::AltModifier) && !selected_channels().isEmpty())
+        clear_channel_selection();
     // Right button without Alt opens the marking menu; Alt+right dollies.
     if (e->button() == Qt::RightButton && !(e->modifiers() & Qt::AltModifier)) {
         // On the ViewCube, the cube's own menu.
@@ -415,22 +423,23 @@ void ViewportWidget::mousePressEvent(QMouseEvent* e) {
         return;
     }
     if (e->button() == Qt::MiddleButton && !(e->modifiers() & Qt::AltModifier) && !selected_channels().isEmpty()
-        && get("pivotMode") != "true") {
+        && get("pivotMode") != "true" && QSettings().value("channelBox/manipulators", 2).toInt() != 0) {
         QJsonArray sel = state()["selection"].toArray();
         slide_plugs_.clear();
-        QStringList inputs = selected_input_plugs();
-        for (const QString& plug : inputs) {
+        auto add_plug = [this](const QString& plug) {
+            // Locked and driven channels do not take the virtual slider, as in the reference: only settable numbers.
+            if (!channel_plug_settable(plug)) return;
             QJsonValue v = ask("getAttr", QJsonObject{{"args", QJsonArray{plug}}});
             if (v.isDouble()) slide_plugs_.append({plug, v.toDouble()});
-        }
+        };
+        QStringList inputs = selected_input_plugs();
+        for (const QString& plug : inputs) add_plug(plug);
         for (const QJsonValue& o : sel)
             for (const QString& a : selected_channels()) {
                 bool taken = false;
                 for (const QString& plug : inputs) taken = taken || plug.endsWith("." + a);
                 if (taken) continue;
-                QString plug = o.toString().section('.', 0, 0) + "." + a;
-                QJsonValue v = ask("getAttr", QJsonObject{{"args", QJsonArray{plug}}});
-                if (v.isDouble()) slide_plugs_.append({plug, v.toDouble()});
+                add_plug(o.toString().section('.', 0, 0) + "." + a);
             }
         if (!slide_plugs_.isEmpty()) {
             sliding_ = true;
@@ -442,13 +451,35 @@ void ViewportWidget::mousePressEvent(QMouseEvent* e) {
     mouse(0, e);
 }
 
+namespace {
+// Whether setAttr would take this plug: not locked, not driven and an input. Missing plugs are left to fail in setAttr.
+bool channel_plug_settable(const QString& plug) {
+    const QByteArray call = QJsonDocument(QJsonObject{{"args", QJsonArray{plug}}, {"settable", true}}).toJson(QJsonDocument::Compact);
+    char* raw = aztek_ask("getAttr", call.constData());
+    const QString text = raw ? QString::fromUtf8(raw) : QString();
+    if (raw) aztek_free(raw);
+    if (text.isEmpty()) return true;
+    const QJsonDocument doc = QJsonDocument::fromJson(("[" + text + "]").toUtf8());
+    if (!doc.isArray() || doc.array().isEmpty()) return true;
+    const QJsonValue v = doc.array().at(0).toObject().value("ok");
+    return !v.isBool() || v.toBool();
+}
+} // namespace
+
 int apply_channel_slide(const QList<QPair<QString, double>>& plugs, double delta, bool final) {
+    QList<QPair<QString, double>> live;
+    for (const auto& p : plugs) {
+        // A missing plug is left to fail as before; a locked or driven one cannot be slid.
+        if (!channel_plug_settable(p.first)) continue;
+        live.append(p);
+    }
+    if (live.isEmpty()) return 0;
     // A preview owns at most one undo entry, even for more plugs than the preview history holds.
     const auto before = aztek_newest_undo_id();
-    const bool group = plugs.size() > 1;
+    const bool group = live.size() > 1;
     auto run = final ? exec : exec_quiet;
     if (group) run("undoInfo", QJsonObject{{"openChunk", true}, {"chunkName", "Channel Box Slider"}});
-    for (const auto& [plug, start] : plugs)
+    for (const auto& [plug, start] : live)
         run("setAttr", QJsonObject{{"args", QJsonArray{plug, start + delta}}});
     if (group) run("undoInfo", QJsonObject{{"closeChunk", true}});
     return !final && aztek_newest_undo_id() != before ? 1 : 0;
@@ -516,6 +547,7 @@ void ViewportWidget::mouseReleaseEvent(QMouseEvent* e) {
 void ViewportWidget::mouseDoubleClickEvent(QMouseEvent* e) {
     flush_move();
     if (e->modifiers() & Qt::AltModifier) return;
+    if (e->button() == Qt::LeftButton && !selected_channels().isEmpty()) clear_channel_selection();
     mouse(3, e);
     Host::get()->poke();
 }

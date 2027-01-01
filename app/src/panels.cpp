@@ -284,11 +284,15 @@ void tell_channel_space() {
             if (auto* v = qobject_cast<ViewportWidget*>(w)) v->update();
 }
 
+namespace {
+void restyle_channel_labels();
+}
+
 void clear_channel_selection() {
     g_channel_sel.clear();
     g_input_plugs.clear();
     g_channel_anchor.clear();
-    tell_channel_space();
+    restyle_channel_labels();
 }
 
 namespace {

@@ -1663,7 +1663,10 @@ A Channel Box middle drag across selected objects commits all the edited channel
 
 Picked translate channels in the Channel Box turn the Move manipulator to the parent's axes, whatever orientation it is
 set to, as those channels are values in the parent's space; letting them go turns it back. With nothing selected the
-Channel Box lets its picked channels go, so clicking empty space ends it, as in the reference.
+Channel Box lets its picked channels go, so clicking empty space ends it, as in the reference. Clicking in a view also
+lets them go even when the selection stays the same (01/01/2027, #2236), so a middle drag works the active manipulator
+handle instead of the Channel Box attribute last edited. Locked channels do not join a Channel Box slide, and a picked
+channel still slides while it stays picked.
 
 A selected joint draws its transform hint: red X, green Y and blue Z from its centre out to its ball, without the
 letters Local Rotation Axes have, in object mode only.

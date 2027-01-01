@@ -86,4 +86,19 @@ int main() {
     check(18);
     aztek_undo();
     check(15);
+
+    // A locked channel is not slid, and a mixed selection slides only what can change.
+    az::exec_quiet("setAttr", {{"args", QJsonArray{"b.rz"}}, {"lock", true}});
+    const double locked_start = az::exec_quiet("getAttr", {{"args", QJsonArray{"b.rz"}}}).toDouble();
+    require(az::apply_channel_slide({{"b.rz", locked_start}}, 5, false) == 0);
+    require(std::abs(rotation("b.rz") - locked_start) < 1e-6);
+    az::apply_channel_slide({{"b.rz", locked_start}}, 5, true);
+    require(std::abs(rotation("b.rz") - locked_start) < 1e-6);
+    az::apply_channel_slide({{"a.rz", 15}, {"b.rz", locked_start}}, 2, true);
+    require(std::abs(rotation("a.rz") - 17) < 1e-6);
+    require(std::abs(rotation("b.rz") - locked_start) < 1e-6);
+    aztek_undo();
+    check(15);
+    az::exec_quiet("setAttr", {{"args", QJsonArray{"b.rz"}}, {"lock", false}});
+    require(az::errors == 1);
 }
