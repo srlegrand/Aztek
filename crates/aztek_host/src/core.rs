@@ -74,6 +74,8 @@ pub struct Core {
     /// Whether the main Channel Box used Standard Manipulators after the last command, to restore the picked channel
     /// tool when a command returns to Standard in one tick.
     channel_standard_manipulators: bool,
+    /// The active tool context after the last command, so a tool change clears Channel Box picks.
+    pub(crate) active_tool_context: String,
 }
 
 /// The world settings commands change: the up axis and the current units.
@@ -98,7 +100,7 @@ impl Settings {
 
 impl Core {
     pub fn new() -> Core {
-        let mut c = Core { s: Session::new(), log: Vec::new(), log_read: 0, version: 1, preview: Vec::new(), mel_state: Default::default(), in_idle: false, node_manip: Default::default(), multi_cut: None, settings: Settings::now(), saved_vars: Default::default(), channel_standard_manipulators: crate::channel_box::standard_manipulators() };
+        let mut c = Core { s: Session::new(), log: Vec::new(), log_read: 0, version: 1, preview: Vec::new(), mel_state: Default::default(), in_idle: false, node_manip: Default::default(), multi_cut: None, settings: Settings::now(), saved_vars: Default::default(), channel_standard_manipulators: crate::channel_box::standard_manipulators(), active_tool_context: crate::ctx_cmds::current() };
         c.s.graph.add_listener(std::sync::Arc::new(|g, change, _| {
             use aztek_scene::graph::Change;
             if matches!(change, Change::Selection | Change::Cleared) && g.selection().is_empty() {
@@ -163,7 +165,7 @@ impl Core {
 
     /// A core around a session moved here while Python is called back from inside a command: no UI commands of its own.
     pub(crate) fn nested(s: Session) -> Core {
-        Core { s, log: Vec::new(), log_read: 0, version: 1, preview: Vec::new(), mel_state: Default::default(), in_idle: false, node_manip: Default::default(), multi_cut: None, settings: Settings::now(), saved_vars: Default::default(), channel_standard_manipulators: crate::channel_box::standard_manipulators() }
+        Core { s, log: Vec::new(), log_read: 0, version: 1, preview: Vec::new(), mel_state: Default::default(), in_idle: false, node_manip: Default::default(), multi_cut: None, settings: Settings::now(), saved_vars: Default::default(), channel_standard_manipulators: crate::channel_box::standard_manipulators(), active_tool_context: crate::ctx_cmds::current() }
     }
 
     /// A new scene has the default cameras and sets, as the reference's does. Cheap when they're there.
@@ -320,9 +322,9 @@ impl Core {
                         crate::node_manip::show_node(self, &node);
                     }
                     self.node_manip.active_attr = crate::channel_box::selected_side_attr();
-                    if !self.channel_standard_manipulators
-                        && crate::channel_box::edits_use_manips(&self.s, call)
-                    {
+                    let use_manips = crate::channel_box::edits_use_manips(&self.s, call);
+                    let picked = crate::channel_box::edits_select(&self.s, call);
+                    if picked || (!self.channel_standard_manipulators && use_manips) {
                         let attr = crate::channel_box::picked_channel_attr().unwrap_or_default();
                         crate::viewport::set_channel_tool(&attr);
                     }
@@ -332,6 +334,16 @@ impl Core {
                 }
             }
             self.channel_standard_manipulators = now_standard;
+        }
+        // Changing the active tool context or invoking a UI tool deselects the picked Channel Box channels, lets
+        // the highlighted side handle go and cancels any temporary channel override.
+        let context = crate::ctx_cmds::current();
+        let tool_command = ok && activates_tool(name);
+        if context != self.active_tool_context || tool_command {
+            self.active_tool_context = context;
+            crate::channel_box::clear_picks();
+            self.node_manip.active_attr = None;
+            crate::viewport::cancel_channel_tool();
         }
         if self.s.graph.selection().is_empty() {
             self.node_manip.active_attr = None;
@@ -1023,6 +1035,11 @@ fn python_source(_core: &mut Core, _src: &str) -> Result<(), String> {
 thread_local! {
     // Per thread, as the host is: one UI thread in the app, and tests in parallel don't take each other's.
     static UI_REQUESTS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Runtime commands that switch the active tool, alongside changes of the current context.
+fn activates_tool(name: &str) -> bool {
+    name == "ShowManipulators" || name == "SculptMeshActivateBrushSculpt" || name.ends_with("Tool") || name.ends_with("ToolOptions")
 }
 
 pub const UI_COMMANDS: &[(&str, &str)] = &[

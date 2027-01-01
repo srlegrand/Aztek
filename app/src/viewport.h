@@ -96,11 +96,6 @@ private:
     QList<QPair<QString, double>> slide_plugs_;
     int slide_applied_ = 0;
     void slide_to(double dx, bool final);
-    // A left press with Channel Box channels picked lets them go on release unless it dragged a manipulator handle.
-    bool pending_channel_clear_ = false;
-    bool channel_press_on_manip_ = false;
-    bool channel_manip_dragged_ = false;
-    QPointF channel_press_pos_;
 };
 
 class ModelPanel : public QWidget {

@@ -140,9 +140,8 @@ fn manipulator_modes_control_the_channel_tool_override() {
     let mut vp = Viewport::new(CamKind::Persp);
     vp.tool = Tool::Select;
     ok(&mut c, "channelBox -e -select box.translateX mainChannelBox;");
-    assert!(set_channel_tool("translateX"), "a picked translate channel applies Move under Standard");
     vp.update_frame(&mut c.s);
-    assert_eq!(vp.eff_tool(), Tool::Move, "Standard moves with the picked translate channel");
+    assert_eq!(vp.eff_tool(), Tool::Move, "a picked translate channel applies Move under Standard through the command path");
 
     ok(&mut c, "channelBox -e -useManips none mainChannelBox;");
     vp.update_frame(&mut c.s);
@@ -169,25 +168,47 @@ fn manipulator_modes_control_the_channel_tool_override() {
     vp.update_frame(&mut c.s);
     assert_eq!(vp.eff_tool(), Tool::Move, "Standard restores the override after Invisible");
 
-    // Activating another tool cancels the override; returning Standard leaves the active tool alone.
+    // Activating another tool deselects the pick, cancels the override and leaves the active tool alone.
     let (key, val) = (CString::new("uiToolChanged").unwrap(), CString::new("rotate").unwrap());
     aztek_free(aztek_query(key.as_ptr(), val.as_ptr()));
     vp.tool = Tool::Rotate;
     vp.update_frame(&mut c.s);
+    assert_eq!(ok(&mut c, "channelBox -q -selectedMainAttributes mainChannelBox;"), json!([]), "tool activation deselects the pick");
+    assert_eq!(c.node_manip.active_attr, None);
     assert_eq!(vp.eff_tool(), Tool::Rotate, "tool activation cancels the channel override");
     ok(&mut c, "channelBox -e -useManips none mainChannelBox; channelBox -e -useManips standard mainChannelBox;");
     vp.update_frame(&mut c.s);
     assert_eq!(vp.eff_tool(), Tool::Rotate, "returning Standard respects the tool-activation cancellation");
 
-    // A fresh pick lets returning Standard apply the picked channel tool again.
+    // A fresh pick re-enables the channel tool at once and on returning Standard.
     ok(&mut c, "select -cl; select -r box; channelBox -e -select box.tx mainChannelBox;");
+    vp.update_frame(&mut c.s);
+    assert_eq!(vp.eff_tool(), Tool::Move, "a fresh pick re-enables the channel override");
     ok(&mut c, "channelBox -e -useManips none mainChannelBox; channelBox -e -useManips standard mainChannelBox;");
     vp.update_frame(&mut c.s);
-    assert_eq!(vp.eff_tool(), Tool::Move, "a fresh pick re-enables the override on returning Standard");
+    assert_eq!(vp.eff_tool(), Tool::Move, "a fresh pick still applies on returning Standard");
     ok(&mut c, "select -cl; channelBox -e -useManips none mainChannelBox; channelBox -e -useManips standard mainChannelBox;");
     vp.tool = Tool::Select;
     vp.update_frame(&mut c.s);
     assert_eq!(vp.eff_tool(), Tool::Select, "returning Standard with no pick applies no tool");
+}
+
+#[test]
+fn tool_changes_clear_channel_box_picks() {
+    let mut c = Core::new();
+    ok(&mut c, "polyCube -n box; select -r box;");
+    ok(&mut c, "channelBox -e -select polyCube1.width mainChannelBox;");
+    assert_eq!(ok(&mut c, "channelBox -q -selectedHistoryAttributes mainChannelBox;"), json!(["width"]));
+    assert_eq!(c.node_manip.active_attr.as_deref(), Some("width"));
+    ok(&mut c, "setToolTo Rotate;");
+    assert_eq!(ok(&mut c, "channelBox -q -selectedHistoryAttributes mainChannelBox;"), json!([]), "context activation clears side picks");
+    assert_eq!(c.node_manip.active_attr, None, "context activation clears the side handle");
+
+    ok(&mut c, "channelBox -e -select box.tx mainChannelBox;");
+    assert_eq!(ok(&mut c, "channelBox -q -selectedMainAttributes mainChannelBox;"), json!(["tx"]));
+    ok(&mut c, "RotateTool;");
+    assert_eq!(ok(&mut c, "channelBox -q -selectedMainAttributes mainChannelBox;"), json!([]), "tool command clears main picks");
+    assert_eq!(c.node_manip.active_attr, None);
 }
 
 #[test]

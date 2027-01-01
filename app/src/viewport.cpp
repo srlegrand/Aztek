@@ -407,14 +407,6 @@ void ViewportWidget::mousePressEvent(QMouseEvent* e) {
     flush_move();
     setFocus();
     emit activated(this);
-    // A left click in the view lets the picked Channel Box channels go, as the reference does, but only after the
-    // press has had its chance to start a drag on the temporary channel manipulator.
-    if (e->button() == Qt::LeftButton) {
-        pending_channel_clear_ = !(e->modifiers() & Qt::AltModifier) && !selected_channels().isEmpty();
-        channel_press_on_manip_ = false;
-        channel_manip_dragged_ = false;
-        if (pending_channel_clear_) channel_press_pos_ = e->position();
-    }
     // Right button without Alt opens the marking menu; Alt+right dollies.
     if (e->button() == Qt::RightButton && !(e->modifiers() & Qt::AltModifier)) {
         // On the ViewCube, the cube's own menu.
@@ -459,8 +451,6 @@ void ViewportWidget::mousePressEvent(QMouseEvent* e) {
         }
     }
     mouse(0, e);
-    if (e->button() == Qt::LeftButton && pending_channel_clear_)
-        channel_press_on_manip_ = get("manipDrag") == "true";
 }
 
 namespace {
@@ -524,8 +514,6 @@ void ViewportWidget::mouseMoveEvent(QMouseEvent* e) {
         slide_to(std::round(e->position().x() - slide_start_.x()), false);
         return;
     }
-    if (pending_channel_clear_ && channel_press_on_manip_ && (e->buttons() & Qt::LeftButton) && e->position() != channel_press_pos_)
-        channel_manip_dragged_ = true;
     queue_move(e);
 }
 
@@ -550,12 +538,6 @@ void ViewportWidget::flush_move() {
 }
 void ViewportWidget::mouseReleaseEvent(QMouseEvent* e) {
     flush_move();
-    const bool clear_picked = e->button() == Qt::LeftButton && pending_channel_clear_ && !channel_manip_dragged_;
-    if (e->button() == Qt::LeftButton) {
-        pending_channel_clear_ = false;
-        channel_press_on_manip_ = false;
-        channel_manip_dragged_ = false;
-    }
     if (sliding_ && e->button() == Qt::MiddleButton) {
         sliding_ = false;
         slide_to(std::round(e->position().x() - slide_start_.x()), true);
@@ -563,14 +545,12 @@ void ViewportWidget::mouseReleaseEvent(QMouseEvent* e) {
     }
     if (e->button() == Qt::RightButton && !(e->modifiers() & Qt::AltModifier)) return;
     mouse(2, e);
-    if (clear_picked && !selected_channels().isEmpty()) clear_channel_selection();
     Host::get()->poke();
 }
 
 void ViewportWidget::mouseDoubleClickEvent(QMouseEvent* e) {
     flush_move();
     if (e->modifiers() & Qt::AltModifier) return;
-    if (e->button() == Qt::LeftButton && !selected_channels().isEmpty()) clear_channel_selection();
     mouse(3, e);
     Host::get()->poke();
 }

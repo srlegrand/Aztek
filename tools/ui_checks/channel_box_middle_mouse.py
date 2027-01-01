@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Channel Box pick clearing and middle-drag regression check (issue #2236).
+"""Channel Box pick, tool-change and middle-drag regression check (issue #2236).
 
 Usage: channel_box_middle_mouse.py build/Aztek/AppRun
 
 Runs on an X display; without one, run with QT_QPA_PLATFORM=offscreen and AZTEK_VIEWPORT=opengl.
-Edits an attribute in the Channel Box, clicks in the viewport, and checks that the picked channel is let go and the
-next middle drag moves with the manipulator instead. Locked channels do not take the middle-drag slider, and the
+Edits an attribute in the Channel Box, clicks in the viewport, and checks that the picked channel and its highlight
+stay so the next middle drag still slides it. Changing the active tool deselects the picked channel so the active
+manipulator takes the next middle drag. Locked and non-holdable channels do not take the middle-drag slider, and the
 Channel Box slider itself still works while its channel stays picked.
 """
 import os
@@ -263,27 +264,73 @@ def run():
         check("edited channel is picked", picks() == ["tx"], picks())
         check("edited channel is highlighted", bool(channel_label(w, "translateX").property("picked")))
 
-        # A left click in the viewport keeps the selected object but lets the picked channel go.
+        # A normal left click in the viewport keeps the picked channel and its highlight, and middle drag still slides it.
         v = viewport(w)
         click_view(v)
-        check("viewport click keeps the object selected", list(cmds.ls(selection=True) or []) == ["box"],
+        check("viewport left click keeps the object selected", list(cmds.ls(selection=True) or []) == ["box"],
               cmds.ls(selection=True))
-        check("viewport click clears the Channel Box pick", picks() == [], picks())
-        check("viewport click removes the highlight",
-              not bool(channel_label(w, "translateX").property("picked")))
+        check("viewport left click keeps the Channel Box pick", picks() == ["tx"], picks())
+        check("viewport left click keeps the highlight",
+              bool(channel_label(w, "translateX").property("picked")))
+        rotate_before = float(cmds.getAttr("box.rotateY"))
+        drag_middle(w, 80, 0)
+        slid_after_click = float(cmds.getAttr("box.translateX"))
+        check("middle drag after viewport left click still slides the picked channel",
+              abs(slid_after_click - 2.5) > 0.1 and
+              abs(float(cmds.getAttr("box.rotateY")) - rotate_before) < 1e-4,
+              (slid_after_click, cmds.getAttr("box.rotateY")))
+        cmds.undo()
+        wait(260)
+        check("one undo restores the channel after the post-click slide",
+              abs(float(cmds.getAttr("box.translateX")) - 2.5) < 1e-4,
+              cmds.getAttr("box.translateX"))
 
-        # Middle drag now turns the manipulator, not the previously picked channel.
-        mel_q("RotateTool")
-        wait(200)
+        # Activating Rotate from its tool button deselects the picked channel and lets the active tool take over.
+        toolbox = w.findChild(QtWidgets.QToolBar, "toolbox")
+        rotate_action = next((a for a in toolbox.actions()
+                              if a.toolTip().startswith("Rotate Tool") or a.text().startswith("Rotate Tool")), None) if toolbox is not None else None
+        check("Rotate tool button is listed", rotate_action is not None)
+        rotate_widget = toolbox.widgetForAction(rotate_action) if rotate_action is not None else None
+        if rotate_widget is not None:
+            QTest.mouseClick(rotate_widget, QtCore.Qt.LeftButton)
+        elif rotate_action is not None:
+            rotate_action.trigger()
+        wait(320)
+        check("activating Rotate deselects the Channel Box pick", picks() == [], picks())
+        check("activating Rotate clears the label highlight",
+              not bool(channel_label(w, "translateX").property("picked")))
         before_tx = float(cmds.getAttr("box.translateX"))
         before_ry = float(cmds.getAttr("box.rotateY"))
         drag_rotate(w)
         after_tx = float(cmds.getAttr("box.translateX"))
         after_ry = float(cmds.getAttr("box.rotateY"))
-        check("viewport middle drag rotates the object", abs(after_ry - before_ry) > 1e-3,
+        check("Rotate middle drag rotates the object", abs(after_ry - before_ry) > 1e-3,
               (before_ry, after_ry))
-        check("viewport middle drag leaves the old channel alone", abs(after_tx - before_tx) < 1e-4,
+        check("Rotate middle drag leaves the old channel alone", abs(after_tx - before_tx) < 1e-4,
               (before_tx, after_tx))
+
+        # Press W switches to Move; the pick stays deselected and middle drag moves with the Move tool.
+        QTest.mouseClick(channel_label(w, "translateX"), QtCore.Qt.LeftButton)
+        wait(200)
+        check("channel picked before pressing W", picks() == ["tx"], picks())
+        v = viewport(w)
+        v.setFocus()
+        QTest.keyClick(v, QtCore.Qt.Key_W)
+        wait(320)
+        check("W hotkey deselects the Channel Box pick", picks() == [], picks())
+        check("W hotkey clears the label highlight",
+              not bool(channel_label(w, "translateX").property("picked")))
+        cmds.setAttr("box.translateX", 2.0)
+        cmds.setAttr("box.translateY", 0)
+        cmds.setAttr("box.translateZ", 0)
+        cmds.setAttr("box.rotateY", 0)
+        drag_middle(w, 80, 0)
+        moved_after_w = (abs(float(cmds.getAttr("box.translateX")) - 2.0) +
+                         abs(float(cmds.getAttr("box.translateY"))) +
+                         abs(float(cmds.getAttr("box.translateZ"))))
+        check("Move tool middle drag moves the object after W", moved_after_w > 1e-3, moved_after_w)
+        check("Move tool middle drag does not rotate after W",
+              abs(float(cmds.getAttr("box.rotateY"))) < 1e-4, cmds.getAttr("box.rotateY"))
 
         # A locked picked channel does not take the virtual slider: middle drag still turns the manipulator.
         cmds.setAttr("box.translateX", 2.0)
@@ -302,7 +349,9 @@ def run():
         check("locked channel keeps its value", abs(float(cmds.getAttr("box.translateX")) - 2.0) < 1e-4,
               cmds.getAttr("box.translateX"))
         click_view(viewport(w))
-        check("viewport click clears a locked picked channel", picks() == [], picks())
+        check("viewport click keeps a locked picked channel", picks() == ["tx"], picks())
+        check("viewport click keeps the locked highlight",
+              bool(channel_label(w, "translateX").property("picked")))
         cmds.setAttr("box.translateX", lock=False)
         cmds.setAttr("box.translateZ", 0)
         cmds.setAttr("box.rotateY", 0)
@@ -343,7 +392,7 @@ def run():
         check("left drag on the temporary channel manipulator moves the object", moved > 1e-2, moved)
         check("left drag on the temporary channel manipulator keeps the pick", picks() == ["tx"], picks())
         click_view(viewport(w))
-        check("plain viewport click still clears the pick after the drag", picks() == [], picks())
+        check("plain viewport click keeps the pick after the drag", picks() == ["tx"], picks())
 
         # A keyed channel still slides at the current frame, where setAttr holds the value.
         cmds.polyCube(name="keyed", width=4, height=4, depth=4)
@@ -364,7 +413,7 @@ def run():
               cmds.getAttr("keyed.translateX"))
 
         # A picked INPUTS channel lights its Show Manipulator handle; dragging it keeps the pick, and a viewport click
-        # lets both go.
+        # keeps both so middle drag still takes the picked handle.
         cmds.select("box", replace=True)
         wait(220)
         mel_q("viewFit")
@@ -403,15 +452,16 @@ def run():
                 check("middle drag while INPUTS width is picked manipulates it",
                       abs(float(cmds.getAttr("polyCube1.width")) - width_before) > 0.1,
                       (width_before, cmds.getAttr("polyCube1.width")))
-                width_before = float(cmds.getAttr("polyCube1.width"))
                 click_view(viewport(w))
-                check("viewport click clears the INPUTS channel pick", history_picks() == [], history_picks())
+                check("viewport click keeps the INPUTS channel pick", history_picks() == ["width"], history_picks())
                 label = input_label(w, "width")
-                check("viewport click removes the INPUTS highlight",
-                      label is not None and not bool(label.property("picked")))
+                check("viewport click keeps the INPUTS highlight",
+                      label is not None and bool(label.property("picked")))
+                check("viewport click keeps the INPUTS Show Manipulator handle", manip_handle(w, "width") is not None)
+                width_before = float(cmds.getAttr("polyCube1.width"))
                 drag_middle(w, 80, 0, drag_point)
-                check("Show Manipulator middle drag no longer takes the old INPUTS handle",
-                      abs(float(cmds.getAttr("polyCube1.width")) - width_before) < 1e-4,
+                check("middle drag after viewport click still takes the picked INPUTS handle",
+                      abs(float(cmds.getAttr("polyCube1.width")) - width_before) > 0.1,
                       (width_before, cmds.getAttr("polyCube1.width")))
 
         # Picking a main channel after INPUTS, a script pick replacement and No Manipulators all let the side handle go.
@@ -564,6 +614,7 @@ def run():
         click_view(viewport(w))
         cmds.select("box", replace=True)
         mel_q("SelectTool")
+        wait(240)
         cmds.setAttr("box.translateX", 0)
         cmds.setAttr("box.translateY", 0)
         cmds.setAttr("box.translateZ", 0)
@@ -618,7 +669,8 @@ def run():
         check("Standard Manipulators uses the temporary channel manipulator again live",
               moved_standard > 1e-2, moved_standard)
 
-        # Activating Rotate while a channel is picked cancels the override across the next Channel Box refresh.
+        # Activating Rotate while a channel is picked deselects it and lets Rotate take the drag; a fresh pick
+        # re-enables channel interaction.
         click_view(viewport(w))
         mel_q("SelectTool")
         cmds.select("box", replace=True)
@@ -637,7 +689,9 @@ def run():
         check("locked translateX picked before activating Rotate", picks() == ["tx"], picks())
         mel_q("RotateTool")
         wait(560)
-        check("tool activation keeps the picked channel", picks() == ["tx"], picks())
+        check("tool activation deselects the picked channel", picks() == [], picks())
+        check("tool activation clears the picked label highlight",
+              not bool(channel_label(w, "translateX").property("picked")))
         cmds.setAttr("box.rotateY", 0)
         cmds.setAttr("box.translateZ", 0)
         drag_rotate(w)
@@ -663,6 +717,8 @@ def run():
         cmds.setAttr("box.translateX", lock=False)
 
         # A keyed pairBlend-driven channel does not swallow the drag: it falls through to the manipulator.
+        mel_q("SelectTool")
+        mel_q("manipMoveContext -e -ah 2 Move")
         mel_q("polyCube -n pbBox; pairBlend -n pbBlend -node pbBox -attribute translate; "
               "setAttr pbBlend.weight 0; setKeyframe -t 1 -v 2 pbBox.tx; currentTime 1; select -r pbBox;")
         wait(420)
@@ -671,15 +727,10 @@ def run():
         QTest.mouseClick(channel_label(w, "translateX"), QtCore.Qt.LeftButton)
         wait(220)
         check("pairBlend translateX picked", picks() == ["tx"], picks())
-        mel_q("manipRotateContext -e -ah 1 Rotate")
-        mel_q("RotateTool")
-        wait(420)
-        cmds.setAttr("pbBox.rotateY", 0)
-        drag_rotate(w)
-        check("keyed pairBlend channel falls through to the manipulator",
-              abs(float(cmds.getAttr("pbBox.rotateY"))) > 1e-3 and
+        drag_middle(w, 80, 0)
+        check("keyed pairBlend channel does not slide",
               abs(float(cmds.getAttr("pbBox.translateX")) - 2.0) < 1e-4,
-              (cmds.getAttr("pbBox.translateX"), cmds.getAttr("pbBox.rotateY")))
+              cmds.getAttr("pbBox.translateX"))
 
         # Edit Attribute on an INPUTS channel keeps its host plug; a failed rename keeps the old pick.
         cmds.select("box", replace=True)
@@ -932,7 +983,9 @@ def run():
         check("locked translateX picked before script box", picks() == ["tx"], picks())
         mel_q("RotateTool")
         wait(420)
-        check("tool activation keeps the locked pick", picks() == ["tx"], picks())
+        check("tool activation deselects the locked pick before the script box", picks() == [], picks())
+        check("tool activation clears the locked label highlight",
+              not bool(channel_label(w, "translateX").property("picked")))
         cmds.setAttr("box.rotateY", 0)
         cmds.setAttr("box.translateZ", 0)
         drag_rotate(w)

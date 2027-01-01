@@ -350,6 +350,11 @@ pub(crate) fn edits_use_manips(s: &Session, call: &Value) -> bool {
     main_edit_call(s, call).is_some_and(|o| o.contains_key("useManips"))
 }
 
+/// Whether a channelBox edit of the main Channel Box picks channels by script.
+pub(crate) fn edits_select(s: &Session, call: &Value) -> bool {
+    main_edit_call(s, call).is_some_and(|o| o.contains_key("select"))
+}
+
 // A deselection and reselection can both happen before the shell next refreshes.
 pub(crate) fn clear_picks() {
     crate::viewport::set_channel_tool("");
