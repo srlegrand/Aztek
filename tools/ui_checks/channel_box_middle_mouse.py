@@ -73,8 +73,23 @@ def channel_field(w, attr):
                 if f.isVisible() and f.property("attr") == attr and f.objectName().startswith("channel"))
 
 
+def input_node_button(w, node):
+    return next((b for b in w.findChildren(QtWidgets.QPushButton)
+                 if b.isVisible() and b.objectName() == "channelNodeButton" and b.text() == node), None)
+
+
+def input_label(w, attr):
+    return next((l for l in w.findChildren(QtWidgets.QLabel)
+                 if l.isVisible() and l.objectName() == "channelName"
+                 and l.property("attr") == attr and l.property("inputPlug")), None)
+
+
 def picks():
     return list(mel_q("channelBox -q -selectedMainAttributes mainChannelBox") or [])
+
+
+def history_picks():
+    return list(mel_q("channelBox -q -selectedHistoryAttributes mainChannelBox") or [])
 
 
 def edit_field(w, attr, text):
@@ -199,6 +214,88 @@ def run():
         cmds.undo()
         wait(260)
         check("one undo restores the slid channel", abs(float(cmds.getAttr("box.translateX")) - 2.0) < 1e-4,
+              cmds.getAttr("box.translateX"))
+
+        # A keyed channel still slides at the current frame, where setAttr holds the value.
+        cmds.polyCube(name="keyed", width=4, height=4, depth=4)
+        cmds.select("keyed", replace=True)
+        cmds.currentTime(1)
+        cmds.setKeyframe("keyed.translateX", time=1, value=2)
+        wait(520)
+        QTest.mouseClick(channel_label(w, "translateX"), QtCore.Qt.LeftButton)
+        wait(220)
+        check("keyed channel is picked", picks() == ["tx"], picks())
+        drag_middle(w, 80, 0)
+        keyed_tx = float(cmds.getAttr("keyed.translateX"))
+        check("middle drag slides a keyed channel at the current frame", abs(keyed_tx - 2.0) > 0.1, keyed_tx)
+        cmds.undo()
+        wait(260)
+        check("one undo restores the keyed channel",
+              abs(float(cmds.getAttr("keyed.translateX")) - 2.0) < 1e-4,
+              cmds.getAttr("keyed.translateX"))
+
+        # A picked INPUTS channel lights its Show Manipulator handle; a viewport click lets it go too.
+        cmds.select("box", replace=True)
+        wait(220)
+        mel_q("ShowManipulators")
+        wait(280)
+        button = input_node_button(w, "polyCube1")
+        check("INPUTS node button is listed", button is not None)
+        if button is not None:
+            QTest.mouseClick(button, QtCore.Qt.LeftButton)
+            wait(360)
+            label = input_label(w, "width")
+            check("INPUTS width channel is listed", label is not None)
+            if label is not None:
+                QTest.mouseClick(label, QtCore.Qt.LeftButton)
+                wait(220)
+                check("INPUTS channel is picked", history_picks() == ["width"], history_picks())
+                width_before = float(cmds.getAttr("polyCube1.width"))
+                click_view(viewport(w))
+                check("viewport click clears the INPUTS channel pick", history_picks() == [], history_picks())
+                label = input_label(w, "width")
+                check("viewport click removes the INPUTS highlight",
+                      label is not None and not bool(label.property("picked")))
+                v = viewport(w)
+                drag_middle(w, 80, 0, (v.width() * 0.12, v.height() * 0.88))
+                check("Show Manipulator middle drag no longer takes the old INPUTS handle",
+                      abs(float(cmds.getAttr("polyCube1.width")) - width_before) < 1e-4,
+                      (width_before, cmds.getAttr("polyCube1.width")))
+
+        # No Manipulators from a live channelBox command disables the slider and the channel's axis override.
+        cmds.setAttr("box.translateX", 2.0)
+        cmds.setAttr("box.translateY", 0)
+        cmds.setAttr("box.translateZ", 0)
+        cmds.setAttr("box.rotateX", 0)
+        cmds.setAttr("box.rotateY", 0)
+        cmds.setAttr("box.rotateZ", 0)
+        mel_q("manipRotateContext -e -ah 1 Rotate")
+        mel_q("RotateTool")
+        mel_q("channelBox -e -useManips none mainChannelBox")
+        wait(420)
+        check("No Manipulators is set live", mel_q("channelBox -q -useManips mainChannelBox") == "none",
+              mel_q("channelBox -q -useManips mainChannelBox"))
+        QTest.mouseClick(channel_label(w, "translateX"), QtCore.Qt.LeftButton)
+        wait(240)
+        check("translateX can still be picked under No Manipulators", picks() == ["tx"], picks())
+        drag_rotate(w)
+        check("middle drag under No Manipulators follows Rotate, not the picked axis",
+              abs(float(cmds.getAttr("box.rotateY"))) > 1e-3 and
+              abs(float(cmds.getAttr("box.translateX")) - 2.0) < 1e-4,
+              (cmds.getAttr("box.translateX"), cmds.getAttr("box.rotateY")))
+
+        mel_q("channelBox -e -useManips standard mainChannelBox")
+        wait(420)
+        check("Standard Manipulators is restored live",
+              mel_q("channelBox -q -useManips mainChannelBox") == "standard")
+        cmds.setAttr("box.translateX", 2.0)
+        cmds.setAttr("box.rotateY", 0)
+        wait(220)
+        QTest.mouseClick(channel_label(w, "translateX"), QtCore.Qt.LeftButton)
+        wait(220)
+        drag_middle(w, 80, 0)
+        check("middle drag slides again after Standard Manipulators returns",
+              abs(float(cmds.getAttr("box.translateX")) - 2.0) > 0.1,
               cmds.getAttr("box.translateX"))
 
         check("no check failures", not failures, failures)

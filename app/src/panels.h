@@ -102,6 +102,8 @@ QStringList selected_channels();
 QStringList selected_channel_plugs();
 // The picked channels that are a history node's, as whole plugs: they don't follow the selected object.
 QStringList selected_input_plugs();
+// The main Channel Box's live manipulators setting: 0 none, 1 invisible, 2 standard.
+int channel_box_manipulators();
 void clear_channel_selection();
 
 class ChannelBox : public Panel {

@@ -594,6 +594,11 @@ pub extern "C" fn aztek_query(what: *const c_char, arg: *const c_char) -> *mut c
                 crate::user_folder::set_current_workspace(&arg);
                 Value::Null
             }
+            // Whether each listed plug can take the Channel Box middle-drag slider.
+            "uiChannelSlideable" => {
+                let plugs: Vec<String> = serde_json::from_str(&arg).unwrap_or_default();
+                json!(plugs.iter().map(|p| crate::query::channel_slideable(&c.s.graph, p)).collect::<Vec<_>>())
+            }
             // No version bump: that rebuilds the Channel Box, which asks this on every restyle, so a field being typed
             // in lost the keyboard and a drag down the names lost its label. The shell redraws the views on a change.
             "uiChannelSpace" => json!(crate::viewport::set_channel_tool(&arg)),

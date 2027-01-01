@@ -101,4 +101,21 @@ int main() {
     check(15);
     az::exec_quiet("setAttr", {{"args", QJsonArray{"b.rz"}}, {"lock", false}});
     require(az::errors == 1);
+
+    // A keyed channel still slides at the current frame, where setAttr holds the value.
+    az::exec_quiet("setKeyframe", {{"args", QJsonArray{"a.ty"}}, {"time", 1.0}, {"value", 2.0}});
+    require(az::apply_channel_slide({{"a.ty", 2.0}}, 4.0, false) == 1);
+    require(std::abs(az::exec_quiet("getAttr", {{"args", QJsonArray{"a.ty"}}}).toDouble() - 6.0) < 1e-6);
+    aztek_retract();
+    az::apply_channel_slide({{"a.ty", 2.0}}, 4.0, true);
+    require(std::abs(az::exec_quiet("getAttr", {{"args", QJsonArray{"a.ty"}}}).toDouble() - 6.0) < 1e-6);
+    aztek_undo();
+    require(std::abs(az::exec_quiet("getAttr", {{"args", QJsonArray{"a.ty"}}}).toDouble() - 2.0) < 1e-6);
+
+    // A plainly connected channel is not slid; setAttr would refuse it.
+    az::exec_quiet("connectAttr", {{"args", QJsonArray{"a.tx", "b.tx"}}});
+    az::exec_quiet("setAttr", {{"args", QJsonArray{"a.tx", 3.0}}});
+    require(az::apply_channel_slide({{"b.tx", 0.0}}, 5.0, false) == 0);
+    require(std::abs(az::exec_quiet("getAttr", {{"args", QJsonArray{"b.tx"}}}).toDouble() - 3.0) < 1e-6);
+    require(az::errors == 1);
 }

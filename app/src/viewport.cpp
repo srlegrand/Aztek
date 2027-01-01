@@ -400,7 +400,7 @@ void ViewportWidget::mouse(int kind, QMouseEvent* e) {
 }
 
 namespace {
-bool channel_plug_settable(const QString& plug);
+QList<bool> channel_plugs_slideable(const QStringList& plugs);
 }
 
 void ViewportWidget::mousePressEvent(QMouseEvent* e) {
@@ -423,24 +423,30 @@ void ViewportWidget::mousePressEvent(QMouseEvent* e) {
         return;
     }
     if (e->button() == Qt::MiddleButton && !(e->modifiers() & Qt::AltModifier) && !selected_channels().isEmpty()
-        && get("pivotMode") != "true" && QSettings().value("channelBox/manipulators", 2).toInt() != 0) {
+        && get("pivotMode") != "true" && channel_box_manipulators() != 0) {
         QJsonArray sel = state()["selection"].toArray();
         slide_plugs_.clear();
-        auto add_plug = [this](const QString& plug) {
-            // Locked and driven channels do not take the virtual slider, as in the reference: only settable numbers.
-            if (!channel_plug_settable(plug)) return;
+        QList<QPair<QString, double>> candidates;
+        auto add_candidate = [&](const QString& plug) {
             QJsonValue v = ask("getAttr", QJsonObject{{"args", QJsonArray{plug}}});
-            if (v.isDouble()) slide_plugs_.append({plug, v.toDouble()});
+            if (v.isDouble()) candidates.append({plug, v.toDouble()});
         };
         QStringList inputs = selected_input_plugs();
-        for (const QString& plug : inputs) add_plug(plug);
+        for (const QString& plug : inputs) add_candidate(plug);
         for (const QJsonValue& o : sel)
             for (const QString& a : selected_channels()) {
                 bool taken = false;
                 for (const QString& plug : inputs) taken = taken || plug.endsWith("." + a);
                 if (taken) continue;
-                add_plug(o.toString().section('.', 0, 0) + "." + a);
+                add_candidate(o.toString().section('.', 0, 0) + "." + a);
             }
+        if (!candidates.isEmpty()) {
+            QStringList names;
+            for (const auto& candidate : candidates) names << candidate.first;
+            const QList<bool> slideable = channel_plugs_slideable(names);
+            for (int i = 0; i < candidates.size(); ++i)
+                if (slideable.value(i, true)) slide_plugs_.append(candidates[i]);
+        }
         if (!slide_plugs_.isEmpty()) {
             sliding_ = true;
             slide_start_ = e->position();
@@ -452,27 +458,30 @@ void ViewportWidget::mousePressEvent(QMouseEvent* e) {
 }
 
 namespace {
-// Whether setAttr would take this plug: not locked, not driven and an input. Missing plugs are left to fail in setAttr.
-bool channel_plug_settable(const QString& plug) {
-    const QByteArray call = QJsonDocument(QJsonObject{{"args", QJsonArray{plug}}, {"settable", true}}).toJson(QJsonDocument::Compact);
-    char* raw = aztek_ask("getAttr", call.constData());
+// The core answers which plugs can slide: locked, plainly connected and layer-driven ones cannot; keyed channels and
+// animation layer or mute routing can, as setAttr holds or keys them at the current frame.
+QList<bool> channel_plugs_slideable(const QStringList& plugs) {
+    QJsonArray names;
+    for (const QString& p : plugs) names.append(p);
+    const QByteArray arg = QJsonDocument(names).toJson(QJsonDocument::Compact);
+    char* raw = aztek_query("uiChannelSlideable", arg.constData());
     const QString text = raw ? QString::fromUtf8(raw) : QString();
     if (raw) aztek_free(raw);
-    if (text.isEmpty()) return true;
-    const QJsonDocument doc = QJsonDocument::fromJson(("[" + text + "]").toUtf8());
-    if (!doc.isArray() || doc.array().isEmpty()) return true;
-    const QJsonValue v = doc.array().at(0).toObject().value("ok");
-    return !v.isBool() || v.toBool();
+    const QJsonArray out = QJsonDocument::fromJson(text.toUtf8()).array();
+    QList<bool> flags;
+    for (const QJsonValue& v : out) flags << v.toBool();
+    while (flags.size() < plugs.size()) flags << true; // a missing plug or a failed query is left to fail in setAttr
+    return flags;
 }
 } // namespace
 
 int apply_channel_slide(const QList<QPair<QString, double>>& plugs, double delta, bool final) {
+    QStringList names;
+    for (const auto& p : plugs) names << p.first;
+    const QList<bool> slideable = channel_plugs_slideable(names);
     QList<QPair<QString, double>> live;
-    for (const auto& p : plugs) {
-        // A missing plug is left to fail as before; a locked or driven one cannot be slid.
-        if (!channel_plug_settable(p.first)) continue;
-        live.append(p);
-    }
+    for (int i = 0; i < plugs.size(); ++i)
+        if (slideable.value(i, true)) live.append(plugs[i]);
     if (live.isEmpty()) return 0;
     // A preview owns at most one undo entry, even for more plugs than the preview history holds.
     const auto before = aztek_newest_undo_id();

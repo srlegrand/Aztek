@@ -272,14 +272,21 @@ QStringList selected_input_plugs() {
     return out;
 }
 
+int channel_box_manipulators() {
+    const QJsonValue v = ask("channelBox", QJsonObject{{"query", true}, {"args", QJsonArray{"mainChannelBox"}}, {"useManips", true}});
+    const QString s = v.toString("standard");
+    return s == "none" ? 0 : s == "invisible" ? 1 : 2;
+}
+
 void tell_channel_space() {
     // The core answers channelBox -q -selectedMainAttributes and the rest from these.
     QJsonArray attrs, plugs;
     for (const QString& a : g_channel_sel) attrs.append(a);
     for (const QString& p : selected_input_plugs()) plugs.append(p);
     query("uiChannelPicks", QString::fromUtf8(QJsonDocument(QJsonObject{{"attrs", attrs}, {"plugs", plugs}}).toJson(QJsonDocument::Compact)));
-    // The last picked transform channel supplies a temporary manipulator.
-    if (query("uiChannelSpace", g_channel_sel.isEmpty() ? QString() : g_channel_sel.last()).toBool())
+    // The last picked transform channel supplies a temporary manipulator, except under No Manipulators.
+    const QString attr = channel_box_manipulators() == 0 || g_channel_sel.isEmpty() ? QString() : g_channel_sel.last();
+    if (query("uiChannelSpace", attr).toBool())
         for (QWidget* w : QApplication::allWidgets())
             if (auto* v = qobject_cast<ViewportWidget*>(w)) v->update();
 }
@@ -292,6 +299,8 @@ void clear_channel_selection() {
     g_channel_sel.clear();
     g_input_plugs.clear();
     g_channel_anchor.clear();
+    // A picked INPUTS channel lights its Show Manipulator handle: let the handle go with the pick.
+    query("uiShowManipAttr", QString());
     restyle_channel_labels();
 }
 
@@ -436,9 +445,9 @@ protected:
         // Showing the handle is deferred to the release. Doing it on the press changed the tool under the mouse and
         // stopped a drag down the input names after the first label, the same reason the attribute is lit here.
         QString plug = property("inputPlug").toString();
-        if (cb_setting("manipulators", 2).toInt() == 2)
-            query("uiShowManip", plug.section('.', 0, -2));
-        query("uiShowManipAttr", plug.section('.', -1));
+        const int manips = channel_box_manipulators();
+        if (manips == 2) query("uiShowManip", plug.section('.', 0, -2));
+        query("uiShowManipAttr", manips == 0 ? QString() : plug.section('.', -1));
     }
 };
 
@@ -1155,7 +1164,7 @@ void ChannelBox::apply_flags(const QJsonObject& props) {
 
 void ChannelBox::refresh() {
     if (manip_button_) {
-        const int m = cb_setting("manipulators", 2).toInt();
+        const int m = channel_box_manipulators();
         manip_button_->setIcon(icon(m == 0 ? "channelBoxNoManips" : m == 1 ? "channelBoxInvisibleManips" : "channelBoxManips"));
         static const char* speed_icons[] = {"channelBoxSlowest", "channelBoxSlow", "channelBoxMedium", "channelBoxFast"};
         speed_button_->setIcon(icon(speed_icons[qBound(0, cb_setting("speed", 2).toInt(), 3)]));
@@ -1302,6 +1311,7 @@ void ChannelBox::refresh() {
     lay->addStretch(1);
     scroll_->setWidget(body_);
     scroll_->verticalScrollBar()->setValue(scroll);
+    tell_channel_space();
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

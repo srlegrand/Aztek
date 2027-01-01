@@ -291,6 +291,11 @@ pub(crate) fn selected_curve_names(s: &mut Session) -> Vec<String> {
     r.as_array().map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default()
 }
 
+/// Whether the application's Channel Box is set to No Manipulators: a picked channel then takes no manipulator or axis.
+pub(crate) fn no_manipulators() -> bool {
+    box_path(MAIN).and_then(|p| control_prop(&p, "useManips")).is_some_and(|v| text(&v) == "none")
+}
+
 // A deselection and reselection can both happen before the shell next refreshes.
 pub(crate) fn clear_picks() {
     crate::viewport::set_channel_tool("");

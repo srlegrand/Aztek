@@ -244,6 +244,16 @@ pub(crate) fn channel_state(g: &Graph, p: &PlugRef) -> &'static str {
     ""
 }
 
+/// Whether a Channel Box channel can take the virtual slider: not locked, not driven by a plain connection or a
+/// display layer, while animation curves and layer or mute routing, which setAttr holds at the current frame, slide.
+pub(crate) fn channel_slideable(g: &Graph, plug: &str) -> bool {
+    let Ok(p) = g.plug(plug) else { return true };
+    if g.is_locked(&p) || aztek_scene::draw_style::driven_by_layer(g, &p) {
+        return false;
+    }
+    !matches!(channel_state(g, &p), "connected" | "locked")
+}
+
 /// The selected clips in the Trax Editor, as the Graph Editor sees them: scheduled clips only.
 pub fn trax_selection(core: &Core) -> Value {
     let g = &core.s.graph;

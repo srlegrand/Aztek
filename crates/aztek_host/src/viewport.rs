@@ -531,11 +531,15 @@ pub fn set_channel_space(on: bool) -> bool {
 }
 
 pub fn set_channel_tool(attr: &str) -> bool {
-    let tool = match attr {
-        "parent" | "translateX" | "translateY" | "translateZ" | "tx" | "ty" | "tz" => Some(Tool::Move),
-        "rotateX" | "rotateY" | "rotateZ" | "rx" | "ry" | "rz" => Some(Tool::Rotate),
-        "scaleX" | "scaleY" | "scaleZ" | "sx" | "sy" | "sz" => Some(Tool::Scale),
-        _ => None,
+    let tool = if attr.is_empty() || crate::channel_box::no_manipulators() {
+        None
+    } else {
+        match attr {
+            "parent" | "translateX" | "translateY" | "translateZ" | "tx" | "ty" | "tz" => Some(Tool::Move),
+            "rotateX" | "rotateY" | "rotateZ" | "rx" | "ry" | "rz" => Some(Tool::Rotate),
+            "scaleX" | "scaleY" | "scaleZ" | "sx" | "sy" | "sz" => Some(Tool::Scale),
+            _ => None,
+        }
     };
     CHANNEL_TOOL.replace(tool) != tool
 }
