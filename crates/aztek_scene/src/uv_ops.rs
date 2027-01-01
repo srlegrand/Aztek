@@ -6,7 +6,7 @@
 //! joined across edges that are not seams and whose UVs agree. A shell is the faces joined the same way.
 
 use std::any::Any;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use aztek_geo::{Index, Mesh, INVALID};
@@ -841,15 +841,40 @@ fn normalized_uv_points(ch: &aztek_uv::chart::Chart) -> Vec<DVec2> {
     }
     let center = ch.uv_centroid();
     let inv = 1.0 / area.sqrt();
-    let mut points: Vec<DVec2> = ch.uv.iter().map(|p| (*p - center) * inv).collect();
-    points.sort_by(|a, b| a.x.total_cmp(&b.x).then_with(|| a.y.total_cmp(&b.y)));
-    points
+    ch.uv.iter().map(|p| (*p - center) * inv).collect()
 }
 
 fn aligned_uv_shapes_match(rep: &aztek_uv::chart::Chart, dup: &aztek_uv::chart::Chart) -> bool {
+    const TOL: f64 = 1e-3;
     let a = normalized_uv_points(rep);
     let b = normalized_uv_points(dup);
-    a.len() == b.len() && a.iter().zip(&b).all(|(p, q)| (*p - *q).length() <= 1e-3)
+    if a.is_empty() || a.len() != b.len() {
+        return false;
+    }
+    let cell = |p: DVec2| ((p.x / TOL).floor() as i64, (p.y / TOL).floor() as i64);
+    let mut buckets: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
+    for (i, p) in b.iter().enumerate() {
+        buckets.entry(cell(*p)).or_default().push(i);
+    }
+    let mut used = vec![false; b.len()];
+    for p in &a {
+        let (cx, cy) = cell(*p);
+        let mut found = None;
+        'search: for dx in -1..=1 {
+            for dy in -1..=1 {
+                let Some(indices) = buckets.get(&(cx + dx, cy + dy)) else { continue };
+                for &i in indices {
+                    if !used[i] && (*p - b[i]).length() <= TOL {
+                        found = Some(i);
+                        break 'search;
+                    }
+                }
+            }
+        }
+        let Some(i) = found else { return false };
+        used[i] = true;
+    }
+    true
 }
 
 fn align_similar_chart(dup: &mut aztek_uv::chart::Chart, rep: &aztek_uv::chart::Chart) {

@@ -1008,6 +1008,25 @@ fn layout_stack_similar_stacks_duplicate_shells() {
 }
 
 #[test]
+fn layout_stack_similar_stacks_rotated_duplicate_shells() {
+    let mut s = Session::new();
+    run(&mut s, "polyPlane", json!({"name": "a", "subdivisionsX": 1, "subdivisionsY": 1}));
+    run(&mut s, "polyPlane", json!({"name": "b", "subdivisionsX": 1, "subdivisionsY": 1}));
+    run(&mut s, "polyEditUV", json!({"args": ["b"], "angle": 30.0, "pivotU": 0.5, "pivotV": 0.5}));
+    run(&mut s, "u3dLayout", json!({
+        "args": ["a", "b"], "stackSimilar": true, "rotateStep": 0.0, "preScaleMode": 0,
+        "shellSpacing": 0.0, "tileMargin": 0.0, "layoutScaleMode": 1,
+    }));
+    let (a, b) = (uvs(&mut s, "a"), uvs(&mut s, "b"));
+    assert_eq!(sorted_uvs(&a), sorted_uvs(&b), "a rotated copy stacks with its original");
+    let bb = bbox(&a);
+    close(bb.0, 0.0, "stacked rotated square left");
+    close(bb.1, 1.0, "stacked rotated square right");
+    close(bb.2, 0.0, "stacked rotated square bottom");
+    close(bb.3, 1.0, "stacked rotated square top");
+}
+
+#[test]
 fn layout_stack_similar_does_not_stack_different_uv_shapes() {
     let mut s = Session::new();
     let call = json!({
