@@ -3991,7 +3991,8 @@ OBJexport, FBX, FBX export, USD Import, USD Export, Alembic); `-q -extension`, `
   bodies) before reuse, check native reset/unprepare/close/dispose results, and keep (or leak on an unclean driver)
   callback state until callbacks cannot arrive. Every clip contributes at a fixed half gain and the sum is
   clamped, so overlapping, starting, ending or muting a track never changes another track's level. Clips start
-  mid-sound at the matching source sample, respect source ranges and mutes, and stay aligned when the timeline is
+  mid-sound at the matching source sample, respect source ranges and mutes, bound linear-interpolation taps to the
+  retained source samples so a fractional trim boundary never reads excluded audio, and stay aligned when the timeline is
   retimed by `currentUnit -updateAnimation` or the Time Unit control, which scales keys, scheduled character clips,
   their source ranges, source-clip curve keys, playback range and sounds; `playbackOptions -framesPerSecond` changes
   only the playback rate and does not move animation, clips, sounds or the range, but refreshes the live mixer clips
@@ -4015,7 +4016,8 @@ OBJexport, FBX, FBX export, USD Import, USD Export, Alembic); `-q -extension`, `
 - Tests: `crates/aztek_scene/tests/sound.rs` and the unit tests in `audio.rs` cover the multi-track model, retiming from
   `currentUnit` and `playbackOptions` (including explicit range flags), importFrameRate without retiming existing
   animation, scene reset, batched clear/deserialize and file open, track bounds and timeline ordering, mix scheduling
-  and fixed-gain overlap/mute boundaries, source ranges, mute, WAV-rate resampling on 44.1 kHz devices, inclusive
+  and fixed-gain overlap/mute boundaries, source ranges, fractional trim-boundary interpolation taps, mute, WAV-rate
+  resampling on 44.1 kHz devices, inclusive
   fractional-step continuous/once/oscillate loops at realistic 24 fps/48 kHz rates (multi-frame and one-frame Once
   durations, waveform continuity without a repeated held-endpoint sample, exact wraps), speed including Play Every
   Frame stepping, max-speed capping with early timer wakes and late catch-up, seeking, flushing, active-device

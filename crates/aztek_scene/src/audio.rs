@@ -101,15 +101,31 @@ impl PlayableClip {
             return None;
         }
         let source_frame = self.source_start + local;
-        let pos = source_frame * self.wave.rate.max(1) as f64 / self.fps;
+        let rate = self.wave.rate.max(1) as f64;
+        let pos = source_frame * rate / self.fps;
         if !pos.is_finite() || pos < 0.0 {
+            return None;
+        }
+        // Bound interpolation taps to samples whose positions lie inside [source_start, source_end). A trim can end
+        // between samples (or exactly on one); reading the excluded next sample would leak a transient from cut audio.
+        let samples = &self.wave.samples;
+        let eps = 1e-9;
+        let start_pos = self.source_start * rate / self.fps;
+        let end_pos = self.source_end * rate / self.fps;
+        let first = ((start_pos - eps).ceil().max(0.0) as usize).min(samples.len());
+        let end_exclusive = ((end_pos - eps).ceil().max(0.0) as usize).min(samples.len());
+        if first >= end_exclusive {
             return None;
         }
         let i0 = pos.floor() as usize;
         let frac = (pos - i0 as f64) as f32;
-        let samples = &self.wave.samples;
-        let s0 = *samples.get(i0)?;
-        let s1 = samples.get(i0 + 1).copied().unwrap_or(s0);
+        let last = end_exclusive - 1;
+        // Clamp both taps into the retained range: at the trim end this holds the last retained sample (the same way
+        // the end of the file previously clamped i0+1); before the first retained sample it holds the first one.
+        let a = i0.clamp(first, last);
+        let b = (i0 + 1).clamp(first, last);
+        let s0 = samples[a];
+        let s1 = samples[b];
         Some((s0 + (s1 - s0) * frac).clamp(-1.0, 1.0))
     }
 }
@@ -2367,6 +2383,45 @@ mod tests {
         assert_eq!(clip.sample_at(13.0), Some(7.0 / 64.0));
         assert_eq!(clip.sample_at(9.0), None);
         assert_eq!(clip.sample_at(18.0), None);
+    }
+
+    #[test]
+    fn interpolation_taps_never_read_outside_the_retained_source_range() {
+        // 24 kHz mono, 2,000 samples, one full-scale sample at index 1,000 and silence everywhere else. Trimming to
+        // [0, 1) frame at 24 fps retains only samples 0..999; at 48 kHz the last position before the cut is 1999/2000
+        // of a frame (source position 999.5 samples), which used to interpolate the excluded sample 1,000 and leak 0.5.
+        let rate = 24000u32;
+        let mut samples = vec![0.0f32; 2000];
+        samples[1000] = 1.0;
+        let w = Arc::new(Wave { rate, channels: 1, samples });
+        let clip = PlayableClip::new("trim".into(), 0, w.clone(), 24.0, 0.0, 0.0, 1.0, false);
+        assert_eq!(clip.sample_at(0.0), Some(0.0));
+        assert_eq!(clip.sample_at(999.0 / 1000.0), Some(0.0), "sample 999 is still retained and silent");
+        assert_eq!(clip.sample_at(0.9995), Some(0.0), "last 48 kHz position before the [0,1) trim cut is silent");
+        assert_eq!(clip.sample_at(0.99975), Some(0.0));
+        assert_eq!(clip.sample_at(1.0), None, "the cut frame itself is excluded");
+
+        // Non-sample-aligned end boundary: 500.4 samples retains index 500 but not 501. A spike at 501 must not leak
+        // into the last fraction before the cut; the retained sample 500 still sounds.
+        let mut samples2 = vec![0.0f32; 2000];
+        samples2[10] = 1.0;
+        samples2[11] = 0.3;
+        samples2[500] = 0.2;
+        samples2[501] = 1.0;
+        samples2[999] = 0.25;
+        samples2[1000] = 1.0;
+        let w2 = Arc::new(Wave { rate, channels: 1, samples: samples2 });
+        // sourceEnd frame 0.5004 maps to sample position 500.4.
+        let end_trim = PlayableClip::new("end".into(), 0, w2.clone(), 24.0, 0.0, 0.0, 0.5004, false);
+        let at_end = end_trim.sample_at(500.35 / 1000.0).expect("inside retained range");
+        assert!((at_end - 0.2).abs() < 1e-6, "end-boundary interpolation holds retained sample 500, got {at_end}");
+
+        // Non-sample-aligned start boundary: sourceStart frame 0.0105 maps to 10.5 samples, so sample index 10 is
+        // excluded and the first retained sample is index 11. A spike at 10 must not leak at position 10.6.
+        let start_trim = PlayableClip::new("start".into(), 0, w2.clone(), 24.0, 0.0, 0.0105, 0.5004, false);
+        let at_start = start_trim.sample_at((10.6 - 10.5) / 1000.0).expect("inside retained range");
+        assert!((at_start - 0.3).abs() < 1e-6, "start-boundary interpolation holds first retained sample 11, got {at_start}");
+        assert!((at_start - 1.0).abs() > 0.5, "excluded spike before sourceStart was not read");
     }
 
     #[test]
