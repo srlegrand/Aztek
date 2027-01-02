@@ -914,7 +914,7 @@ fn make_orients(ch: &aztek_uv::chart::Chart, pivot: DVec2, p: &Pack) -> Vec<Orie
     out
 }
 
-fn build_pieces(charts: &mut [aztek_uv::chart::Chart], p: &Pack) -> Vec<Piece> {
+fn build_pieces(charts: &mut [aztek_uv::chart::Chart], p: &Pack, tiles: &[usize]) -> Vec<Piece> {
     let n = charts.len();
     let sigs: Vec<Option<Vec<i64>>> = if p.stack_similar { charts.iter().map(chart_signature).collect() } else { no_signatures(n) };
     let areas: Vec<f64> = charts.iter().map(|c| c.area_uv().abs()).collect();
@@ -931,7 +931,7 @@ fn build_pieces(charts: &mut [aztek_uv::chart::Chart], p: &Pack) -> Vec<Piece> {
             let sig = &sigs[i];
             let rep_area = areas[i];
             for j in (i + 1)..n {
-                if taken[j] || charts[j].uv.is_empty() || sig.is_none() || sigs[j] != *sig {
+                if taken[j] || tiles[i] != tiles[j] || charts[j].uv.is_empty() || sig.is_none() || sigs[j] != *sig {
                     continue;
                 }
                 let a = areas[j];
@@ -1201,48 +1201,43 @@ fn pack_charts_absolute(charts: &mut [aztek_uv::chart::Chart], p: &Pack) {
     if charts.is_empty() {
         return;
     }
+    let (tu, tv) = (p.tiles.0.max(1) as usize, p.tiles.1.max(1) as usize);
+    let n_tiles = tu * tv;
+    // Shell Centers uses the original bounds, before pre-transforms or stacking can move a shell.
+    let mut tiles = vec![0; charts.len()];
+    if n_tiles > 1 && p.assign == 1 {
+        for (tile, ch) in tiles.iter_mut().zip(charts.iter()) {
+            let c = (ch.uv_min() + ch.uv_max()) * 0.5;
+            let iu = ((c.x - p.region.0.x.floor()).floor().max(0.0) as usize).min(tu - 1);
+            let iv = ((c.y - p.region.0.y.floor()).floor().max(0.0) as usize).min(tv - 1);
+            *tile = iv * tu + iu;
+        }
+    }
     pre_transform_absolute(charts, p);
     if !p.translate {
         return;
     }
-    let pieces = build_pieces(charts, p);
+    let pieces = build_pieces(charts, p, &tiles);
     if pieces.is_empty() {
         return;
     }
-    let centres: Vec<DVec2> = pieces
-        .iter()
-        .map(|pc| {
-            let ch = &charts[pc.charts[0]];
-            (ch.uv_min() + ch.uv_max()) * 0.5
-        })
-        .collect();
-    let areas: Vec<f64> = pieces
-        .iter()
-        .map(|pc| {
-            let c = &charts[pc.charts[0]];
-            let d = c.uv_max() - c.uv_min();
-            d.x * d.y
-        })
-        .collect();
-    let (tu, tv) = (p.tiles.0.max(1) as usize, p.tiles.1.max(1) as usize);
-    let n_tiles = tu * tv;
-    let mut tile_of = vec![0usize; pieces.len()];
-    if n_tiles > 1 {
-        if p.assign == 1 {
-            for (i, c) in centres.iter().enumerate() {
-                let iu = ((c.x - p.region.0.x.floor()).floor().max(0.0) as usize).min(tu - 1);
-                let iv = ((c.y - p.region.0.y.floor()).floor().max(0.0) as usize).min(tv - 1);
-                tile_of[i] = iv * tu + iu;
-            }
-        } else {
-            let mut order: Vec<usize> = (0..pieces.len()).collect();
-            order.sort_by(|&a, &b| areas[b].total_cmp(&areas[a]));
-            let mut load = vec![0.0f64; n_tiles];
-            for i in order {
-                let t = (0..n_tiles).min_by(|&a, &b| load[a].total_cmp(&load[b])).unwrap_or(0);
-                tile_of[i] = t;
-                load[t] += areas[i];
-            }
+    let mut tile_of: Vec<_> = pieces.iter().map(|pc| tiles[pc.charts[0]]).collect();
+    if n_tiles > 1 && p.assign != 1 {
+        let areas: Vec<f64> = pieces
+            .iter()
+            .map(|pc| {
+                let c = &charts[pc.charts[0]];
+                let d = c.uv_max() - c.uv_min();
+                d.x * d.y
+            })
+            .collect();
+        let mut order: Vec<usize> = (0..pieces.len()).collect();
+        order.sort_by(|&a, &b| areas[b].total_cmp(&areas[a]));
+        let mut load = vec![0.0f64; n_tiles];
+        for i in order {
+            let t = (0..n_tiles).min_by(|&a, &b| load[a].total_cmp(&load[b])).unwrap_or(0);
+            tile_of[i] = t;
+            load[t] += areas[i];
         }
     }
     for t in 0..n_tiles {
