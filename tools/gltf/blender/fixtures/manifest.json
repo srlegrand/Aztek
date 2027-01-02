@@ -2895,6 +2895,188 @@
           "roughness": 0.6
         }
       }
+    },
+    "morph_in_between_export": {
+      "units": "metres",
+      "up_axis": "Z",
+      "objects": [
+        {
+          "name": "MorphBase",
+          "type": "mesh",
+          "parent": "MorphExportRoot",
+          "world_matrix": [
+            0.999967,
+            0.458304,
+            0.004818,
+            0.0,
+            -0.333635,
+            0.723552,
+            0.418521,
+            0.0,
+            0.228272,
+            -0.50923,
+            1.062345,
+            0.0,
+            0.456977,
+            -0.029818,
+            1.296571,
+            1.0
+          ],
+          "bounds": {
+            "max": [
+              1.100316,
+              0.641958,
+              1.945567
+            ],
+            "min": [
+              -0.234405,
+              -0.531954,
+              0.784039
+            ]
+          },
+          "mesh": {
+            "triangles": 12,
+            "uv_layers": 1,
+            "materials": [
+              "MorphClay"
+            ]
+          },
+          "rest_bounds": {
+            "max": [
+              1.148359,
+              0.620092,
+              1.849475
+            ],
+            "min": [
+              -0.234405,
+              -0.679728,
+              0.743668
+            ]
+          },
+          "morph": {
+            "targets": [
+              {
+                "name": "LiftTarget",
+                "weight": 0.4,
+                "deltas": [
+                  [
+                    -0.08,
+                    0.12,
+                    0.04
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.06,
+                    0.18,
+                    -0.06
+                  ],
+                  [
+                    0.1,
+                    0.2,
+                    0.05
+                  ]
+                ],
+                "bounds": {
+                  "max": [
+                    1.037457,
+                    0.620092,
+                    1.856539
+                  ],
+                  "min": [
+                    -0.234405,
+                    -0.679728,
+                    0.748486
+                  ]
+                }
+              },
+              {
+                "name": "TwistTarget",
+                "weight": 0.75,
+                "deltas": [
+                  [
+                    -0.15,
+                    0.05,
+                    0.12
+                  ],
+                  [
+                    0.0,
+                    -0.1,
+                    0.16
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.08,
+                    0.06,
+                    0.1
+                  ],
+                  [
+                    0.12,
+                    0.14,
+                    -0.08
+                  ]
+                ],
+                "bounds": {
+                  "max": [
+                    1.148359,
+                    0.649246,
+                    1.977598
+                  ],
+                  "min": [
+                    -0.234405,
+                    -0.482696,
+                    0.743668
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "MorphExportRoot",
+          "type": "empty",
+          "parent": null,
+          "world_matrix": [
+            0.79124,
+            0.554032,
+            0.258819,
+            0.0,
+            -0.611498,
+            0.718977,
+            0.330366,
+            0.0,
+            -0.003052,
+            -0.419666,
+            0.907673,
+            0.0,
+            0.5,
+            -0.25,
+            1.25,
+            1.0
+          ],
+          "bounds": null,
+          "mesh": null
+        }
+      ],
+      "materials": {
+        "MorphClay": {
+          "base_color": [
+            0.35,
+            0.65,
+            0.25
+          ],
+          "opacity": 1.0,
+          "metallic": 0.1,
+          "roughness": 0.4
+        }
+      }
     }
   },
   "source_checks": {
@@ -4299,6 +4481,272 @@
                 "normalized": false,
                 "sparse": false,
                 "count": 24
+              },
+              "NORMAL": {
+                "type": "VEC3",
+                "componentType": 5126,
+                "normalized": false,
+                "sparse": false,
+                "count": 24
+              },
+              "TANGENT": {
+                "type": "VEC4",
+                "componentType": 5126,
+                "normalized": false,
+                "sparse": false,
+                "count": 24
+              },
+              "TEXCOORD_0": {
+                "type": "VEC2",
+                "componentType": 5126,
+                "normalized": false,
+                "sparse": false,
+                "count": 24
+              }
+            },
+            "targets": [
+              {
+                "required_attributes": [
+                  "POSITION",
+                  "NORMAL",
+                  "TANGENT"
+                ],
+                "attributes": {
+                  "POSITION": {
+                    "type": "VEC3",
+                    "componentType": 5126,
+                    "normalized": false,
+                    "sparse": false,
+                    "count": 24,
+                    "nonzero_count": 9,
+                    "min_max_abs": 0.15,
+                    "unique": [
+                      [
+                        -0.08,
+                        0.04,
+                        -0.12
+                      ],
+                      [
+                        0.0,
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        0.06,
+                        -0.06,
+                        -0.18
+                      ],
+                      [
+                        0.1,
+                        0.05,
+                        -0.2
+                      ]
+                    ]
+                  },
+                  "NORMAL": {
+                    "type": "VEC3",
+                    "componentType": 5126,
+                    "normalized": false,
+                    "sparse": false,
+                    "count": 24,
+                    "min_nonzero_count": 1,
+                    "min_max_abs": 0.05
+                  },
+                  "TANGENT": {
+                    "type": "VEC3",
+                    "componentType": 5126,
+                    "normalized": false,
+                    "sparse": false,
+                    "count": 24,
+                    "min_nonzero_count": 1,
+                    "min_max_abs": 0.05
+                  }
+                }
+              },
+              {
+                "required_attributes": [
+                  "POSITION",
+                  "NORMAL",
+                  "TANGENT"
+                ],
+                "attributes": {
+                  "POSITION": {
+                    "type": "VEC3",
+                    "componentType": 5126,
+                    "normalized": false,
+                    "sparse": false,
+                    "count": 24,
+                    "nonzero_count": 12,
+                    "min_max_abs": 0.1,
+                    "unique": [
+                      [
+                        -0.15,
+                        0.12,
+                        -0.05
+                      ],
+                      [
+                        0.0,
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        0.0,
+                        0.16,
+                        0.1
+                      ],
+                      [
+                        0.08,
+                        0.1,
+                        -0.06
+                      ],
+                      [
+                        0.12,
+                        -0.08,
+                        -0.14
+                      ]
+                    ]
+                  },
+                  "NORMAL": {
+                    "type": "VEC3",
+                    "componentType": 5126,
+                    "normalized": false,
+                    "sparse": false,
+                    "count": 24,
+                    "min_nonzero_count": 1,
+                    "min_max_abs": 0.1
+                  },
+                  "TANGENT": {
+                    "type": "VEC3",
+                    "componentType": 5126,
+                    "normalized": false,
+                    "sparse": false,
+                    "count": 24,
+                    "min_nonzero_count": 1,
+                    "min_max_abs": 0.1
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "morph_in_between": {
+      "scene": "morph_in_between_export",
+      "files": [
+        "aztek_morph_in_between.glb",
+        "aztek_morph_in_between.gltf"
+      ],
+      "validator": {
+        "outcome": "pass",
+        "codes": [
+          "UNUSED_MESH_TANGENT",
+          "UNUSED_OBJECT"
+        ],
+        "counts": {
+          "errors": 0,
+          "warnings": 0,
+          "infos": 2,
+          "hints": 0
+        }
+      },
+      "result": {
+        "nodes": 2,
+        "meshes": 1,
+        "materials": 1,
+        "textures": 0,
+        "skins": 0,
+        "animations": 0,
+        "notes": [
+          "MorphBS: in-between shapes of LiftTarget are left out"
+        ]
+      },
+      "aztek_morph": {
+        "deformers": [
+          "MorphBS"
+        ]
+      },
+      "skip_blender_current_bounds": true,
+      "raw": {
+        "formats": {
+          "aztek_morph_in_between.glb": "glb",
+          "aztek_morph_in_between.gltf": "gltf"
+        },
+        "node_parents": {
+          "MorphExportRoot": null,
+          "MorphBase": "MorphExportRoot"
+        },
+        "node_weights": {
+          "MorphExportRoot": null,
+          "MorphBase": null
+        },
+        "meshes": {
+          "MorphBaseShape": {
+            "primitives": 1,
+            "triangles": 12,
+            "target_names": [
+              "LiftTarget",
+              "TwistTarget"
+            ],
+            "weights": [
+              0.4,
+              0.75
+            ],
+            "required_attributes": [
+              "POSITION",
+              "NORMAL",
+              "TANGENT",
+              "TEXCOORD_0"
+            ],
+            "attributes": {
+              "POSITION": {
+                "type": "VEC3",
+                "componentType": 5126,
+                "normalized": false,
+                "sparse": false,
+                "count": 24,
+                "unique": [
+                  [
+                    -0.5,
+                    -0.4,
+                    -0.3
+                  ],
+                  [
+                    -0.5,
+                    -0.4,
+                    0.3
+                  ],
+                  [
+                    -0.5,
+                    0.4,
+                    -0.3
+                  ],
+                  [
+                    -0.5,
+                    0.4,
+                    0.3
+                  ],
+                  [
+                    0.5,
+                    -0.4,
+                    -0.3
+                  ],
+                  [
+                    0.5,
+                    -0.4,
+                    0.3
+                  ],
+                  [
+                    0.5,
+                    0.4,
+                    -0.3
+                  ],
+                  [
+                    0.5,
+                    0.4,
+                    0.3
+                  ]
+                ]
               },
               "NORMAL": {
                 "type": "VEC3",

@@ -236,6 +236,9 @@ run_skin_export_case skin_multi export_skin_multi report-skin_multi.json skin-mu
 echo "== Aztek MEL morph -> exportGltf -> raw accessor inspection -> Blender import =="
 run_skin_export_case morph export_morph report-morph.json morph inspect-morph.json
 
+echo "== Aztek in-between morph at fractional hero weight -> exportGltf -> raw accessor inspection -> Blender import =="
+run_skin_export_case morph_in_between export_morph_in_between report-morph_in_between.json morph-in-between inspect-morph-in-between.json
+
 echo "== Aztek sparse-import morph -> exportGltf -> raw accessor inspection -> Blender import =="
 run_skin_export_case morph_sparse export_morph_sparse report-morph_sparse.json morph-sparse inspect-morph-sparse.json
 
@@ -287,6 +290,10 @@ run_validator aztek-morph-exports \
   "$ARTIFACTS/aztek-export/aztek_morph.glb" "$ARTIFACTS/aztek-export/aztek_morph.gltf"
 python3 "$HERE/verify.py" validator-exports --manifest "$MANIFEST" --case morph \
   --report "$ARTIFACTS/validator/aztek-morph-exports.json" | tee "$ARTIFACTS/validator/aztek-morph-exports.verify.txt" || FAILURES=$((FAILURES + 1))
+run_validator aztek-morph-in-between-exports \
+  "$ARTIFACTS/aztek-export/aztek_morph_in_between.glb" "$ARTIFACTS/aztek-export/aztek_morph_in_between.gltf"
+python3 "$HERE/verify.py" validator-exports --manifest "$MANIFEST" --case morph_in_between \
+  --report "$ARTIFACTS/validator/aztek-morph-in-between-exports.json" | tee "$ARTIFACTS/validator/aztek-morph-in-between-exports.verify.txt" || FAILURES=$((FAILURES + 1))
 run_validator aztek-morph-sparse-exports \
   "$ARTIFACTS/aztek-export/aztek_morph_sparse.glb" "$ARTIFACTS/aztek-export/aztek_morph_sparse.gltf"
 python3 "$HERE/verify.py" validator-exports --manifest "$MANIFEST" --case morph_sparse \

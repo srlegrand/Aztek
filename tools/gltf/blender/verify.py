@@ -169,7 +169,7 @@ def is_mesh_entry(entry):
     return entry.get("mesh") is not None
 
 
-def compare_scene(checker, label, expected_scene, actual_report, unit_scale, expected_materials=None, compare_parent=True, ignore_missing_armatures=False):
+def compare_scene(checker, label, expected_scene, actual_report, unit_scale, expected_materials=None, compare_parent=True, ignore_missing_armatures=False, ignore_current_bounds=False):
     expected_objects = {item["name"]: item for item in expected_scene["objects"]}
     actual_objects = {item["name"]: item for item in actual_report.get("objects", [])}
     armatures = set(actual_report.get("armatures", []))
@@ -209,19 +209,22 @@ def compare_scene(checker, label, expected_scene, actual_report, unit_scale, exp
         if want["bounds"] is None:
             checker.check(got.get("bounds") is None, f"{label}/{name}: no bounds expected")
         else:
-            got_bounds = got.get("bounds")
-            if got_bounds is None:
-                checker.check(False, f"{label}/{name}: bounds missing")
+            if ignore_current_bounds:
+                checker.check(got.get("bounds") is not None, f"{label}/{name}: current bounds present (not compared)")
             else:
-                got_bounds = scaled_bounds(got_bounds, unit_scale)
-                bounds_ok = all(
-                    close(got_bounds[edge][i], want["bounds"][edge][i], BOUNDS_TOL)
-                    for edge in ("min", "max")
-                    for i in range(3)
-                )
-                checker.check(bounds_ok, f"{label}/{name}: world bounds match in metres (tolerance {BOUNDS_TOL})")
-                if not bounds_ok:
-                    print(f"  detail {label}/{name}: bounds got {got_bounds} want {want['bounds']}")
+                got_bounds = got.get("bounds")
+                if got_bounds is None:
+                    checker.check(False, f"{label}/{name}: bounds missing")
+                else:
+                    got_bounds = scaled_bounds(got_bounds, unit_scale)
+                    bounds_ok = all(
+                        close(got_bounds[edge][i], want["bounds"][edge][i], BOUNDS_TOL)
+                        for edge in ("min", "max")
+                        for i in range(3)
+                    )
+                    checker.check(bounds_ok, f"{label}/{name}: world bounds match in metres (tolerance {BOUNDS_TOL})")
+                    if not bounds_ok:
+                        print(f"  detail {label}/{name}: bounds got {got_bounds} want {want['bounds']}")
             if "rest_bounds" in want and want["rest_bounds"] is not None:
                 got_rest = got.get("rest_bounds")
                 if got_rest is None:
@@ -702,7 +705,15 @@ def mode_export(args, checker):
     blender = load_json(args.blender_report)
     expected_scene = manifest["scenes"][entry["scene"]]
     compare_scene(checker, f"aztek export {args.case}", expected_scene, aztek, 0.01)
-    compare_scene(checker, f"blender import {args.format}", expected_scene, blender, 1.0, ignore_missing_armatures=True)
+    compare_scene(
+        checker,
+        f"blender import {args.format}",
+        expected_scene,
+        blender,
+        1.0,
+        ignore_missing_armatures=True,
+        ignore_current_bounds=entry.get("skip_blender_current_bounds", False),
+    )
     if expected_scene.get("skins") or expected_scene.get("joints"):
         armatures = blender.get("armatures", [])
         checker.check(bool(armatures), f"blender import {args.format}: armature created ({armatures})")

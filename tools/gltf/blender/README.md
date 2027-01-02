@@ -61,11 +61,13 @@ tools/gltf/blender/run.sh
    `aztek_skin.glb`/`.gltf` and `aztek_skin_multi.glb`/`.gltf` with `exportGltf`, raw-inspects `JOINTS_n`,
    `WEIGHTS_n`, normalization, `skins`, `inverseBindMatrices` and `skeleton`, validates them, imports both formats
    into headless Blender and compares armature, joint hierarchy, weights, rest/posed bounds, materials and meshes.
-6. Builds three morph export scenes in Aztek: a MEL `MorphBase` cube with the `MorphBS` blendShape targets
+6. Builds four morph export scenes in Aztek: a MEL `MorphBase` cube with the `MorphBS` blendShape targets
    `LiftTarget` and `TwistTarget` (weights `1.0` and `0.75`, plus a skipped `MidTarget` in-between) under
-   `MorphExportRoot`; the #2252 `morph_sparse_deltas.gltf` fixture imported under `MorphSparseRoot` with sparse
-   POSITION/NORMAL/TANGENT target deltas; and the #2252 `morph_node_weights.gltf` fixture under `MorphWeightsRoot`
-   with mesh default weights and node weight overrides. Exports `aztek_morph.glb`/`.gltf`,
+   `MorphExportRoot`; the same `MidTarget` in-between scene with `LiftTarget` at fractional weight `0.4` under
+   `MorphExportRoot` to check the #2252 in-between base-mesh regression; the #2252 `morph_sparse_deltas.gltf` fixture
+   imported under `MorphSparseRoot` with sparse POSITION/NORMAL/TANGENT target deltas; and the #2252
+   `morph_node_weights.gltf` fixture under `MorphWeightsRoot` with mesh default weights and node weight overrides.
+   Exports `aztek_morph.glb`/`.gltf`, `aztek_morph_in_between.glb`/`.gltf`,
    `aztek_morph_sparse.glb`/`.gltf` and `aztek_morph_node_weights.glb`/`.gltf`, raw-inspects primitive targets,
    POSITION/NORMAL/TANGENT deltas, `extras.targetNames`, mesh/node weights and sparse/dense output, validates them,
    imports all formats into headless Blender and compares shape keys, names, values, deltas, rest/target/morphed
@@ -200,6 +202,15 @@ fixtures reproducible.
   `TANGENT` deltas, and the note `MorphBS: in-between shapes of LiftTarget are left out`. Raw inspection checks node
   parents, target count/names/weights, accessor formats, dense output, nonzero delta counts and tangent deltas;
   Blender import checks shape key names, values, local deltas and rest/target/current bounds.
+- `morph_in_between`: the same `MorphBase`/`MorphBS` scene as `morph`, but with `LiftTarget` weight `0.4` and the
+  absolute `MidTarget` in-between at `0.5`. `exportGltf` still notes `MorphBS: in-between shapes of LiftTarget are
+  left out`, keeps `extras.targetNames` `["LiftTarget", "TwistTarget"]` and mesh weights `[0.4, 0.75]`, and writes
+  the hero POSITION/NORMAL/TANGENT deltas. Raw inspection asserts the base `POSITION` accessor contains exactly the
+  eight rest cube corners (regression for the #2252 base-mesh corruption fixed in `cf81ed9fe`), target deltas are
+  nonzero and correct and accessors remain dense. Blender import checks shape key names, values, deltas, rest bounds
+  and isolated target bounds. Current weighted bounds are intentionally not compared between Aztek and Blender for
+  this case because the skipped in-between shape legitimately differs from the hero-only exported morph at weight
+  `0.4`.
 - `morph_sparse`: `MorphSparseRoot` with a non-trivial transform and the #2252 `morph_sparse_deltas.gltf` fixture
   imported under it. `blendShape1` has targets `bump` (weight `0.5`) and `twist` (weight `0.25`). The input uses
   sparse target accessors; Aztek writes dense targets (`sparse` false) while preserving the authored `bump` POSITION,
@@ -225,6 +236,7 @@ fixtures reproducible.
 | `aztek_skin_multi.glb` / `.gltf` (Aztek) | 0 | 0 | 2 | `UNUSED_MESH_TANGENT`, `UNUSED_OBJECT` (`TEXCOORD_0`) |
 | `blender_morph.glb` / `.gltf` (Blender) | 0 | 0 | 2 | `UNUSED_MESH_TANGENT`, `UNUSED_OBJECT` (`TEXCOORD_0`) |
 | `aztek_morph.glb` / `.gltf` (Aztek) | 0 | 0 | 2 | `UNUSED_MESH_TANGENT`, `UNUSED_OBJECT` (`TEXCOORD_0`) |
+| `aztek_morph_in_between.glb` / `.gltf` (Aztek) | 0 | 0 | 2 | `UNUSED_MESH_TANGENT`, `UNUSED_OBJECT` (`TEXCOORD_0`) |
 | `aztek_morph_sparse.glb` / `.gltf` (Aztek) | 0 | 0 | 2 | `UNUSED_MESH_TANGENT`, `UNUSED_OBJECT` (`TEXCOORD_0`) |
 | `aztek_morph_node_weights.glb` / `.gltf` (Aztek) | 0 | 0 | 0 | none |
 
@@ -317,8 +329,12 @@ These are recorded as expected behavior, not hidden:
   in metres after the same unit conversion.
 - Aztek skips in-between blendShape items on glTF export and notes each skipped target explicitly; Blender's glTF
   exporter has no in-between representation. The MEL morph scene includes a `MidTarget` in-between to check that
-  the note is emitted and that only hero targets become `extras.targetNames`/Blender shape keys. In-between items
-  imported from glTF are not present in the #2252 fixtures; the Rust tests cover that behavior further.
+  the note is emitted and that only hero targets become `extras.targetNames`/Blender shape keys. The
+  `morph_in_between` case exports the same in-between scene at hero weight `0.4` and checks that the base mesh is
+  zero-weight rest geometry (base `POSITION` rest corners), while hero deltas, names, weights and the note stay
+  correct; it deliberately skips the current deformed bounds comparison for Blender because the skipped in-between
+  shape and the hero-only exported morph differ at fractional weight. In-between items imported from glTF are not
+  present in the #2252 fixtures; the Rust tests cover that behavior further.
 - Sparse morph target accessors are imported by Aztek and written dense on export (`sparse` is false in every
   exported target accessor). Blender's exporter also writes dense target accessors. The sparse fixture round-trip
   therefore checks authored sparse delta values after dense export, not sparse output preservation.
@@ -361,7 +377,10 @@ Everything is written under `ARTIFACTS` (`build/gltf-blender` by default, ignore
   `inspect-skin.json`; `aztek_skin_multi.glb`, `aztek_skin_multi.gltf`, `report-skin_multi.json`,
   `skin-multi-stdout.log`, `skin-multi-stderr.log`, `inspect-skin-multi.json`;
   `aztek_morph.glb`, `aztek_morph.gltf`, `report-morph.json`, `morph-stdout.log`, `morph-stderr.log`,
-  `inspect-morph.json`; `aztek_morph_sparse.glb`, `aztek_morph_sparse.gltf`, `report-morph_sparse.json`,
+  `inspect-morph.json`; `aztek_morph_in_between.glb`, `aztek_morph_in_between.gltf`,
+  `report-morph_in_between.json`, `morph-in-between-stdout.log`, `morph-in-between-stderr.log`,
+  `inspect-morph-in-between.json`; `aztek_morph_sparse.glb`, `aztek_morph_sparse.gltf`,
+  `report-morph_sparse.json`,
   `morph-sparse-stdout.log`, `morph-sparse-stderr.log`, `inspect-morph-sparse.json`;
   `aztek_morph_node_weights.glb`, `aztek_morph_node_weights.gltf`, `report-morph_node_weights.json`,
   `morph-node-weights-stdout.log`, `morph-node-weights-stderr.log`, `inspect-morph-node-weights.json`.
@@ -369,7 +388,8 @@ Everything is written under `ARTIFACTS` (`build/gltf-blender` by default, ignore
   `custom_normals`, `sharp_edges`, `attribute_names` and materials), `stdout.log`, `stderr.log`, `verify.txt`.
 - `validator/`: `blender-fixtures.txt` and `.json`, `aztek-baseline-exports.txt` and `.json`,
   `aztek-geometry-exports.txt` and `.json`, `aztek-skin-exports.txt` and `.json`, `aztek-skin-multi-exports.txt`
-  and `.json`, `aztek-morph-exports.txt` and `.json`, `aztek-morph-sparse-exports.txt` and `.json`,
+  and `.json`, `aztek-morph-exports.txt` and `.json`, `aztek-morph-in-between-exports.txt` and `.json`,
+  `aztek-morph-sparse-exports.txt` and `.json`,
   `aztek-morph-node-weights-exports.txt` and `.json`, `synthetic-fixtures.txt`, `exported-outputs.txt` and `.json`,
   each with `.stderr` and `.verify.txt` where applicable. `exports-manifest.json` is the generated manifest used for
   the exported outputs.
@@ -429,7 +449,7 @@ AZTEK_GLTF_FIXTURE_DIR="$PWD/crates/aztek_host/tests/fixtures/gltf" \
 Export the Aztek morph scenes:
 
 ```sh
-for action in export_morph export_morph_sparse export_morph_node_weights; do
+for action in export_morph export_morph_in_between export_morph_sparse export_morph_node_weights; do
   HOME="$PWD/build/gltf-blender/aztek-env/home" \
   XDG_CONFIG_HOME="$PWD/build/gltf-blender/aztek-env/config" \
   AZTEK_PREFS="$PWD/build/gltf-blender/aztek-env/config/aztek" \
@@ -474,6 +494,10 @@ python3 tools/gltf/blender/inspect_gltf.py \
   build/gltf-blender/aztek-export/aztek_morph.glb \
   build/gltf-blender/aztek-export/aztek_morph.gltf
 python3 tools/gltf/blender/inspect_gltf.py \
+  --out build/gltf-blender/aztek-export/inspect-morph-in-between.json \
+  build/gltf-blender/aztek-export/aztek_morph_in_between.glb \
+  build/gltf-blender/aztek-export/aztek_morph_in_between.gltf
+python3 tools/gltf/blender/inspect_gltf.py \
   --out build/gltf-blender/aztek-export/inspect-morph-sparse.json \
   build/gltf-blender/aztek-export/aztek_morph_sparse.glb \
   build/gltf-blender/aztek-export/aztek_morph_sparse.gltf
@@ -508,6 +532,8 @@ tools/gltf/validate.sh build/gltf-blender/aztek-export/aztek_baseline.glb \
   build/gltf-blender/aztek-export/aztek_skin_multi.gltf \
   build/gltf-blender/aztek-export/aztek_morph.glb \
   build/gltf-blender/aztek-export/aztek_morph.gltf \
+  build/gltf-blender/aztek-export/aztek_morph_in_between.glb \
+  build/gltf-blender/aztek-export/aztek_morph_in_between.gltf \
   build/gltf-blender/aztek-export/aztek_morph_sparse.glb \
   build/gltf-blender/aztek-export/aztek_morph_sparse.gltf \
   build/gltf-blender/aztek-export/aztek_morph_node_weights.glb \
@@ -545,7 +571,8 @@ python3 tools/gltf/blender/verify.py export \
 - `blender_report.py`: shared Blender scene manifest helper, including glTF joint-frame conversion, per-position
   weight summaries and shape key names, values, local deltas and isolated bounds.
 - `aztek_gltf.py`: Aztek batch script for `importGltf`, `exportGltf`, the geometry export scene, the single-skin and
-  multi-influence skin export scenes, and the MEL, sparse-import and node-weight morph export scenes, plus Aztek
+  multi-influence skin export scenes, and the MEL, fractional-weight in-between, sparse-import and node-weight morph
+  export scenes, plus Aztek
   scene manifests with UV, colour, normal, hard edge, joint, skin, weight, blendShape target, delta and bounds data.
 - `inspect_gltf.py`: standard-library raw glTF/GLB accessor, target delta, names/weights, tangent, skin, inverse bind
   matrix and weight summary.

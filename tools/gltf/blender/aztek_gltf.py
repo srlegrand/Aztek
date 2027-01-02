@@ -1,13 +1,14 @@
 """Aztek batch script for the glTF interoperability harness.
 
 Set AZTEK_GLTF_ACTION to "import", "export", "export_geometry", "export_skin", "export_skin_multi", "export_morph",
-"export_morph_sparse" or "export_morph_node_weights" and run through `aztek --batch --script`:
+"export_morph_in_between", "export_morph_sparse" or "export_morph_node_weights" and run through `aztek --batch --script`:
   import:               AZTEK_GLTF_INPUT, AZTEK_GLTF_REPORT
   export:               AZTEK_GLTF_OUTDIR, AZTEK_GLTF_REPORT
   export_geometry:      AZTEK_GLTF_OUTDIR, AZTEK_GLTF_REPORT, optional AZTEK_GLTF_FIXTURE_DIR
   export_skin:          AZTEK_GLTF_OUTDIR, AZTEK_GLTF_REPORT
   export_skin_multi:    AZTEK_GLTF_OUTDIR, AZTEK_GLTF_REPORT
   export_morph:               AZTEK_GLTF_OUTDIR, AZTEK_GLTF_REPORT
+  export_morph_in_between:    AZTEK_GLTF_OUTDIR, AZTEK_GLTF_REPORT
   export_morph_sparse:        AZTEK_GLTF_OUTDIR, AZTEK_GLTF_REPORT, optional AZTEK_GLTF_FIXTURE_DIR
   export_morph_node_weights:  AZTEK_GLTF_OUTDIR, AZTEK_GLTF_REPORT, optional AZTEK_GLTF_FIXTURE_DIR
 
@@ -895,10 +896,7 @@ def action_export_skin_multi():
     report["exports"] = exports
     write_report(report_path, report)
 
-def action_export_morph():
-    out_dir = os.environ["AZTEK_GLTF_OUTDIR"]
-    report_path = os.environ["AZTEK_GLTF_REPORT"]
-    os.makedirs(out_dir, exist_ok=True)
+def setup_morph_mel_scene(lift_weight):
     clean_scene()
 
     cmds.group(em=True, n="MorphExportRoot")
@@ -921,9 +919,9 @@ def action_export_morph():
         move -r 0 18 0 MidTarget.vtx[2];
         blendShape -n MorphBS LiftTarget TwistTarget MorphBase;
         blendShape -e -ib -t MorphBase 0 MidTarget 0.5 MorphBS;
-        setAttr MorphBS.weight[0] 1.0;
-        setAttr MorphBS.weight[1] 0.75;
     """)
+    cmds.setAttr("MorphBS.weight[0]", float(lift_weight))
+    cmds.setAttr("MorphBS.weight[1]", 0.75)
     cmds.parent("MorphBase", "MorphExportRoot")
     set_vec("MorphBase", "translate", [10.0, 20.0, -5.0])
     set_vec("MorphBase", "rotate", [5.0, 10.0, -15.0])
@@ -936,13 +934,28 @@ def action_export_morph():
     cmds.select("MorphBaseShape")
     cmds.hyperShade(assign=mat)
 
+
+def export_morph_scene(stem, lift_weight):
+    out_dir = os.environ["AZTEK_GLTF_OUTDIR"]
+    report_path = os.environ["AZTEK_GLTF_REPORT"]
+    os.makedirs(out_dir, exist_ok=True)
+    setup_morph_mel_scene(lift_weight)
+
     report = scene_report(["MorphExportRoot"])
     exports = {}
     for ext in ("glb", "gltf"):
-        path = os.path.join(out_dir, "aztek_morph." + ext)
+        path = os.path.join(out_dir, stem + "." + ext)
         exports[ext] = cmds.exportGltf(path, "MorphExportRoot")
     report["exports"] = exports
     write_report(report_path, report)
+
+
+def action_export_morph():
+    export_morph_scene("aztek_morph", 1.0)
+
+
+def action_export_morph_in_between():
+    export_morph_scene("aztek_morph_in_between", 0.4)
 
 
 def action_export_morph_sparse():
@@ -1035,6 +1048,8 @@ def main():
         action_export_skin_multi()
     elif action == "export_morph":
         action_export_morph()
+    elif action == "export_morph_in_between":
+        action_export_morph_in_between()
     elif action == "export_morph_sparse":
         action_export_morph_sparse()
     elif action == "export_morph_node_weights":
@@ -1042,7 +1057,7 @@ def main():
     else:
         raise SystemExit(
             "AZTEK_GLTF_ACTION must be import, export, export_geometry, export_skin, export_skin_multi, "
-            "export_morph, export_morph_sparse or export_morph_node_weights"
+            "export_morph, export_morph_in_between, export_morph_sparse or export_morph_node_weights"
         )
 
 
