@@ -1339,6 +1339,43 @@
           "UNSUPPORTED_EXTENSION"
         ]
       }
+    },
+    {
+      "file": "required_meshopt_empty_buffer.gltf",
+      "provenance": "synthetic: valid triangle JSON requiring EXT_meshopt_compression with an unresolvable 840-byte buffer and no buffer URI",
+      "description": "Required meshopt extension fails with its actionable diagnostic before buffer loading reports the empty placeholder buffer.",
+      "import": {
+        "outcome": "error",
+        "error_contains": [
+          "unsupported required extension: EXT_meshopt_compression (EXT_meshopt_compression: meshopt-compressed buffers are not decoded; provide uncompressed buffer data or convert the asset)"
+        ],
+        "warning_count": 0
+      },
+      "validator": {
+        "outcome": "pass",
+        "codes": [
+          "UNSUPPORTED_EXTENSION"
+        ]
+      }
+    },
+    {
+      "file": "required_meshopt_empty_buffer.glb",
+      "provenance": "synthetic: same valid triangle packed as GLB with a JSON-only chunk, requiring EXT_meshopt_compression over a missing 840-byte BIN chunk",
+      "description": "Required meshopt extension fails with its actionable diagnostic before the missing GLB BIN chunk is validated.",
+      "import": {
+        "outcome": "error",
+        "error_contains": [
+          "unsupported required extension: EXT_meshopt_compression (EXT_meshopt_compression: meshopt-compressed buffers are not decoded; provide uncompressed buffer data or convert the asset)"
+        ],
+        "warning_count": 0
+      },
+      "validator": {
+        "outcome": "fail",
+        "codes": [
+          "BUFFER_MISSING_GLB_DATA",
+          "UNSUPPORTED_EXTENSION"
+        ]
+      }
     }
   ]
 }

@@ -6,9 +6,10 @@ Aztek reads and writes today, the known gaps, and the commands that reproduce th
 
 ## Extension support matrix
 
-`extensionsUsed` and `extensionsRequired` are validated on import: a wrong JSON type, a non-string or invalid name,
-a duplicate entry, a required extension missing from `extensionsUsed`, or an unsupported required extension fails the
-import deterministically. Supported extensions are accepted in both lists; optional unsupported extensions warn once
+`extensionsUsed` and `extensionsRequired` are validated on import before buffers are read or validated: a wrong JSON
+type, a non-string or invalid name, a duplicate entry, a required extension missing from `extensionsUsed`, or an
+unsupported required extension fails the import deterministically without a misleading buffer diagnostic. Supported
+extensions are accepted in both lists; optional unsupported extensions warn once
 and are ignored (fallback data still imports); unsupported required extensions fail with an actionable diagnostic.
 On export, `extensionsUsed` lists only extensions needed by features actually written, in sorted order, and
 `extensionsRequired` is emitted only when an extension cannot be safely ignored (currently `KHR_mesh_quantization` and
@@ -168,9 +169,10 @@ Read:
 
 Reported and left out (one deterministic warning per feature, deduplicated across shared meshes and resources):
 
-- Extension negotiation: malformed `extensionsUsed`/`extensionsRequired` lists (wrong type, non-string, invalid name),
-  duplicate entries, required extensions missing from `extensionsUsed`, and unsupported required extensions fail the
-  import deterministically (`unsupported required extension: ...`, with an actionable hint for compressed formats).
+- Extension negotiation runs before buffer loading: malformed `extensionsUsed`/`extensionsRequired` lists (wrong
+  type, non-string, invalid name), duplicate entries, required extensions missing from `extensionsUsed`, and
+  unsupported required extensions fail the import deterministically (`unsupported required extension: ...`, with an
+  actionable hint for compressed formats) even when the compressed buffer data is empty or missing.
   Supported extensions are accepted in both lists. Optional unsupported extensions warn once: compressed Draco,
   meshopt and KTX2/Basis gets specific actionable notes (`...: not supported, ignored; ...`) and leaves fallback data
   in place, while other unknown/vendor extensions are listed in `extensions not read: ...`. Images referenced only by
@@ -349,7 +351,7 @@ attributes on imported nodes and shapes.
 
 Fixture corpus (`tools/gltf/validate.sh --manifest crates/aztek_host/tests/fixtures/gltf/manifest.json`):
 
-- 66 files, 66 passed expectations: 50 expected valid (0 validator errors), 16 expected invalid: `malformed_json.gltf`
+- 68 files, 68 passed expectations: 51 expected valid (0 validator errors), 17 expected invalid: `malformed_json.gltf`
   (`INVALID_JSON`), `truncated_glb.glb` (`GLB_UNEXPECTED_END_OF_CHUNK_DATA`), `skin_invalid_weights.gltf`
   (`ACCESSOR_JOINTS_INDEX_OOB`, `ACCESSOR_WEIGHTS_NEGATIVE`, `ACCESSOR_WEIGHTS_NON_NORMALIZED`),
   `skin_invalid_ibm.gltf` (`INVALID_IBM_ACCESSOR_COUNT`), `skin_missing_weights.gltf`
@@ -367,7 +369,8 @@ Fixture corpus (`tools/gltf/validate.sh --manifest crates/aztek_host/tests/fixtu
   (`ANIMATION_CHANNEL_TARGET_NODE_WEIGHTS_NO_MORPHS`, `ANIMATION_SAMPLER_OUTPUT_ACCESSOR_INVALID_COUNT`) and
   `unsupported_scene_properties.gltf` (`CAMERA_ZFAR_LEQUAL_ZNEAR`, `VALUE_NOT_IN_RANGE`, `TYPE_MISMATCH`,
   `KHR_LIGHTS_PUNCTUAL_LIGHT_SPOT_ANGLES`, `UNDEFINED_PROPERTY`, `UNRESOLVED_REFERENCE`, `VALUE_NOT_IN_LIST`,
-  `UNEXPECTED_PROPERTY`) and `duplicate_extensions_used.gltf` (`DUPLICATE_ELEMENTS`).
+  `UNEXPECTED_PROPERTY`), `duplicate_extensions_used.gltf` (`DUPLICATE_ELEMENTS`) and
+  `required_meshopt_empty_buffer.glb` (`BUFFER_MISSING_GLB_DATA`).
 - No expected-valid fixture has validator errors. The six expected-valid animation fixtures
   (`animation_trs_linear.gltf`, `animation_morph_weights.gltf`, `animation_interpolation_modes.gltf`,
   `animation_multiple_takes.gltf`, `animation_range.gltf`, `animation_step_boundaries.gltf`) and the new
@@ -392,8 +395,9 @@ Fixture corpus (`tools/gltf/validate.sh --manifest crates/aztek_host/tests/fixtu
   compressed fixtures' expected outcomes have no unexpected errors. `mesh_quantization.gltf` has 4 unused
   tangent/UV infos; `compressed_optional.gltf` has 1 `IMAGE_UNRECOGNIZED_FORMAT` warning and 5 infos (three
   `UNSUPPORTED_EXTENSION` infos for the rejected Draco, meshopt and KTX2 extensions, two unused-object infos);
-  `compressed_required.gltf` and `unsupported_required_extension.gltf` have their `UNSUPPORTED_EXTENSION` infos.
-- Import expectations for all 66 fixtures pass in `crates/aztek_host/tests/gltf_fixtures.rs`, including exact warning
+  `compressed_required.gltf`, `required_meshopt_empty_buffer.gltf` and `unsupported_required_extension.gltf` have
+  their `UNSUPPORTED_EXTENSION` infos (the `.glb` required meshopt fixture also has `BUFFER_MISSING_GLB_DATA`).
+- Import expectations for all 68 fixtures pass in `crates/aztek_host/tests/gltf_fixtures.rs`, including exact warning
   text and counts, plus an export round-trip after each successful import. The transformed-parent fixture checks rest
   and posed world bounds, bind pose, inverse bind matrices, weights and joint hierarchy; the morph fixtures check
   target names, weights, order, deformations and diagnostics; the animation fixtures check clip names, take ranges,

@@ -88,6 +88,8 @@ unsupported features diagnosed by the importer.
 | `webp_texture.gltf` | External lossless WebP texture referenced only through `EXT_texture_webp` with no PNG/JPEG fallback. |
 | `compressed_optional.gltf` | Optional Draco geometry, meshopt bufferView and KTX2/Basis texture extensions with fallback geometry and PNG; unsupported extensions warn and fallbacks import. |
 | `compressed_required.gltf` | Required Draco, meshopt and KTX2/Basis extensions; import fails with actionable diagnostics. |
+| `required_meshopt_empty_buffer.gltf` | Required meshopt extension with an unresolvable 840-byte buffer and no URI; the required-extension diagnostic must precede buffer validation. |
+| `required_meshopt_empty_buffer.glb` | Same required meshopt fixture as a JSON-only GLB with a missing 840-byte BIN chunk; the required-extension diagnostic must precede the GLB buffer error. |
 
 The Rust host test `crates/aztek_host/tests/gltf_fixtures.rs` reads `manifest.json` and checks every fixture's import
 outcome, visible mesh count, warning set and count through `importGltf`, plus bound weights, bind poses and deformation
@@ -100,7 +102,7 @@ and invalid camera/light diagnostics for the scene fixtures. Extension negotiati
 and morph tests, `EXT_texture_webp` round-trips and compressed extension fallback/rejection tests cover the final
 extensions and compressed assets matrix. The `textures/` folder holds the synthetic 1x1 PNG/JPEG/GIF inputs, the
 corrupt PNG, the 4x1 gradient PNG, the 4x4 lossless WebP image and a minimal KTX2 placeholder; `buffers/` holds the
-external little-endian geometry buffer. The corpus has 66 fixtures.
+external little-endian geometry buffer. The corpus has 68 fixtures.
 
 From the repository root, the Khronos validator runner checks the same expectations with the pinned package:
 

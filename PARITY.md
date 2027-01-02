@@ -1693,8 +1693,9 @@ glTF 2.0 (issue 26): `exportGltf path [objects]`, `-all`, and File > Export All 
 
 ### glTF extensions and compressed assets round-trip (02/01/2027, #2257)
 
-- `importGltf` validates `extensionsUsed` and `extensionsRequired` (wrong types, non-string or invalid names,
-  duplicates and required extensions missing from `extensionsUsed` fail deterministically) and accepts every
+- `importGltf` validates `extensionsUsed` and `extensionsRequired` before reading or validating buffers (wrong types,
+  non-string or invalid names, duplicates and required extensions missing from `extensionsUsed` fail deterministically)
+  and accepts every
   extension implemented by #2249-#2256 plus `KHR_mesh_quantization` and `EXT_texture_webp`. Unsupported required
   extensions fail with actionable diagnostics; optional unsupported extensions warn once and leave fallback data in
   place. Draco (`KHR_draco_mesh_compression`), meshopt (`EXT_meshopt_compression`) and KTX2/Basis

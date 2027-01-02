@@ -1887,9 +1887,11 @@ struct File {
     base_dir: PathBuf,
 }
 
-fn load(path: &str) -> Result<File, String> {
+/// Reads a `.gltf` or `.glb` document without loading or validating its buffers yet, so extension declarations can
+/// be checked before any resource error can mask an unsupported required extension.
+fn load_document(path: &str) -> Result<(Value, Option<Vec<u8>>, PathBuf), String> {
     let raw = std::fs::read(path).map_err(|_| format!("can't read {path}"))?;
-    let (doc, mut bin): (Value, Option<Vec<u8>>) = if raw.starts_with(b"glTF") {
+    let (doc, bin): (Value, Option<Vec<u8>>) = if raw.starts_with(b"glTF") {
         let word = |at: usize| raw.get(at..at + 4).map(|b| u32::from_le_bytes(b.try_into().unwrap()) as usize);
         let n = word(12).ok_or("the file is cut short")?;
         let json = raw.get(20..20 + n).ok_or("the file is cut short")?;
@@ -1901,12 +1903,17 @@ fn load(path: &str) -> Result<File, String> {
         (serde_json::from_slice(&raw).map_err(|e| format!("its JSON does not read: {e}"))?, None)
     };
     let dir = Path::new(path).parent().map(Path::to_path_buf).unwrap_or_default();
+    Ok((doc, bin, dir))
+}
+
+/// Loads and validates every buffer after the document's extension declarations have been accepted.
+fn load_buffers(doc: &Value, mut bin: Option<Vec<u8>>, dir: &Path) -> Result<Vec<Vec<u8>>, String> {
     let mut buffers = Vec::new();
     for (i, b) in doc["buffers"].as_array().map(Vec::as_slice).unwrap_or(&[]).iter().enumerate() {
         let bytes = match b["uri"].as_str() {
             Some(uri) if uri.starts_with("data:") => parse_data_uri(uri).map_err(|e| format!("buffer {i}: malformed data URI ({e})"))?.1,
             Some(uri) => {
-                let (_, bytes) = read_external(&dir, uri).map_err(|e| format!("buffer {i} ({uri}): {e}"))?;
+                let (_, bytes) = read_external(dir, uri).map_err(|e| format!("buffer {i} ({uri}): {e}"))?;
                 bytes
             }
             // A .glb's own buffer.
@@ -1919,7 +1926,7 @@ fn load(path: &str) -> Result<File, String> {
         }
         buffers.push(bytes);
     }
-    Ok(File { doc, buffers, base_dir: dir })
+    Ok(buffers)
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -2956,21 +2963,18 @@ pub fn import(s: &mut Session, path: &str) -> CmdResult {
 }
 
 pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
-    let file = match load(path) {
+    let (parsed_doc, bin, base_dir) = match load_document(path) {
         Ok(f) => f,
         Err(e) => fail!("importGltf: {e}"),
     };
-    let doc = &file.doc;
-    let list = |v: &Value| v.as_array().cloned().unwrap_or_default();
-    let gltf_nodes = list(&doc["nodes"]);
 
     // Extension declarations are validated before any resource is read: malformed and duplicate lists fail,
     // required extensions must be listed as used, and only the extensions this importer applies can satisfy one.
-    let used = match parse_extension_list(doc, "extensionsUsed") {
+    let used = match parse_extension_list(&parsed_doc, "extensionsUsed") {
         Ok(v) => v,
         Err(e) => fail!("importGltf: {e}"),
     };
-    let required = match parse_extension_list(doc, "extensionsRequired") {
+    let required = match parse_extension_list(&parsed_doc, "extensionsRequired") {
         Ok(v) => v,
         Err(e) => fail!("importGltf: {e}"),
     };
@@ -2997,6 +3001,15 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
             fail!("importGltf: extensionsRequired names {name}, which is not in extensionsUsed");
         }
     }
+
+    let buffers = match load_buffers(&parsed_doc, bin, &base_dir) {
+        Ok(b) => b,
+        Err(e) => fail!("importGltf: {e}"),
+    };
+    let file = File { doc: parsed_doc, buffers, base_dir };
+    let doc = &file.doc;
+    let list = |v: &Value| v.as_array().cloned().unwrap_or_default();
+    let gltf_nodes = list(&doc["nodes"]);
 
     let mut notes = Notes::default();
     let mut all_extensions = BTreeSet::new();
