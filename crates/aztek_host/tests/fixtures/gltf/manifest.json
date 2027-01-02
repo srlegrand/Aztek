@@ -167,7 +167,7 @@
     {
       "file": "ignored_cameras_lights.gltf",
       "provenance": "synthetic: one perspective camera and one KHR_lights_punctual point light beside a triangle",
-      "description": "Cameras and KHR_lights_punctual lights are diagnosed; their nodes import as empty transforms.",
+      "description": "Perspective camera and KHR_lights_punctual point light beside a triangle; both import as camera and light nodes.",
       "import": {
         "outcome": "ok",
         "nodes": [
@@ -176,11 +176,8 @@
           "key_light"
         ],
         "meshes": 1,
-        "warnings": [
-          "lights (KHR_lights_punctual) are not read: 1 light left out",
-          "cameras are not read: 1 camera left out"
-        ],
-        "warning_count": 2
+        "warnings": [],
+        "warning_count": 0
       },
       "validator": {
         "outcome": "pass"
@@ -1071,17 +1068,17 @@
       "import": {
         "outcome": "ok",
         "nodes": [
-          "plain_node",
-          "morph_node"
+          "plain_node"
         ],
-        "meshes": 2,
+        "meshes": 1,
         "warnings": [
+          "nodes outside the default scene are not read: 1 node left out",
           "animation 0 (NoMorph) channel 0: node 0 has no morph targets, left out",
           "animation 0 (NoMorph): has no usable channels, left out",
           "animation 1 (WeightCount) channel 0: output accessor has 3 values, not 4; left out",
           "animation 1 (WeightCount): has no usable channels, left out"
         ],
-        "warning_count": 4
+        "warning_count": 5
       },
       "validator": {
         "outcome": "fail",
@@ -1109,6 +1106,122 @@
       },
       "validator": {
         "outcome": "pass"
+      }
+    },
+    {
+      "file": "scene_nodes_metadata.gltf",
+      "provenance": "synthetic: transform-only roots and hidden hierarchy with extras, a second scene and an orphan node",
+      "description": "Scene roots, transform-only empties, node extras, KHR_node_visibility and skipped scene/node diagnostics.",
+      "import": {
+        "outcome": "ok",
+        "nodes": [
+          "root",
+          "empty_root"
+        ],
+        "meshes": 1,
+        "warnings": [
+          "scenes other than the default scene are not read: 1 scene left out",
+          "nodes outside the default scene are not read: 2 nodes left out"
+        ],
+        "warning_count": 2
+      },
+      "validator": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "file": "cameras.gltf",
+      "provenance": "synthetic: perspective and orthographic cameras with names, extras, clipping and transforms",
+      "description": "Perspective and orthographic cameras, including an infinite far plane, import as camera nodes.",
+      "import": {
+        "outcome": "ok",
+        "nodes": [
+          "persp_node",
+          "ortho_node",
+          "infinite_node"
+        ],
+        "meshes": 0,
+        "warnings": [],
+        "warning_count": 0
+      },
+      "validator": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "file": "lights_punctual.gltf",
+      "provenance": "synthetic: directional, point and spot KHR_lights_punctual lights with colour, intensity, range and cone angles",
+      "description": "KHR_lights_punctual directional, point and spot lights (also required) import as light nodes.",
+      "import": {
+        "outcome": "ok",
+        "nodes": [
+          "sun_node",
+          "bulb_node",
+          "cone_node"
+        ],
+        "meshes": 0,
+        "warnings": [],
+        "warning_count": 0
+      },
+      "validator": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "file": "unsupported_scene_properties.gltf",
+      "provenance": "synthetic: invalid and unsupported camera, light, visibility and extension properties",
+      "description": "Unsupported camera/light types, invalid optics/light properties and invalid references are diagnosed deterministically.",
+      "import": {
+        "outcome": "ok",
+        "nodes": [
+          "bad_camera_node",
+          "node2",
+          "node3",
+          "node4",
+          "bad_vis",
+          "good_cam_light",
+          "node7",
+          "good_spot",
+          "good_dir"
+        ],
+        "meshes": 0,
+        "warnings": [
+          "camera 0: type fisheye is not supported, left out",
+          "camera 1 perspective: property focus is not read",
+          "camera 1: perspective aspectRatio is not a positive number, ignored",
+          "camera 1: perspective zfar is not greater than znear, ignored",
+          "camera 2: perspective yfov is missing or not between 0 and pi, left out",
+          "light 0: type area is not supported, left out",
+          "light 1: property shadow is not read",
+          "light 1: color is not three non-negative numbers, white used",
+          "light 1: intensity is not a non-negative number, 1 used",
+          "light 1: range is not a positive number, ignored",
+          "light 2: range applies only to point and spot lights, ignored",
+          "light 3 spot: property angle is not read",
+          "light 3: spot innerConeAngle is not less than outerConeAngle, clamped",
+          "light 4: type is missing or not a string, left out",
+          "node 0 (bad_camera_node): camera 0 could not be read, ignored",
+          "node 1 (node2): camera 99 does not exist, ignored",
+          "node 2 (node3): light 0 could not be read, ignored",
+          "node 3 (node4): light 99 does not exist, ignored",
+          "node 4 (bad_vis): KHR_node_visibility visible is not a boolean, ignored",
+          "node 6 (node7): light index \"x\" is invalid, ignored",
+          "extensions not read: VENDOR_aztek_bogus"
+        ],
+        "warning_count": 21
+      },
+      "validator": {
+        "outcome": "fail",
+        "codes": [
+          "CAMERA_ZFAR_LEQUAL_ZNEAR",
+          "VALUE_NOT_IN_RANGE",
+          "TYPE_MISMATCH",
+          "KHR_LIGHTS_PUNCTUAL_LIGHT_SPOT_ANGLES",
+          "UNDEFINED_PROPERTY",
+          "UNRESOLVED_REFERENCE",
+          "VALUE_NOT_IN_LIST",
+          "UNEXPECTED_PROPERTY"
+        ]
       }
     }
   ]

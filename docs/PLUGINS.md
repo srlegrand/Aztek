@@ -22,7 +22,12 @@ in docs/NAMING.md and `crates/aztek_scene/src/plugin_names.rs`.
 ### glTF diagnostics and validation
 
 The built-in `gltf` plug-in's importer and exporter report unsupported features instead of dropping them silently.
-`importGltf` keeps its top-node array result and reads triangle, triangle strip and triangle fan meshes with normals,
+`importGltf` keeps its top-node array result and reads the default scene's node hierarchy (or all nodes when none is
+specified), transform-only nodes/empties with names and `extras` (as `gltfExtras`), scene name/extras,
+`KHR_node_visibility` visibility, perspective and orthographic cameras (optics, aspect/film back, clipping,
+names/extras) and `KHR_lights_punctual` directional/point/spot lights (colour, intensity, range, cone angles,
+names/extras), diagnosing skipped scenes/nodes and invalid or unsupported camera/light/visibility properties. It reads
+triangle, triangle strip and triangle fan meshes with normals,
 tangents, `COLOR_0`, every `TEXCOORD_n` set, core byteStride/normalized/sparse accessors and per-corner mapping, plus
 morph targets: dense and sparse `POSITION`/`NORMAL`/`TANGENT` deltas, `extras.targetNames`, mesh default weights and
 node weight overrides, made into blendShape targets in glTF order with names as aliases and weights as they stand;
@@ -47,8 +52,13 @@ are accepted. Invalid or missing morph targets, accessors, target counts, names 
 joints, weights or inverse bind matrices, missing/unreadable/unsupported images and buffers, malformed or unsafe
 resource URIs, unsupported material extensions/channels and lossy mappings (occlusion/MASK renderer limits, unlit
 non-base channels, anisotropy direction channels, OPAQUE factor alpha) are reported as deterministic, deduplicated
-warnings or clear import errors, and a required extension the importer does not apply fails the import. `exportGltf`
-keeps its `notes` result, writes consistent normals, tangents (stored when valid, otherwise computed from the first UV
+warnings or clear import errors, and a required extension the importer does not apply fails the import. Camera and
+light transforms keep their -Z orientation when converting up axes and their optics/lengths convert units.
+`exportGltf` keeps its `notes` result, writes selected transform-only nodes, intermediates, unrelated-empty omissions
+with notes, selected cameras/orthographic-and-perspective optics/clipping/transforms, `KHR_lights_punctual`
+directional/point/spot lights (colour, intensity, range metadata, cone angles, names/extras) with
+`KHR_lights_punctual` in `extensionsUsed` only when lights are written, node extras and `KHR_node_visibility` only for
+hidden nodes, consistent normals, tangents (stored when valid, otherwise computed from the first UV
 set), all UV sets, vertex colours, valid indices and hard-edge/UV-seam splits, PBR metallic-roughness materials (base
 colour, metalness/roughness, normal, occlusion and emissive channels/factors, alpha modes/cutoff, doubleSided from the
 shape, texture transforms including rotation, unlit and supported extensions), dense morph targets with names and
@@ -63,8 +73,9 @@ folder beside the `.gltf` under collision-free names), keeps `.glb` images embed
 samplers, and supports PNG/JPEG with clear notes for other or unreadable images. `-separateBuffer` (also in the glTF
 export options panel) writes a `.gltf` buffer as a sibling `.bin` while the default stays embedded. It notes points
 with more than four influences (many consumers only read the first set), points without usable weights, meshes changed
-after their skin, empty or unsupported clips, and reports omitted cameras, lights, non-mesh shapes, empty transforms,
-skipped in-between blend shapes and lossy or unsupported material mappings (also shown as warnings by File > Export).
+after their skin, empty or unsupported clips, unsupported light types and lossy light attributes, omitted unrelated
+empty branches and non-mesh shapes, skipped in-between blend shapes and lossy or unsupported material mappings (also
+shown as warnings by File > Export).
 
 The synthetic fixture corpus is in `crates/aztek_host/tests/fixtures/gltf` with a manifest and provenance README. The
 optional Khronos glTF Validator runner under `tools/gltf` validates exports and fixtures with the pinned official

@@ -30,7 +30,7 @@ unsupported features diagnosed by the importer.
 | `ignored_textures.gltf` | Data-URI PNG image, sampler, texture and full material channels; textures, factors, MASK alpha, emissive and transform bind to the standard surface, with MASK cutoff and occlusion kept for export and diagnosed as renderer-lossy. |
 | `ignored_skin_animation.gltf` | Skin, joint attributes, inverse bind matrices and the joint translation animation import bound as a named clip. |
 | `ignored_morph_targets.gltf` | One POSITION morph target named `smile` with weight 0.5; imports as a blendShape target. |
-| `ignored_cameras_lights.gltf` | Perspective camera and `KHR_lights_punctual` point light. |
+| `ignored_cameras_lights.gltf` | Perspective camera and `KHR_lights_punctual` point light; both now import as camera and light nodes. |
 | `ignored_extra_attributes.gltf` | Supported NORMAL, TANGENT, COLOR_0, TEXCOORD_0 and TEXCOORD_1 attributes; no warnings. |
 | `ignored_sparse_accessor.gltf` | Sparse position accessor override on top of a base accessor; applied without warnings. |
 | `geometry_attributes.gltf` | Two-triangle quad with smooth NORMAL, signed TANGENT, COLOR_0 and two distinct UV sets. |
@@ -77,6 +77,10 @@ unsupported features diagnosed by the importer.
 | `animation_invalid_accessors.gltf` | Wrong input/output formats and counts, non-increasing/negative times, unsupported interpolation and non-finite values diagnosed deterministically. |
 | `animation_missing_targets.gltf` | Weight animation on a node without morph targets and a weight accessor with the wrong per-target count. |
 | `animation_step_boundaries.gltf` | STEP translation, morph weight and joint channels with float32 key times near frames 1 and 13; frame 13 snaps inclusively. |
+| `scene_nodes_metadata.gltf` | Transform-only roots, hidden hierarchy via `KHR_node_visibility`, node and scene extras, a second scene and an orphan node. |
+| `cameras.gltf` | Perspective and orthographic cameras with aspect ratio, xmag/ymag, finite and infinite clipping, names, extras and transforms. |
+| `lights_punctual.gltf` | `KHR_lights_punctual` directional, point and spot lights (also in `extensionsRequired`) with colour, intensity, range, cone angles, names and extras. |
+| `unsupported_scene_properties.gltf` | Unsupported camera/light types, invalid optics/light properties, invalid references and an unknown extension diagnosed deterministically. |
 
 The Rust host test `crates/aztek_host/tests/gltf_fixtures.rs` reads `manifest.json` and checks every fixture's import
 outcome, visible mesh count, warning set and count through `importGltf`, plus bound weights, bind poses and deformation
@@ -84,8 +88,10 @@ for the valid skin fixtures, morph target names, weights and deformation for the
 names, ranges, interpolation values and diagnostics for the animation fixtures, image
 resource loading, cached image bytes, file-node deduplication and sampler placement for the texture fixtures, and
 material graph wiring, factors, transforms, alpha modes, extensions, lossy notes and material export JSON for the PBR
-material fixtures. The `textures/` folder holds the synthetic 1x1 PNG/JPEG/GIF inputs, the corrupt PNG and the 4x1
-gradient PNG; `buffers/` holds the external little-endian geometry buffer. The corpus has 56 fixtures.
+material fixtures, and scene node hierarchy/extras/visibility, skipped scenes/nodes, camera optics/axes, punctual lights
+and invalid camera/light diagnostics for the scene fixtures. The `textures/` folder holds the synthetic 1x1 PNG/JPEG/GIF
+inputs, the corrupt PNG and the 4x1 gradient PNG; `buffers/` holds the external little-endian geometry buffer. The
+corpus has 60 fixtures.
 
 From the repository root, the Khronos validator runner checks the same expectations with the pinned package:
 

@@ -1,7 +1,10 @@
 //! glTF 2.0 export: `.gltf` (JSON, its buffer inside it or in a sibling `.bin`, images relative or copied beside it)
 //! or `.glb` (one binary file with its buffer and images inside).
 //!
-//! What goes out: the transform hierarchy of the objects asked for, their meshes as they stand (deformed, triangulated,
+//! What goes out: the transform hierarchy of the objects asked for, including selected transform-only nodes,
+//! intermediates and the cameras and punctual lights under them (perspective/orthographic optics and clipping,
+//! `KHR_lights_punctual` colour, intensity, range and cone angles, node extras and `KHR_node_visibility`), their meshes
+//! as they stand (deformed, triangulated,
 //! split along hard edges, UV seams and tangent differences), normals, tangents (stored imported tangents when valid,
 //! otherwise MikkTSpace tangents computed from the first exported UV set), every UV set, vertex colours, and each
 //! shading group's material as metallic-roughness: base colour factor and texture, packed metallic-roughness B/G
@@ -29,9 +32,10 @@
 //! "Take 001". Source curve
 //! interpolation and STEP/CUBICSPLINE keys are evaluated through the scene and resampled once a frame; explicit
 //! `-startTime`/`-endTime` also clips clip export to that range. `-materials`, `-skins` and `-blendShapes` off leave
-//! those out. Not written: cameras, lights and non-mesh shapes, with empty transforms left out; omitted features,
-//! unsupported material extensions and lossy material channel mappings are reported once each in the result's
-//! `notes`.
+//! those out. Unrelated empty branches and non-mesh shapes are left out, unsupported light types are not written, and
+//! unsupported attributes or lossy material mappings are reported once each in the result's `notes`. The format's
+//! `KHR_lights_punctual` goes in `extensionsUsed` only when lights are written, and `KHR_node_visibility` only when a
+//! node is hidden.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -42,7 +46,11 @@ use glam::{DMat4, DQuat, DVec3};
 use serde_json::{json, Map, Value};
 
 use crate::graph::Graph;
-use crate::plug::{NodeId, PlugRef, NO_NODE};
+use crate::plug::{NodeId, PlugRef, PlugValue, NO_NODE};
+use crate::gltf_import::{
+    ATTR_CAMERA_EXTRAS, ATTR_CAMERA_NAME, ATTR_FAR_CLIP_INFINITE, ATTR_LIGHT_EXTRAS, ATTR_LIGHT_NAME, ATTR_LIGHT_RANGE,
+    ATTR_NODE_EXTRAS, LIGHTS_EXTENSION, VISIBILITY_EXTENSION,
+};
 use crate::session::Session;
 use crate::transform::Transform;
 
@@ -100,12 +108,16 @@ struct Doc {
     images: Vec<Value>,
     samplers: Vec<Value>,
     nodes: Vec<Value>,
+    cameras: Vec<Value>,
+    lights: Vec<Value>,
     extensions: Vec<&'static str>,
     skins: Vec<Value>,
     /// From the scene's axes to the file's: identity when both have the same up axis.
     basis: DMat4,
     /// Transforms written though no mesh is under them: the joints skins use, and what is above them.
     needed: HashSet<NodeId>,
+    /// Transforms the caller named or selected, which are written even with nothing under them.
+    explicit: HashSet<NodeId>,
     /// The glTF node of each transform written.
     node_of: HashMap<NodeId, usize>,
     /// Local and world matrices with every scheduled clip disabled, for static node transforms the clips do not own.
@@ -1374,7 +1386,9 @@ fn mesh(doc: &mut Doc, s: &mut Session, shape: NodeId, out_dir: &Path, embed: bo
         return None;
     }
     let mut attributes = Map::new();
-    let basis = doc.basis;
+    let parent = s.graph.parent(shape);
+    let semantic_parent = parent != NO_NODE && node_semantic(&s.graph, parent);
+    let basis = if semantic_parent { DMat4::IDENTITY } else { doc.basis };
     let positions: Vec<f32> = r.positions.iter().flat_map(|p| (basis.transform_point3(p.as_dvec3()) * SCALE).as_vec3().to_array()).collect();
     attributes.insert("POSITION".into(), json!(doc.floats(&positions, 3, "VEC3", true)));
     if r.normals.len() == r.positions.len() {
@@ -1681,21 +1695,107 @@ pub(crate) fn has_mesh_below(g: &Graph, id: NodeId) -> bool {
     g.children(id).iter().copied().any(|c| visible_shape(g, c) || (is_transform(g, c) && has_mesh_below(g, c)))
 }
 
-/// Notes why a transform the selection asked for, or an empty branch under an exported one, is not in the file.
+fn attr_f(g: &Graph, id: NodeId, name: &str) -> Option<f64> {
+    let n = g.node(id)?;
+    let i = n.ty().attr_index(name)?;
+    match n.value(i) {
+        PlugValue::Float(f) => Some(*f),
+        PlugValue::Int(i) => Some(*i as f64),
+        _ => None,
+    }
+}
+
+fn attr_b(g: &Graph, id: NodeId, name: &str) -> Option<bool> {
+    let n = g.node(id)?;
+    let i = n.ty().attr_index(name)?;
+    match n.value(i) {
+        PlugValue::Bool(b) => Some(*b),
+        _ => None,
+    }
+}
+
+fn attr_v3(g: &Graph, id: NodeId, name: &str) -> Option<DVec3> {
+    let n = g.node(id)?;
+    let i = n.ty().attr_index(name)?;
+    match n.value(i) {
+        PlugValue::Vec3(v) => Some(*v),
+        _ => None,
+    }
+}
+
+fn attr_s(g: &Graph, id: NodeId, name: &str) -> Option<String> {
+    let n = g.node(id)?;
+    let i = n.ty().attr_index(name)?;
+    match n.value(i) {
+        PlugValue::String(s) if !s.is_empty() => Some(s.clone()),
+        _ => None,
+    }
+}
+
+fn extras_attr(doc: &mut Doc, g: &Graph, id: NodeId, attr: &str, path: &str) -> Option<Value> {
+    let text = attr_s(g, id, attr)?;
+    match serde_json::from_str::<Value>(&text) {
+        Ok(v) if !v.is_null() => Some(v),
+        Ok(_) => None,
+        Err(_) => {
+            doc.note(format!("{path}: {attr} is not valid JSON, left out"));
+            None
+        }
+    }
+}
+
+fn gltf_light_type(ty: &str) -> Option<&'static str> {
+    match ty {
+        "directionalLight" => Some("directional"),
+        "pointLight" => Some("point"),
+        "spotLight" => Some("spot"),
+        _ => None,
+    }
+}
+
+fn camera_shape(g: &Graph, id: NodeId) -> bool {
+    g.node(id).is_some_and(|n| n.ty().is_a("camera") && !n.bool(crate::transform::DagNode::INTERMEDIATE_OBJECT))
+}
+
+fn light_shape(g: &Graph, id: NodeId) -> bool {
+    g.node(id).is_some_and(|n| n.ty().is_a("light") && !n.bool(crate::transform::DagNode::INTERMEDIATE_OBJECT))
+}
+
+fn exportable_shape(g: &Graph, id: NodeId) -> bool {
+    visible_shape(g, id) || camera_shape(g, id) || (light_shape(g, id) && g.node(id).is_some_and(|n| gltf_light_type(&n.ty().name).is_some()))
+}
+
+fn has_exportable_below(g: &Graph, id: NodeId) -> bool {
+    g.children(id).iter().copied().any(|c| exportable_shape(g, c) || (is_transform(g, c) && has_exportable_below(g, c)))
+}
+
+/// A transform carrying a camera or a punctual light, whose local -Z is a semantic direction.
+pub(crate) fn node_semantic(g: &Graph, id: NodeId) -> bool {
+    g.children(id).iter().copied().any(|c| {
+        camera_shape(g, c) || (light_shape(g, c) && g.node(c).is_some_and(|n| gltf_light_type(&n.ty().name).is_some()))
+    })
+}
+
+fn contains_selected(g: &Graph, id: NodeId, explicit: &HashSet<NodeId>) -> bool {
+    explicit.contains(&id) || g.children(id).iter().copied().any(|c| is_transform(g, c) && contains_selected(g, c, explicit))
+}
+
+/// Notes why an empty branch under an exported transform is not in the file, or why its shapes cannot be.
 fn note_omitted_transform(doc: &mut Doc, g: &Graph, id: NodeId) {
     let path = g.path(id);
-    let mut camera = false;
-    let mut light = false;
+    let mut lights = BTreeSet::new();
     let mut other = BTreeSet::new();
     let mut stack = vec![id];
     while let Some(x) = stack.pop() {
         if let Some(n) = g.node(x) {
             if x != id {
-                if n.ty().is_a("camera") {
-                    camera = true;
+                if n.ty().is_a("camera") || n.ty().is_a("locator") {
+                    // Cameras are exportable, so they are not in an omitted branch; locators are empties.
                 } else if n.ty().is_a("light") {
-                    light = true;
-                } else if !(n.ty().is_a("mesh") || n.ty().is_a("locator") || n.ty().is_a("transform")) {
+                    if gltf_light_type(&n.ty().name).is_none() {
+                        lights.insert(n.ty().name.clone());
+                    }
+                } else if !(n.ty().is_a("mesh") || n.ty().is_a("transform")) {
                     other.insert(n.ty().name.clone());
                 }
             }
@@ -1706,19 +1806,177 @@ fn note_omitted_transform(doc: &mut Doc, g: &Graph, id: NodeId) {
             }
         }
     }
-    let empty = !camera && !light && other.is_empty();
-    if camera {
-        doc.note(format!("{path}: a camera is not written"));
+    for ty in &lights {
+        doc.note(format!("{path}: a {ty} light is not supported by KHR_lights_punctual, so it was left out"));
     }
-    if light {
-        doc.note(format!("{path}: a light is not written"));
-    }
-    for ty in other {
+    for ty in &other {
         doc.note(format!("{path}: a {ty} shape is not written"));
     }
-    if empty {
-        doc.note(format!("{path}: has no meshes under it, so it was left out"));
+    if lights.is_empty() && other.is_empty() {
+        doc.note(format!("{path}: has no meshes, cameras or lights under it, so it was left out"));
     }
+}
+
+fn write_camera(doc: &mut Doc, g: &Graph, shape: NodeId, transform: NodeId, path: &str) -> Option<usize> {
+    let name = attr_s(g, shape, ATTR_CAMERA_NAME).unwrap_or_else(|| leaf(g, transform));
+    let ortho = attr_b(g, shape, "orthographic").unwrap_or(false);
+    let fl = attr_f(g, shape, "focalLength").unwrap_or(35.0);
+    let hfa = attr_f(g, shape, "horizontalFilmAperture").unwrap_or(1.41732);
+    let vfa = attr_f(g, shape, "verticalFilmAperture").unwrap_or(0.94488);
+    let near = attr_f(g, shape, "nearClipPlane").unwrap_or(0.1);
+    let far = attr_f(g, shape, "farClipPlane").unwrap_or(10000.0);
+    let far_infinite = attr_b(g, shape, ATTR_FAR_CLIP_INFINITE).unwrap_or(false);
+    let aspect = if hfa.is_finite() && vfa.is_finite() && hfa > 0.0 && vfa > 0.0 {
+        hfa / vfa
+    } else {
+        doc.note(format!("{path}: camera film apertures are not usable, 1.5 used"));
+        1.5
+    };
+    let mut cam = json!({"name": name});
+    if let Some(extras) = extras_attr(doc, g, shape, ATTR_CAMERA_EXTRAS, path) {
+        cam["extras"] = extras;
+    }
+    if ortho {
+        let mut znear = near * SCALE;
+        if !znear.is_finite() || znear < 0.0 {
+            doc.note(format!("{path}: camera near clip is negative or not finite, 0 used"));
+            znear = 0.0;
+        }
+        let zfar = far * SCALE;
+        if !zfar.is_finite() || zfar <= znear {
+            doc.note(format!("{path}: orthographic camera far clip is not beyond its near clip, camera left out"));
+            return None;
+        }
+        let width = attr_f(g, shape, "orthographicWidth").unwrap_or(30.0);
+        let half_width = if width.is_finite() && width > 0.0 {
+            width * 0.5 * SCALE
+        } else {
+            doc.note(format!("{path}: camera orthographic width is not positive, 15 m used"));
+            15.0
+        };
+        let fit = attr_f(g, shape, "filmFit").unwrap_or(1.0).round() as i64;
+        let fits_width = matches!(fit, 1 | 3);
+        let (xmag, ymag) = if fits_width { (half_width, half_width / aspect) } else { (half_width * aspect, half_width) };
+        cam["type"] = json!("orthographic");
+        cam["orthographic"] = json!({"xmag": xmag, "ymag": ymag, "znear": znear, "zfar": zfar});
+    } else {
+        if !fl.is_finite() || fl <= 0.0 || !vfa.is_finite() || vfa <= 0.0 {
+            doc.note(format!("{path}: camera focal length or vertical film aperture is not usable, camera left out"));
+            return None;
+        }
+        let yfov = 2.0 * (vfa * 25.4 * 0.5 / fl).atan();
+        if !yfov.is_finite() || yfov <= 0.0 {
+            doc.note(format!("{path}: camera vertical field of view is not usable, camera left out"));
+            return None;
+        }
+        let mut znear = near * SCALE;
+        if !znear.is_finite() || znear <= 0.0 {
+            doc.note(format!("{path}: camera near clip is not positive, 0.01 m used"));
+            znear = 0.01;
+        }
+        let mut perspective = json!({"yfov": yfov, "aspectRatio": aspect, "znear": znear});
+        if !far_infinite {
+            let zfar = far * SCALE;
+            if zfar.is_finite() && zfar > znear {
+                perspective["zfar"] = json!(zfar);
+            } else {
+                doc.note(format!("{path}: camera far clip is not beyond its near clip, so it was left out"));
+            }
+        }
+        cam["type"] = json!("perspective");
+        cam["perspective"] = perspective;
+    }
+    doc.cameras.push(cam);
+    Some(doc.cameras.len() - 1)
+}
+
+fn write_light(doc: &mut Doc, g: &Graph, shape: NodeId, transform: NodeId, path: &str) -> Option<usize> {
+    let ty_name = g.node(shape)?.ty().name.clone();
+    let gltf_type = gltf_light_type(&ty_name)?;
+    let name = attr_s(g, shape, ATTR_LIGHT_NAME).unwrap_or_else(|| leaf(g, transform));
+    let mut light = json!({"name": name, "type": gltf_type});
+    if let Some(extras) = extras_attr(doc, g, shape, ATTR_LIGHT_EXTRAS, path) {
+        light["extras"] = extras;
+    }
+    let color = attr_v3(g, shape, "color").unwrap_or(DVec3::ONE);
+    let mut rgb = [color.x, color.y, color.z];
+    let mut bad_color = false;
+    for c in &mut rgb {
+        if !c.is_finite() {
+            bad_color = true;
+            *c = 1.0;
+        } else if *c < 0.0 {
+            bad_color = true;
+            *c = 0.0;
+        }
+    }
+    if bad_color {
+        doc.note(format!("{path}: light color has invalid channels, clamped to a valid range"));
+    }
+    light["color"] = json!(rgb);
+    let mut intensity = attr_f(g, shape, "intensity").unwrap_or(1.0);
+    if !intensity.is_finite() {
+        doc.note(format!("{path}: light intensity is not finite, 1 used"));
+        intensity = 1.0;
+    } else if intensity < 0.0 {
+        doc.note(format!("{path}: light intensity is negative, 0 used"));
+        intensity = 0.0;
+    }
+    light["intensity"] = json!(intensity);
+    if matches!(gltf_type, "point" | "spot") {
+        if let Some(range) = attr_f(g, shape, ATTR_LIGHT_RANGE) {
+            if range.is_finite() && range > 0.0 {
+                light["range"] = json!(range * SCALE);
+            } else {
+                doc.note(format!("{path}: light range is not positive, so it was left out"));
+            }
+        }
+        let decay = attr_f(g, shape, "decayRate").unwrap_or(0.0).round() as i64;
+        if decay != 2 {
+            doc.note(format!("{path}: decayRate is not written; KHR_lights_punctual lights fall off with the square of distance"));
+        }
+    } else if attr_f(g, shape, ATTR_LIGHT_RANGE).is_some() {
+        doc.note(format!("{path}: range is only written for point and spot lights, so it was left out"));
+    }
+    if gltf_type == "spot" {
+        let mut cone = attr_f(g, shape, "coneAngle").unwrap_or(40_f64.to_radians());
+        let mut penumbra = attr_f(g, shape, "penumbraAngle").unwrap_or(0.0);
+        if !cone.is_finite() {
+            doc.note(format!("{path}: spot cone angle is not finite, 40 degrees used"));
+            cone = 40_f64.to_radians();
+        }
+        if !penumbra.is_finite() {
+            doc.note(format!("{path}: spot penumbra angle is not finite, 0 used"));
+            penumbra = 0.0;
+        }
+        let half = cone * 0.5;
+        let (inner_angle, outer_angle) = if penumbra >= 0.0 { (half, half + penumbra) } else { (half + penumbra, half) };
+        let mut outer = outer_angle;
+        if outer <= 0.0 {
+            doc.note(format!("{path}: spot outer cone angle is not positive, pi/4 used"));
+            outer = std::f64::consts::FRAC_PI_4;
+        } else if outer > std::f64::consts::FRAC_PI_2 {
+            doc.note(format!("{path}: spot outer cone angle is over 90 degrees, 90 degrees used"));
+            outer = std::f64::consts::FRAC_PI_2;
+        }
+        let mut inner = inner_angle.clamp(0.0, outer);
+        if inner >= outer {
+            inner = (outer - 1e-4).max(0.0);
+        }
+        light["spot"] = json!({"innerConeAngle": inner, "outerConeAngle": outer});
+        let dropoff = attr_f(g, shape, "dropoff").unwrap_or(0.0);
+        if dropoff.abs() > 1e-12 {
+            doc.note(format!("{path}: spot dropoff is not written"));
+        }
+    }
+    let emit_diffuse = attr_b(g, shape, "emitDiffuse").unwrap_or(true);
+    let emit_specular = attr_b(g, shape, "emitSpecular").unwrap_or(true);
+    if !emit_diffuse || !emit_specular {
+        doc.note(format!("{path}: emitDiffuse and emitSpecular are not written by KHR_lights_punctual"));
+    }
+    doc.uses(LIGHTS_EXTENSION);
+    doc.lights.push(light);
+    Some(doc.lights.len() - 1)
 }
 
 /// A transform and what is under it. `matrix` is the node's own, or its world one for the top of what is exported.
@@ -1730,8 +1988,23 @@ fn node(doc: &mut Doc, s: &mut Session, id: NodeId, top: bool, out_dir: &Path, e
         || n.matrix(if top { Transform::WORLD_MATRIX } else { Transform::MATRIX }),
         |&(local, world)| if top { world } else { local },
     );
-    let m: DMat4 = doc.matrix(base);
+    let semantic = node_semantic(&s.graph, id);
+    let parent_semantic = if top {
+        false
+    } else {
+        let p = s.graph.parent(id);
+        p != NO_NODE && node_semantic(&s.graph, p)
+    };
+    let mut framed: DMat4 = match (parent_semantic, semantic) {
+        (false, false) => doc.basis * base * doc.basis.inverse(),
+        (false, true) => doc.basis * base,
+        (true, false) => base * doc.basis.inverse(),
+        (true, true) => base,
+    };
+    framed.w_axis = (framed.w_axis.truncate() * SCALE).extend(1.0);
+    let m: DMat4 = framed;
     let name = leaf(&s.graph, id);
+    let path = s.graph.path(id);
     let mut out = json!({"name": name});
     let (scale, rotation, translation) = m.to_scale_rotation_translation();
     // The change of axes leaves dust where a zero was: a hundred-millionth of a millimetre is nothing.
@@ -1752,29 +2025,48 @@ fn node(doc: &mut Doc, s: &mut Session, id: NodeId, top: bool, out_dir: &Path, e
         // Sheared: a matrix says it where three values can't.
         out["matrix"] = json!(m.to_cols_array());
     }
+    if let Some(extras) = extras_attr(doc, &s.graph, id, ATTR_NODE_EXTRAS, &path) {
+        out["extras"] = extras;
+    }
+    let visible = s.graph.node(id).is_some_and(|n| n.bool(crate::transform::DagNode::VISIBILITY));
+    if !visible {
+        let mut ext = Map::new();
+        ext.insert(VISIBILITY_EXTENSION.to_string(), json!({"visible": false}));
+        out["extensions"] = Value::Object(ext);
+        doc.uses(VISIBILITY_EXTENSION);
+    }
     let children: Vec<NodeId> = s.graph.children(id).to_vec();
+    let mut mesh_shapes = Vec::new();
+    let mut camera_shapes = Vec::new();
+    let mut light_shapes = Vec::new();
     for &c in &children {
-        if !crate::dag::is_shape(&s.graph, c) || visible_shape(&s.graph, c) {
+        if !crate::dag::is_shape(&s.graph, c) {
             continue;
         }
-        let Some(n) = s.graph.node(c) else { continue };
-        if n.bool(crate::transform::DagNode::INTERMEDIATE_OBJECT) {
+        let Some(sn) = s.graph.node(c) else { continue };
+        if sn.bool(crate::transform::DagNode::INTERMEDIATE_OBJECT) {
             continue;
         }
-        let path = s.graph.path(id);
-        if n.ty().is_a("camera") {
-            doc.note(format!("{path}: a camera is not written"));
-        } else if n.ty().is_a("light") {
-            doc.note(format!("{path}: a light is not written"));
-        } else if !n.ty().is_a("locator") {
-            doc.note(format!("{path}: a {} shape is not written", n.ty().name));
+        if visible_shape(&s.graph, c) {
+            mesh_shapes.push(c);
+        } else if sn.ty().is_a("camera") {
+            camera_shapes.push(c);
+        } else if sn.ty().is_a("light") {
+            if gltf_light_type(&sn.ty().name).is_some() {
+                light_shapes.push(c);
+            } else {
+                doc.note(format!("{path}: a {} light is not supported by KHR_lights_punctual, so it was left out", sn.ty().name));
+            }
+        } else if sn.ty().is_a("locator") {
+            // A locator is a transform position in glTF: the node itself carries it and no shape is written.
+        } else {
+            doc.note(format!("{path}: a {} shape is not written", sn.ty().name));
         }
     }
-    let shapes: Vec<NodeId> = children.iter().copied().filter(|&c| visible_shape(&s.graph, c)).collect();
     let mut below = Vec::new();
     let mut own_skin = None;
     let mut own_morph = Vec::new();
-    for (k, shape) in shapes.iter().enumerate() {
+    for (k, shape) in mesh_shapes.iter().enumerate() {
         doc.pending_morph.clear();
         let Some((mesh_index, skin)) = mesh(doc, s, *shape, out_dir, embed) else {
             doc.note(format!("{}: no mesh was written, so it was left out", s.graph.path(*shape)));
@@ -1800,10 +2092,29 @@ fn node(doc: &mut Doc, s: &mut Session, id: NodeId, top: bool, out_dir: &Path, e
             }
         }
     }
+    if let Some((&cam_shape, rest)) = camera_shapes.split_first() {
+        if let Some(index) = write_camera(doc, &s.graph, cam_shape, id, &path) {
+            out["camera"] = json!(index);
+        }
+        for &extra in rest {
+            doc.note(format!("{path}: only one camera can be attached to a node, so {} was left out", leaf(&s.graph, extra)));
+        }
+    }
+    if let Some((&light_shape, rest)) = light_shapes.split_first() {
+        if let Some(index) = write_light(doc, &s.graph, light_shape, id, &path) {
+            if !out.get("extensions").is_some_and(Value::is_object) {
+                out["extensions"] = json!({});
+            }
+            out["extensions"][LIGHTS_EXTENSION] = json!({"light": index});
+        }
+        for &extra in rest {
+            doc.note(format!("{path}: only one light can be attached to a node, so {} was left out", leaf(&s.graph, extra)));
+        }
+    }
     for c in children {
-        // What leads to a mesh, and the joints skins use.
+        // What leads to a mesh, camera or light, a selected transform, and the joints skins use.
         if is_transform(&s.graph, c) {
-            if has_mesh_below(&s.graph, c) || doc.needed.contains(&c) {
+            if has_exportable_below(&s.graph, c) || doc.needed.contains(&c) || contains_selected(&s.graph, c, &doc.explicit) {
                 below.push(node(doc, s, c, false, out_dir, embed, counts));
             } else {
                 note_omitted_transform(doc, &s.graph, c);
@@ -1871,7 +2182,19 @@ fn sample_animation(
             for (k, &(id, _, top)) in nodes.iter().enumerate() {
                 let Some(n) = g.node(id) else { continue };
                 let m = n.matrix(if top { Transform::WORLD_MATRIX } else { Transform::MATRIX });
-                let mut scene = basis * m * basis.inverse();
+                let semantic = node_semantic(g, id);
+                let parent_semantic = if top {
+                    false
+                } else {
+                    let p = g.parent(id);
+                    p != NO_NODE && node_semantic(g, p)
+                };
+                let mut scene = match (parent_semantic, semantic) {
+                    (false, false) => basis * m * basis.inverse(),
+                    (false, true) => basis * m,
+                    (true, false) => m * basis.inverse(),
+                    (true, true) => m,
+                };
                 scene.w_axis = (scene.w_axis.truncate() * SCALE).extend(1.0);
                 let (scale, rotation, translation) = scene.to_scale_rotation_translation();
                 let mut r = rotation.normalize();
@@ -2121,18 +2444,22 @@ pub fn export(s: &mut Session, path: &str, objects: &[NodeId], opts: &Options) -
     let glb = out.extension().is_some_and(|e| e.eq_ignore_ascii_case("glb"));
     let out_dir = out.parent().map(Path::to_path_buf).unwrap_or_default();
     s.graph.evaluate();
-    // Each object once, and not one that another being exported already holds.
-    let mut tops: Vec<NodeId> = Vec::new();
+    // Each object once, and not one that another being exported already holds. Explicitly named or selected
+    // transforms are written even when they hold no mesh, camera or light.
+    let mut requested: Vec<NodeId> = Vec::new();
+    let mut explicit: HashSet<NodeId> = HashSet::new();
     for &id in objects {
         let t = if is_transform(&s.graph, id) { id } else { crate::dag::transform_of(&s.graph, id) };
-        if !is_transform(&s.graph, t) || tops.contains(&t) {
+        if !is_transform(&s.graph, t) {
             continue;
         }
-        tops.push(t);
+        explicit.insert(t);
+        if !requested.contains(&t) {
+            requested.push(t);
+        }
     }
-    let requested = tops.clone();
-    tops.retain(|&t| has_mesh_below(&s.graph, t));
-    let all = tops.clone();
+    let mut tops = requested.clone();
+    let all = requested.clone();
     tops.retain(|&t| {
         let mut p = s.graph.parent(t);
         while p != NO_NODE {
@@ -2169,12 +2496,7 @@ pub fn export(s: &mut Session, path: &str, objects: &[NodeId], opts: &Options) -
         s.graph.evaluate();
         rest
     };
-    let mut doc = Doc { basis, needed, opts: Some(opts.clone()), rest_tf, ..Default::default() };
-    for &t in &requested {
-        if !has_mesh_below(&s.graph, t) && !doc.needed.contains(&t) {
-            note_omitted_transform(&mut doc, &s.graph, t);
-        }
-    }
+    let mut doc = Doc { basis, needed, explicit, opts: Some(opts.clone()), rest_tf, ..Default::default() };
     let mut skeleton_tops: Vec<NodeId> = doc.needed.iter().copied().filter(|&j| s.graph.parent(j) == NO_NODE).collect();
     skeleton_tops.sort_unstable();
     for t in skeleton_tops {
@@ -2191,8 +2513,8 @@ pub fn export(s: &mut Session, path: &str, objects: &[NodeId], opts: &Options) -
         }
         roots.push(node(&mut doc, s, t, true, &out_dir, glb, &mut counts));
     }
-    if counts.1 == 0 {
-        fail!("exportGltf: no meshes to export");
+    if counts.0 == 0 {
+        fail!("exportGltf: nothing to export");
     }
     write_skins(&mut doc, &s.graph);
     if let Some((a, b)) = opts.animation {
@@ -2204,9 +2526,9 @@ pub fn export(s: &mut Session, path: &str, objects: &[NodeId], opts: &Options) -
     while doc.bin.len() % 4 != 0 {
         doc.bin.push(0);
     }
-    let mut buffer = json!({"byteLength": doc.bin.len()});
     let mut sibling_bin: Option<PathBuf> = None;
-    if !glb {
+    let mut buffer = json!({"byteLength": doc.bin.len()});
+    if !glb && !doc.views.is_empty() {
         if opts.separate_buffer {
             let bin_path = out.with_extension("bin");
             let name = bin_path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "buffer.bin".into());
@@ -2216,16 +2538,35 @@ pub fn export(s: &mut Session, path: &str, objects: &[NodeId], opts: &Options) -
             buffer["uri"] = json!(format!("data:application/octet-stream;base64,{}", base64(&doc.bin)));
         }
     }
+    let mut scene_obj = json!({"nodes": roots});
+    if let Some(name) = &s.extras.more.gltf_scene_name {
+        scene_obj["name"] = json!(name);
+    }
+    if let Some(extras) = &s.extras.more.gltf_scene_extras {
+        scene_obj["extras"] = extras.clone();
+    }
     let mut root = json!({
         "asset": {"version": "2.0", "generator": format!("Aztek {}", env!("CARGO_PKG_VERSION"))},
         "scene": 0,
-        "scenes": [{"nodes": roots}],
+        "scenes": [scene_obj],
         "nodes": doc.nodes,
-        "meshes": doc.meshes,
-        "buffers": [buffer],
-        "bufferViews": doc.views,
-        "accessors": doc.accessors,
     });
+    if !doc.meshes.is_empty() {
+        root["meshes"] = json!(doc.meshes);
+    }
+    if !doc.views.is_empty() {
+        root["buffers"] = json!([buffer]);
+        root["bufferViews"] = json!(doc.views);
+        root["accessors"] = json!(doc.accessors);
+    }
+    if !doc.cameras.is_empty() {
+        root["cameras"] = json!(doc.cameras);
+    }
+    if !doc.lights.is_empty() {
+        let mut ext = Map::new();
+        ext.insert(LIGHTS_EXTENSION.to_string(), json!({"lights": doc.lights}));
+        root["extensions"] = Value::Object(ext);
+    }
     for (key, list) in [("materials", &doc.materials), ("textures", &doc.textures), ("images", &doc.images), ("samplers", &doc.samplers), ("skins", &doc.skins), ("animations", &doc.animations)] {
         if !list.is_empty() {
             root[key] = json!(list);
@@ -2239,7 +2580,8 @@ pub fn export(s: &mut Session, path: &str, objects: &[NodeId], opts: &Options) -
         while text.len() % 4 != 0 {
             text.push(b' ');
         }
-        let total = 12 + 8 + text.len() + 8 + doc.bin.len();
+        let has_bin = !doc.bin.is_empty();
+        let total = 12 + 8 + text.len() + if has_bin { 8 + doc.bin.len() } else { 0 };
         let mut file = Vec::with_capacity(total);
         file.extend_from_slice(b"glTF");
         file.extend_from_slice(&2u32.to_le_bytes());
@@ -2247,9 +2589,11 @@ pub fn export(s: &mut Session, path: &str, objects: &[NodeId], opts: &Options) -
         file.extend_from_slice(&(text.len() as u32).to_le_bytes());
         file.extend_from_slice(b"JSON");
         file.extend_from_slice(&text);
-        file.extend_from_slice(&(doc.bin.len() as u32).to_le_bytes());
-        file.extend_from_slice(b"BIN\0");
-        file.extend_from_slice(&doc.bin);
+        if has_bin {
+            file.extend_from_slice(&(doc.bin.len() as u32).to_le_bytes());
+            file.extend_from_slice(b"BIN\0");
+            file.extend_from_slice(&doc.bin);
+        }
         file
     } else {
         serde_json::to_vec_pretty(&root).unwrap_or_default()
@@ -2262,7 +2606,7 @@ pub fn export(s: &mut Session, path: &str, objects: &[NodeId], opts: &Options) -
     if std::fs::write(&out, bytes).is_err() {
         fail!("exportGltf: can't write {path}");
     }
-    Ok(json!({"path": path, "nodes": counts.0, "meshes": counts.1, "materials": doc.materials.len(), "textures": doc.textures.len(), "skins": doc.skins.len(), "animations": doc.animations.len(), "notes": doc.notes}))
+    Ok(json!({"path": path, "nodes": counts.0, "meshes": counts.1, "cameras": doc.cameras.len(), "lights": doc.lights.len(), "materials": doc.materials.len(), "textures": doc.textures.len(), "skins": doc.skins.len(), "animations": doc.animations.len(), "notes": doc.notes}))
 }
 
 /// The commands the glTF plug-in brings.
@@ -2286,9 +2630,13 @@ pub fn register(c: &mut Commands<Session>) {
              weights once a frame with LINEAR samplers: character clips on the exported objects become named animations \
              over their clip ranges (cycles and scale included, resampled from the scene curves), otherwise the timeline \
              is sampled over -startTime to -endTime as Take 001; explicit -startTime/-endTime also clip clip animations. \
-             -materials, -skins and -blendShapes false leave those out. Cameras and lights are not written. -all exports \
-             every top-level object. Lossy or unsupported material mappings and empty or unsupported clips are listed in \
-             the result notes.",
+             -materials, -skins and -blendShapes false leave those out. Selected transform-only nodes and intermediate \
+             transforms export as nodes; selected or child cameras and lights export as perspective/orthographic \
+             cameras and KHR_lights_punctual directional, point and spot lights, while unrelated empty branches and \
+             non-mesh shapes are left out with notes. Node extras and KHR_node_visibility are kept, and \
+             KHR_lights_punctual appears in extensionsUsed only when lights are written. -all exports every top-level \
+             object except the startup cameras. Lossy or unsupported material/light mappings and empty or unsupported \
+             clips are listed in the result notes.",
             |s, a| {
                 let Some(path) = a.pos_str(0).map(str::to_string) else { fail!("exportGltf: path required") };
                 let mut ids = Vec::new();
@@ -2303,7 +2651,10 @@ pub fn register(c: &mut Commands<Session>) {
                     let g = &s.graph;
                     let mut every = g.nodes();
                     every.sort_unstable();
-                    ids = every.into_iter().filter(|&id| is_transform(g, id) && g.parent(id) == NO_NODE).collect();
+                    ids = every
+                        .into_iter()
+                        .filter(|&id| is_transform(g, id) && g.parent(id) == NO_NODE && !crate::cameras::is_startup(g, id))
+                        .collect();
                 } else if ids.is_empty() {
                     ids = s.graph.selection().to_vec();
                 }

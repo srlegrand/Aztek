@@ -35,6 +35,9 @@ pub struct MoreState {
     pub stored: BTreeMap<String, BTreeMap<String, Value>>,
     pub structures: BTreeMap<String, Vec<(String, String)>>,
     pub scene_metadata: Value,
+    /// Scene name and extras read from a glTF scene, for exportGltf to write back.
+    pub gltf_scene_name: Option<String>,
+    pub gltf_scene_extras: Option<Value>,
     pub intersectors: BTreeMap<String, Intersector>,
     pub paintable: Vec<Paintable>,
     pub uv_links: Vec<(String, String)>,

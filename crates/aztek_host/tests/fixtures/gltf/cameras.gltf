@@ -1,0 +1,91 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "Aztek glTF fixture generator"
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "name": "Cameras",
+      "nodes": [
+        0,
+        1,
+        2
+      ]
+    }
+  ],
+  "cameras": [
+    {
+      "name": "persp_cam",
+      "type": "perspective",
+      "extras": {
+        "lens": "wide"
+      },
+      "perspective": {
+        "aspectRatio": 1.5,
+        "yfov": 0.8,
+        "znear": 0.01,
+        "zfar": 100.0
+      }
+    },
+    {
+      "name": "ortho_cam",
+      "type": "orthographic",
+      "extras": {
+        "ortho": true
+      },
+      "orthographic": {
+        "xmag": 4.0,
+        "ymag": 2.0,
+        "znear": 0.05,
+        "zfar": 50.0
+      }
+    },
+    {
+      "name": "infinite_cam",
+      "type": "perspective",
+      "perspective": {
+        "yfov": 0.6,
+        "znear": 0.1
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "name": "persp_node",
+      "camera": 0,
+      "translation": [
+        1.0,
+        2.0,
+        3.0
+      ],
+      "rotation": [
+        0.0,
+        0.258819,
+        0.0,
+        0.9659258
+      ],
+      "extras": {
+        "nodeCam": true
+      }
+    },
+    {
+      "name": "ortho_node",
+      "camera": 1,
+      "translation": [
+        -1.0,
+        0.0,
+        2.0
+      ]
+    },
+    {
+      "name": "infinite_node",
+      "camera": 2,
+      "scale": [
+        2.0,
+        2.0,
+        2.0
+      ]
+    }
+  ]
+}

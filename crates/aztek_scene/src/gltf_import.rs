@@ -1,6 +1,10 @@
 //! glTF 2.0 import: `.gltf` (JSON, its buffers inside it or in files beside it) and `.glb`.
 //!
-//! Read: the node hierarchy, triangle, triangle strip and triangle fan meshes with `POSITION`, `NORMAL`, `TANGENT`,
+//! Read: the default scene's node hierarchy (or all nodes when the file names no default scene), transform-only
+//! nodes and empties, node names and `extras`, `KHR_node_visibility` visibility, perspective and orthographic cameras
+//! (vertical field of view, aspect ratio, xmag/ymag, focal length and film back, near/far clipping and camera extras)
+//! and `KHR_lights_punctual` directional, point and spot lights (colour, intensity, range and cone angles), triangle,
+//! triangle strip and triangle fan meshes with `POSITION`, `NORMAL`, `TANGENT`,
 //! `COLOR_0` and every `TEXCOORD_n` set, morph targets with their `POSITION`/`NORMAL`/`TANGENT` deltas, names and
 //! default weights, and each material's metallic-roughness channels as a standard surface: base colour factor and
 //! sRGB texture, metalness and roughness factors with the packed B/G texture, tangent-space normal texture and scale,
@@ -23,12 +27,15 @@
 //! their own tracks, and the playback range spans the imported takes. Translation, scale and weights keep their keys
 //! and tangents; rotation LINEAR slerps and CUBICSPLINE evaluates the quaternion Hermite spline, sampled at key and
 //! frame times into Euler clip curves. Invalid samplers, channels, targets, times and counts are diagnosed
-//! deterministically. Not read: cameras, lights, `KHR_mesh_quantization`, point and line primitives, and unsupported
-//! material extensions or channels. Features the importer leaves out or maps lossily are logged as warnings, once each
-//! and in a fixed order.
+//! deterministically. Camera and light nodes keep their local -Z semantic direction when the axes change, converting
+//! their transform in a Z-up scene accordingly, and lights join the default light set with inverse-square decay.
+//! Skipped scenes and nodes, invalid or unsupported camera/light properties and missing references are diagnosed
+//! deterministically. Not read: `KHR_mesh_quantization`, point and line primitives, and unsupported material
+//! extensions or channels. Features the importer leaves out or maps lossily are logged as warnings, once each and in a
+//! fixed order.
 //!
-//! A required extension fails the import unless it is one this importer applies (`KHR_texture_transform` and the
-//! supported `KHR_materials_*` extensions).
+//! A required extension fails the import unless it is one this importer applies (`KHR_texture_transform`, the
+//! supported `KHR_materials_*` extensions, `KHR_lights_punctual` and `KHR_node_visibility`).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io::Cursor;
@@ -40,8 +47,8 @@ use serde_json::Value;
 
 use crate::anim::{Key, Keys, Tangent};
 use crate::import_build::{
-    build_all, clean_name, Extras, Hardness, ImpBlend, ImpCustom, ImpCustomValue, ImpMaterial, ImpMesh, ImpMorphData,
-    ImpMorphTarget, ImpNode, ImpSkin, ImpTexture, ImpTextureNode, TexUse,
+    build_all, clean_name, Extras, Hardness, ImpBlend, ImpCamera, ImpCustom, ImpCustomValue, ImpLight, ImpMaterial,
+    ImpMesh, ImpMorphData, ImpMorphTarget, ImpNode, ImpSkin, ImpTexture, ImpTextureNode, TexUse,
 };
 use crate::session::Session;
 
@@ -60,6 +67,29 @@ const MATERIAL_EXTENSIONS: &[&str] = &[
     "KHR_materials_sheen",
     "KHR_materials_anisotropy",
 ];
+
+/// Punctual lights, read and written.
+pub(crate) const LIGHTS_EXTENSION: &str = "KHR_lights_punctual";
+/// Node visibility, read and written on nodes whose visibility is off.
+pub(crate) const VISIBILITY_EXTENSION: &str = "KHR_node_visibility";
+
+/// Metadata attributes the importer keeps on nodes and shapes, and the exporter reads back.
+pub(crate) const ATTR_NODE_EXTRAS: &str = "gltfExtras";
+pub(crate) const ATTR_CAMERA_NAME: &str = "gltfCameraName";
+pub(crate) const ATTR_CAMERA_EXTRAS: &str = "gltfCameraExtras";
+pub(crate) const ATTR_FAR_CLIP_INFINITE: &str = "gltfFarClipInfinite";
+pub(crate) const ATTR_LIGHT_NAME: &str = "gltfLightName";
+pub(crate) const ATTR_LIGHT_EXTRAS: &str = "gltfLightExtras";
+pub(crate) const ATTR_LIGHT_RANGE: &str = "gltfLightRange";
+
+fn extension_applied(name: &str) -> bool {
+    MATERIAL_EXTENSIONS.contains(&name) || matches!(name, LIGHTS_EXTENSION | VISIBILITY_EXTENSION)
+}
+
+/// Film back height used to translate glTF vertical field of view to a focal length, in inches (24 mm).
+const FILM_HEIGHT_INCH: f64 = 0.94488;
+/// Film back width used when a camera has no aspect ratio, in inches (36 mm).
+const FILM_WIDTH_INCH: f64 = 1.41732;
 
 fn unbase64(text: &str) -> Result<Vec<u8>, String> {
     let mut out = Vec::with_capacity(text.len() * 3 / 4);
@@ -1975,11 +2005,11 @@ fn mesh_morph_target_count(doc: &Value, mesh_index: usize) -> usize {
         .unwrap_or(0)
 }
 
-fn scene_euler(q: DQuat, basis: DMat3, reference: &mut DVec3) -> DVec3 {
+fn scene_euler(q: DQuat, left: DMat3, right: DMat3, reference: &mut DVec3) -> DVec3 {
     if !q.is_finite() || q.length_squared() < 1e-24 {
         return *reference;
     }
-    let m = basis * DMat3::from_quat(q.normalize()) * basis.transpose();
+    let m = left * DMat3::from_quat(q.normalize()) * right;
     let e = crate::transform::euler_near(&m, crate::transform::RotateOrder::Xyz, *reference);
     *reference = e;
     e
@@ -2092,7 +2122,7 @@ fn vec3_keys(times: &[f64], values: &[[f64; 3]], interp: AnimInterp, ins: &[[f64
     out
 }
 
-fn parse_animations(file: &File, gltf_nodes: &[Value], basis: DMat4, local_mats: &[DMat4], fps: f64, notes: &mut Notes) -> Vec<ParsedTake> {
+fn parse_animations(file: &File, gltf_nodes: &[Value], basis: DMat4, local_mats: &[DMat4], semantic: &[bool], parent_semantic: &[bool], fps: f64, notes: &mut Notes) -> Vec<ParsedTake> {
     let doc = &file.doc;
     let animations = doc["animations"].as_array().cloned().unwrap_or_default();
     let basis3 = DMat3::from_mat4(basis);
@@ -2189,6 +2219,11 @@ fn parse_animations(file: &File, gltf_nodes: &[Value], basis: DMat4, local_mats:
                 notes.add(format!("{clabel}: duplicate target node {node} path {static_path}, left out"));
                 continue;
             }
+            let node_semantic = semantic.get(node).copied().unwrap_or(false);
+            let parent_sem = parent_semantic.get(node).copied().unwrap_or(false);
+            let left3 = if parent_sem { DMat3::IDENTITY } else { basis3 };
+            let right3 = if node_semantic { DMat3::IDENTITY } else { basis3.transpose() };
+            let scale_unchanged = node_semantic || parent_sem;
             let targets = if kind == 3 {
                 let count = gltf_nodes[node]["mesh"].as_u64().map_or(0, |m| mesh_morph_target_count(doc, m as usize));
                 if count == 0 {
@@ -2240,9 +2275,13 @@ fn parse_animations(file: &File, gltf_nodes: &[Value], basis: DMat4, local_mats:
                         let r_out = &rows[i * 3 + 2];
                         let raw = |r: &[f64]| DVec3::new(r[0], r[1], r[2]);
                         if kind == 0 {
-                            values.push((basis.transform_vector3(raw(r_val)) * SCALE).to_array());
-                            ins.push((basis.transform_vector3(raw(r_in)) * (SCALE / fps)).to_array());
-                            outs.push((basis.transform_vector3(raw(r_out)) * (SCALE / fps)).to_array());
+                            values.push((left3 * raw(r_val) * SCALE).to_array());
+                            ins.push((left3 * raw(r_in) * (SCALE / fps)).to_array());
+                            outs.push((left3 * raw(r_out) * (SCALE / fps)).to_array());
+                        } else if scale_unchanged {
+                            values.push(raw(r_val).to_array());
+                            ins.push((raw(r_in) / fps).to_array());
+                            outs.push((raw(r_out) / fps).to_array());
                         } else {
                             values.push(scale_to_scene(raw(r_val)).to_array());
                             ins.push(tangent_to_scene(raw(r_in), 1.0 / fps).to_array());
@@ -2252,7 +2291,9 @@ fn parse_animations(file: &File, gltf_nodes: &[Value], basis: DMat4, local_mats:
                         let r = &rows[i];
                         let raw = DVec3::new(r[0], r[1], r[2]);
                         values.push(if kind == 0 {
-                            (basis.transform_vector3(raw) * SCALE).to_array()
+                            (left3 * raw * SCALE).to_array()
+                        } else if scale_unchanged {
+                            raw.to_array()
                         } else {
                             scale_to_scene(raw).to_array()
                         });
@@ -2329,7 +2370,7 @@ fn parse_animations(file: &File, gltf_nodes: &[Value], basis: DMat4, local_mats:
             let mut curve_keys = [Keys::default(), Keys::default(), Keys::default()];
             if sampler.interp == AnimInterp::Step {
                 for i in 0..nkeys {
-                    let e = scene_euler(quats[i], basis3, &mut reference);
+                    let e = scene_euler(quats[i], left3, right3, &mut reference);
                     for axis in 0..3 {
                         curve_keys[axis].keys.push(Key::new(times[i], e[axis], Tangent::Step, Tangent::Step));
                     }
@@ -2344,7 +2385,7 @@ fn parse_animations(file: &File, gltf_nodes: &[Value], basis: DMat4, local_mats:
                     } else {
                         eval_quat_cubic(&key_times_sec, &raw_values, &ins, &outs, t / fps)
                     };
-                    let e = scene_euler(q, basis3, scene_ref);
+                    let e = scene_euler(q, left3, right3, scene_ref);
                     for axis in 0..3 {
                         curve_keys[axis].keys.push(Key::new(t, e[axis], Tangent::Linear, Tangent::Linear));
                     }
@@ -2380,6 +2421,306 @@ struct GltfSkin {
     ibm_scene: Vec<DMat4>,
 }
 
+#[derive(Clone)]
+struct GltfCamera {
+    name: Option<String>,
+    extras: Option<Value>,
+    camera: ImpCamera,
+    far_infinite: bool,
+}
+
+#[derive(Clone)]
+struct GltfLight {
+    name: Option<String>,
+    extras: Option<Value>,
+    light: ImpLight,
+}
+
+fn finite_f64(v: &Value) -> Option<f64> {
+    v.as_f64().filter(|x| x.is_finite())
+}
+
+/// Warns once for each property of an object that is not one of the known ones.
+fn unknown_properties(obj: &serde_json::Map<String, Value>, allowed: &[&str], label: &str, notes: &mut Notes) {
+    let mut keys: Vec<&String> = obj.keys().filter(|k| !allowed.contains(&k.as_str()) && !matches!(k.as_str(), "extensions" | "extras")).collect();
+    keys.sort();
+    for key in keys {
+        notes.add(format!("{label}: property {key} is not read"));
+    }
+}
+
+fn parse_camera_entry(index: usize, value: &Value, notes: &mut Notes) -> Option<GltfCamera> {
+    let label = format!("camera {index}");
+    let Some(obj) = value.as_object() else {
+        notes.add(format!("{label}: is not an object, left out"));
+        return None;
+    };
+    unknown_properties(obj, &["name", "type", "perspective", "orthographic"], &label, notes);
+    let name = obj.get("name").and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string);
+    let extras = obj.get("extras").filter(|v| !v.is_null()).cloned();
+    let Some(ty) = obj.get("type").and_then(Value::as_str) else {
+        notes.add(format!("{label}: type is missing or not a string, left out"));
+        return None;
+    };
+    match ty {
+        "perspective" => {
+            if obj.get("orthographic").is_some() {
+                notes.add(format!("{label}: orthographic property is not read for a perspective camera"));
+            }
+            let Some(p) = obj.get("perspective").and_then(Value::as_object) else {
+                notes.add(format!("{label}: perspective is missing or not an object, left out"));
+                return None;
+            };
+            unknown_properties(p, &["aspectRatio", "yfov", "zfar", "znear"], &format!("{label} perspective"), notes);
+            let yfov = p.get("yfov").and_then(finite_f64);
+            let znear = p.get("znear").and_then(finite_f64);
+            let Some(yfov) = yfov.filter(|v| *v > 0.0 && *v < std::f64::consts::PI) else {
+                notes.add(format!("{label}: perspective yfov is missing or not between 0 and pi, left out"));
+                return None;
+            };
+            let Some(znear) = znear.filter(|v| *v > 0.0) else {
+                notes.add(format!("{label}: perspective znear is missing or not positive, left out"));
+                return None;
+            };
+            let aspect = match p.get("aspectRatio").filter(|v| !v.is_null()) {
+                None => None,
+                Some(v) => match finite_f64(v) {
+                    Some(a) if a > 0.0 => Some(a),
+                    _ => {
+                        notes.add(format!("{label}: perspective aspectRatio is not a positive number, ignored"));
+                        None
+                    }
+                },
+            };
+            let zfar = match p.get("zfar").filter(|v| !v.is_null()) {
+                None => None,
+                Some(v) => match finite_f64(v) {
+                    Some(z) if z > znear => Some(z),
+                    Some(_) => {
+                        notes.add(format!("{label}: perspective zfar is not greater than znear, ignored"));
+                        None
+                    }
+                    None => {
+                        notes.add(format!("{label}: perspective zfar is not a number, ignored"));
+                        None
+                    }
+                },
+            };
+            let vfa = FILM_HEIGHT_INCH;
+            let hfa = aspect.map_or(FILM_WIDTH_INCH, |a| vfa * a);
+            let focal = vfa * 25.4 * 0.5 / (yfov * 0.5).tan();
+            if !focal.is_finite() || focal <= 0.0 {
+                notes.add(format!("{label}: perspective yfov gives no usable focal length, left out"));
+                return None;
+            }
+            Some(GltfCamera {
+                name,
+                extras,
+                camera: ImpCamera {
+                    orthographic: false,
+                    focal_length: focal,
+                    horizontal_film_aperture: hfa,
+                    vertical_film_aperture: vfa,
+                    near_clip: znear * SCALE,
+                    far_clip: zfar.map(|z| z * SCALE),
+                    orthographic_width: 30.0,
+                },
+                far_infinite: zfar.is_none(),
+            })
+        }
+        "orthographic" => {
+            if obj.get("perspective").is_some() {
+                notes.add(format!("{label}: perspective property is not read for an orthographic camera"));
+            }
+            let Some(o) = obj.get("orthographic").and_then(Value::as_object) else {
+                notes.add(format!("{label}: orthographic is missing or not an object, left out"));
+                return None;
+            };
+            unknown_properties(o, &["xmag", "ymag", "zfar", "znear"], &format!("{label} orthographic"), notes);
+            let xmag = o.get("xmag").and_then(finite_f64).filter(|v| *v > 0.0);
+            let ymag = o.get("ymag").and_then(finite_f64).filter(|v| *v > 0.0);
+            let znear = o.get("znear").and_then(finite_f64).filter(|v| *v >= 0.0);
+            let zfar = o.get("zfar").and_then(finite_f64);
+            let (Some(xmag), Some(ymag), Some(znear)) = (xmag, ymag, znear) else {
+                notes.add(format!("{label}: orthographic xmag, ymag and znear are missing or invalid, left out"));
+                return None;
+            };
+            let Some(zfar) = zfar.filter(|z| *z > znear) else {
+                notes.add(format!("{label}: orthographic zfar is missing or not greater than znear, left out"));
+                return None;
+            };
+            let vfa = FILM_HEIGHT_INCH;
+            let hfa = vfa * (xmag / ymag);
+            Some(GltfCamera {
+                name,
+                extras,
+                camera: ImpCamera {
+                    orthographic: true,
+                    focal_length: 35.0,
+                    horizontal_film_aperture: hfa,
+                    vertical_film_aperture: vfa,
+                    near_clip: znear * SCALE,
+                    far_clip: Some(zfar * SCALE),
+                    orthographic_width: 2.0 * xmag * SCALE,
+                },
+                far_infinite: false,
+            })
+        }
+        other => {
+            notes.add(format!("{label}: type {other} is not supported, left out"));
+            None
+        }
+    }
+}
+
+fn parse_cameras(doc: &Value, notes: &mut Notes) -> Vec<Option<GltfCamera>> {
+    match doc.get("cameras") {
+        None => Vec::new(),
+        Some(Value::Array(list)) => list.iter().enumerate().map(|(i, v)| parse_camera_entry(i, v, notes)).collect(),
+        Some(_) => {
+            notes.add("cameras is not an array, ignored");
+            Vec::new()
+        }
+    }
+}
+
+fn parse_light_entry(index: usize, value: &Value, notes: &mut Notes) -> Option<GltfLight> {
+    let label = format!("light {index}");
+    let Some(obj) = value.as_object() else {
+        notes.add(format!("{label}: is not an object, left out"));
+        return None;
+    };
+    unknown_properties(obj, &["name", "color", "intensity", "type", "range", "spot"], &label, notes);
+    let Some(ty) = obj.get("type").and_then(Value::as_str) else {
+        notes.add(format!("{label}: type is missing or not a string, left out"));
+        return None;
+    };
+    let aztek_type = match ty {
+        "directional" => "directionalLight",
+        "point" => "pointLight",
+        "spot" => "spotLight",
+        other => {
+            notes.add(format!("{label}: type {other} is not supported, left out"));
+            return None;
+        }
+    };
+    let name = obj.get("name").and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string);
+    let extras = obj.get("extras").filter(|v| !v.is_null()).cloned();
+    let color = match obj.get("color").filter(|v| !v.is_null()) {
+        None => [1.0, 1.0, 1.0],
+        Some(v) => {
+            let parsed = v.as_array().filter(|a| a.len() == 3).and_then(|a| a.iter().map(finite_f64).collect::<Option<Vec<_>>>());
+            match parsed {
+                Some(c) if c.iter().all(|x| *x >= 0.0) => [c[0], c[1], c[2]],
+                _ => {
+                    notes.add(format!("{label}: color is not three non-negative numbers, white used"));
+                    [1.0, 1.0, 1.0]
+                }
+            }
+        }
+    };
+    let intensity = match obj.get("intensity").filter(|v| !v.is_null()) {
+        None => 1.0,
+        Some(v) => match finite_f64(v) {
+            Some(i) if i >= 0.0 => i,
+            _ => {
+                notes.add(format!("{label}: intensity is not a non-negative number, 1 used"));
+                1.0
+            }
+        },
+    };
+    let range = match obj.get("range").filter(|v| !v.is_null()) {
+        None => None,
+        Some(_) if ty == "directional" => {
+            notes.add(format!("{label}: range applies only to point and spot lights, ignored"));
+            None
+        }
+        Some(v) => match finite_f64(v) {
+            Some(r) if r > 0.0 => Some(r * SCALE),
+            _ => {
+                notes.add(format!("{label}: range is not a positive number, ignored"));
+                None
+            }
+        },
+    };
+    let (mut cone_angle, mut penumbra_angle) = (40.0f64, 0.0f64);
+    if ty != "spot" && obj.get("spot").is_some() {
+        notes.add(format!("{label}: spot applies only to spot lights, ignored"));
+    }
+    if ty == "spot" {
+        let (inner, outer) = match obj.get("spot").filter(|v| v.is_object()) {
+            Some(v) => {
+                let sp = v.as_object().unwrap();
+                unknown_properties(sp, &["innerConeAngle", "outerConeAngle"], &format!("{label} spot"), notes);
+                let inner = match sp.get("innerConeAngle").filter(|v| !v.is_null()) {
+                    None => 0.0,
+                    Some(v) => match finite_f64(v).filter(|a| *a >= 0.0 && *a <= std::f64::consts::FRAC_PI_2) {
+                        Some(a) => a,
+                        None => {
+                            notes.add(format!("{label}: spot innerConeAngle is invalid, 0 used"));
+                            0.0
+                        }
+                    },
+                };
+                let outer = match sp.get("outerConeAngle").filter(|v| !v.is_null()) {
+                    None => std::f64::consts::FRAC_PI_4,
+                    Some(v) => match finite_f64(v).filter(|a| *a > 0.0 && *a <= std::f64::consts::FRAC_PI_2) {
+                        Some(a) => a,
+                        None => {
+                            notes.add(format!("{label}: spot outerConeAngle is invalid, pi/4 used"));
+                            std::f64::consts::FRAC_PI_4
+                        }
+                    },
+                };
+                if inner >= outer {
+                    notes.add(format!("{label}: spot innerConeAngle is not less than outerConeAngle, clamped"));
+                    ((outer * 0.999999).max(0.0), outer)
+                } else {
+                    (inner, outer)
+                }
+            }
+            None => {
+                notes.add(format!("{label}: spot is missing or not an object, default angles used"));
+                (0.0, std::f64::consts::FRAC_PI_4)
+            }
+        };
+        cone_angle = (2.0 * inner.to_degrees()).max(0.0);
+        penumbra_angle = (outer - inner).to_degrees();
+    }
+    Some(GltfLight {
+        name,
+        extras,
+        light: ImpLight {
+            ty: aztek_type.to_string(),
+            color,
+            intensity,
+            decay_rate: 2,
+            cone_angle,
+            penumbra_angle,
+            range,
+        },
+    })
+}
+
+fn parse_lights(doc: &Value, notes: &mut Notes) -> Vec<Option<GltfLight>> {
+    let ext = &doc["extensions"][LIGHTS_EXTENSION];
+    if ext.is_null() {
+        return Vec::new();
+    }
+    let Some(obj) = ext.as_object() else {
+        notes.add("KHR_lights_punctual extension is not an object, ignored");
+        return Vec::new();
+    };
+    match obj.get("lights") {
+        Some(Value::Array(list)) => list.iter().enumerate().map(|(i, v)| parse_light_entry(i, v, notes)).collect(),
+        Some(_) => {
+            notes.add("KHR_lights_punctual lights is not an array, ignored");
+            Vec::new()
+        }
+        None => Vec::new(),
+    }
+}
+
 pub fn import(s: &mut Session, path: &str) -> CmdResult {
     import_with(s, path, FileUp::Y)
 }
@@ -2393,9 +2734,9 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
     let list = |v: &Value| v.as_array().cloned().unwrap_or_default();
     let gltf_nodes = list(&doc["nodes"]);
 
-    // Only the material extensions this importer applies can satisfy a required extension.
+    // Only the extensions this importer applies can satisfy a required extension.
     let required: BTreeSet<String> = list(&doc["extensionsRequired"]).iter().filter_map(Value::as_str).map(str::to_string).collect();
-    let unsupported_required: Vec<String> = required.iter().filter(|name| !MATERIAL_EXTENSIONS.contains(&name.as_str())).cloned().collect();
+    let unsupported_required: Vec<String> = required.iter().filter(|name| !extension_applied(name)).cloned().collect();
     if !unsupported_required.is_empty() {
         fail!(
             "importGltf: unsupported required extension{}: {}",
@@ -2428,6 +2769,16 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
     }
     // Without a default scene keep the previous all-nodes import. Otherwise propagate membership
     // from the selected roots in the parent-first world matrix pass below.
+    let scenes = list(&doc["scenes"]);
+    let meta_scene: Option<&Value> = if doc.get("scene").is_some() {
+        doc["scene"].as_u64().and_then(|i| scenes.get(i as usize))
+    } else if scenes.len() == 1 {
+        scenes.first()
+    } else {
+        None
+    };
+    let scene_name = meta_scene.and_then(|s| s["name"].as_str()).filter(|n| !n.is_empty()).map(str::to_string);
+    let scene_extras = meta_scene.and_then(|s| s.get("extras")).filter(|v| !v.is_null()).cloned();
     let mut included = vec![doc.get("scene").is_none(); gltf_nodes.len()];
     if let Some(scene) = doc.get("scene") {
         let Some(selected) = scene.as_u64().and_then(|i| doc["scenes"].get(i as usize)).filter(|s| s.is_object()) else {
@@ -2439,16 +2790,123 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
             };
             included[i] = true;
         }
+        s.extras.more.gltf_scene_name = scene_name.clone();
+        s.extras.more.gltf_scene_extras = scene_extras.clone();
         if !included.iter().any(|&yes| yes) {
             return Ok(Value::Array(Vec::new()));
         }
+        if scenes.len() > 1 {
+            notes.add(format!(
+                "scenes other than the default scene are not read: {} left out",
+                plural(scenes.len() - 1, "scene", "scenes")
+            ));
+        }
+    } else if !scenes.is_empty() {
+        let mut roots = vec![false; gltf_nodes.len()];
+        for scene in &scenes {
+            for root in list(&scene["nodes"]) {
+                if let Some(i) = root.as_u64().map(|i| i as usize).filter(|&i| i < roots.len()) {
+                    roots[i] = true;
+                }
+            }
+        }
+        let mut in_any = vec![false; gltf_nodes.len()];
+        for k in 0..gltf_nodes.len() {
+            let mut at = Some(k);
+            while let Some(x) = at {
+                if roots[x] {
+                    in_any[k] = true;
+                    break;
+                }
+                at = parent[x];
+            }
+        }
+        let orphans = in_any.iter().filter(|&&yes| !yes).count();
+        if orphans > 0 {
+            notes.add(format!("nodes not listed in any scene are read: {}", plural(orphans, "node", "nodes")));
+        }
     }
+    if doc.get("scene").is_none() {
+        s.extras.more.gltf_scene_name = scene_name;
+        s.extras.more.gltf_scene_extras = scene_extras;
+    }
+
+    // Cameras and lights, then the nodes that attach them. Camera and light nodes keep their local -Z semantic
+    // direction, so their local transforms and the transforms of their children convert differently from ordinary
+    // geometry nodes.
+    let parsed_cameras = parse_cameras(doc, &mut notes);
+    let parsed_lights = parse_lights(doc, &mut notes);
+    let mut node_cameras: Vec<Option<usize>> = vec![None; gltf_nodes.len()];
+    let mut node_lights: Vec<Option<usize>> = vec![None; gltf_nodes.len()];
+    let mut node_visibility: Vec<Option<bool>> = vec![None; gltf_nodes.len()];
+    let mut semantic = vec![false; gltf_nodes.len()];
+    for (k, n) in gltf_nodes.iter().enumerate() {
+        let label_name = n["name"].as_str().map_or_else(|| format!("node{}", k + 1), str::to_string);
+        if let Some(cam_value) = n.get("camera").filter(|v| !v.is_null()) {
+            match cam_value.as_u64().map(|i| i as usize) {
+                Some(ci) if ci < parsed_cameras.len() => {
+                    if parsed_cameras[ci].is_some() {
+                        node_cameras[k] = Some(ci);
+                        semantic[k] = true;
+                    } else if included[k] {
+                        notes.add(format!("node {k} ({label_name}): camera {ci} could not be read, ignored"));
+                    }
+                }
+                Some(ci) if included[k] => notes.add(format!("node {k} ({label_name}): camera {ci} does not exist, ignored")),
+                Some(_) => {}
+                None if included[k] => notes.add(format!("node {k} ({label_name}): camera index {cam_value} is invalid, ignored")),
+                None => {}
+            }
+        }
+        if let Some(exts) = n.get("extensions").and_then(Value::as_object) {
+            if let Some(light_ext) = exts.get(LIGHTS_EXTENSION) {
+                if let Some(obj) = light_ext.as_object() {
+                    match obj.get("light").filter(|v| !v.is_null()) {
+                        Some(v) => match v.as_u64().map(|i| i as usize) {
+                            Some(li) if li < parsed_lights.len() => {
+                                if parsed_lights[li].is_some() {
+                                    node_lights[k] = Some(li);
+                                    semantic[k] = true;
+                                } else if included[k] {
+                                    notes.add(format!("node {k} ({label_name}): light {li} could not be read, ignored"));
+                                }
+                            }
+                            Some(li) if included[k] => notes.add(format!("node {k} ({label_name}): light {li} does not exist, ignored")),
+                            Some(_) => {}
+                            None if included[k] => notes.add(format!("node {k} ({label_name}): light index {v} is invalid, ignored")),
+                            None => {}
+                        },
+                        None if included[k] => notes.add(format!("node {k} ({label_name}): KHR_lights_punctual has no light index, ignored")),
+                        None => {}
+                    }
+                } else if included[k] {
+                    notes.add(format!("node {k} ({label_name}): KHR_lights_punctual extension is not an object, ignored"));
+                }
+            }
+            if let Some(vis_ext) = exts.get(VISIBILITY_EXTENSION) {
+                match vis_ext.as_object() {
+                    Some(obj) => match obj.get("visible") {
+                        None => {}
+                        Some(Value::Bool(false)) => node_visibility[k] = Some(false),
+                        Some(Value::Bool(true)) => {}
+                        Some(_) if included[k] => notes.add(format!("node {k} ({label_name}): KHR_node_visibility visible is not a boolean, ignored")),
+                        Some(_) => {}
+                    },
+                    None if included[k] => notes.add(format!("node {k} ({label_name}): KHR_node_visibility extension is not an object, ignored")),
+                    None => {}
+                }
+            }
+        }
+    }
+
     let nums = |v: &Value| -> Vec<f64> { list(v).iter().filter_map(Value::as_f64).collect() };
+    let basis3 = DMat3::from_mat4(basis);
     let local_mats: Vec<DMat4> = gltf_nodes
         .iter()
-        .map(|n| {
+        .enumerate()
+        .map(|(k, n)| {
             let m = nums(&n["matrix"]);
-            let matrix = if m.len() == 16 {
+            let raw = if m.len() == 16 {
                 DMat4::from_cols_array(&m.try_into().unwrap())
             } else {
                 let (t, r, sc) = (nums(&n["translation"]), nums(&n["rotation"]), nums(&n["scale"]));
@@ -2458,7 +2916,15 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
                     if t.len() == 3 { DVec3::new(t[0], t[1], t[2]) } else { DVec3::ZERO },
                 )
             };
-            to_scene(matrix)
+            let parent_semantic = parent[k].and_then(|p| semantic.get(p).copied()).unwrap_or(false);
+            let mut out = match (parent_semantic, semantic[k]) {
+                (false, false) => basis * raw * basis.inverse(),
+                (false, true) => basis * raw,
+                (true, false) => raw * basis.inverse(),
+                (true, true) => raw,
+            };
+            out.w_axis = (out.w_axis.truncate() * SCALE).extend(1.0);
+            out
         })
         .collect();
     let mut node_world = vec![DMat4::IDENTITY; gltf_nodes.len()];
@@ -2485,8 +2951,14 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
             break;
         }
     }
+    if doc.get("scene").is_some() {
+        let outside = included.iter().filter(|&&yes| !yes).count();
+        if outside > 0 {
+            notes.add(format!("nodes outside the default scene are not read: {} left out", plural(outside, "node", "nodes")));
+        }
+    }
 
-    // Unsupported extensions, lights, cameras, resources and materials.
+    // Unsupported extensions, resources and materials.
     let mut extensions = BTreeSet::new();
     for name in list(&doc["extensionsUsed"]) {
         if let Some(name) = name.as_str() {
@@ -2494,18 +2966,11 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
         }
     }
     collect_extensions(doc, &mut extensions);
-    let root_lights = doc["extensions"]["KHR_lights_punctual"]["lights"].as_array().map_or(0, Vec::len);
-    let node_lights = gltf_nodes.iter().filter(|n| n["extensions"]["KHR_lights_punctual"]["light"].is_u64()).count();
-    let lights = root_lights.max(node_lights);
-    let lights_extension = extensions.contains("KHR_lights_punctual") || doc["extensions"]["KHR_lights_punctual"].is_object();
-    if lights > 0 || lights_extension {
-        let count = if lights > 0 { format!(": {} left out", plural(lights, "light", "lights")) } else { String::new() };
-        notes.add(format!("lights (KHR_lights_punctual) are not read{count}"));
-        extensions.remove("KHR_lights_punctual");
-    }
     for name in MATERIAL_EXTENSIONS {
         extensions.remove(*name);
     }
+    extensions.remove(LIGHTS_EXTENSION);
+    extensions.remove(VISIBILITY_EXTENSION);
     let mut material_extensions = BTreeSet::new();
     for m in list(&doc["materials"]) {
         collect_extensions(&m, &mut material_extensions);
@@ -2515,11 +2980,6 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
     }
     if !extensions.is_empty() {
         notes.add(format!("extensions not read: {}", extensions.into_iter().collect::<Vec<_>>().join(", ")));
-    }
-
-    let cameras = list(&doc["cameras"]).len().max(gltf_nodes.iter().filter(|n| n["camera"].is_u64()).count());
-    if cameras > 0 {
-        notes.add(format!("cameras are not read: {} left out", plural(cameras, "camera", "cameras")));
     }
 
     // Images, samplers and textures: image resources are decoded and cached, file nodes are shared by image and
@@ -2656,7 +3116,8 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
     }
 
     // Animation takes: channels and samplers are parsed into frames in the scene's axes and units.
-    let parsed_animations = parse_animations(&file, &gltf_nodes, basis, &local_mats, crate::anim::fps(), &mut notes);
+    let parent_semantic: Vec<bool> = (0..gltf_nodes.len()).map(|k| parent[k].and_then(|p| semantic.get(p).copied()).unwrap_or(false)).collect();
+    let parsed_animations = parse_animations(&file, &gltf_nodes, basis, &local_mats, &semantic, &parent_semantic, crate::anim::fps(), &mut notes);
 
     // Primitive modes, missing positions and attributes the importer does not carry.
     let mut unsupported_attributes = BTreeSet::new();
@@ -2685,7 +3146,7 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
         notes.add(format!("vertex attributes not read: {}", unsupported_attributes.into_iter().collect::<Vec<_>>().join(", ")));
     }
 
-    let mesh_of = |index: usize, skin_joint_count: Option<usize>, node_weights: Option<&Value>, node_label: &str, notes: &mut Notes| -> Option<ImpMesh> {
+    let mesh_of = |index: usize, skin_joint_count: Option<usize>, node_weights: Option<&Value>, node_label: &str, mesh_basis: DMat3, notes: &mut Notes| -> Option<ImpMesh> {
         let mesh_value = &doc["meshes"][index];
         let primitives = list(&mesh_value["primitives"]);
         let mut out = ImpMesh::default();
@@ -2727,7 +3188,7 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
             };
             let count = positions.len();
             let base = out.points.len() as u32;
-            out.points.extend(positions.iter().map(|r| basis.transform_point3(DVec3::new(r[0], r[1], r[2])) * SCALE));
+            out.points.extend(positions.iter().map(|r| mesh_basis * DVec3::new(r[0], r[1], r[2]) * SCALE));
             let raw_targets: &[Value] = match p.get("targets") {
                 None => &[],
                 Some(v) if v.is_null() => &[],
@@ -2752,7 +3213,7 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
                         "POSITION" => {
                             if let Some(rows) = morph_accessor_rows(&file, accessor, "POSITION", count, notes, index, pi, ti) {
                                 for (v, r) in rows.iter().enumerate() {
-                                    let d = basis.transform_vector3(DVec3::new(r[0], r[1], r[2])) * SCALE;
+                                    let d = mesh_basis * DVec3::new(r[0], r[1], r[2]) * SCALE;
                                     if d.length_squared() > 0.0 {
                                         morph_acc[ti].position.insert(base + v as u32, d);
                                     }
@@ -2767,7 +3228,7 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
                             if let Some(rows) = morph_accessor_rows(&file, accessor, "NORMAL", count, notes, index, pi, ti) {
                                 let map = morph_acc[ti].normal.get_or_insert_with(BTreeMap::new);
                                 for (v, r) in rows.iter().enumerate() {
-                                    let d = basis.transform_vector3(DVec3::new(r[0], r[1], r[2]));
+                                    let d = mesh_basis * DVec3::new(r[0], r[1], r[2]);
                                     if d.length_squared() > 0.0 {
                                         map.insert(base + v as u32, d);
                                     }
@@ -2782,7 +3243,7 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
                             if let Some(rows) = morph_accessor_rows(&file, accessor, "TANGENT", count, notes, index, pi, ti) {
                                 let map = morph_acc[ti].tangent.get_or_insert_with(BTreeMap::new);
                                 for (v, r) in rows.iter().enumerate() {
-                                    let d = basis.transform_vector3(DVec3::new(r[0], r[1], r[2]));
+                                    let d = mesh_basis * DVec3::new(r[0], r[1], r[2]);
                                     if d.length_squared() > 0.0 {
                                         map.insert(base + v as u32, d);
                                     }
@@ -2852,13 +3313,13 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
                     out.indices.push(base + i);
                     let at = i as usize;
                     let n = normal_rows.as_ref().and_then(|rows| rows.get(at)).map(|r| {
-                        let v = basis.transform_vector3(DVec3::new(r[0], r[1], r[2]));
+                        let v = mesh_basis * DVec3::new(r[0], r[1], r[2]);
                         [v.x as f32, v.y as f32, v.z as f32]
                     });
                     any_normals |= n.is_some();
                     normals.push(n.unwrap_or([0.0, 0.0, 1.0]));
                     let t = tangent_rows.as_ref().and_then(|rows| rows.get(at)).map(|r| {
-                        let v = basis.transform_vector3(DVec3::new(r[0], r[1], r[2]));
+                        let v = mesh_basis * DVec3::new(r[0], r[1], r[2]);
                         [v.x as f32, v.y as f32, v.z as f32, r[3] as f32]
                     });
                     any_tangents |= t.is_some();
@@ -2966,7 +3427,8 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
             }
         }
         let node_label = format!("node {k} ({name})");
-        let mut mesh = n["mesh"].as_u64().and_then(|m| mesh_of(m as usize, skin_joint_count, n.get("weights"), &node_label, &mut notes));
+        let mesh_basis = if semantic[k] { DMat3::IDENTITY } else { basis3 };
+        let mut mesh = n["mesh"].as_u64().and_then(|m| mesh_of(m as usize, skin_joint_count, n.get("weights"), &node_label, mesh_basis, &mut notes));
         if let Some(m) = &mut mesh {
             if let Some(morph) = m.morph.take() {
                 let targets = morph
@@ -2978,8 +3440,56 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
                 extras.blends.push(ImpBlend { mesh: id, targets, weights: morph.weights });
             }
         }
+        let mut shape_custom = Vec::new();
+        let mut camera = None;
+        if let Some(ci) = node_cameras[k] {
+            if let Some(parsed) = &parsed_cameras[ci] {
+                camera = Some(parsed.camera.clone());
+                if let Some(cname) = &parsed.name {
+                    shape_custom.push(ImpCustom { name: ATTR_CAMERA_NAME.into(), value: ImpCustomValue::String(cname.clone()) });
+                }
+                if let Some(cam_extras) = &parsed.extras {
+                    shape_custom.push(ImpCustom { name: ATTR_CAMERA_EXTRAS.into(), value: ImpCustomValue::String(cam_extras.to_string()) });
+                }
+                if parsed.far_infinite {
+                    shape_custom.push(ImpCustom { name: ATTR_FAR_CLIP_INFINITE.into(), value: ImpCustomValue::Bool(true) });
+                }
+            }
+        }
+        let mut light = None;
+        if let Some(li) = node_lights[k] {
+            if let Some(parsed) = &parsed_lights[li] {
+                light = Some(parsed.light.clone());
+                if let Some(lname) = &parsed.name {
+                    shape_custom.push(ImpCustom { name: ATTR_LIGHT_NAME.into(), value: ImpCustomValue::String(lname.clone()) });
+                }
+                if let Some(light_extras) = &parsed.extras {
+                    shape_custom.push(ImpCustom { name: ATTR_LIGHT_EXTRAS.into(), value: ImpCustomValue::String(light_extras.to_string()) });
+                }
+                if let Some(range) = parsed.light.range {
+                    shape_custom.push(ImpCustom { name: ATTR_LIGHT_RANGE.into(), value: ImpCustomValue::Float(range) });
+                }
+            }
+        }
+        let mut custom = Vec::new();
+        if let Some(node_extras) = n.get("extras").filter(|v| !v.is_null()) {
+            custom.push(ImpCustom { name: ATTR_NODE_EXTRAS.into(), value: ImpCustomValue::String(node_extras.to_string()) });
+        }
         let parent_id = parent[k].and_then(|p| index[p]);
-        nodes.push(ImpNode { name, parent: parent_id, joint: joints[k], matrix: local_mats[k], mesh, parts: None, existing: None });
+        nodes.push(ImpNode {
+            name,
+            parent: parent_id,
+            joint: joints[k],
+            matrix: local_mats[k],
+            mesh,
+            parts: None,
+            existing: None,
+            camera,
+            light,
+            shape_custom,
+            custom,
+            visible: node_visibility[k],
+        });
         if let Some((sk, influences)) = node_skin {
             let geom = node_world[k];
             let geom_inv = if geom.determinant().abs() > 1e-15 {
@@ -3103,25 +3613,29 @@ pub fn register(c: &mut Commands<Session>) {
     c.register(
         CommandDef::<Session>::new(
             "importGltf",
-            "Import a glTF 2.0 file (.gltf or .glb): its node hierarchy, triangle, triangle strip and triangle fan \
-             meshes with POSITION, NORMAL, TANGENT, COLOR_0 and every TEXCOORD set, morph targets as blendShape \
-             targets with their names and default weights, skins with every JOINTS/WEIGHTS set, bind matrices and bind \
-             pose, and metallic-roughness materials as standard surfaces (base colour texture and factor, packed \
-             metallic-roughness B/G channels and factors, tangent-space normal map and scale, occlusion attribute and \
-             strength, emissive factor/texture and KHR_materials_emissive_strength, alpha OPAQUE/MASK/BLEND with \
-             cutoff, doubleSided, KHR_texture_transform including rotation, KHR_materials_unlit and clearcoat, \
-             transmission, IOR, specular, sheen and anisotropy extensions), or surfaceShader for unlit. Core images \
-             from relative files beside the glTF, data URIs and .glb bufferViews are decoded as PNG or JPEG and cached \
-             as image files; samplers and textures are shared and missing, unreadable and unsupported resources are \
-             reported. Core accessors with byteStride, normalized integer components and sparse overrides are read; \
-             animations read node translation, rotation, scale and morph-weight channels with STEP, LINEAR and \
-             CUBICSPLINE interpolation, one named source clip and scheduled take per glTF animation on a character \
-             (first take enabled, others disabled on their tracks, playback range spanning the takes), with LINEAR \
-             slerp and CUBICSPLINE quaternion Hermite rotation sampled into Euler clip curves and invalid channels, \
-             accessors, times and counts reported deterministically; point and line primitives are reported and left \
-             out. Lengths come in as centimetres and the file's Y up becomes the scene's up axis (-upAxis says \
-             otherwise). Cameras and lights are not read; unsupported or lossy material mappings are reported \
-             deterministically. Returns the top nodes made.",
+            "Import a glTF 2.0 file (.gltf or .glb): the default scene's node hierarchy (or all nodes when none is \
+             named), transform-only nodes, empties and their names, extras and KHR_node_visibility visibility, \
+             perspective and orthographic cameras (field of view, aspect ratio, xmag/ymag, focal length, film back, \
+             clipping and extras) as camera nodes, KHR_lights_punctual directional, point and spot lights (colour, \
+             intensity, range and cone angles) as light nodes, triangle, triangle strip and triangle fan meshes with \
+             POSITION, NORMAL, TANGENT, COLOR_0 and every TEXCOORD set, morph targets as blendShape targets with their \
+             names and default weights, skins with every JOINTS/WEIGHTS set, bind matrices and bind pose, and \
+             metallic-roughness materials as standard surfaces (base colour texture and factor, packed metallic-roughness \
+             B/G channels and factors, tangent-space normal map and scale, occlusion attribute and strength, emissive \
+             factor/texture and KHR_materials_emissive_strength, alpha OPAQUE/MASK/BLEND with cutoff, doubleSided, \
+             KHR_texture_transform including rotation, KHR_materials_unlit and clearcoat, transmission, IOR, specular, \
+             sheen and anisotropy extensions), or surfaceShader for unlit. Core images from relative files beside the \
+             glTF, data URIs and .glb bufferViews are decoded as PNG or JPEG and cached as image files; samplers and \
+             textures are shared and missing, unreadable and unsupported resources are reported. Core accessors with \
+             byteStride, normalized integer components and sparse overrides are read; animations read node translation, \
+             rotation, scale and morph-weight channels with STEP, LINEAR and CUBICSPLINE interpolation, one named source \
+             clip and scheduled take per glTF animation on a character (first take enabled, others disabled on their \
+             tracks, playback range spanning the takes), with LINEAR slerp and CUBICSPLINE quaternion Hermite rotation \
+             sampled into Euler clip curves and invalid channels, accessors, times and counts reported deterministically; \
+             point and line primitives are reported and left out. Lengths come in as centimetres and the file's Y up \
+             becomes the scene's up axis (-upAxis says otherwise); camera and light orientation follows the same axis \
+             change. Skipped scenes/nodes, unsupported or invalid camera and light properties and missing references \
+             are reported deterministically, as are unsupported or lossy material mappings. Returns the top nodes made.",
             |s, a| {
                 let Some(path) = a.pos_str(0).map(str::to_string) else { fail!("importGltf: path required") };
                 let up = match a.get("upAxis").and_then(serde_json::Value::as_str).unwrap_or("y").to_ascii_lowercase().as_str() {

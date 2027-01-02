@@ -1,0 +1,176 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "Aztek glTF fixture generator"
+  },
+  "extensionsUsed": [
+    "KHR_node_visibility"
+  ],
+  "scene": 0,
+  "scenes": [
+    {
+      "name": "Main Scene",
+      "extras": {
+        "sceneTag": "main",
+        "count": 2
+      },
+      "nodes": [
+        0,
+        4
+      ]
+    },
+    {
+      "name": "Alt Scene",
+      "nodes": [
+        5
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "root",
+      "translation": [
+        1.0,
+        2.0,
+        3.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.3826834,
+        0.9238795
+      ],
+      "extras": {
+        "role": "root",
+        "nested": {
+          "k": [
+            1,
+            2
+          ]
+        }
+      },
+      "children": [
+        1,
+        2
+      ]
+    },
+    {
+      "name": "mesh_child",
+      "mesh": 0,
+      "translation": [
+        1.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "hidden_group",
+      "children": [
+        3
+      ],
+      "scale": [
+        2.0,
+        2.0,
+        2.0
+      ],
+      "extensions": {
+        "KHR_node_visibility": {
+          "visible": false
+        }
+      }
+    },
+    {
+      "name": "hidden_marker",
+      "translation": [
+        0.0,
+        1.0,
+        0.0
+      ]
+    },
+    {
+      "name": "empty_root",
+      "translation": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "extras": {
+        "empty": true
+      }
+    },
+    {
+      "name": "alt_mesh",
+      "mesh": 0,
+      "translation": [
+        0.0,
+        5.0,
+        0.0
+      ]
+    },
+    {
+      "name": "orphan_node",
+      "translation": [
+        0.0,
+        0.0,
+        9.0
+      ]
+    }
+  ],
+  "meshes": [
+    {
+      "name": "triangle",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0
+          },
+          "indices": 1
+        }
+      ]
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 42,
+      "uri": "data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAABAAIA"
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 36,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 36,
+      "byteLength": 6,
+      "target": 34963
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 3,
+      "type": "VEC3",
+      "min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max": [
+        1.0,
+        1.0,
+        0.0
+      ]
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5123,
+      "count": 3,
+      "type": "SCALAR"
+    }
+  ]
+}

@@ -40,7 +40,24 @@ Read:
   chunk. Relative resource URIs are percent-decoded, resolved safely inside the `.gltf` folder (absolute paths, URL
   schemes and escaping `..` paths are refused) and shared/deduplicated. Missing, unreadable or malformed buffers fail
   the import with a precise diagnostic naming the buffer index and URI.
-- Node hierarchy with `matrix` or `translation`/`rotation`/`scale`; names; nodes a skin names become joints.
+- Default scene selection: a file's `scene` imports only its roots and descendants; without one every node imports and
+  orphan nodes not in any scene are reported. Skipped other scenes/nodes are diagnosed deterministically. Transform-only
+  nodes, empties and locators import as transform nodes with their `matrix` or `translation`/`rotation`/`scale`,
+  names, `extras` (kept as JSON in the `gltfExtras` string attribute) and scene name/extras. `KHR_node_visibility`
+  `visible: false` sets the node's `visibility`; invalid values are diagnosed. Nodes a skin names become joints.
+- Cameras: perspective and orthographic entries on nodes import as camera nodes. Perspective `yfov` (radians),
+  optional `aspectRatio` and `znear`/`zfar` map to focal length, horizontal/vertical film back and near/far clips
+  (metres to centimetres); orthographic `xmag`/`ymag` and clipping map to `orthographicWidth`, film aspect and clips.
+  Camera names and `extras` are kept on the camera shape (`gltfCameraName`/`gltfCameraExtras`), an omitted `zfar`
+  stays infinite (`gltfFarClipInfinite`). Unsupported camera types, malformed projection objects, invalid values and
+  unknown properties are diagnosed; invalid cameras leave their node as a transform. Camera and light node local -Z
+  semantics convert correctly into a Z-up scene.
+- `KHR_lights_punctual` directional, point and spot lights import as `directionalLight`, `pointLight` and `spotLight`
+  nodes with colour, intensity, inverse-square decay, spot `coneAngle`/`penumbraAngle` from inner/outer cone angles,
+  name/extras on the light shape (`gltfLightName`/`gltfLightExtras`), and optional `range` in centimetres on
+  `gltfLightRange`. Imported lights join `defaultLightSet`. Unsupported light types, missing/invalid values,
+  directional ranges, unknown properties and invalid node light index references are diagnosed; skipped definitions
+  leave the node as a transform. `KHR_lights_punctual` and `KHR_node_visibility` are accepted in `extensionsRequired`.
 - Skins: every `JOINTS_n`/`WEIGHTS_n` set (including multiple sets past four influences), with joint indices checked
   against the skin's joints, invalid entries dropped and deterministically reported, duplicate influences merged and
   each point's weights normalized to one. `inverseBindMatrices` are read column-major (identity when absent), and
@@ -104,13 +121,15 @@ Read:
     `KHR_materials_anisotropy` (factors and their texture channels, with anisotropy direction channels noted lossy and
     its strength channel used). Supported required material extensions are accepted.
 - Lengths from metres to centimetres; Y up into a Z-up scene (or `-upAxis z`/`none` as chosen). Normals and tangents
-  change basis with the points and lengths.
+  change basis with the points and lengths. Camera film back/lens and light cone angles convert units; camera and
+  punctual-light transforms preserve their local -Z direction in the scene's up axis.
 
 Reported and left out (one deterministic warning per feature, deduplicated across shared meshes and resources):
 
 - Unsupported required extensions fail the import (`unsupported required extension: ...`); supported material
-  extensions are accepted. Unused `extensionsUsed` and nested `extensions` objects are listed in
-  `extensions not read: ...`, including `KHR_mesh_quantization`, which remains out of scope for this baseline.
+  extensions, `KHR_lights_punctual` and `KHR_node_visibility` are accepted. Unused `extensionsUsed` and nested
+  `extensions` objects are listed in `extensions not read: ...`, including `KHR_mesh_quantization`, which remains out
+  of scope for this baseline.
 - Missing external images, unreadable/corrupt PNG/JPEG data, unsupported image formats or MIME types, malformed unsafe
   image URIs, invalid/out-of-range bufferView image references, unsupported sampler filter/wrap values and invalid
   texture source/sampler references. Missing/unreadable/unsupported buffers fail the import rather than being skipped.
@@ -119,7 +138,10 @@ Reported and left out (one deterministic warning per feature, deduplicated acros
   lossy mappings: `occlusionTexture` stored on the non-rendered `occlusion` attribute, MASK cutoff preserved without
   renderer cutout, `alphaMode OPAQUE` ignoring a non-unit `baseColorFactor` alpha, unlit non-base channels ignored,
   and `anisotropyTexture` direction channels not represented (its strength channel is used).
-- Cameras and `KHR_lights_punctual` lights (their nodes still import as empty transforms).
+- Scene selection, camera, light and visibility diagnostics: skipped other scenes, nodes outside the default scene,
+  orphan nodes without a default scene, unsupported camera/light types, invalid optics/light values, unknown
+  properties on cameras/lights, invalid camera/light references and invalid visibility values. Affected definitions
+  are left out or clamped/defaulted and named by index/node; their transform nodes still import.
 - Invalid animation data: empty or missing samplers/channels, invalid input or output accessor references, non-SCALAR
   or wrong-format accessors, unreadable accessors, negative, non-finite or non-increasing input times, unsupported
   interpolation values, missing samplers/targets/paths, unsupported target paths, invalid target node indices,
@@ -146,8 +168,10 @@ Known import gaps beyond the diagnostics list: rotation `LINEAR`/`CUBICSPLINE` c
 whole frame times into Euler keys (so subframe interpolation between samples is approximate), glTF has no loop flag to
 import, material extensions outside the supported list (for example `KHR_materials_volume`, `KHR_materials_iridescence`,
 dispersion or diffuse transmission) and vendor extensions are diagnosed and left out, occlusion and MASK cutout are
-not applied by the renderer, no cameras/lights, no `KHR_mesh_quantization` quantized attribute scaling, and no curve or
-line geometry. `.gltf` files that require an unsupported extension are refused rather than partially read.
+not applied by the renderer, imported light `range` is kept as metadata because the renderer has no range cutoff,
+node visibility animation is not read, camera depth of field/pan-zoom is not read, no `KHR_mesh_quantization`
+quantized attribute scaling, no curve or line geometry and only the default scene imports. `.gltf` files that require
+an unsupported extension are refused rather than partially read.
 
 ## Current export support
 
@@ -165,11 +189,27 @@ Written:
   absolute or `..` path is ever emitted. Deduplication covers image files (canonical source path), samplers (identical
   wrap/filter settings) and textures (same image and sampler). PNG/JPEG are detected from their content; other,
   unreadable or uncopyable images are noted clearly and left off their material.
-- Transform hierarchy leading to meshes; triangulated meshes with `POSITION`, `NORMAL`, `TANGENT`, every UV set
+- Transform hierarchy leading to meshes; selected transform-only roots, empties, locators, cameras and lights and
+  intermediate transforms; triangulated meshes with `POSITION`, `NORMAL`, `TANGENT`, every UV set
   (`TEXCOORD_0`, `TEXCOORD_1`, ...), `COLOR_0`, valid `uint` triangle indices and one primitive per shading group.
   Vertices split along hard edges, UV seams, colour borders and tangent differences. Stored tangents are kept when
   finite and usable; otherwise MikkTSpace tangents are computed from the first exported UV set. A mesh without UVs or
-  stored tangents writes normals but no `TANGENT`.
+  stored tangents writes normals but no `TANGENT`. A selected camera, light or empty with or without a mesh exports its
+  node; unrelated empty branches under an exported root are left out with a note. Node `extras` (`gltfExtras` JSON),
+  imported scene name/extras and `KHR_node_visibility` (only for hidden nodes, with the extension in `extensionsUsed`)
+  are kept. `-all` exports every top-level transform except the startup cameras.
+- Cameras: selected or child Aztek camera shapes write perspective cameras (`yfov` from focal length and vertical film
+  back, `aspectRatio` from the film back, metres near/far clips) or orthographic cameras (`xmag`/`ymag` from
+  `orthographicWidth`, film aspect and film fit, near/far clips), with names, `extras`, infinite far clips from
+  `gltfFarClipInfinite` and Z-up/Y-up semantic orientation conversion. Invalid optics/near/far values are noted or the
+  camera is left out.
+- Lights: selected or child `directionalLight`, `pointLight` and `spotLight` shapes write `KHR_lights_punctual` lights
+  with colour, intensity, Aztek `gltfLightRange` converted to metres, spot inner/outer angles from
+  `coneAngle`/`penumbraAngle`, light names/extras and node extensions; the light sits on the same node as any mesh.
+  `KHR_lights_punctual` is in `extensionsUsed` only when a light is written and never `extensionsRequired`.
+  Unsupported light types (`ambientLight`, `areaLight`, `volumeLight`, Arnolds and photometric lights) and lossy
+  attributes (`decayRate` other than inverse-square, spot `dropoff`, `emitDiffuse`/`emitSpecular` off) are diagnosed;
+  ranges on non-point/spot lights are left out with a note.
 - Materials as metallic-roughness mapped from supported shading graphs: base colour factor and texture (including
   multiplyDivide factors; read from the base-colour input and its base weight, without the renderer's
   transmission-tinted preview colour, so transmission extensions keep `baseColorFactor` exact), metalness/roughness
@@ -205,7 +245,8 @@ Written:
 
 Reported in `notes` (and shown as warnings by File > Export), deduplicated and deterministic:
 
-- Omitted cameras, lights, non-mesh shapes and empty transforms, with the node path.
+- Omitted unrelated empty branches (with the node path), unsupported light types, non-mesh shapes, invalid camera
+  optics/clips and lossy light attributes (decay rate, spot dropoff, emit flags, invalid/out-of-type range).
 - Lossy or skipped material mappings: separate transparency texture that cannot be packed into base colour alpha,
   colour texture networks that are baked or unresolved, non-tangent-space normal or bump networks, source channels
   other than the glTF channel (for example roughness from `outAlpha` instead of G), metalness and roughness using
@@ -221,26 +262,32 @@ Reported in `notes` (and shown as warnings by File > Export), deduplicated and d
   because many consumers only read `JOINTS_0`/`WEIGHTS_0`; points with no usable weights bound to the first joint;
   meshes changed after their skin by later modifiers written without weights.
 
-Known export gaps: cameras and lights are not written; empty nodes are omitted; morph targets are written dense (no
-sparse deltas) and in-betweens are skipped with a note; material export covers the supported channels/extensions above
-but not `KHR_materials_volume`, iridescence, dispersion, diffuse transmission or vendor extensions; textures are
-limited to PNG and JPEG; animation is resampled once per frame with LINEAR samplers (no key-time compression or STEP/
-CUBICSPLINE output interpolation); no extensions beyond `KHR_texture_transform`, `KHR_materials_unlit`,
-`KHR_materials_emissive_strength`, clearcoat, transmission, IOR, specular, sheen and anisotropy. Feature-option parity
-is limited to preserving and documenting the existing options; no new flags or UI options were added for #2254 or
-#2255.
+Known export gaps: morph targets are written dense (no sparse deltas) and in-betweens are skipped with a note; material
+export covers the supported channels/extensions above but not `KHR_materials_volume`, iridescence, dispersion, diffuse
+transmission or vendor extensions; textures are limited to PNG and JPEG; animation is resampled once per frame with
+LINEAR samplers (no key-time compression or STEP/CUBICSPLINE output interpolation); no extensions beyond
+`KHR_texture_transform`, `KHR_materials_unlit`, `KHR_materials_emissive_strength`, clearcoat, transmission, IOR,
+specular, sheen, anisotropy, `KHR_lights_punctual` and `KHR_node_visibility`. `KHR_lights_punctual` has no ambient,
+area, volume, photometric or sky-dome light, no decay/dropoff/emit/shadow attributes and never writes `range` without
+`gltfLightRange`; camera depth of field, lens squeeze, pan/zoom and film offsets are not written and only one camera or
+light attaches to a node (extras are left out with a note); multiple glTF scenes are not exported (one scene with the
+exported roots); visibility is static `false` only; scene name/extras live in the session from import. Feature-option
+parity is limited to preserving and documenting the existing options; no new flags or UI options were added for
+#2254, #2255 or #2256.
 
 Feature flags: `importGltf` keeps `-upAxis`; `exportGltf` keeps `-separateBuffer` for a `.gltf` sibling `.bin` buffer
 (also in the glTF export options panel), `-animation`, `-startTime` and `-endTime` and all the flags listed above. No
-new flags or UI options were added for #2254 or #2255: `-animation` now also exports character clips as named
-animations, and `-startTime`/`-endTime` still select the timeline range and clip clip ranges. Import metadata (alpha
-mode/cutoff, emissive strength, occlusion strength) is stored as user attributes on imported materials.
+new flags or UI options were added for #2254, #2255 or #2256: `-animation` now also exports character clips as named
+animations, `-startTime`/`-endTime` still select the timeline range and clip clip ranges, and `exportGltf` keeps
+`-all`, `-upAxis`, `-materials`, `-skins` and `-blendShapes`. Import metadata (alpha mode/cutoff, emissive strength,
+occlusion strength, camera/light names/extras, infinite far clip, light range, node extras/options) is stored as user
+attributes on imported nodes and shapes.
 
 ## Baseline validator results
 
 Fixture corpus (`tools/gltf/validate.sh --manifest crates/aztek_host/tests/fixtures/gltf/manifest.json`):
 
-- 56 files, 56 passed expectations: 42 expected valid (0 validator errors), 14 expected invalid: `malformed_json.gltf`
+- 60 files, 60 passed expectations: 45 expected valid (0 validator errors), 15 expected invalid: `malformed_json.gltf`
   (`INVALID_JSON`), `truncated_glb.glb` (`GLB_UNEXPECTED_END_OF_CHUNK_DATA`), `skin_invalid_weights.gltf`
   (`ACCESSOR_JOINTS_INDEX_OOB`, `ACCESSOR_WEIGHTS_NEGATIVE`, `ACCESSOR_WEIGHTS_NON_NORMALIZED`),
   `skin_invalid_ibm.gltf` (`INVALID_IBM_ACCESSOR_COUNT`), `skin_missing_weights.gltf`
@@ -254,43 +301,56 @@ Fixture corpus (`tools/gltf/validate.sh --manifest crates/aztek_host/tests/fixtu
   `animation_invalid_accessors.gltf` (`ANIMATION_SAMPLER_INPUT_ACCESSOR_INVALID_FORMAT`,
   `ANIMATION_SAMPLER_OUTPUT_ACCESSOR_INVALID_COUNT`, `ANIMATION_SAMPLER_OUTPUT_ACCESSOR_INVALID_FORMAT`,
   `ACCESSOR_ANIMATION_INPUT_NON_INCREASING`, `ACCESSOR_ANIMATION_INPUT_NEGATIVE`, `ACCESSOR_INVALID_FLOAT`,
-  `UNRESOLVED_REFERENCE`, `VALUE_NOT_IN_LIST`) and `animation_missing_targets.gltf`
-  (`ANIMATION_CHANNEL_TARGET_NODE_WEIGHTS_NO_MORPHS`, `ANIMATION_SAMPLER_OUTPUT_ACCESSOR_INVALID_COUNT`).
+  `UNRESOLVED_REFERENCE`, `VALUE_NOT_IN_LIST`), `animation_missing_targets.gltf`
+  (`ANIMATION_CHANNEL_TARGET_NODE_WEIGHTS_NO_MORPHS`, `ANIMATION_SAMPLER_OUTPUT_ACCESSOR_INVALID_COUNT`) and
+  `unsupported_scene_properties.gltf` (`CAMERA_ZFAR_LEQUAL_ZNEAR`, `VALUE_NOT_IN_RANGE`, `TYPE_MISMATCH`,
+  `KHR_LIGHTS_PUNCTUAL_LIGHT_SPOT_ANGLES`, `UNDEFINED_PROPERTY`, `UNRESOLVED_REFERENCE`, `VALUE_NOT_IN_LIST`,
+  `UNEXPECTED_PROPERTY`).
 - No expected-valid fixture has validator errors. The six expected-valid animation fixtures
   (`animation_trs_linear.gltf`, `animation_morph_weights.gltf`, `animation_interpolation_modes.gltf`,
-  `animation_multiple_takes.gltf`, `animation_range.gltf`, `animation_step_boundaries.gltf`) have 0 errors, 0 warnings
-  and 0 infos.
-  `missing_position.gltf` has 1 warning
-  (`MESH_PRIMITIVE_NO_POSITION`) beside its valid primitive, `skin_parent_transform.gltf` has 1 warning
-  (`NODE_SKINNED_MESH_NON_ROOT`) for its skinned mesh under a transformed parent, and `unsupported_image.gltf` has 1
-  warning (`IMAGE_UNRECOGNIZED_FORMAT`) beside its clean invalid-image import diagnostic. Info messages appear only
-  where attributes are unused: `unsupported_required_extension.gltf` has 1 (`UNSUPPORTED_EXTENSION`);
-  `ignored_extra_attributes.gltf` and `geometry_attributes.gltf` have 3 each (`UNUSED_MESH_TANGENT` and unused
-  `TEXCOORD_0`/`TEXCOORD_1`); `normalized_strided_attributes.gltf` has 2 (unused `TEXCOORD_0`/`TEXCOORD_1`);
-  `triangle_strip_fan.gltf`, `missing_position.gltf` and `morph_sparse_deltas.gltf` have 1 or 2 each; the morph
-  fixture's are unused `TANGENT` and `TEXCOORD_0`. `pbr_alpha_mask.gltf` and `pbr_gradient_mapping.gltf` have 1 info
-  each (unused `TANGENT`), `pbr_texture_transform_unlit.gltf` has 2 (unused `TANGENT` and `TEXCOORD_0`), and
-  `pbr_unsupported_material.gltf` has 3 (two vendor extension infos and an unused `TANGENT`); `pbr_core_channels.gltf`
-  and `pbr_material_extensions.gltf` have 0 errors/warnings/infos. The external, data-URI, GLB bufferView and
-  sampler-dedup texture fixtures (`external_textures.gltf`, `data_uri_image.gltf`, `glb_buffer_view_image.glb`,
-  `sampler_dedup.gltf`), the valid skin/morph fixtures and the valid animation fixtures have 0 errors, 0 warnings and
-  0 infos; the remaining fixtures also have no errors.
-- Import expectations for all 56 fixtures pass in `crates/aztek_host/tests/gltf_fixtures.rs`, including exact warning
+  `animation_multiple_takes.gltf`, `animation_range.gltf`, `animation_step_boundaries.gltf`) and the new
+  `cameras.gltf` and `lights_punctual.gltf` fixtures have 0 errors, 0 warnings and 0 infos.
+  `scene_nodes_metadata.gltf` has 4 infos: the validator does not know `KHR_node_visibility` (`UNSUPPORTED_EXTENSION`)
+  and reports two empty nodes and an unused orphan node (`NODE_EMPTY` twice, `UNUSED_OBJECT`).
+  `unsupported_scene_properties.gltf` has 11 errors, 5 warnings and 6 infos beside its clean invalid-property import
+  diagnostics. `missing_position.gltf` has 1 warning (`MESH_PRIMITIVE_NO_POSITION`) beside its valid primitive,
+  `skin_parent_transform.gltf` has 1 warning (`NODE_SKINNED_MESH_NON_ROOT`) for its skinned mesh under a transformed
+  parent, and `unsupported_image.gltf` has 1 warning (`IMAGE_UNRECOGNIZED_FORMAT`) beside its clean invalid-image import
+  diagnostic. Info messages appear only where attributes are unused: `unsupported_required_extension.gltf` has 1
+  (`UNSUPPORTED_EXTENSION`); `ignored_extra_attributes.gltf` and `geometry_attributes.gltf` have 3 each
+  (`UNUSED_MESH_TANGENT` and unused `TEXCOORD_0`/`TEXCOORD_1`); `normalized_strided_attributes.gltf` has 2 (unused
+  `TEXCOORD_0`/`TEXCOORD_1`); `triangle_strip_fan.gltf`, `missing_position.gltf` and `morph_sparse_deltas.gltf` have 1
+  or 2 each; the morph fixture's are unused `TANGENT` and `TEXCOORD_0`. `pbr_alpha_mask.gltf` and
+  `pbr_gradient_mapping.gltf` have 1 info each (unused `TANGENT`), `pbr_texture_transform_unlit.gltf` has 2 (unused
+  `TANGENT` and `TEXCOORD_0`), and `pbr_unsupported_material.gltf` has 3 (two vendor extension infos and an unused
+  `TANGENT`); `pbr_core_channels.gltf` and `pbr_material_extensions.gltf` have 0 errors/warnings/infos. The external,
+  data-URI, GLB bufferView and sampler-dedup texture fixtures (`external_textures.gltf`, `data_uri_image.gltf`,
+  `glb_buffer_view_image.glb`, `sampler_dedup.gltf`), the valid skin/morph fixtures, the valid camera/light fixtures and
+  the valid animation fixtures have 0 errors, 0 warnings and 0 infos; the remaining fixtures also have no errors.
+- Import expectations for all 60 fixtures pass in `crates/aztek_host/tests/gltf_fixtures.rs`, including exact warning
   text and counts, plus an export round-trip after each successful import. The transformed-parent fixture checks rest
   and posed world bounds, bind pose, inverse bind matrices, weights and joint hierarchy; the morph fixtures check
   target names, weights, order, deformations and diagnostics; the animation fixtures check clip names, take ranges,
   frame conversion, STEP/LINEAR/CUBICSPLINE values (including slerp and quaternion Hermite rotation and cubic weight
   tangents), morph-weight curves, joint animation import, float32 near-frame STEP boundaries and deterministic
-  invalid channel/accessor/target diagnostics.
+  invalid channel/accessor/target diagnostics. The scene fixtures check transform-only hierarchy, scene node extras,
+  `KHR_node_visibility`, skipped scenes/nodes/orphans, camera optics and names/extras, punctual light colour,
+  intensity, range, cone angles and default-light-set membership, unsupported property diagnostics, and Z-up semantic
+  axis/unit conversion for cameras and lights.
   The texture fixtures check external percent-encoded
   paths, data-URI and GLB bufferView image decoding, cached image bytes, shared file nodes, sampler wrap/mirror
   placement, and deterministic missing/unreadable/unsupported/unsafe resource diagnostics. The PBR material fixtures
   check graph wiring, factors, texture transform conversion (including rotation and texCoord), alpha modes/cutoffs,
   doubleSided, emissive strength, supported extensions, lossy diagnostics and exported JSON; a gradient PNG fixture
   checks exact byte round-trip through shared base-color/metallic-roughness channels.
-- Round-trip exports (with `-materials false`) of all 52 fixtures that import successfully (52 `.glb` files generated by
+- Round-trip exports (with `-materials false`) of all 56 fixtures that import successfully (56 `.glb` files generated by
   the fixture loop) validate with 0 errors, carrying only the known `NODE_SKINNED_MESH_NON_ROOT` warning for
-  `skin_parent_transform.gltf` and the unused tangent/UV infos noted above.
+  `skin_parent_transform.gltf`, the unused tangent/UV infos noted above and empty-node infos on camera/light/empty-only
+  scenes. `cameras_rt.gltf`/`.glb` and `lights_rt.gltf`/`.glb` from the camera and light fixtures validate with 0 errors,
+  0 warnings and 0 infos; `scene_nodes_rt.gltf`/`.glb` validate with 0 errors and only `KHR_node_visibility` unsupported
+  (the validator predates that ratified extension) and empty-node infos. An authored Z-up scene with a selected camera,
+  point/spot/directional lights, empty/locator rig and mesh exports to `.gltf` with `-upAxis y` and `-upAxis z` and
+  validates with 0 errors, 0 warnings and one empty-node info.
 - Material round-trip exports (with materials on) of `pbr_core_channels.gltf`, `pbr_alpha_mask.gltf`,
   `pbr_texture_transform_unlit.gltf`, `pbr_material_extensions.gltf`, `pbr_unsupported_material.gltf`,
   `pbr_gradient_mapping.gltf`, `ignored_textures.gltf` and `sampler_dedup.gltf` in both `.glb` and `.gltf` (16 files)
@@ -315,9 +375,12 @@ Fixture corpus (`tools/gltf/validate.sh --manifest crates/aztek_host/tests/fixtu
 - Exports in `gltf_export.rs` cover out-of-tree images copied beside the `.gltf` with collision-free relative
   percent-encoded URIs and no absolute source paths, in-tree nested relative image URIs, image/texture/sampler
   deduplication (including shared PNG and JPEG entries and distinct sampler placement), embedded `.glb` PNG/JPEG
-  images, unsupported-format notes, and the `-separateBuffer` sibling `.bin` buffer (default embedded base64 buffer
-  unchanged; ignored for `.glb`).
-
+  images, unsupported-format notes, the `-separateBuffer` sibling `.bin` buffer (default embedded base64 buffer
+  unchanged; ignored for `.glb`), selected transform-only roots/intermediates and omitted unrelated empty branches,
+  camera-only and light-only exports, optics/clipping/range/cone mapping, `KHR_lights_punctual`/`KHR_node_visibility`
+  extension declaration, unsupported light type notes and semantic Z-up basis conversion for cameras, lights and empty
+  nodes. Camera and light fixture imports also exercise perspective/orthographic optics, infinite far planes, source
+  names/extras, default-light-set membership, invalid property warnings and Z-up orientation.
 Exported scene baseline (produced through `crates/aztek_host/examples/run_mel.rs` with a box plus sphere, a
 `standardSurface`, a Z-up export and a skinned/animated arm; validated with `tools/gltf/validate.sh`):
 

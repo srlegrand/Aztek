@@ -1660,6 +1660,37 @@ glTF 2.0 (issue 26): `exportGltf path [objects]`, `-all`, and File > Export All 
   cycle export, base-transform clip export, joint/skin and morph-weight channels, clip diagnostics and `.glb`
   round-trips; updated baseline validator results and gaps are in `tools/gltf/BASELINE.md`.
 
+### glTF scene nodes, cameras and lights round-trip (02/01/2027, #2256)
+
+- `importGltf` keeps the default-scene selection and now reads the selected scene's transform-only nodes, empties and
+  locators, node `extras` (as `gltfExtras`), scene name/extras and `KHR_node_visibility` (setting node visibility).
+  Skipped scenes/nodes and orphan nodes are diagnosed; a file without a default scene still imports every node, with
+  orphan nodes reported. Camera entries import as Aztek camera nodes: perspective `yfov`/`aspectRatio`/clips map to
+  focal length, film back and near/far in centimetres, orthographic `xmag`/`ymag`/clips map to orthographic width,
+  film aspect and clips, names/extras and infinite far clips are kept, and invalid/unsupported cameras or properties
+  are diagnosed and left out or ignored. `KHR_lights_punctual` directional, point and spot lights import as
+  `directionalLight`/`pointLight`/`spotLight` nodes with colour, intensity, inverse-square decay, range in centimetres
+  (`gltfLightRange`), spot cone/penumbra angles from inner/outer angles, names/extras, default-light-set membership and
+  diagnostics for unsupported types, invalid values, directional ranges, unknown properties and bad references.
+  Camera and light node local -Z orientation converts correctly with the Y-up/Z-up basis, and their lengths convert
+  metres to centimetres. `KHR_lights_punctual` and `KHR_node_visibility` are accepted in `extensionsRequired`.
+- `exportGltf` writes selected transform-only roots/empties/locators, selected or child cameras and lights, and
+  intermediate transforms without exporting unrelated empty branches (which are noted). Cameras export as
+  perspective or orthographic glTF cameras with matching optics, clipping and Z-up/Y-up orientation; lights export as
+  `KHR_lights_punctual` directional/point/spot entries with colour, intensity, range metadata, cone angles, names,
+  extras and node extensions. `KHR_lights_punctual` is in `extensionsUsed` only when lights are written and never
+  required; `KHR_node_visibility` is used only for hidden nodes. Unsupported light types (`ambientLight`, `areaLight`,
+  `volumeLight`, Arnold and photometric lights) and lossy light attributes (non-inverse-square decay, dropoff, emit
+  flags) are diagnosed; node/scene extras, camera/light names/extras and camera-only/light-only/empty-only exports are
+  preserved. The result also reports `cameras` and `lights` counts. `-all` still selects top-level objects, excluding
+  the startup cameras; no new flags or UI toggles were added.
+- The synthetic fixture corpus now has 60 assets, adding `scene_nodes_metadata.gltf`, `cameras.gltf`,
+  `lights_punctual.gltf` and `unsupported_scene_properties.gltf`; `ignored_cameras_lights.gltf` now imports its camera
+  and light with no warnings, and `animation_missing_targets.gltf` expectations follow the default-scene filter.
+  `gltf_fixtures.rs` and `gltf_export.rs` check non-vacuous camera optics, light values, extras, visibility, hierarchy,
+  axis/unit conversion, selection rules, invalid diagnostics and `.gltf`/`.glb` round-trips. Baseline validator results
+  and gaps are in `tools/gltf/BASELINE.md`.
+
 ### File browsers that leave Aztek usable (17/11/2026, #109)
 
 The Import, Export All and Export Selection browsers (with their options panels), their Options windows, and now

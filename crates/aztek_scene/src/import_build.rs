@@ -215,6 +215,51 @@ pub struct ImpNode {
     pub parts: Option<Parts>,
     /// A node already in the scene this one is: nothing is made or changed for it.
     pub existing: Option<NodeId>,
+    /// A camera shape under this node's transform.
+    pub camera: Option<ImpCamera>,
+    /// A light shape under this node's transform.
+    pub light: Option<ImpLight>,
+    /// Attributes for a camera or light shape under this node.
+    pub shape_custom: Vec<ImpCustom>,
+    /// Attributes for the node itself (glTF metadata such as extras).
+    pub custom: Vec<ImpCustom>,
+    /// A node visibility from the file, when it says.
+    pub visible: Option<bool>,
+}
+
+/// A camera read from a file, already in the scene's units and axes.
+#[derive(Clone, Debug)]
+pub struct ImpCamera {
+    pub orthographic: bool,
+    /// Millimetres.
+    pub focal_length: f64,
+    /// Inches.
+    pub horizontal_film_aperture: f64,
+    /// Inches.
+    pub vertical_film_aperture: f64,
+    /// Scene units.
+    pub near_clip: f64,
+    /// Scene units; None is an unbounded far clip.
+    pub far_clip: Option<f64>,
+    /// Scene units.
+    pub orthographic_width: f64,
+}
+
+/// A punctual light read from a file, already in the scene's units and axes.
+#[derive(Clone, Debug)]
+pub struct ImpLight {
+    /// directionalLight, pointLight or spotLight.
+    pub ty: String,
+    pub color: [f64; 3],
+    pub intensity: f64,
+    /// 0 none, 1 linear, 2 quadratic, 3 cubic.
+    pub decay_rate: i64,
+    /// Degrees, for a spot light.
+    pub cone_angle: f64,
+    /// Degrees, for a spot light.
+    pub penumbra_angle: f64,
+    /// Distance cutoff in scene units, when the file has one.
+    pub range: Option<f64>,
 }
 
 /// A skin: the mesh node, its influences (node indices) with their bind pre-matrices, the mesh's world matrix at bind,
@@ -686,6 +731,13 @@ fn make_material(s: &mut Session, im: &ImpMaterial, files: &mut HashMap<i64, Str
     Ok(name)
 }
 
+fn set_named(g: &mut Graph, id: NodeId, name: &str, v: PlugValue) -> Result<(), CommandError> {
+    if let Some(i) = g.node(id).and_then(|n| n.ty().attr_index(name)) {
+        g.set_value(PlugRef::new(id, i as i32), v)?;
+    }
+    Ok(())
+}
+
 thread_local! {
     /// The node each ImpNode of the last build_all became, in the same order, for an importer that adds to them after
     /// (FBX animation).
@@ -724,23 +776,69 @@ pub fn build_all(s: &mut Session, nodes: Vec<ImpNode>, materials: Vec<ImpMateria
         let g = &mut s.graph;
         // In the current namespace (a reference's, as it loads) as everything else made lands there.
         let wanted = if g.current_namespace.is_empty() || wanted.contains(':') { wanted } else { format!("{}:{wanted}", g.current_namespace) };
-        let id = match &n.mesh {
-            Some(m) => {
-                // Names as the file has them: unique among their siblings, as the reference keeps a file's names.
-                let xf = g.create_node(&transform, &wanted, parent, false)?;
-                let shape_type = crate::node::types::find("mesh").expect("mesh");
-                let sh_name = crate::dag::shape_name(g.node(xf).unwrap().name());
-                let shape = g.create_node(&shape_type, &sh_name, xf, false)?;
-                let (mesh, made) = mesh_of(m);
-                faces_made[k] = made;
-                g.set_value(PlugRef::new(shape, MeshNode::IN_MESH as i32), PlugValue::Mesh(Some(Arc::new(mesh))))?;
-                xf
+        let base_type = if n.mesh.is_some() || !n.joint { &transform } else { &joint };
+        let id = g.create_node(base_type, &wanted, parent, false)?;
+        let mut metadata_shapes: Vec<NodeId> = Vec::new();
+        if let Some(m) = &n.mesh {
+            let shape_type = crate::node::types::find("mesh").expect("mesh");
+            let sh_name = crate::dag::shape_name(g.node(id).unwrap().name());
+            let shape = g.create_node(&shape_type, &sh_name, id, false)?;
+            let (mesh, made) = mesh_of(m);
+            faces_made[k] = made;
+            g.set_value(PlugRef::new(shape, MeshNode::IN_MESH as i32), PlugValue::Mesh(Some(Arc::new(mesh))))?;
+        }
+        if let Some(cam) = &n.camera {
+            let cam_type = crate::node::types::find("camera").expect("camera");
+            let sh_name = crate::dag::shape_name(g.node(id).unwrap().name());
+            let shape = g.create_node(&cam_type, &sh_name, id, false)?;
+            set_named(g, shape, "orthographic", PlugValue::Bool(cam.orthographic))?;
+            set_named(g, shape, "focalLength", PlugValue::Float(cam.focal_length))?;
+            set_named(g, shape, "horizontalFilmAperture", PlugValue::Float(cam.horizontal_film_aperture))?;
+            set_named(g, shape, "verticalFilmAperture", PlugValue::Float(cam.vertical_film_aperture))?;
+            set_named(g, shape, "nearClipPlane", PlugValue::Float(cam.near_clip))?;
+            if let Some(far) = cam.far_clip {
+                set_named(g, shape, "farClipPlane", PlugValue::Float(far))?;
             }
-            None => g.create_node(if n.joint { &joint } else { &transform }, &wanted, parent, false)?,
-        };
+            set_named(g, shape, "orthographicWidth", PlugValue::Float(cam.orthographic_width))?;
+            set_named(g, shape, "filmFit", PlugValue::Float(1.0))?;
+            metadata_shapes.push(shape);
+        }
+        if let Some(light) = &n.light {
+            let light_type = crate::node::types::find(&light.ty).ok_or_else(|| CommandError::new(format!("import: unknown light type {}", light.ty)))?;
+            let sh_name = crate::dag::shape_name(g.node(id).unwrap().name());
+            let shape = g.create_node(&light_type, &sh_name, id, false)?;
+            set_named(g, shape, "color", PlugValue::Vec3(DVec3::from_array(light.color)))?;
+            set_named(g, shape, "intensity", PlugValue::Float(light.intensity))?;
+            set_named(g, shape, "decayRate", PlugValue::Int(light.decay_rate))?;
+            if light.ty == "spotLight" {
+                set_named(g, shape, "coneAngle", PlugValue::Float(light.cone_angle.to_radians()))?;
+                set_named(g, shape, "penumbraAngle", PlugValue::Float(light.penumbra_angle.to_radians()))?;
+            }
+            metadata_shapes.push(shape);
+        }
         ids[k] = id;
         let path = s.graph.path(id);
         place_node(s, &path, n)?;
+        if let Some(visible) = n.visible {
+            set_named(&mut s.graph, id, "visibility", PlugValue::Bool(visible))?;
+        }
+        for c in &n.custom {
+            apply_custom(s, &path, c)?;
+        }
+        if let Some(light) = &n.light {
+            if light.ty != "directionalLight" && light.ty != "pointLight" && light.ty != "spotLight" {
+                return Err(CommandError::new(format!("import: unknown light type {}", light.ty)));
+            }
+            crate::lights::set_illuminates_by_default(&mut s.graph, id, true)?;
+        }
+        if !n.shape_custom.is_empty() {
+            for shape in metadata_shapes {
+                let shape_path = s.graph.path(shape);
+                for c in &n.shape_custom {
+                    apply_custom(s, &shape_path, c)?;
+                }
+            }
+        }
     }
     // File nodes for resources loaded ahead of material channel binding share the material file-node map.
     let mut files: HashMap<i64, String> = HashMap::new();

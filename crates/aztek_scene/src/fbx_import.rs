@@ -794,7 +794,7 @@ pub fn import(s: &mut Session, path: &str) -> CmdResult {
         }
         node_of.insert(id, nodes.len());
         parts_of.push(parts.clone());
-        nodes.push(ImpNode { name: m.label(), parent: None, joint, matrix, mesh, parts: use_parts.then_some(parts), existing: None });
+        nodes.push(ImpNode { name: m.label(), parent: None, joint, matrix, mesh, parts: use_parts.then_some(parts), existing: None, camera: None, light: None, shape_custom: Vec::new(), custom: Vec::new(), visible: None });
     }
     // Parents by the nodes' own order.
     for (mk, m) in models.iter().enumerate() {

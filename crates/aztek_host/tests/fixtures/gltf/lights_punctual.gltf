@@ -1,0 +1,127 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "Aztek glTF fixture generator"
+  },
+  "extensionsUsed": [
+    "KHR_lights_punctual"
+  ],
+  "extensionsRequired": [
+    "KHR_lights_punctual"
+  ],
+  "extensions": {
+    "KHR_lights_punctual": {
+      "lights": [
+        {
+          "name": "sun",
+          "type": "directional",
+          "color": [
+            1.0,
+            0.95,
+            0.9
+          ],
+          "intensity": 2.5,
+          "extras": {
+            "role": "key"
+          }
+        },
+        {
+          "name": "bulb",
+          "type": "point",
+          "color": [
+            0.8,
+            0.9,
+            1.0
+          ],
+          "intensity": 100.0,
+          "range": 10.0
+        },
+        {
+          "name": "cone",
+          "type": "spot",
+          "color": [
+            1.0,
+            0.5,
+            0.25
+          ],
+          "intensity": 50.0,
+          "range": 20.0,
+          "spot": {
+            "innerConeAngle": 0.3,
+            "outerConeAngle": 0.6
+          },
+          "extras": {
+            "tag": "spot"
+          }
+        }
+      ]
+    }
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "name": "Lights",
+      "nodes": [
+        0,
+        1,
+        2
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "sun_node",
+      "extensions": {
+        "KHR_lights_punctual": {
+          "light": 0
+        }
+      },
+      "rotation": [
+        0.3826834,
+        0.0,
+        0.0,
+        0.9238795
+      ],
+      "translation": [
+        0.0,
+        10.0,
+        0.0
+      ]
+    },
+    {
+      "name": "bulb_node",
+      "extensions": {
+        "KHR_lights_punctual": {
+          "light": 1
+        }
+      },
+      "translation": [
+        2.0,
+        -1.0,
+        4.0
+      ],
+      "extras": {
+        "nodeLight": true
+      }
+    },
+    {
+      "name": "cone_node",
+      "extensions": {
+        "KHR_lights_punctual": {
+          "light": 2
+        }
+      },
+      "translation": [
+        0.0,
+        3.0,
+        0.0
+      ],
+      "rotation": [
+        0.258819,
+        0.0,
+        0.0,
+        0.9659258
+      ]
+    }
+  ]
+}

@@ -17,6 +17,9 @@ fn glb(path: &std::path::Path) -> (Value, Vec<u8>) {
     assert_eq!(n % 4, 0);
     let doc: Value = serde_json::from_slice(&raw[20..20 + n]).unwrap();
     let at = 20 + n;
+    if at == raw.len() {
+        return (doc, Vec::new());
+    }
     let m = word(at);
     assert_eq!(&raw[at + 4..at + 8], b"BIN\0");
     assert_eq!(at + 8 + m, raw.len());
@@ -155,7 +158,12 @@ fn a_hierarchy_goes_out_in_metres_with_its_materials_and_uv_sets() {
     assert_eq!(text["nodes"].as_array().unwrap().iter().find(|n| n["name"] == "box").unwrap()["translation"], json!([3.0, 0.0, 0.0]));
 
     assert!(c.mel_checked(&format!("select -cl; exportGltf \"{}\";", at("none.glb"))).is_err());
-    assert!(c.mel_checked(&format!("exportGltf \"{}\" shotCam;", at("none.glb"))).is_err(), "a camera alone is nothing to write");
+    let cam_only = c.mel_checked(&format!("exportGltf \"{}\" shotCam;", at("cam_only.glb"))).unwrap();
+    assert_eq!(cam_only["meshes"], json!(0), "{cam_only}");
+    assert_eq!(cam_only["cameras"], json!(1), "{cam_only}");
+    let (cam_doc, _) = glb(&dir.join("cam_only.glb"));
+    assert_eq!(cam_doc["nodes"][0]["name"], json!("shotCam"), "{cam_doc}");
+    assert_eq!(cam_doc["cameras"][0]["type"], json!("perspective"), "{cam_doc}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -1586,5 +1594,239 @@ fn clip_export_uses_base_transform_for_channels_a_take_does_not_animate() {
     let s = &interp["samplers"][scale_ch["sampler"].as_u64().unwrap() as usize];
     let scale_vals = floats(&exported, &bin, s["output"].as_u64().unwrap() as usize);
     assert!((scale_vals[0] - 1.0).abs() < 1e-5 && (scale_vals[3 * 12] - 2.125).abs() < 1e-4, "{scale_vals:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn number_list(v: &Value) -> Vec<f64> {
+    match v {
+        Value::Array(items) => items.iter().map(|x| x.as_f64().unwrap_or_else(|| panic!("expected a number: {x}"))).collect(),
+        Value::Number(x) => vec![x.as_f64().unwrap()],
+        other => panic!("expected a number or array: {other}"),
+    }
+}
+
+fn close_all(a: &[f64], b: &[f64], eps: f64) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x - y).abs() < eps)
+}
+
+fn read_json(path: &Path) -> Value {
+    serde_json::from_slice(&std::fs::read(path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()))).unwrap()
+}
+
+#[test]
+fn transform_only_nodes_intermediates_and_top_level_empties_export() {
+    let dir = std::env::temp_dir().join(format!("aztek_gltf_nodes_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let at = |name: &str| dir.join(name);
+    let mut c = Core::new();
+    c.mel("group -em -n rig; polyCube -n box; parent box rig; group -em -n emptyChild; parent emptyChild rig; group -em -n nestedEmpty; parent nestedEmpty emptyChild; setAttr emptyChild.translate -type double3 10 20 30; group -em -n unrelatedTop; spaceLocator -n marker; parent marker rig;");
+
+    // Only rig is asked for: the mesh branch exports and unrelated empty branches are omitted with one note each.
+    let r = c.mel_checked(&format!("exportGltf -materials false {} rig;", support::mel_path(&at("rig.gltf")))).unwrap();
+    assert_eq!(r["nodes"], json!(2), "{r}");
+    assert_eq!(r["meshes"], json!(1), "{r}");
+    let notes = strings(&r["notes"]);
+    assert!(notes.iter().any(|n| n == "emptyChild: has no meshes, cameras or lights under it, so it was left out"), "{notes:?}");
+    assert!(notes.iter().any(|n| n == "marker: has no meshes, cameras or lights under it, so it was left out"), "{notes:?}");
+    let doc = read_json(&at("rig.gltf"));
+    let nodes = doc["nodes"].as_array().unwrap();
+    assert!(nodes.iter().all(|n| n["name"] != "emptyChild" && n["name"] != "nestedEmpty" && n["name"] != "marker" && n["name"] != "unrelatedTop"));
+    let rig = node_named(&doc, "rig");
+    let child_names: Vec<&str> = rig["children"].as_array().unwrap().iter().map(|i| nodes[i.as_u64().unwrap() as usize]["name"].as_str().unwrap()).collect();
+    assert_eq!(child_names, ["box"]);
+
+    // Selected intermediate and transform-only nodes export with their hierarchy and no omitted notes.
+    let r = c
+        .mel_checked(&format!("exportGltf -materials false {} rig emptyChild nestedEmpty marker;", support::mel_path(&at("hierarchy.gltf"))))
+        .unwrap();
+    assert_eq!(r["nodes"], json!(5), "{r}");
+    assert_eq!(r["meshes"], json!(1), "{r}");
+    assert_eq!(r["notes"], json!([]), "{r}");
+    let doc = read_json(&at("hierarchy.gltf"));
+    let nodes = doc["nodes"].as_array().unwrap();
+    let rig = node_named(&doc, "rig");
+    let rig_children: Vec<&str> = rig["children"].as_array().unwrap().iter().map(|i| nodes[i.as_u64().unwrap() as usize]["name"].as_str().unwrap()).collect();
+    assert_eq!(rig_children, ["box", "emptyChild", "marker"]);
+    let empty_child = node_named(&doc, "emptyChild");
+    assert!(close(triple(&empty_child["translation"]), [0.1, 0.2, 0.3]), "{}", empty_child["translation"]);
+    let nested = &nodes[empty_child["children"][0].as_u64().unwrap() as usize];
+    assert_eq!(nested["name"], json!("nestedEmpty"));
+    assert!(node_named(&doc, "marker").get("mesh").is_none());
+
+    // A selected empty root alone exports as a transform node, with the unselected empty branch still noted.
+    let r = c.mel_checked(&format!("exportGltf -materials false {} emptyChild;", support::mel_path(&at("empty.gltf")))).unwrap();
+    assert_eq!(r["nodes"], json!(1), "{r}");
+    assert_eq!(r["meshes"], json!(0), "{r}");
+    assert_eq!(r["notes"], json!(["nestedEmpty: has no meshes, cameras or lights under it, so it was left out"]), "{r}");
+    let doc = read_json(&at("empty.gltf"));
+    assert!(doc.get("meshes").is_none() && doc.get("buffers").is_none(), "{doc}");
+    let only = &doc["nodes"][0];
+    assert_eq!(only["name"], json!("emptyChild"));
+    assert!(close(triple(&only["translation"]), [0.1, 0.2, 0.3]));
+
+    // A selected locator exports its transform as an empty node.
+    let r = c.mel_checked(&format!("exportGltf -materials false {} marker;", support::mel_path(&at("marker.gltf")))).unwrap();
+    assert_eq!(r["nodes"], json!(1), "{r}");
+    assert_eq!(r["meshes"], json!(0), "{r}");
+    assert_eq!(read_json(&at("marker.gltf"))["nodes"][0]["name"], json!("marker"));
+
+    // -all writes top-level empties and meshes but not the startup cameras.
+    let r = c.mel_checked(&format!("exportGltf -materials false -all {};", support::mel_path(&at("all.gltf")))).unwrap();
+    let doc = read_json(&at("all.gltf"));
+    let names: Vec<&str> = doc["nodes"].as_array().unwrap().iter().map(|n| n["name"].as_str().unwrap()).collect();
+    assert!(names.contains(&"rig") && names.contains(&"unrelatedTop") && names.contains(&"box"), "{names:?}");
+    assert!(names.iter().all(|n| !matches!(*n, "persp" | "top" | "front" | "side")), "{names:?}");
+    assert_eq!(r["meshes"], json!(1), "{r}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn aztek_cameras_and_lights_export_optics_range_and_extensions() {
+    let dir = std::env::temp_dir().join(format!("aztek_gltf_cam_light_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let at = |name: &str| dir.join(name);
+    let mut c = Core::new();
+    c.mel_checked("camera -n wide -fl 50 -hfa 1.5 -vfa 1.0 -ncp 0.5 -fcp 5000;").unwrap();
+    c.mel_checked("setAttr wide.translate -type double3 100 200 -300; setAttr wide.rotate -type double3 0 30 0;").unwrap();
+    c.mel_checked("camera -n orthoCam -o on -ow 800 -ncp 1 -fcp 10000;").unwrap();
+    c.mel_checked("directionalLight -n sun -rgb 1 0.5 0.25 -intensity 3;").unwrap();
+    c.mel_checked("setAttr sun.rotate -type double3 -45 30 0;").unwrap();
+    c.mel_checked("pointLight -n bulb -rgb 0.2 0.4 0.8 -intensity 7;").unwrap();
+    c.mel_checked("setAttr bulb.translate -type double3 100 -200 300; setAttr bulbShape.decayRate 2;").unwrap();
+    c.mel_checked("addAttr -ln gltfLightRange -at double bulbShape; setAttr bulbShape.gltfLightRange 500;").unwrap();
+    c.mel_checked("spotLight -n cone -intensity 9 -coneAngle 30 -penumbra 10;").unwrap();
+    c.mel_checked("setAttr cone.translate -type double3 0 100 0; setAttr cone.rotate -type double3 20 0 0; setAttr coneShape.decayRate 2;").unwrap();
+    c.mel_checked("ambientLight -n ambient; shadingNode -asLight areaLight -n area;").unwrap();
+
+    // A camera alone writes no geometry and no extensions.
+    let r = c.mel_checked(&format!("exportGltf -materials false {} wide;", support::mel_path(&at("wide.gltf")))).unwrap();
+    assert_eq!(r["cameras"], json!(1), "{r}");
+    assert_eq!(r["lights"], json!(0), "{r}");
+    assert_eq!(r["meshes"], json!(0), "{r}");
+    assert_eq!(r["notes"], json!([]), "{r}");
+    let doc = read_json(&at("wide.gltf"));
+    assert!(doc.get("extensionsUsed").is_none() && doc.get("extensions").is_none(), "{doc}");
+    assert!(doc.get("meshes").is_none() && doc.get("buffers").is_none(), "{doc}");
+    let cam = &doc["cameras"][0];
+    assert_eq!(cam["name"], json!("wide"));
+    assert_eq!(cam["type"], json!("perspective"));
+    let want_yfov = 2.0 * (1.0_f64 * 25.4 * 0.5 / 50.0).atan();
+    assert!(close_all(&number_list(&cam["perspective"]["yfov"]), &[want_yfov], 1e-6), "{cam}");
+    assert!(close_all(&number_list(&cam["perspective"]["aspectRatio"]), &[1.5], 1e-6), "{cam}");
+    assert!(close_all(&number_list(&cam["perspective"]["znear"]), &[0.005], 1e-7), "{cam}");
+    assert!(close_all(&number_list(&cam["perspective"]["zfar"]), &[50.0], 1e-5), "{cam}");
+    let wnode = &doc["nodes"][0];
+    assert!(close(triple(&wnode["translation"]), [1.0, 2.0, -3.0]), "{}", wnode["translation"]);
+    let half = 15_f64.to_radians();
+    let want_q = [0.0, half.sin(), 0.0, half.cos()];
+    assert!(close_all(&number_list(&wnode["rotation"]), &want_q, 1e-6), "{}", wnode["rotation"]);
+
+    let r = c
+        .mel_checked(&format!("exportGltf -materials false {} wide orthoCam sun bulb cone ambient area;", support::mel_path(&at("all.gltf"))))
+        .unwrap();
+    assert_eq!(r["cameras"], json!(2), "{r}");
+    assert_eq!(r["lights"], json!(3), "{r}");
+    assert_eq!(r["meshes"], json!(0), "{r}");
+    let notes = strings(&r["notes"]);
+    assert!(notes.iter().any(|n| n == "ambient: a ambientLight light is not supported by KHR_lights_punctual, so it was left out"), "{notes:?}");
+    assert!(notes.iter().any(|n| n == "area: a areaLight light is not supported by KHR_lights_punctual, so it was left out"), "{notes:?}");
+    assert_eq!(notes.len(), 2, "no lossy notes for the supported lights: {notes:?}");
+    let doc = read_json(&at("all.gltf"));
+    assert_eq!(doc["extensionsUsed"], json!(["KHR_lights_punctual"]));
+    assert!(doc.get("extensionsRequired").is_none());
+    let cams = doc["cameras"].as_array().unwrap();
+    let ortho = cams.iter().find(|c| c["name"] == "orthoCam").unwrap();
+    assert_eq!(ortho["type"], json!("orthographic"));
+    assert!(close_all(&number_list(&ortho["orthographic"]["xmag"]), &[4.0], 1e-5), "{ortho}");
+    let film_aspect = 1.41732 / 0.94488;
+    assert!(close_all(&number_list(&ortho["orthographic"]["ymag"]), &[4.0 / film_aspect], 1e-4), "{ortho}");
+    assert!(close_all(&number_list(&ortho["orthographic"]["znear"]), &[0.01], 1e-6), "{ortho}");
+    assert!(close_all(&number_list(&ortho["orthographic"]["zfar"]), &[100.0], 1e-4), "{ortho}");
+    let lights = doc["extensions"]["KHR_lights_punctual"]["lights"].as_array().unwrap();
+    assert_eq!(lights.len(), 3);
+    let light = |name: &str| lights.iter().find(|l| l["name"] == name).unwrap_or_else(|| panic!("no light {name}"));
+    let sun = light("sun");
+    assert_eq!(sun["type"], json!("directional"));
+    assert!(close_all(&number_list(&sun["color"]), &[1.0, 0.5, 0.25], 1e-6));
+    assert!(close_all(&number_list(&sun["intensity"]), &[3.0], 1e-6));
+    assert!(sun.get("range").is_none());
+    let bulb = light("bulb");
+    assert_eq!(bulb["type"], json!("point"));
+    assert!(close_all(&number_list(&bulb["color"]), &[0.2, 0.4, 0.8], 1e-6));
+    assert!(close_all(&number_list(&bulb["intensity"]), &[7.0], 1e-6));
+    assert!(close_all(&number_list(&bulb["range"]), &[5.0], 1e-6));
+    let cone = light("cone");
+    assert_eq!(cone["type"], json!("spot"));
+    assert!(close_all(&number_list(&cone["intensity"]), &[9.0], 1e-6));
+    assert!(close_all(&number_list(&cone["spot"]["innerConeAngle"]), &[15.0_f64.to_radians()], 1e-6), "{cone}");
+    assert!(close_all(&number_list(&cone["spot"]["outerConeAngle"]), &[25.0_f64.to_radians()], 1e-6), "{cone}");
+    for (node_name, light_name) in [("sun", "sun"), ("bulb", "bulb"), ("cone", "cone")] {
+        let node = node_named(&doc, node_name);
+        let i = node["extensions"]["KHR_lights_punctual"]["light"].as_u64().unwrap() as usize;
+        assert_eq!(lights[i]["name"], json!(light_name));
+    }
+    assert!(close(triple(&node_named(&doc, "bulb")["translation"]), [1.0, -2.0, 3.0]));
+    assert!(close(triple(&node_named(&doc, "cone")["translation"]), [0.0, 1.0, 0.0]));
+    assert_eq!(doc["nodes"].as_array().unwrap().len(), 7, "unsupported light transforms are still selected empty nodes: {}", doc["nodes"]);
+
+    // A light from the viewport's default set with its default decay writes the lossy decay note.
+    let r = c.mel_checked(&format!("exportGltf -materials false {} bulb cone;", support::mel_path(&at("lights.gltf")))).unwrap();
+    assert_eq!(r["notes"], json!([]), "{r}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn cameras_lights_and_empty_nodes_convert_basis_on_z_up_export() {
+    use glam::{DQuat, DVec3};
+    let dir = std::env::temp_dir().join(format!("aztek_gltf_zup_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut c = Core::new();
+    c.mel("upAxis -ax z;");
+    c.mel("group -em -n emptyRoot; setAttr emptyRoot.translate -type double3 100 200 300;");
+    c.mel("camera -n sceneCam; setAttr sceneCam.translate -type double3 100 200 300;");
+    c.mel("directionalLight -n sceneSun; setAttr sceneSun.translate -type double3 100 200 300;");
+    let out = dir.join("zup.gltf");
+    let r = c.mel_checked(&format!("exportGltf -materials false {} emptyRoot sceneCam sceneSun;", support::mel_path(&out))).unwrap();
+    assert_eq!(r["cameras"], json!(1), "{r}");
+    assert_eq!(r["lights"], json!(1), "{r}");
+    let doc = read_json(&out);
+    let empty = node_named(&doc, "emptyRoot");
+    assert!(empty.get("rotation").is_none(), "an ordinary empty keeps its identity orientation: {empty}");
+    assert!(close(triple(&empty["translation"]), [1.0, 3.0, -2.0]), "{}", empty["translation"]);
+    // Camera and directional light local -Z is semantic: the basis change turns it to file -Y in a Y-up file.
+    for name in ["sceneCam", "sceneSun"] {
+        let node = node_named(&doc, name);
+        assert!(close(triple(&node["translation"]), [1.0, 3.0, -2.0]), "{name}: {}", node["translation"]);
+        let q = number_list(&node["rotation"]);
+        let q = DQuat::from_xyzw(q[0], q[1], q[2], q[3]);
+        let dir = q * DVec3::new(0.0, 0.0, -1.0);
+        assert!((dir - DVec3::new(0.0, -1.0, 0.0)).length() < 1e-6, "{name} direction {dir:?}");
+    }
+    assert_eq!(doc["cameras"][0]["name"], json!("sceneCam"));
+    assert_eq!(doc["extensions"]["KHR_lights_punctual"]["lights"][0]["name"], json!("sceneSun"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_top_level_node_with_mesh_camera_and_light_exports_all_three() {
+    let dir = std::env::temp_dir().join(format!("aztek_gltf_combined_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let out = dir.join("combined.gltf");
+    let mut c = Core::new();
+    c.mel_checked("polyCube -n hero; createNode camera -n heroCamShape -p hero; createNode pointLight -n heroLightShape -p hero; setAttr heroLightShape.decayRate 2;").unwrap();
+    let r = c.mel_checked(&format!("exportGltf -materials false {} hero;", support::mel_path(&out))).unwrap();
+    assert_eq!(r["nodes"], json!(1), "{r}");
+    assert_eq!(r["meshes"], json!(1), "{r}");
+    assert_eq!(r["cameras"], json!(1), "{r}");
+    assert_eq!(r["lights"], json!(1), "{r}");
+    assert_eq!(r["notes"], json!([]), "{r}");
+    let doc = read_json(&out);
+    let node = &doc["nodes"][0];
+    assert_eq!(node["name"], json!("hero"));
+    assert!(node.get("mesh").is_some() && node.get("camera").is_some(), "{node}");
+    assert_eq!(node["extensions"]["KHR_lights_punctual"]["light"], json!(0));
+    assert_eq!(doc["cameras"][0]["type"], json!("perspective"));
+    assert_eq!(doc["extensions"]["KHR_lights_punctual"]["lights"][0]["type"], json!("point"));
+    assert_eq!(doc["extensionsUsed"], json!(["KHR_lights_punctual"]));
     let _ = std::fs::remove_dir_all(&dir);
 }
