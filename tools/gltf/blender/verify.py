@@ -1,0 +1,920 @@
+#!/usr/bin/env python3
+"""Checks the scene manifests, raw glTF inspections and validator reports produced by the Blender glTF harness.
+
+Modes:
+  source                 Compare generator source report with the manifest scenes and source checks.
+  import                 Compare Aztek import report, top nodes, warnings and hard edge counts with a fixture entry.
+  export                 Compare Aztek export report, Blender import report and raw glTF inspection with an export case.
+  validator-fixtures     Check a validate.sh --json --manifest fixture report against manifest expectations.
+  validator-exports      Check a validate.sh --json file report for an export case against manifest expectations.
+  validator-summary      Check a validate.sh --json --manifest report outcome/counts without strict info codes.
+
+Exit status: 0 when every check passes, 1 when any check fails, 2 for usage or unreadable inputs.
+"""
+
+import argparse
+import json
+import os
+import sys
+
+MATRIX_TOL = 5e-4
+BOUNDS_TOL = 1e-3
+MATERIAL_TOL = 1e-4
+UV_TOL = 1e-3
+COLOR_TOL = 0.005
+NORMAL_TOL = 2e-3
+WEIGHT_TOL = 2e-3
+POSITION_TOL = 3e-3
+MORPH_TOL = 2e-3
+MORPH_WEIGHT_TOL = 1e-3
+
+
+def load_json(path):
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            return json.load(handle)
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"verify.py: cannot read {path}: {exc}")
+
+
+class Checker:
+    def __init__(self):
+        self.failures = []
+        self.checks = 0
+
+    def check(self, ok, message):
+        self.checks += 1
+        if ok:
+            print(f"PASS {message}")
+        else:
+            print(f"FAIL {message}")
+            self.failures.append(message)
+
+    def close(self, summary):
+        print(f"{summary}: {self.checks} checks, {len(self.failures)} failed.")
+        return 1 if self.failures else 0
+
+
+def close(a, b, tol):
+    return abs(float(a) - float(b)) <= tol
+
+
+def scaled_matrix(matrix, unit_scale):
+    values = [float(item) for item in matrix]
+    for index in (12, 13, 14):
+        values[index] *= unit_scale
+    return values
+
+
+def scaled_bounds(bounds, unit_scale):
+    return {
+        "min": [float(item) * unit_scale for item in bounds["min"]],
+        "max": [float(item) * unit_scale for item in bounds["max"]],
+    }
+
+
+def compare_rows(checker, label, expected_rows, actual_rows, width, tol):
+    if len(expected_rows) != len(actual_rows):
+        checker.check(False, f"{label}: {len(actual_rows)} unique row(s) match {len(expected_rows)}")
+        return
+    mismatch = None
+    for expected, actual in zip(expected_rows, actual_rows):
+        if len(actual) < width or any(not close(expected[i], actual[i], tol) for i in range(width)):
+            mismatch = (expected, actual)
+            break
+    checker.check(mismatch is None, f"{label}: {len(actual_rows)} unique row(s) match within {tol}")
+    if mismatch is not None:
+        print(f"  detail {label}: expected {mismatch[0]} got {mismatch[1]}")
+
+
+def scaled_rows(rows, unit_scale):
+    return sorted({
+        tuple(round(float(value) * unit_scale, 5) for value in row)
+        for row in rows
+    })
+
+
+def bounds_ok(want, got, unit_scale, tol=BOUNDS_TOL):
+    if want is None or got is None:
+        return want is None and got is None
+    got_scaled = scaled_bounds(got, unit_scale)
+    return all(close(got_scaled[edge][i], want[edge][i], tol) for edge in ("min", "max") for i in range(3))
+
+
+def compare_morph(checker, label, want_morph, got_morph, unit_scale):
+    if want_morph is None:
+        return
+    if got_morph is None:
+        checker.check(False, f"{label}: morph data missing")
+        return
+    want_targets = want_morph.get("targets", [])
+    got_targets = got_morph.get("targets", [])
+    checker.check(
+        len(got_targets) == len(want_targets),
+        f"{label}: morph target count {len(got_targets)} is {len(want_targets)}",
+    )
+    for index, want in enumerate(want_targets):
+        if index >= len(got_targets):
+            continue
+        got = got_targets[index]
+        target_label = f"{label}/morph target {index} ({want.get('name')})"
+        checker.check(
+            got.get("name") == want.get("name"),
+            f"{target_label}: name {got.get('name')!r} is {want.get('name')!r}",
+        )
+        weight = got.get("weight")
+        checker.check(
+            weight is not None and close(weight, want.get("weight", 0.0), MORPH_WEIGHT_TOL),
+            f"{target_label}: weight {weight} is {want.get('weight')}",
+        )
+        compare_rows(
+            checker,
+            f"{target_label}/deltas",
+            want.get("deltas", []),
+            scaled_rows(got.get("deltas", []), unit_scale),
+            3,
+            MORPH_TOL,
+        )
+        bounds = got.get("bounds")
+        checker.check(
+            bounds_ok(want.get("bounds"), bounds, unit_scale),
+            f"{target_label}: world bounds match in metres (tolerance {BOUNDS_TOL})",
+        )
+        if not bounds_ok(want.get("bounds"), bounds, unit_scale):
+            print(f"  detail {target_label}: bounds got {bounds} want {want.get('bounds')}")
+
+
+def compare_mesh_attributes(checker, label, want_mesh, got_mesh):
+    if "uv_values" in want_mesh:
+        want_uvs = want_mesh["uv_values"]
+        got_uvs = got_mesh.get("uv_values") or []
+        if len(want_uvs) != len(got_uvs):
+            checker.check(False, f"{label}: {len(got_uvs)} UV value set(s) match {len(want_uvs)}")
+        else:
+            for index, (want, got) in enumerate(zip(want_uvs, got_uvs)):
+                compare_rows(checker, f"{label}/UV{index}", want, got, 2, UV_TOL)
+    if "colors" in want_mesh:
+        want_colors = want_mesh["colors"]
+        got_colors = got_mesh.get("colors") or []
+        if len(want_colors) != len(got_colors):
+            checker.check(False, f"{label}: {len(got_colors)} colour set(s) match {len(want_colors)}")
+        else:
+            for index, (want, got) in enumerate(zip(want_colors, got_colors)):
+                compare_rows(checker, f"{label}/COLOR{index}", want, got, 4, COLOR_TOL)
+    if "normals" in want_mesh:
+        compare_rows(checker, f"{label}/NORMAL", want_mesh["normals"], got_mesh.get("normals") or [], 3, NORMAL_TOL)
+
+
+def is_mesh_entry(entry):
+    return entry.get("mesh") is not None
+
+
+def compare_scene(checker, label, expected_scene, actual_report, unit_scale, expected_materials=None, compare_parent=True, ignore_missing_armatures=False):
+    expected_objects = {item["name"]: item for item in expected_scene["objects"]}
+    actual_objects = {item["name"]: item for item in actual_report.get("objects", [])}
+    armatures = set(actual_report.get("armatures", []))
+    if ignore_missing_armatures:
+        actual_objects = {name: item for name, item in actual_objects.items() if name in expected_objects or name not in armatures}
+    checker.check(
+        set(actual_objects) == set(expected_objects),
+        f"{label}: objects {sorted(actual_objects)} match expected {sorted(expected_objects)}",
+    )
+    for name in sorted(expected_objects):
+        want = expected_objects[name]
+        got = actual_objects.get(name)
+        if got is None:
+            continue
+        checker.check(got.get("type") == want["type"], f"{label}/{name}: type {got.get('type')!r} is {want['type']!r}")
+        if compare_parent:
+            parent_ok = got.get("parent") == want["parent"]
+            armature_parent = (
+                ignore_missing_armatures
+                and want["parent"] is None
+                and got.get("parent") in armatures
+                and is_mesh_entry(got)
+            )
+            checker.check(
+                parent_ok or armature_parent,
+                f"{label}/{name}: parent {got.get('parent')!r} is {want['parent']!r}"
+                + (" (Blender armature parent)" if armature_parent and not parent_ok else ""),
+            )
+        got_matrix = scaled_matrix(got.get("world_matrix", []), unit_scale)
+        matrix_ok = len(got_matrix) == 16 and len(want["world_matrix"]) == 16 and all(
+            close(got_matrix[i], want["world_matrix"][i], MATRIX_TOL) for i in range(16)
+        )
+        checker.check(matrix_ok, f"{label}/{name}: world matrix matches in metres (tolerance {MATRIX_TOL})")
+        if not matrix_ok and len(got_matrix) == 16:
+            diffs = [abs(got_matrix[i] - want["world_matrix"][i]) for i in range(16)]
+            print(f"  detail {label}/{name}: max matrix difference {max(diffs):.6g}")
+        if want["bounds"] is None:
+            checker.check(got.get("bounds") is None, f"{label}/{name}: no bounds expected")
+        else:
+            got_bounds = got.get("bounds")
+            if got_bounds is None:
+                checker.check(False, f"{label}/{name}: bounds missing")
+            else:
+                got_bounds = scaled_bounds(got_bounds, unit_scale)
+                bounds_ok = all(
+                    close(got_bounds[edge][i], want["bounds"][edge][i], BOUNDS_TOL)
+                    for edge in ("min", "max")
+                    for i in range(3)
+                )
+                checker.check(bounds_ok, f"{label}/{name}: world bounds match in metres (tolerance {BOUNDS_TOL})")
+                if not bounds_ok:
+                    print(f"  detail {label}/{name}: bounds got {got_bounds} want {want['bounds']}")
+            if "rest_bounds" in want and want["rest_bounds"] is not None:
+                got_rest = got.get("rest_bounds")
+                if got_rest is None:
+                    checker.check(False, f"{label}/{name}: rest bounds missing")
+                else:
+                    got_rest = scaled_bounds(got_rest, unit_scale)
+                    rest_ok = all(
+                        close(got_rest[edge][i], want["rest_bounds"][edge][i], BOUNDS_TOL)
+                        for edge in ("min", "max")
+                        for i in range(3)
+                    )
+                    checker.check(rest_ok, f"{label}/{name}: rest bounds match in metres (tolerance {BOUNDS_TOL})")
+                    if not rest_ok:
+                        print(f"  detail {label}/{name}: rest bounds got {got_rest} want {want['rest_bounds']}")
+        if want["mesh"] is None:
+            checker.check(got.get("mesh") is None, f"{label}/{name}: no mesh expected")
+        else:
+            got_mesh = got.get("mesh")
+            if got_mesh is None:
+                checker.check(False, f"{label}/{name}: mesh missing")
+                continue
+            checker.check(
+                int(got_mesh.get("triangles", -1)) == int(want["mesh"]["triangles"]),
+                f"{label}/{name}: {got_mesh.get('triangles')} triangles equals {want['mesh']['triangles']}",
+            )
+            uv_names = got_mesh.get("uv_layers") or []
+            uv_ok = len(uv_names) == int(want["mesh"]["uv_layers"]) and (
+                int(want["mesh"]["uv_layers"]) == 0 or int(got_mesh.get("uv_count", 0)) > 0
+            )
+            checker.check(uv_ok, f"{label}/{name}: {len(uv_names)} UV layer(s), non-empty ({got_mesh.get('uv_count')} UVs)")
+            checker.check(
+                sorted(got_mesh.get("materials", [])) == sorted(want["mesh"]["materials"]),
+                f"{label}/{name}: materials {got_mesh.get('materials')} match {want['mesh']['materials']}",
+            )
+            compare_mesh_attributes(checker, f"{label}/{name}", want["mesh"], got_mesh)
+            if "morph" in want:
+                compare_morph(checker, f"{label}/{name}", want.get("morph"), got.get("morph"), unit_scale)
+    expected_materials = expected_materials if expected_materials is not None else expected_scene["materials"]
+    actual_materials = actual_report.get("materials", {})
+    checker.check(
+        set(actual_materials) == set(expected_materials),
+        f"{label}: material set {sorted(actual_materials)} matches {sorted(expected_materials)}",
+    )
+    for name in sorted(expected_materials):
+        want = expected_materials[name]
+        got = actual_materials.get(name)
+        if got is None:
+            continue
+        base = got.get("base_color", [])
+        base_ok = len(base) == 3 and all(close(base[i], want["base_color"][i], MATERIAL_TOL) for i in range(3))
+        other_ok = all(close(got.get(key, -1.0), want[key], MATERIAL_TOL) for key in ("metallic", "roughness", "opacity"))
+        checker.check(base_ok and other_ok, f"{label}: material {name} factors match (base colour, metallic, roughness, opacity)")
+    compare_skins(checker, label, expected_scene, actual_report, unit_scale)
+
+
+def read_warnings(log_path):
+    warnings = []
+    other = []
+    try:
+        with open(log_path, "r", encoding="utf-8", errors="replace") as handle:
+            lines = handle.readlines()
+    except OSError as exc:
+        raise SystemExit(f"verify.py: cannot read log {log_path}: {exc}")
+    for raw in lines:
+        line = raw.strip()
+        if not (line.startswith("// Warning:") and line.endswith("//")):
+            continue
+        inner = line[len("// Warning:"):-2].strip()
+        if inner.startswith("importGltf: "):
+            warnings.append(inner[len("importGltf: "):])
+        elif inner not in other:
+            other.append(inner)
+    return warnings, other
+
+
+def compare_weight_maps(label, expected, actual, tol=WEIGHT_TOL):
+    expected_filtered = {name: float(value) for name, value in expected.items() if float(value) > 1e-5}
+    actual_filtered = {name: float(value) for name, value in actual.items() if float(value) > 1e-5}
+    if set(expected_filtered) != set(actual_filtered):
+        return False, f"{label}: joints {sorted(actual_filtered)} match {sorted(expected_filtered)}"
+    for name in expected_filtered:
+        if not close(expected_filtered[name], actual_filtered[name], tol):
+            return False, f"{label}: weight {name} {actual_filtered[name]} is {expected_filtered[name]}"
+    return True, ""
+
+
+def compare_weight_rows(checker, label, expected_rows, actual_rows, tol=WEIGHT_TOL):
+    remaining = list(actual_rows)
+    ok = len(expected_rows) == len(actual_rows)
+    detail = ""
+    if ok:
+        for expected in expected_rows:
+            matched_index = None
+            for index, actual in enumerate(remaining):
+                same, _ = compare_weight_maps(label, expected.get("weights", {}), actual.get("weights", {}), tol)
+                if same:
+                    matched_index = index
+                    break
+            if matched_index is None:
+                ok = False
+                detail = f"expected row {expected.get('weights')} not found in {actual_rows}"
+                break
+            remaining.pop(matched_index)
+    else:
+        detail = f"{len(actual_rows)} unique row(s) match {len(expected_rows)}"
+    checker.check(ok, f"{label}: {len(expected_rows)} unique weight row(s) match within {tol}")
+    if not ok:
+        print(f"  detail {label}: {detail}")
+
+
+def compare_weight_positions(checker, label, expected_positions, actual_positions, unit_scale, tol=POSITION_TOL):
+    remaining = list(actual_positions)
+    ok = len(expected_positions) == len(actual_positions)
+    detail = ""
+    if ok:
+        for expected in expected_positions:
+            want_pos = expected.get("position", [])
+            matched_index = None
+            for index, actual in enumerate(remaining):
+                got_pos = [float(value) * unit_scale for value in actual.get("position", [])]
+                if len(want_pos) == 3 and len(got_pos) == 3 and all(close(want_pos[i], got_pos[i], tol) for i in range(3)):
+                    same, _ = compare_weight_maps(label, expected.get("weights", {}), actual.get("weights", {}))
+                    if same:
+                        matched_index = index
+                        break
+            if matched_index is None:
+                ok = False
+                detail = f"expected position {want_pos} with {expected.get('weights')} not found in {actual_positions}"
+                break
+            remaining.pop(matched_index)
+    else:
+        detail = f"{len(actual_positions)} unique rest position(s) match {len(expected_positions)}"
+    checker.check(ok, f"{label}: {len(expected_positions)} rest position weight row(s) match within {tol}")
+    if not ok:
+        print(f"  detail {label}: {detail}")
+
+
+def compare_skins(checker, label, expected_scene, actual_report, unit_scale):
+    if "joints" in expected_scene:
+        expected_joints = {item["name"]: item for item in expected_scene.get("joints", [])}
+        actual_joints = {item["name"]: item for item in actual_report.get("joints", [])}
+        checker.check(
+            set(actual_joints) == set(expected_joints),
+            f"{label}: joints {sorted(actual_joints)} match expected {sorted(expected_joints)}",
+        )
+        for name in sorted(expected_joints):
+            want = expected_joints[name]
+            got = actual_joints.get(name)
+            if got is None:
+                continue
+            checker.check(got.get("parent") == want["parent"], f"{label}/joint {name}: parent {got.get('parent')!r} is {want['parent']!r}")
+            got_matrix = scaled_matrix(got.get("world_matrix", []), unit_scale)
+            matrix_ok = len(got_matrix) == 16 and len(want["world_matrix"]) == 16 and all(
+                close(got_matrix[i], want["world_matrix"][i], MATRIX_TOL) for i in range(16)
+            )
+            checker.check(matrix_ok, f"{label}/joint {name}: current world matrix matches in metres")
+            if not matrix_ok and len(got_matrix) == 16:
+                diffs = [abs(got_matrix[i] - want["world_matrix"][i]) for i in range(16)]
+                print(f"  detail {label}/joint {name}: max current matrix difference {max(diffs):.6g}")
+            if "bind_world_matrix" in want:
+                got_bind = scaled_matrix(got.get("bind_world_matrix", []), unit_scale)
+                bind_ok = len(got_bind) == 16 and len(want["bind_world_matrix"]) == 16 and all(
+                    close(got_bind[i], want["bind_world_matrix"][i], MATRIX_TOL) for i in range(16)
+                )
+                checker.check(bind_ok, f"{label}/joint {name}: bind world matrix matches in metres")
+                if not bind_ok and len(got_bind) == 16:
+                    diffs = [abs(got_bind[i] - want["bind_world_matrix"][i]) for i in range(16)]
+                    print(f"  detail {label}/joint {name}: max bind matrix difference {max(diffs):.6g}")
+    if "skins" in expected_scene:
+        expected_skins = {item["mesh"]: item for item in expected_scene.get("skins", [])}
+        actual_skins = {item["mesh"]: item for item in actual_report.get("skins", [])}
+        checker.check(
+            set(actual_skins) == set(expected_skins),
+            f"{label}: skinned meshes {sorted(actual_skins)} match expected {sorted(expected_skins)}",
+        )
+        for mesh in sorted(expected_skins):
+            want = expected_skins[mesh]
+            got = actual_skins.get(mesh)
+            if got is None:
+                continue
+            checker.check(
+                sorted(got.get("influences", [])) == sorted(want.get("influences", [])),
+                f"{label}/skin {mesh}: influences {got.get('influences')} match {want.get('influences')}",
+            )
+            want_weights = want.get("weights", {})
+            got_weights = got.get("weights", {})
+            checker.check(
+                int(got_weights.get("max_influences", -1)) == int(want_weights.get("max_influences", -2)),
+                f"{label}/skin {mesh}: max influences {got_weights.get('max_influences')} is {want_weights.get('max_influences')}",
+            )
+            for key in ("weight_sum_min", "weight_sum_max"):
+                if key in want_weights and want_weights[key] is not None:
+                    actual = got_weights.get(key)
+                    checker.check(
+                        actual is not None and close(actual, want_weights[key], WEIGHT_TOL),
+                        f"{label}/skin {mesh}: {key} {actual} is {want_weights[key]}",
+                    )
+            if "unique_rows" in want_weights:
+                compare_weight_rows(checker, f"{label}/skin {mesh}", want_weights["unique_rows"], got_weights.get("unique_rows", []))
+            if "by_position" in want_weights:
+                compare_weight_positions(
+                    checker,
+                    f"{label}/skin {mesh}",
+                    want_weights["by_position"],
+                    got_weights.get("by_position", []),
+                    unit_scale,
+                )
+
+
+def mode_source(args, checker):
+    manifest = load_json(args.manifest)
+    report = load_json(args.report)
+    report_scenes = report.get("scenes", {})
+    for name, scene in manifest["scenes"].items():
+        if name.endswith("_export"):
+            continue
+        if name not in report_scenes:
+            checker.check(False, f"source: scene {name} missing from generator report")
+            continue
+        compare_scene(checker, f"generator source {name}", scene, report_scenes[name], 1.0)
+    for scene_name, objects in manifest.get("source_checks", {}).items():
+        scene_report = report_scenes.get(scene_name, {})
+        actual_objects = {item["name"]: item for item in scene_report.get("objects", [])}
+        for object_name, fields in objects.items():
+            mesh = (actual_objects.get(object_name) or {}).get("mesh") or {}
+            for key, expected in fields.items():
+                actual = mesh.get(key)
+                checker.check(actual == expected, f"source {scene_name}/{object_name}: {key} {actual!r} is {expected!r}")
+    return checker.close("source manifest")
+
+
+def mode_import(args, checker):
+    manifest = load_json(args.manifest)
+    entry = next((item for item in manifest["fixtures"] if item["file"] == args.fixture), None)
+    if entry is None:
+        raise SystemExit(f"verify.py: {args.fixture} is not in {args.manifest}")
+    report = load_json(args.report)
+    expected_import = entry["aztek_import"]
+    scene_name = entry.get("scene", "baseline_static")
+    expected_scene = manifest["scenes"][scene_name]
+    checker.check(
+        report.get("top_nodes") == expected_import["top_nodes"],
+        f"import {args.fixture}: top nodes {report.get('top_nodes')} match {expected_import['top_nodes']}",
+    )
+    compare_scene(checker, f"aztek import {args.fixture}", expected_scene, report, 0.01)
+    warnings, other = read_warnings(args.log)
+    checker.check(not other, f"import {args.fixture}: no unrelated warnings in stderr ({other})")
+    checker.check(
+        not any("skin" in warning.lower() or "joint" in warning.lower() or "weight" in warning.lower() for warning in warnings),
+        f"import {args.fixture}: no skin/joint/weight import warnings ({warnings})",
+    )
+    checker.check(
+        not any("morph" in warning.lower() or "target" in warning.lower() for warning in warnings),
+        f"import {args.fixture}: no morph-target import warnings ({warnings})",
+    )
+    checker.check(
+        warnings == expected_import["warnings"],
+        f"import {args.fixture}: warnings {warnings} match {expected_import['warnings']}",
+    )
+    checker.check(
+        len(warnings) == int(expected_import.get("warning_count", len(expected_import["warnings"]))),
+        f"import {args.fixture}: warning count is {len(warnings)}",
+    )
+    actual_objects = {item["name"]: item for item in report.get("objects", [])}
+    for object_name, expected in expected_import.get("hard_edges", {}).items():
+        mesh = (actual_objects.get(object_name) or {}).get("mesh") or {}
+        checker.check(
+            mesh.get("hard_edges") == expected,
+            f"import {args.fixture}/{object_name}: hard edges {mesh.get('hard_edges')!r} is {expected!r}",
+        )
+    if "blend_shapes" in expected_import:
+        deformers = []
+        for item in report.get("objects", []):
+            for deformer in (item.get("morph") or {}).get("deformers", []):
+                if deformer.get("name") not in deformers:
+                    deformers.append(deformer.get("name"))
+        checker.check(
+            sorted(deformers) == sorted(expected_import["blend_shapes"]),
+            f"import {args.fixture}: blendShape nodes {deformers} match {expected_import['blend_shapes']}",
+        )
+    return checker.close(f"import {args.fixture}")
+
+
+def compare_raw_rows(checker, label, expected, actual, width, tol):
+    compare_rows(checker, label, expected, actual, width, tol)
+
+
+def check_attribute_map(checker, label, attrs, expected):
+    for name in expected.get("required_attributes", []):
+        checker.check(name in attrs, f"{label}: attribute {name} present")
+    for name, spec in expected.get("attributes", {}).items():
+        got = attrs.get(name)
+        checker.check(got is not None, f"{label}: attribute {name} present for accessor check")
+        if got is None:
+            continue
+        for key in ("type", "componentType", "normalized", "sparse", "count", "nonzero_count"):
+            if key in spec:
+                checker.check(got.get(key) == spec[key], f"{label}/{name}: {key} {got.get(key)!r} is {spec[key]!r}")
+        for key in ("min_nonzero_count", "min_max_abs"):
+            if key in spec:
+                actual_key = "nonzero_count" if key == "min_nonzero_count" else "max_abs"
+                actual = got.get(actual_key)
+                checker.check(actual is not None and actual >= spec[key], f"{label}/{name}: {actual_key} {actual!r} matches at least {spec[key]!r}")
+        for key in ("max_nonzero_count", "max_max_abs"):
+            if key in spec:
+                actual_key = "nonzero_count" if key == "max_nonzero_count" else "max_abs"
+                actual = got.get(actual_key)
+                checker.check(actual is not None and actual <= spec[key], f"{label}/{name}: {actual_key} {actual!r} matches at most {spec[key]!r}")
+        if "unique" in spec:
+            width = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}.get(spec.get("type", got.get("type")), 3)
+            compare_raw_rows(checker, f"{label}/{name}", spec["unique"], got.get("unique", []), width, spec.get("tol", 1e-3))
+
+
+def check_raw(checker, label, entry, report):
+    files = {item["file"]: item for item in report.get("files", [])}
+    expected_files = entry["files"]
+    checker.check(set(files) == set(expected_files), f"{label}: raw inspection files {sorted(files)} match {sorted(expected_files)}")
+    raw = entry.get("raw", {})
+    expected_parents = raw.get("node_parents", {})
+    expected_formats = raw.get("formats", {})
+    for filename in expected_files:
+        item = files.get(filename)
+        if item is None:
+            continue
+        checker.check(item.get("format") == expected_formats.get(filename), f"{label}/{filename}: format is {item.get('format')}")
+        checker.check(item.get("asset", {}).get("version") == "2.0", f"{label}/{filename}: glTF asset version is 2.0")
+        nodes = {node["name"]: node for node in item.get("nodes", [])}
+        for node_name, parent in expected_parents.items():
+            node = nodes.get(node_name)
+            checker.check(node is not None, f"{label}/{filename}: node {node_name} present")
+            if node is not None:
+                checker.check(node.get("parent") == parent, f"{label}/{filename}: node {node_name} parent {node.get('parent')!r} is {parent!r}")
+        for node_name, skin_index in raw.get("node_skins", {}).items():
+            node = nodes.get(node_name)
+            checker.check(node is not None, f"{label}/{filename}: skinned node {node_name} present")
+            if node is not None:
+                checker.check(node.get("skin") == skin_index, f"{label}/{filename}: node {node_name} skin {node.get('skin')!r} is {skin_index!r}")
+        for node_name, expect_weights in raw.get("node_weights", {}).items():
+            node = nodes.get(node_name)
+            checker.check(node is not None, f"{label}/{filename}: weighted node {node_name} present")
+            if node is not None:
+                got_weights = node.get("weights")
+                if expect_weights is None:
+                    checker.check(got_weights is None, f"{label}/{filename}: node {node_name} has no node weights ({got_weights!r})")
+                else:
+                    weights_ok = isinstance(got_weights, list) and len(got_weights) == len(expect_weights) and all(
+                        close(got_weights[i], expect_weights[i], MORPH_WEIGHT_TOL) for i in range(len(expect_weights))
+                    )
+                    checker.check(weights_ok, f"{label}/{filename}: node {node_name} weights {got_weights!r} match {expect_weights!r}")
+        actual_skins = item.get("skins", [])
+        expected_skins = raw.get("skins", [])
+        checker.check(len(actual_skins) == len(expected_skins), f"{label}/{filename}: skin count {len(actual_skins)} is {len(expected_skins)}")
+        for index, expected_skin in enumerate(expected_skins):
+            if index >= len(actual_skins):
+                continue
+            skin = actual_skins[index]
+            if "name" in expected_skin:
+                checker.check(skin.get("name") == expected_skin["name"], f"{label}/{filename}/skin {index}: name {skin.get('name')!r} is {expected_skin['name']!r}")
+            for key in ("joints", "skeleton"):
+                if key in expected_skin:
+                    checker.check(skin.get(key) == expected_skin[key], f"{label}/{filename}/skin {index}: {key} {skin.get(key)!r} is {expected_skin[key]!r}")
+            want_ibm = expected_skin.get("inverse_bind_matrices")
+            got_ibm = skin.get("inverse_bind_matrices")
+            if want_ibm is None:
+                checker.check(got_ibm is None, f"{label}/{filename}/skin {index}: no inverse bind matrices expected")
+            elif isinstance(want_ibm, dict):
+                checker.check(got_ibm is not None, f"{label}/{filename}/skin {index}: inverse bind matrices present")
+                if got_ibm is not None:
+                    for key in ("componentType", "type", "count"):
+                        if key in want_ibm:
+                            checker.check(
+                                got_ibm.get(key) == want_ibm[key],
+                                f"{label}/{filename}/skin {index}: inverseBindMatrices {key} {got_ibm.get(key)!r} is {want_ibm[key]!r}",
+                            )
+                    if "matrices" in want_ibm:
+                        want_mats = want_ibm["matrices"]
+                        got_mats = got_ibm.get("matrices", [])
+                        matrices_ok = len(want_mats) == len(got_mats) and all(
+                            len(want_row) == 16
+                            and len(got_row) == 16
+                            and all(close(want_row[i], got_row[i], 2e-3) for i in range(16))
+                            for want_row, got_row in zip(want_mats, got_mats)
+                        )
+                        checker.check(matrices_ok, f"{label}/{filename}/skin {index}: inverseBindMatrices values match")
+                        if not matrices_ok:
+                            print(f"  detail inverseBindMatrices got {got_mats} want {want_mats}")
+        meshes = {mesh["name"]: mesh for mesh in item.get("meshes", [])}
+        for mesh_name, expected in raw.get("meshes", {}).items():
+            mesh = meshes.get(mesh_name)
+            checker.check(mesh is not None, f"{label}/{filename}: mesh {mesh_name} present")
+            if mesh is None:
+                continue
+            if "target_names" in expected:
+                checker.check(
+                    mesh.get("target_names") == expected["target_names"],
+                    f"{label}/{filename}/{mesh_name}: targetNames {mesh.get('target_names')!r} match {expected['target_names']!r}",
+                )
+            if "weights" in expected:
+                got_weights = mesh.get("weights")
+                expected_weights = expected["weights"]
+                weights_ok = isinstance(got_weights, list) and len(got_weights) == len(expected_weights) and all(
+                    close(got_weights[i], expected_weights[i], MORPH_WEIGHT_TOL) for i in range(len(expected_weights))
+                )
+                checker.check(weights_ok, f"{label}/{filename}/{mesh_name}: mesh weights {got_weights!r} match {expected_weights!r}")
+            primitives = mesh.get("primitives", [])
+            checker.check(len(primitives) == expected.get("primitives", 1), f"{label}/{filename}/{mesh_name}: primitive count {len(primitives)}")
+            for prim_index, primitive in enumerate(primitives):
+                plabel = f"{label}/{filename}/{mesh_name}/primitive {prim_index}"
+                attrs = primitive.get("attributes", {})
+                for name in expected.get("required_attributes", []):
+                    checker.check(name in attrs, f"{plabel}: attribute {name} present")
+                for name, spec in expected.get("attributes", {}).items():
+                    got = attrs.get(name)
+                    checker.check(got is not None, f"{plabel}: attribute {name} present for accessor check")
+                    if got is None:
+                        continue
+                    if "type" in spec:
+                        checker.check(got.get("type") == spec["type"], f"{plabel}/{name}: type {got.get('type')} is {spec['type']}")
+                    if "componentType" in spec:
+                        checker.check(got.get("componentType") == spec["componentType"], f"{plabel}/{name}: componentType {got.get('componentType')} is {spec['componentType']}")
+                    if "normalized" in spec:
+                        checker.check(got.get("normalized") == spec["normalized"], f"{plabel}/{name}: normalized {got.get('normalized')} is {spec['normalized']}")
+                    if "count" in spec:
+                        checker.check(got.get("count") == spec["count"], f"{plabel}/{name}: count {got.get('count')} is {spec['count']}")
+                    if "unique" in spec:
+                        width = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}.get(spec.get("type", got.get("type")), 3)
+                        compare_raw_rows(checker, f"{plabel}/{name}", spec["unique"], got.get("unique", []), width, spec.get("tol", 1e-3))
+                if "triangles" in expected:
+                    checker.check(primitive.get("triangles") == expected["triangles"], f"{plabel}: triangles {primitive.get('triangles')} is {expected['triangles']}")
+                if "indices" in expected:
+                    indices = primitive.get("indices", {})
+                    for key, value in expected["indices"].items():
+                        checker.check(indices.get(key) == value, f"{plabel}: indices {key} {indices.get(key)!r} is {value!r}")
+                checks = expected.get("tangent_checks")
+                if checks:
+                    tangent_checks = primitive.get("tangent_checks")
+                    checker.check(tangent_checks is not None, f"{plabel}: tangent checks present")
+                    if tangent_checks:
+                        for key, value in checks.items():
+                            actual = tangent_checks.get(key)
+                            if key in ("max_xyz_length", "max_abs_w", "max_abs_normal_dot"):
+                                ok = actual is not None and actual <= value
+                            elif key in ("min_xyz_length", "min_abs_w"):
+                                ok = actual is not None and actual >= value
+                            else:
+                                ok = actual == value
+                            checker.check(ok, f"{plabel}: tangent {key} {actual!r} matches {value!r}")
+                expected_skin_checks = expected.get("skin_checks")
+                if expected_skin_checks:
+                    actual_skin_checks = primitive.get("skin_checks") or {}
+                    for key, value in expected_skin_checks.items():
+                        actual = actual_skin_checks.get(key)
+                        if key in ("min_weight_sum", "max_weight_sum"):
+                            ok = actual is not None and close(actual, value, 5e-4)
+                        else:
+                            ok = actual == value
+                        checker.check(ok, f"{plabel}: skin check {key} {actual!r} matches {value!r}")
+                expected_targets = expected.get("targets")
+                if expected_targets is not None:
+                    actual_targets = primitive.get("targets", [])
+                    checker.check(
+                        len(actual_targets) == len(expected_targets),
+                        f"{plabel}: morph target count {len(actual_targets)} is {len(expected_targets)}",
+                    )
+                    for target_index, expected_target in enumerate(expected_targets):
+                        if target_index >= len(actual_targets):
+                            continue
+                        target_attrs = actual_targets[target_index].get("attributes", {})
+                        check_attribute_map(checker, f"{plabel}/target {target_index}", target_attrs, expected_target)
+
+
+def mode_export(args, checker):
+    manifest = load_json(args.manifest)
+    entry = manifest["exports"].get(args.case)
+    if entry is None:
+        raise SystemExit(f"verify.py: export case {args.case} is not in {args.manifest}")
+    aztek = load_json(args.aztek_report)
+    blender = load_json(args.blender_report)
+    expected_scene = manifest["scenes"][entry["scene"]]
+    compare_scene(checker, f"aztek export {args.case}", expected_scene, aztek, 0.01)
+    compare_scene(checker, f"blender import {args.format}", expected_scene, blender, 1.0, ignore_missing_armatures=True)
+    if expected_scene.get("skins") or expected_scene.get("joints"):
+        armatures = blender.get("armatures", [])
+        checker.check(bool(armatures), f"blender import {args.format}: armature created ({armatures})")
+        for skin in blender.get("skins", []):
+            checker.check(
+                skin.get("armature") in armatures,
+                f"blender import {args.format}/{skin.get('mesh')}: skin armature {skin.get('armature')!r} is an armature",
+            )
+    expected_result = entry["result"]
+    exports = aztek.get("exports", {})
+    for ext in ("glb", "gltf"):
+        got = exports.get(ext)
+        if not isinstance(got, dict):
+            checker.check(False, f"aztek export {args.case} .{ext}: missing export result")
+            continue
+        ok = all(got.get(key) == expected_result[key] for key in ("nodes", "meshes", "materials", "textures", "skins", "animations", "notes"))
+        checker.check(ok, f"aztek export {args.case} .{ext}: result counts and notes match {expected_result}")
+        if not ok:
+            print(f"  detail .{ext}: got {got}")
+    imported = blender.get("imported", {})
+    if imported:
+        checker.check(imported.get("result") == ["FINISHED"], f"blender import {args.format}: importer returned FINISHED")
+    blender_checks = entry.get("blender_checks", {})
+    for object_entry in blender.get("objects", []):
+        if object_entry.get("mesh") is None:
+            continue
+        name = object_entry["name"]
+        mesh = object_entry["mesh"]
+        for key in ("custom_normals", "sharp_edges"):
+            if key in blender_checks:
+                checker.check(
+                    mesh.get(key) == blender_checks[key],
+                    f"blender import {args.format}/{name}: {key} {mesh.get(key)!r} is {blender_checks[key]!r}",
+                )
+        if "tangent_attribute" in blender_checks:
+            has_tangent = "tangent" in [name.lower() for name in mesh.get("attribute_names", [])]
+            checker.check(
+                has_tangent == blender_checks["tangent_attribute"],
+                f"blender import {args.format}/{name}: tangent attribute present {has_tangent!r} is {blender_checks['tangent_attribute']!r}",
+            )
+    if "raw" in entry:
+        raw_path = getattr(args, "raw_report", "")
+        if not raw_path:
+            checker.check(False, f"aztek export {args.case}: raw report path required")
+        else:
+            check_raw(checker, f"raw {args.case}", entry, load_json(raw_path))
+    expected_aztek_morph = entry.get("aztek_morph")
+    if expected_aztek_morph:
+        deformers = []
+        for item in aztek.get("objects", []):
+            for deformer in (item.get("morph") or {}).get("deformers", []):
+                if deformer.get("name") not in deformers:
+                    deformers.append(deformer.get("name"))
+        if "deformers" in expected_aztek_morph:
+            checker.check(
+                sorted(deformers) == sorted(expected_aztek_morph["deformers"]),
+                f"aztek export {args.case}: blendShape nodes {deformers} match {expected_aztek_morph['deformers']}",
+            )
+    return checker.close(f"export {args.case} {args.format}")
+
+
+def check_validator_file(checker, label, item, expected_validator):
+    counts = item.get("counts", {})
+    expected_counts = expected_validator.get("counts")
+    checker.check(item.get("passed") is True, f"{label}: passed expectation")
+    checker.check(item.get("actual") == expected_validator.get("outcome", "pass"), f"{label}: outcome {item.get('actual')}")
+    if expected_counts:
+        checker.check(counts == expected_counts, f"{label}: counts {counts} match {expected_counts}")
+    messages = item.get("messages", [])
+    codes = [message.get("code") for message in messages]
+    expected_codes = expected_validator.get("codes", [])
+    checker.check(all(code in codes for code in expected_codes), f"{label}: expected code(s) {expected_codes} present")
+    checker.check(
+        all(code in expected_codes for code in codes),
+        f"{label}: no unexpected validator codes ({codes})",
+    )
+
+
+def mode_validator_fixtures(args, checker):
+    manifest = load_json(args.manifest)
+    report = load_json(args.report)
+    expected_files = [item["file"] for item in manifest["fixtures"]]
+    checker.check(report.get("ok") is True, "validator fixtures: report ok")
+    checker.check(report.get("mode") == "manifest", "validator fixtures: report mode is manifest")
+    summary = report.get("summary", {})
+    checker.check(
+        summary.get("total") == len(expected_files) and summary.get("passed") == len(expected_files) and summary.get("failed") == 0,
+        f"validator fixtures: summary {summary} covers {len(expected_files)} file(s)",
+    )
+    by_name = {os.path.basename(item.get("path", "")): item for item in report.get("files", [])}
+    checker.check(set(by_name) == set(expected_files), f"validator fixtures: file set {sorted(by_name)} matches manifest")
+    for entry in manifest["fixtures"]:
+        item = by_name.get(entry["file"])
+        if item is not None:
+            check_validator_file(checker, f"validator fixture {entry['file']}", item, entry.get("validator", {}))
+    return checker.close("validator fixtures")
+
+
+def mode_validator_summary(args, checker):
+    manifest = load_json(args.manifest)
+    report = load_json(args.report)
+    expected_files = [item["file"] for item in manifest["fixtures"]]
+    checker.check(report.get("ok") is True, "validator summary: report ok")
+    checker.check(report.get("mode") == "manifest", "validator summary: report mode is manifest")
+    summary = report.get("summary", {})
+    checker.check(
+        summary.get("total") == len(expected_files) and summary.get("passed") == len(expected_files) and summary.get("failed") == 0,
+        f"validator summary: summary {summary} covers {len(expected_files)} file(s)",
+    )
+    by_name = {os.path.basename(item.get("path", "")): item for item in report.get("files", [])}
+    checker.check(set(by_name) == set(expected_files), f"validator summary: file set matches manifest ({len(expected_files)} files)")
+    expected_failures = 0
+    actual_failures = 0
+    for entry in manifest["fixtures"]:
+        item = by_name.get(entry["file"])
+        if item is None:
+            continue
+        outcome = entry.get("validator", {}).get("outcome", "pass")
+        if outcome == "fail":
+            expected_failures += 1
+        checker.check(item.get("actual") == outcome, f"validator summary {entry['file']}: outcome {item.get('actual')} is {outcome}")
+        checker.check(item.get("passed") is True, f"validator summary {entry['file']}: expectation passed")
+        if outcome == "pass":
+            counts = item.get("counts", {})
+            checker.check(counts.get("errors") == 0, f"validator summary {entry['file']}: expected-valid file has 0 errors ({counts})")
+        if item.get("actual") == "fail":
+            actual_failures += 1
+    checker.check(
+        actual_failures == expected_failures,
+        f"validator summary: {actual_failures} expected-invalid file(s) match {expected_failures}",
+    )
+    return checker.close("validator summary")
+
+
+def mode_validator_exports(args, checker):
+    manifest = load_json(args.manifest)
+    report = load_json(args.report)
+    entry = manifest["exports"].get(args.case)
+    if entry is None:
+        raise SystemExit(f"verify.py: export case {args.case} is not in {args.manifest}")
+    expected_files = entry["files"]
+    checker.check(report.get("ok") is True, f"validator exports {args.case}: report ok")
+    summary = report.get("summary", {})
+    checker.check(
+        summary.get("total") == len(expected_files) and summary.get("passed") == len(expected_files) and summary.get("failed") == 0,
+        f"validator exports {args.case}: summary {summary} covers {len(expected_files)} file(s)",
+    )
+    by_name = {os.path.basename(item.get("path", "")): item for item in report.get("files", [])}
+    checker.check(set(by_name) == set(expected_files), f"validator exports {args.case}: file set {sorted(by_name)} matches manifest")
+    for name in expected_files:
+        item = by_name.get(name)
+        if item is not None:
+            check_validator_file(checker, f"validator export {args.case} {name}", item, entry["validator"])
+    return checker.close(f"validator exports {args.case}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Check Blender glTF harness manifests and reports.")
+    sub = parser.add_subparsers(dest="mode", required=True)
+
+    def add_common(subparser):
+        subparser.add_argument("--manifest", required=True)
+
+    p_source = sub.add_parser("source")
+    add_common(p_source)
+    p_source.add_argument("--report", required=True)
+
+    p_import = sub.add_parser("import")
+    add_common(p_import)
+    p_import.add_argument("--fixture", required=True)
+    p_import.add_argument("--report", required=True)
+    p_import.add_argument("--log", required=True)
+
+    p_export = sub.add_parser("export")
+    add_common(p_export)
+    p_export.add_argument("--case", required=True)
+    p_export.add_argument("--aztek-report", required=True)
+    p_export.add_argument("--blender-report", required=True)
+    p_export.add_argument("--format", required=True)
+    p_export.add_argument("--raw-report", default="")
+
+    p_vf = sub.add_parser("validator-fixtures")
+    add_common(p_vf)
+    p_vf.add_argument("--report", required=True)
+
+    p_ve = sub.add_parser("validator-exports")
+    add_common(p_ve)
+    p_ve.add_argument("--case", required=True)
+    p_ve.add_argument("--report", required=True)
+
+    p_vs = sub.add_parser("validator-summary")
+    add_common(p_vs)
+    p_vs.add_argument("--report", required=True)
+
+    args = parser.parse_args()
+    checker = Checker()
+    if args.mode == "source":
+        code = mode_source(args, checker)
+    elif args.mode == "import":
+        code = mode_import(args, checker)
+    elif args.mode == "export":
+        code = mode_export(args, checker)
+    elif args.mode == "validator-fixtures":
+        code = mode_validator_fixtures(args, checker)
+    elif args.mode == "validator-exports":
+        code = mode_validator_exports(args, checker)
+    elif args.mode == "validator-summary":
+        code = mode_validator_summary(args, checker)
+    else:
+        raise SystemExit(f"verify.py: unknown mode {args.mode}")
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
