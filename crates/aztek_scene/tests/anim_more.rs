@@ -1580,6 +1580,42 @@ fn quaternion_smoothing_drops_only_replaced_key_selections() {
 }
 
 #[test]
+fn standalone_simplify_respects_original_indices_and_range_end() {
+    for (flags, expected) in [
+        (json!({"index": [1, 3]}), vec![1., 3., 5.]),
+        (json!({"time": "2:4", "includeUpperBound": false}), vec![1., 4., 5.]),
+    ] {
+        let mut s = Session::new();
+        cube(&mut s);
+        for t in 1..=5 {
+            key(&mut s, "pCube1.tx", t as f64, 0.);
+        }
+        let mut args = flags;
+        args["args"] = json!(["pCube1.tx"]);
+        run(&mut s, "simplify", args);
+        assert_eq!(floats(&q(&mut s, "keyframe", "pCube1.tx", "timeChange")), expected);
+    }
+}
+
+#[test]
+fn standalone_simplify_only_merges_selected_keys() {
+    let mut s = Session::new();
+    cube(&mut s);
+    for plug in ["pCube1.tx", "pCube1.ty"] {
+        for t in 1..=5 {
+            key(&mut s, plug, t as f64, 0.);
+        }
+    }
+    run(&mut s, "selectKey", json!({"args": ["pCube1.tx"], "time": 3}));
+    run(&mut s, "simplify", json!({"args": ["pCube1"], "animation": "keys", "timeTolerance": 2}));
+    assert_eq!(floats(&q(&mut s, "keyframe", "pCube1.tx", "timeChange")), [1., 2., 4., 5.]);
+    assert_eq!(floats(&q(&mut s, "keyframe", "pCube1.ty", "timeChange")), [1., 2., 3., 4., 5.]);
+    assert!(s.key_selection.is_empty());
+    assert!(s.undo());
+    assert_eq!(floats(&q(&mut s, "keyframe", "pCube1.tx", "timeChange")), [1., 2., 3., 4., 5.]);
+}
+
+#[test]
 fn standalone_simplify_drops_removed_key_selection() {
     let mut s = Session::new();
     cube(&mut s);

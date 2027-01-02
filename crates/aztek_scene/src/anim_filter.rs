@@ -366,7 +366,12 @@ fn simplify(s: &mut Session, a: &Args) -> CmdResult {
         } else {
             tol
         };
-        let r = reduce(&k, tol, time_tol, pick.range(), None);
+        // Resolve indices before either reduction pass can shift the remaining keys.
+        let times: Vec<_> = k.keys.iter().enumerate()
+            .filter(|(i, key)| pick.hits(c, *i, key))
+            .map(|(_, key)| key.t)
+            .collect();
+        let r = reduce(&k, tol, time_tol, None, Some(&times));
         if r.keys.len() != k.keys.len() {
             set_filtered_keys(s, c, r)?;
         }
