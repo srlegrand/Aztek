@@ -432,7 +432,7 @@ private:
 
     void browser_menu(const QString& tab, const QString& node, QPoint at) {
         QList<MarkItem> items{{"Graph Network", 4, [this, node] { graph_node(node); }}};
-        if (tab == "Materials") {
+        if (tab == "Materials" && assignable_materials().contains(node)) {
             items.append({"Assign Material To Selection", 0, [node] { exec("hyperShade", QJsonObject{{"assign", node}}); }});
             items.append({"Select Objects with Material", 2, [node] { exec("hyperShade", QJsonObject{{"objects", node}}); }});
         }

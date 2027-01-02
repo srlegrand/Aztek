@@ -751,6 +751,8 @@ fn node_attrs(g: &Graph, id: NodeId) -> Value {
             "max": a.soft_max.or(a.max_value),
             "connected": g.source(&aztek_scene::plug::PlugRef::new(id, i as i32)).is_some() || aztek_scene::draw_style::driven_by_layer(g, &aztek_scene::plug::PlugRef::new(id, i as i32)),
             "source": g.source(&aztek_scene::plug::PlugRef::new(id, i as i32)).map(|s| g.path(s.node)),
+            // A displacement shader's height beside a connected vector, or the other way round: its value does nothing.
+            "unused": aztek_scene::shading::displacement_unused(g, id, &a.name),
             // Its connection is ignored when rendering.
             "ignored": aztek_scene::shading_connection::is_ignored(g, &aztek_scene::plug::PlugRef::new(id, i as i32)),
             // Driven by keys (an animation curve, or a layer's): it can still be typed into and keyed again (#174).
@@ -770,10 +772,13 @@ fn node_attrs(g: &Graph, id: NodeId) -> Value {
             // A path naming an image: its browse button looks for images and the row says where it was found (#344).
             "image": a.flags & flags::IMAGE != 0,
             // What a texture can drive: the colours and the numbers of materials, textures, utilities and lights, as the
-            // reference puts a map button on each of those rows.
+            // reference puts a map button on each of those rows. A vector has one where a picture goes in, and wherever
+            // it is connected, to follow the connection.
             "mappable": slot || a.flags & flags::INPUT != 0
                 && a.flags & flags::OUTPUT == 0
-                && (a.flags & flags::COLOR != 0 || a.ty == aztek_scene::plug::PlugType::Float)
+                && (a.flags & flags::COLOR != 0
+                    || a.ty == aztek_scene::plug::PlugType::Float
+                    || (a.ty == aztek_scene::plug::PlugType::Vec3 && (a.name == "vectorDisplacement" || g.source(&aztek_scene::plug::PlugRef::new(id, i as i32)).is_some())))
                 && (aztek_scene::shading::takes_textures(n.ty()) || (a.name == "texture" && n.ty().is_a("textureDeformer"))),
             "hardMin": a.min_value,
             "hardMax": a.max_value,
@@ -977,6 +982,7 @@ pub fn texture_path(core: &mut Core, node: &str) -> Value {
 
 /// The Hypershade's lists: materials with their colour and groups, textures with their images, utilities.
 pub fn shading(core: &mut Core) -> Value {
+    use aztek_scene::shading::BrowserTab;
     let project = aztek_scene::shading::project_dir(&mut core.s);
     let scene = core.s.scene_path.clone();
     let g = &mut core.s.graph;
@@ -987,19 +993,19 @@ pub fn shading(core: &mut Core) -> Value {
         let Some(n) = g.node(id) else { continue };
         let t = n.type_arc().clone();
         let name = g.path(id);
-        if aztek_scene::shading::is_material_type(&t) {
+        let tab = aztek_scene::shading::browser_tab(&t);
+        if tab == Some(BrowserTab::Materials) {
             let sg = aztek_scene::shading::group_of_material(g, id, false).ok().flatten();
             let drawn = sg.and_then(|s| aztek_scene::shading::draw_material(g, s, scene.as_deref(), project.as_deref()));
             let color = drawn.as_ref().map(|d| d.color);
             let map = drawn.as_ref().and_then(|d| d.color_map.as_ref()).filter(|m| m.baked.is_none()).and_then(|m| m.resolved.clone());
             materials.push(json!({"name": name, "type": t.name, "group": sg.map(|s| g.path(s)), "color": color, "image": map}));
-        } else if aztek_scene::shading::is_texture_type(&t) {
-            let p = g.plug(&format!("{name}.fileTextureName"));
-            let written = p.ok().and_then(|p| g.value(&p).ok()).and_then(|v| if let PlugValue::String(x) = v { Some(x) } else { None }).unwrap_or_default();
+        } else if tab == Some(BrowserTab::Textures) {
+            let written = aztek_scene::shading::image_name(g, id).0;
             let found = aztek_scene::shading::resolve_texture_for_graph(g, &written, scene.as_deref(), project.as_deref());
             let found = found.and_then(|p| aztek_scene::shading::on_disk(g, id, p));
             textures.push(json!({"name": name, "type": t.name, "written": written, "image": found.map(|p| p.display().to_string())}));
-        } else if aztek_scene::shading::classification(&t.name).is_some_and(|c| c.starts_with("utility")) && t.name != "materialInfo" {
+        } else if tab == Some(BrowserTab::Utilities) {
             utilities.push(json!({"name": name, "type": t.name}));
         }
     }
@@ -1320,6 +1326,8 @@ fn connect_lists(g: &aztek_scene::graph::Graph, arg: &Value) -> Value {
     let node = |k: &str| g.find(text(k)).ok().flatten();
     let plug = |k: &str| Some(text(k)).filter(|t| !t.is_empty()).and_then(|t| g.plug(t).ok());
     let (source, target) = (plug("source"), plug("target"));
+    // A displacement takes a colour too, through a displacement shader (aztekConnectDisplacement).
+    let takes = |s: &PlugRef, p: &PlugRef| g.check_connection(s, p).is_ok() || (aztek_scene::shading::is_displacement_input(g, p) && s.node != p.node && g.attr(s).flags & flags::COLOR != 0);
     let drives = |p: &PlugRef| -> Option<PlugRef> {
         let s = g.source(p)?;
         // A unit conversion between the two doesn't part them.
@@ -1343,7 +1351,7 @@ fn connect_lists(g: &aztek_scene::graph::Graph, arg: &Value) -> Value {
                     let locked = if p.component >= 0 { n.lock_mask(i) & (1 << p.component) != 0 } else { n.lock_mask(i) != 0 };
                     r["connected"] = json!(source.is_some_and(|s| from.contains(&s)));
                     r["from"] = json!(from.iter().map(|s| g.plug_name(s)).collect::<Vec<_>>());
-                    r["fits"] = json!(!locked && source.is_none_or(|s| g.check_connection(&s, &p).is_ok()));
+                    r["fits"] = json!(!locked && source.is_none_or(|s| takes(&s, &p)));
                 }
                 r
             };
@@ -1359,7 +1367,7 @@ fn connect_lists(g: &aztek_scene::graph::Graph, arg: &Value) -> Value {
     };
     let mut outputs = node("left").map(|id| rows(id, false)).unwrap_or_default();
     outputs.sort_by_key(|r| r["output"] != json!(true));
-    let fits = |name: &str| node("left").and_then(|id| g.plug(&format!("{}.{name}", g.path(id))).ok()).is_some_and(|p| target.is_none_or(|t| g.check_connection(&p, &t).is_ok()));
+    let fits = |name: &str| node("left").and_then(|id| g.plug(&format!("{}.{name}", g.path(id))).ok()).is_some_and(|p| target.is_none_or(|t| takes(&p, &t)));
     let pick = ["outColor", "outAlpha", "outValue", "outNormal", "outUV", "output"]
         .into_iter()
         .map(str::to_string)

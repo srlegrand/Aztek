@@ -39,7 +39,9 @@ impl PartialEq for Picture {
 
 pub(crate) fn textures() -> Arc<TextureCache> {
     static CACHE: OnceLock<Arc<TextureCache>> = OnceLock::new();
-    CACHE.get_or_init(|| Arc::new(TextureCache::new(256))).clone()
+    let cache = CACHE.get_or_init(|| Arc::new(TextureCache::new(256)));
+    cache.trim();
+    cache.clone()
 }
 
 /// A number that changes when anything a node's look depends on does: the node, and everything connected into it.
@@ -60,6 +62,14 @@ pub fn signature(g: &mut Graph, node: NodeId) -> u64 {
         let shading = crate::shading::classification(&ty.name).is_some() || crate::utility_nodes::classification(&ty.name).is_some() || crate::shading::is_material_type(&ty);
         if id != node && !shading {
             continue;
+        }
+        // A sequence's picture changes with the frame, which comes from outside shading.
+        if matches!(ty.name.as_str(), "file" | "psdFileTex") {
+            let name = crate::shading::image_name(g, id);
+            if crate::movie::is_movie(&name.0) {
+                crate::shading::image_number(g, id).hash(&mut h);
+            }
+            name.hash(&mut h);
         }
         for (i, def) in ty.attrs.iter().enumerate() {
             let p = PlugRef::new(id, i as i32);

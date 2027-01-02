@@ -7,6 +7,7 @@
 #include "editors.h"
 #include "examples.h"
 #include "host.h"
+#include "rendernodes.h"
 #include "fbxui.h"
 #include "fileoptions.h"
 #include "usdui.h"
@@ -778,7 +779,10 @@ QMenu* MainWindow::display_menu() {
         QAction* a = ui->addAction(label);
         a->setCheckable(true);
         connect(ui, &QMenu::aboutToShow, a, [a, w] { a->setChecked(w->isVisible()); });
-        connect(a, &QAction::triggered, w, [w](bool on) { w->setVisible(on); });
+        connect(a, &QAction::triggered, w, [this, w](bool on) {
+            if (on && (w == attr_dock_ || w == channel_dock_)) show_side_panel(static_cast<QDockWidget*>(w));
+            else w->setVisible(on);
+        });
     };
     ui_item("Status Line", findChild<QToolBar*>("statusLine"));
     ui_item("Shelf", findChild<QToolBar*>("shelf"));
@@ -1260,7 +1264,7 @@ QMenu* MainWindow::windows_menu() {
     ge->addSeparator();
     ge->addAction("Script Editor", this, &MainWindow::show_script_editor);
     ge->addAction("Attribute Editor\tCtrl+A", this, &MainWindow::show_attribute_editor);
-    ge->addAction("Channel Box / Layer Editor", [this] { channel_dock_->show(); channel_dock_->raise(); });
+    ge->addAction("Channel Box / Layer Editor", [this] { show_side_panel(channel_dock_); });
     QMenu* model_ed = m->addMenu("Modeling Editors");
     model_ed->addAction("UV Set Editor", [this] { show_named_window("uvSetEditor"); });
     model_ed->addAction("UV Editor\tF12", this, &MainWindow::show_uv_editor);
@@ -2255,8 +2259,7 @@ void MainWindow::object_marking_items(const QString& hit, QPoint, QList<MarkItem
         items.append(menu("Assign Favorite Material", {no_favorite}));
 
         QList<MarkItem> existing;
-        for (const QJsonValue& v : ask("ls", QJsonObject{{"materials", true}}).toArray()) {
-            const QString mat = v.toString();
+        for (const QString& mat : assignable_materials()) {
             existing.append(leaf(mat, [this, hit, mat] { assign_existing_material(hit, mat); }));
         }
         if (existing.isEmpty()) {

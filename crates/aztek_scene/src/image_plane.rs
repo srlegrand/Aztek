@@ -142,15 +142,21 @@ pub fn with_frame(name: &str, frame: i64) -> String {
         None => ("", name),
     };
     let stem_end = file.rfind('.').unwrap_or(file.len());
-    let stem = &file[..stem_end];
-    let digits_end = stem.len();
-    let digits_start = stem.trim_end_matches(|c: char| c.is_ascii_digit()).len();
-    if digits_start == digits_end {
-        return name.to_string();
+    match numbered(&file[..stem_end], frame) {
+        Some(stem) => format!("{dir}{stem}{}", &file[stem_end..]),
+        None => name.to_string(),
     }
-    let pad = digits_end - digits_start;
-    let n = if frame < 0 { format!("-{:0pad$}", -frame, pad = pad.saturating_sub(1)) } else { format!("{frame:0pad$}") };
-    format!("{dir}{}{n}{}", &stem[..digits_start], &file[stem_end..])
+}
+
+/// A name with the digits it ends in replaced by a frame, padded as they are. None when it ends in none.
+pub(crate) fn numbered(stem: &str, frame: i64) -> Option<String> {
+    let digits_start = stem.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+    let pad = stem.len() - digits_start;
+    if pad == 0 {
+        return None;
+    }
+    let n = if frame < 0 { format!("-{:0pad$}", frame.unsigned_abs(), pad = pad.saturating_sub(1)) } else { format!("{frame:0pad$}") };
+    Some(format!("{}{n}", &stem[..digits_start]))
 }
 
 /// What a view needs to draw one: the gate's middle and half extents in world space (the picture is fitted into it

@@ -46,6 +46,15 @@ QString group_of(const QString& type) {
 
 } // namespace
 
+QStringList assignable_materials() {
+    QStringList out;
+    for (const QJsonValue& v : ask("ls", QJsonObject{{"materials", true}}).toArray()) out << v.toString();
+    const QStringList types = types_of("shader/displacement");
+    if (!types.isEmpty())
+        for (const QJsonValue& v : ask("ls", QJsonObject{{"type", QJsonArray::fromStringList(types)}}).toArray()) out.removeAll(v.toString());
+    return out;
+}
+
 QString render_node_label(const QString& type) {
     static const QHash<QString, QString> named{{"file", "File"}, {"psdFileTex", "PSD File"}, {"place2dTexture", "2d Placement"}, {"place3dTexture", "3d Placement"}, {"bump2d", "Bump 2d"}, {"bump3d", "Bump 3d"},
                                                {"phongE", "Phong E"}, {"multDL", "Mult DL"}, {"addDL", "Add DL"}, {"hsvToRgb", "Hsv To Rgb"}, {"rgbToHsv", "Rgb To Hsv"},
@@ -236,6 +245,24 @@ void CreateBar::fill() {
     }
 }
 
+bool displacement_plug(const QString& plug) {
+    const QString attr = plug.section('.', -1);
+    return plug.contains('.') && (attr == "displacementShader" || (attr == "displacement" && ask("nodeType", one(plug.section('.', 0, 0))).toString() == "displacementShader"));
+}
+
+QString connect_render_node(const QString& source, const QString& plug) {
+    if (displacement_plug(plug)) return exec("aztekConnectDisplacement", QJsonObject{{"source", source}, {"destination", plug}}).toArray().at(0).toString();
+    if (source.contains('.')) exec("connectAttr", QJsonObject{{"args", QJsonArray{source, plug}}, {"force", true}});
+    // The node's usual output goes into the attribute: a colour into a colour, the alpha into a number.
+    else exec("defaultNavigation", QJsonObject{{"connectToExisting", true}, {"source", source}, {"destination", plug}});
+    return {};
+}
+
+void update_displacement(const QString& texture) {
+    if (!ask("listConnections", QJsonObject{{"args", QJsonArray{texture}}, {"source", false}, {"destination", true}, {"type", "displacementShader"}}).toArray().isEmpty())
+        exec("aztekConnectDisplacement", QJsonObject{{"source", texture}, {"update", true}});
+}
+
 QString create_render_node(QWidget* parent, const QString& plug) {
     QDialog d(parent);
     d.setWindowTitle("Create Render Node");
@@ -250,8 +277,7 @@ QString create_render_node(QWidget* parent, const QString& plug) {
     QObject::connect(bar, &CreateBar::picked, &d, [&](const RenderNodeKind& k) {
         made = make_render_node(k);
         if (made.isEmpty()) return;
-        // The node's usual output goes into the attribute: a colour into a colour, the alpha into a number.
-        exec("defaultNavigation", QJsonObject{{"connectToExisting", true}, {"source", made}, {"destination", plug}});
+        connect_render_node(made, plug);
         d.accept();
     });
     d.resize(440, 420);

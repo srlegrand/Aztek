@@ -329,3 +329,15 @@ fn batch_check() {
     let args: Vec<String> = ["aztek", "--batch", "--script", path].iter().map(|s| s.to_string()).collect();
     assert_eq!(aztek_host::batch_run(&args), 0);
 }
+
+/// The Attribute Editor's Use Image Sequence: on, the image number follows the time; off, it is 1 with nothing driving it.
+#[test]
+fn image_sequence_switch_follows_the_time() {
+    let mut c = core();
+    ok(&mut c, "shadingNode -asTexture file -name seq;");
+    ok(&mut c, "setAttr seq.useFrameExtension 1; checkUseFrameExtension \"seq\"; currentTime 7;");
+    assert_eq!(ok(&mut c, "getAttr seq.frameExtension;").as_f64(), Some(7.0));
+    ok(&mut c, "setAttr seq.useFrameExtension 0; checkUseFrameExtension \"seq\"; currentTime 9;");
+    assert!(!truthy(&mut c, "connectionInfo -isDestination seq.frameExtension;"));
+    assert_eq!(ok(&mut c, "getAttr seq.frameExtension;").as_f64(), Some(1.0));
+}

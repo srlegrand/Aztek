@@ -324,8 +324,8 @@ void MainWindow::build_runtime() {
     r("ComponentEditor", "Windows", "Component Editor", [this] { show_named_window("componentEditor"); });
     r("BlendShapeEditor", "Windows", "Shape Editor", [this] { show_named_window("shapeEditor"); });
     r("PolygonSelectionConstraints", "Select", "Selection constraints", [this] { show_named_window("polySelectConstraint"); });
-    r("ToggleAttributeEditor", "Windows", "Show or hide the Attribute Editor", [this] { attr_dock_->setVisible(!attr_dock_->isVisible()); if (attr_dock_->isVisible()) attr_dock_->raise(); });
-    r("ToggleChannelBox", "Windows", "Show or hide the Channel Box", [this] { channel_dock_->setVisible(!channel_dock_->isVisible()); if (channel_dock_->isVisible()) channel_dock_->raise(); });
+    r("ToggleAttributeEditor", "Windows", "Show or hide the Attribute Editor", [this] { if (attr_dock_->isVisible()) attr_dock_->hide(); else show_side_panel(attr_dock_); });
+    r("ToggleChannelBox", "Windows", "Show or hide the Channel Box", [this] { if (channel_dock_->isVisible()) channel_dock_->hide(); else show_side_panel(channel_dock_); });
     r("ToggleToolSettings", "Windows", "Show or hide the Tool Settings", [this] { tool_dock_->setVisible(!tool_dock_->isVisible()); });
     r("ToggleOutliner", "Windows", "Show or hide the Outliner", [this] { outliner_dock_->setVisible(!outliner_dock_->isVisible()); if (outliner_dock_->isVisible()) outliner_dock_->raise(); });
     r("ToggleModelingToolkit", "Windows", "Show or hide the Modeling Toolkit", [this] { if (mtk_dock_ && mtk_dock_->isVisible()) mtk_dock_->hide(); else show_modeling_toolkit(); });
@@ -366,7 +366,7 @@ void MainWindow::build_runtime() {
     window("DeleteAttribute", "deleteAttribute", "Delete Attribute");
     r("ShelfEditor", "Windows", "Shelf Editor", [this] { shelf_bar_->open_editor(); });
     r("OutlinerWindow", "Windows", "Outliner", [this] { outliner_dock_->show(); outliner_dock_->raise(); });
-    r("ToggleChannelsLayers", "Windows", "Channel Box / Layer Editor", [this] { channel_dock_->setVisible(!channel_dock_->isVisible()); });
+    r("ToggleChannelsLayers", "Windows", "Channel Box / Layer Editor", [this] { if (channel_dock_->isVisible()) channel_dock_->hide(); else show_side_panel(channel_dock_); });
     r("FourViewLayout", "Panels", "Four views", [this] { panels_->set_single(false); });
     r("SingleViewLayout", "Panels", "One view", [this] { panels_->set_single(true); });
     r("FrameSelected", "View", "Frame the selection", [this] { view_key("frame", "\"selection\""); });

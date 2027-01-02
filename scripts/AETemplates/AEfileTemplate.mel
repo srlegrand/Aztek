@@ -214,6 +214,7 @@ global proc AEfileTextureFrameExtensionChanged(string $parent, string $fileType,
     if (aeftHas("AEfileTextureUseFrameExtensionCheck")) {
         int $on = `checkBox -query -value AEfileTextureUseFrameExtensionCheck`;
         catchQuiet(`setAttr ($nodeName + ".useFrameExtension") $on`);
+        if (`exists checkUseFrameExtension`) checkUseFrameExtension($nodeName);
     }
 }
 

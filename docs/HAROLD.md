@@ -28,9 +28,26 @@ scene holds is rendered by it; there is no choice of renderer.
 
 - **Geometry.** What the viewport draws at the frame: meshes after deformers and skinning, NURBS surfaces through their
   tessellation, references; hidden, templated and intermediate shapes left out. Catmull-Clark subdivision at render from
-  `aiSubdivType` and `aiSubdivIterations`, or from smooth preview (2 and 3 keys) at `smoothLevel`. Height displacement
-  from the shading group's `displacementShader` (or a texture straight into it), after subdivision, scaled by the
-  shape's `aiDispHeight`. Instances share one mesh. A file's shape under a second transform (`parent -s -add`) becomes
+  `aiSubdivType` and `aiSubdivIterations`, or from smooth preview (2 and 3 keys) at `smoothLevel`. Displacement
+  from the shading group's `displacementShader` (or a texture straight into it, as a height), after subdivision, by
+  its height along the normal, and by `vectorDisplacement`. The shape's `aiDispHeight` and `aiDispZeroValue` are for the
+  height alone. Auto Bump, on by default on the `displacementShader`, shades with the displaced surface's own normal, so
+  detail finer than the mesh shows. Vector Encoding takes the
+  map as it is (Floating Point Absolute) or from 0 to 1 with 0.5 for no movement (Signed Encoding). Vector Space reads
+  its red, green and blue as X, Y and Z of the world or the object, or as the directions along the tangent, the normal
+  and the binormal, which the reference documents; `tangent` takes a map of the tangent. A shader
+  displaces by its height or by its vector: while one is connected the other's value is not used, and with both connected
+  the vector is. Set a vector map's Color Space to Raw. A height map connected from the interface gets its file's Alpha
+  Offset set to minus the image's average, so Scale makes the relief higher and deeper and the surface stays where it is;
+  set Alpha Offset to 0 to have black as the undisplaced height. Where a UV seam or a hard edge splits a point, both sides
+  move by their mean, so the surface doesn't open.
+- **Image sequences and movies.** With `useFrameExtension` on, a `file` node shows the picture of `frameExtension` plus
+  `frameOffset`: that number stands in place of the one the file name ends in, padded as it is, before or after a UDIM
+  number. A movie gives its frame of that number, 1 the first. The frames go as PNGs to `aztek-movies` in the temporary
+  folder, 24 at a time, and are removed after 7 days with no new ones. H.264 in `.mp4` and `.mov` is decoded by Aztek;
+  ProRes, `.avi` and the rest need `ffmpeg` on the PATH, which is let read that file and nothing it points to on a
+  network. MPEG streams (`.mpg`, `.mpeg`) are not read. Movies are 8 bit, so not for vector maps.
+- **Instances.** Instances share one mesh. A file's shape under a second transform (`parent -s -add`) becomes
   a mesh there with the shape's name and values, and connections from that instance's path (its `iog` into a shading
   group) reach it.
 - **Render stats.** `primaryVisibility`, `castsShadows`, `receiveShadows`, `visibleInReflections`,
@@ -175,7 +192,8 @@ scene holds is rendered by it; there is no choice of renderer.
   `checker`, `ramp`, `noise`, `layeredTexture`, `multiplyDivide`, `plusMinusAverage`, `blendColors`, `remapValue`,
   `reverse`, `clamp`, `luminance`, `gammaCorrect`, `setRange`, `condition`, `contrast`, `hsvToRgb`, `rgbToHsv`,
   `samplerInfo` (facing ratio), `bump2d`, `aiBump2d`, `aiNormalMap`, `aiAmbientOcclusion`, `aiCurvature`, `aiUtility`
-  evaluated per sample. Any other node feeding a material is read as its value at the frame.
+  evaluated per sample. `noise` has its five types; its random pattern is not the reference's. Any other node feeding a
+  material is read as its value at the frame.
 - **AOVs.** Beauty, direct and indirect, and per lobe direct and indirect (diffuse, specular, coat, sheen, sss,
   transmission), emission, background, volume, albedo, N, P, Z, object and material ID mattes as colours, shadow matte,
   alpha, light groups as `RGBA_<group>`, and a denoised beauty. All AOVs go into one EXR, half or full float, or the
@@ -466,7 +484,7 @@ Ranked by how much a user would notice:
 4. USD stages in the scene are not rendered.
 5. Textures load whole on first use, as mip pyramids, with a memory limit that drops fine levels of later images; there
    is no tile cache that evicts.
-6. No vector displacement, autobump or adaptive subdivision; displacement happens on the vertices of the subdivided mesh.
+6. No adaptive subdivision; displacement happens on the vertices of the subdivided mesh.
 7. The denoiser is simple non-local means, run on the interface thread when its view is shown.
 8. Light group AOVs carry direct and indirect light by the light that started it; mesh lights' direct light seen in
    specular reflection goes to the indirect AOVs.

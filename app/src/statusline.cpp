@@ -707,13 +707,13 @@ void MainWindow::build_status_line() {
         else if (hik_dock_) hik_dock_->hide();
     });
     ae_button_ = toggle("attrEditor", "Toggle the Attribute Editor on/off", [this](bool on) {
-        attr_dock_->setVisible(on);
-        if (on) attr_dock_->raise();
+        if (on) show_side_panel(attr_dock_);
+        else attr_dock_->hide();
     });
     tool_settings_button_ = toggle("toolSettings", "Toggle the Tool Settings on/off", [this](bool on) { tool_dock_->setVisible(on); });
     channel_box_button_ = toggle("channelBoxIcon", "Toggle the Channel Box / Layer Editor on/off", [this](bool on) {
-        channel_dock_->setVisible(on);
-        if (on) channel_dock_->raise();
+        if (on) show_side_panel(channel_dock_);
+        else channel_dock_->hide();
     });
     layer_editor_button_ = toggle("layer", "Toggle the Layer Editor on/off", [](bool) {}, false);
     row->addWidget(right);

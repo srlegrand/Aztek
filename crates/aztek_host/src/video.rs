@@ -200,6 +200,33 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// A recording as a file texture: each frame's picture, the last one past the end, and the network's texture with it.
+    #[test]
+    fn a_movie_is_a_file_texture() {
+        let dir = std::env::temp_dir().join(format!("aztek-video-texture-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("v.mp4");
+        let (w, h) = (64, 48);
+        let mut r = Recording::new(path.to_str().unwrap(), w, h, 24, 4_000_000).unwrap();
+        let grey = |f: i64| (20 + f * 5) as u8;
+        for f in 1..=40 {
+            r.frame(&[grey(f), grey(f), grey(f), 255].repeat(w * h), w * 4).unwrap();
+        }
+        r.finish().unwrap();
+        let mut s = aztek_scene::Session::new();
+        s.run("shadingNode", serde_json::json!({"args": ["file"], "asTexture": true, "name": "map"})).unwrap();
+        s.run("setAttr", serde_json::json!({"args": ["map.fileTextureName", path.to_str().unwrap()], "type": "string"})).unwrap();
+        let map = s.graph.find("map").unwrap().unwrap();
+        for (ask, is) in [(1, 1), (30, 30), (31, 31), (5, 5), (0, 1), (40, 40), (90, 40)] {
+            s.run("setAttr", serde_json::json!({"args": ["map.frameExtension", ask]})).unwrap();
+            let p = aztek_scene::shading::on_disk(&mut s.graph, map, path.clone()).unwrap_or_else(|| panic!("{ask}: {:?}", aztek_scene::movie::failure(&path)));
+            let got = image::open(&p).unwrap().to_rgb8().get_pixel(30, 20).0[0] as i64;
+            assert!((got - grey(is) as i64).abs() <= 4, "frame {ask} is {got}, not {}", grey(is));
+            let _ = std::fs::remove_file(p);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     fn busy(r: &mut Recording, w: usize, h: usize, frames: usize) {
         let mut seed = 12345u32;
         for _ in 0..frames {

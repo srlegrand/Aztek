@@ -2099,10 +2099,15 @@ was last dragged to, from one session to the next.
 28/12/2026 (#2128). When the Attribute Editor sits beside the Channel Box, narrowing the window can squeeze the
 editor. Widening the window restores the saved width as space allows.
 
+02/01/2027. The right side holds one of the two at a time: showing the Attribute Editor hides the Channel Box, and the
+other way round, from the status line, the menus, the hotbox, Ctrl+A or a workspace. Both can be open when one floats or
+is docked on another side. The Attribute Editor opens at 400 pixels, the Channel Box at 260. The editor can't be made narrower than its
+three bottom buttons need; the Channel Box can't be made as wide as that.
+
 01/01/2027. An object selected shows the tab that was looked at last of its shape, transform, shading group and material, and its shape's at
 first. A shape, shading group or material selected by itself counts as looked at; groups, textures and other nodes don't. An object without
 that tab shows its shape's. A double click on an icon in the Outliner brings the Attribute Editor forward, on the tab a selection shows, wide enough for its
-rows: 520 pixels at least and half the window at most, wherever it is docked. The width it keeps is left as it was.
+rows: 400 pixels at least and half the window at most, wherever it is docked. The width it keeps is left as it was.
 
 ### Deleting a node in the middle of the history (19/11/2026, #173)
 
@@ -8829,3 +8834,45 @@ Attribute Editor's image chooser lists OpenEXR and HDR files. Still not drawn: t
 `<UDIM>` names in either, which Harold renders. Checked by the tests in `crates/aztek_host/src/textures.rs` and, under
 Xvfb, by a material on the Default and Legacy renderers and an image plane. Sky dome lights and USD previews share the
 reader and were not looked at.
+
+## Animated textures, movies and vector displacement (01/01/2027, #2239)
+
+A `file` node's image sequence follows the frame: `useFrameExtension`, `frameExtension` and `frameOffset` are read by
+Harold, sky domes, gobos, the textured view, swatches and textureDeformer, with UDIM too. As in the reference,
+`frameExtension` is a plain value until something drives it; Use Image Sequence in the Attribute Editor makes it follow
+the time and lets go of it when switched off. A missing frame is a warning with its name. Textures out of use are let go
+once they take over half of Harold's texture limit, or 1 GB or 768 textures in the views.
+
+Movies load in a `file` node: H.264 in `.mp4` and `.mov` without anything installed, other movies through `ffmpeg` on the
+PATH. Frames go by the movie's own numbers, not the scene's rate; a file with a varying rate goes by its shortest step.
+
+`displacementShader.vectorDisplacement` moves points at render, with `vectorEncoding`, `vectorSpace` and `tangent`. Tangent
+space is red along the tangent, green along the normal and blue along the binormal, as the reference documents. While
+a vector is connected the height's value is not used and is locked in the Attribute Editor, and the other way round; the
+reference adds the two (02/01/2027). The shape's Height and Scalar Zero Value apply to heights, not to vectors, as measured in the reference.
+`scale` works about `aiDisplacementZeroValue`, so the surface stays where it is; the reference scales first and then takes
+the value off. Auto Bump, on the shader or the shape, shades with the displaced surface's normal; a bake does not. Not yet:
+adaptive subdivision, vector displacement in the views.
+
+A displaced mesh stays closed at UV seams and hard edges, as in the reference (02/01/2027): the vertices a point is split
+into move together, by the mean of what the map gives each.
+
+The 2D `noise` texture follows its `noiseType` (02/01/2027); it was Perlin whatever the type. `density`, `spottyness`,
+`sizeRand`, `randomness`, `falloff`, `numWaves`, `implode` and `implodeCenter` are on the node. Billow's blobs, their four
+falloffs and the implosion give the reference's values where nothing is random; random places, strengths and sizes have the
+same mean and spread, measured in the reference, and not the same pattern. Wave's waves have the reference's length. Wispy
+and SpaceTime match in mean and spread only.
+
+From the interface, a texture connected to a shading group's or a displacementShader's displacement goes through a
+displacementShader, made when there is none (`aztekConnectDisplacement`): an image that holds vectors into
+`vectorDisplacement`, any other in by its luminance, with the file's `alphaOffset` set to minus the image's average, so
+`scale` makes the relief higher and deeper and does not raise the surface. The reference leaves the offset at 0; a loaded
+scene keeps its own. Vectors are told by values below zero, by resting at the middle grey,
+or by a coloured image's name having vector, vdisp or vdm in it. The same when the image is picked afterwards.
+
+The Hypershade lists displacement and volume shaders under Materials, as `ls -materials` does, and every utility under
+Utilities. It goes by the node's type; the reference lists what was made through `shadingNode`. `unitConversion` is not
+listed.
+
+Checked by `crates/aztek_scene/tests/harold.rs`, `crates/aztek_scene/src/movie.rs` (real movies through
+`AZTEK_TEST_MOVIES`), `crates/aztek_host/src/video.rs` and `crates/aztek_host/tests/procs_cleanup_context_menus.rs`.

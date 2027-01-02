@@ -534,6 +534,7 @@ fn textured(a: &Args) -> Scene {
         uv: None,
         gain: Vec3::splat(0.5),
         offset: Vec3::splat(0.25),
+        style: Default::default(),
     });
     let floor = s.add_material(
         "floor",

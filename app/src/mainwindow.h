@@ -246,6 +246,11 @@ private:
     void add_recent_project(const QString& dir);
     void add_recent_file(const QString& path);
     void keep_dock_widths();
+    void one_side_panel();
+    void settle_side_panel();
+    void limit_side_widths();
+    // Opens the Channel Box or the Attribute Editor, in front and in the other's place.
+    void show_side_panel(QDockWidget* d);
     // Gives a docked panel this width, as far as there is room, without it becoming the width the panel keeps.
     void set_dock_width(QDockWidget* d, int width);
     QString titled_file_;
@@ -391,6 +396,10 @@ private:
     QDockWidget* channel_dock_ = nullptr;
     QDockWidget* attr_dock_ = nullptr;
     bool restoring_dock_width_ = false;
+    // Of the Channel Box and the Attribute Editor, those shown or docked since settle_side_panel last ran.
+    QSet<QDockWidget*> side_shown_;
+    // The Channel Box is open and not behind another tab.
+    bool channel_in_front_ = false;
     QPointer<Hotbox> hotbox_;
     QString tool_ = "select";
     /// What G does again, and what it's called. Only what changed the scene counts: opening a window or selecting doesn't.

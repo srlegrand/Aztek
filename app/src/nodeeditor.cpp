@@ -1,6 +1,7 @@
 #include "nodeeditor.h"
 #include "host.h"
 #include "markingmenu.h"
+#include "rendernodes.h"
 #include "themes.h"
 
 #include <QJsonArray>
@@ -412,7 +413,7 @@ void NodeEditor::open_marking_menu(QPointF at, QPoint global) {
             exec("select", QJsonObject{{"args", QJsonArray{name}}, {"noExpand", true}});
             mel("AttributeEditor;");
         }}};
-        if (ask("ls", QJsonObject{{"materials", true}}).toArray().contains(name)) {
+        if (assignable_materials().contains(name)) {
             items.append({"Assign Material To Selection", 0, [name] { exec("hyperShade", QJsonObject{{"assign", name}}); }});
             items.append({"Select Objects with Material", 2, [name] { exec("hyperShade", QJsonObject{{"objects", name}}); }});
         }
@@ -493,7 +494,9 @@ void NodeEditor::mouseReleaseEvent(QMouseEvent* e) {
             if (!hit.isEmpty()) {
                 QString src = wire_from_output_ ? wire_node_ + "." + wire_attr_ : n.name + "." + hit;
                 QString dst = wire_from_output_ ? n.name + "." + hit : wire_node_ + "." + wire_attr_;
-                exec("connectAttr", QJsonObject{{"args", QJsonArray{src, dst}}, {"force", true}});
+                const QString made = connect_render_node(src, dst);
+                // A displacement shader made on the way joins the graph.
+                if (!made.isEmpty()) add_nodes({made}, 2);
                 break;
             }
         }

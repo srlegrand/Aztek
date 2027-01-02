@@ -909,6 +909,10 @@ impl Doc {
         let Some(node) = node else { return };
         // A shape's render setting under the short name Aztek wrote before it took the reference's (`aiopaque`).
         let attr = crate::harold_nodes::shape_short_name_before(&attr).unwrap_or(attr);
+        let attr = match crate::harold_nodes::displacement_short_name_before(&attr) {
+            Some(now) if self.type_of(node) == "displacementShader" => now.to_string(),
+            _ => attr,
+        };
         // The reference's names for this node type's attributes become Harold's before anything looks them up.
         let attr = if self.from_the_reference() { crate::harold::compat::attr_path(&self.type_of(node), &attr, false) } else { attr };
         // The reference's colour configs are Aztek's that stand for them.

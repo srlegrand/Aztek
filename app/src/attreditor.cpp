@@ -115,6 +115,25 @@ bool read_only(const QJsonObject& a) {
 void set_plug(const QString& plug, const QJsonValue& v, const QString& type) {
     QJsonObject call = args(QJsonArray{plug, v});
     if (type == "string") call["type"] = "string";
+    // A file texture's image sequence follows the time once switched on, and no longer when off.
+    if (plug.endsWith(".useFrameExtension")) {
+        const QString node = plug.left(plug.lastIndexOf('.'));
+        const QString kind = ask("nodeType", args(QJsonArray{node})).toString();
+        if (kind == "file" || kind == "psdFileTex") {
+            exec("undoInfo", QJsonObject{{"openChunk", true}});
+            exec("setAttr", call);
+            mel("checkUseFrameExtension " + quote(node));
+            exec("undoInfo", QJsonObject{{"closeChunk", true}});
+            return;
+        }
+    }
+    if (plug.endsWith(".fileTextureName") || plug.endsWith(".filename") || plug.endsWith(".colorSpace")) {
+        exec("undoInfo", QJsonObject{{"openChunk", true}});
+        exec("setAttr", call);
+        update_displacement(plug.section('.', 0, 0));
+        exec("undoInfo", QJsonObject{{"closeChunk", true}});
+        return;
+    }
     exec("setAttr", call);
 }
 
@@ -130,6 +149,8 @@ QString override_label(const QString& attr, const QString& nice) {
                                                 {"overrideVisibility", "Visible"},        {"hideOnPlayback", "Hide on Playback"},  {"overrideRGBColors", "Enable RGB Colors"},
                                                 {"overrideColor", "Color"},               {"overrideColorRGB", "Color RGB"}};
     if (labels.contains(attr)) return labels.value(attr);
+    if (attr == "useFrameExtension") return "Use Image Sequence";
+    if (attr == "frameExtension") return "Image Number";
     // Harold's attributes keep the ai prefix of the files they come from; the frames they sit in say whose they are.
     static const QHash<QString, QString> harold{{"aiSubdivType", "Type"}, {"aiSubdivIterations", "Iterations"}, {"aiSubdivAdaptiveMetric", "Adaptive Metric"},
                                                 {"aiSubdivPixelError", "Adaptive Error"}, {"aiSubdivUvSmoothing", "UV Smoothing"}, {"aiSubdivSmoothDerivs", "Smooth Tangents"},
@@ -617,10 +638,10 @@ void make_file_texture(const QString& plug, const QString& path) {
     if (file.isEmpty() || place.isEmpty()) return;
     exec("defaultNavigation", QJsonObject{{"connectToExisting", true}, {"source", place}, {"destination", file}});
     set_plug(file + ".fileTextureName", path, "string");
-    exec("defaultNavigation", QJsonObject{{"connectToExisting", true}, {"source", file}, {"destination", plug}});
+    connect_render_node(file, plug);
 }
 
-const char* kImageFilter = "Images (*.png *.jpg *.jpeg *.tga *.bmp *.tif *.tiff *.exr *.hdr *.psd);;All Files (*)";
+const char* kImageFilter = "Images and Movies (*.png *.jpg *.jpeg *.tga *.bmp *.tif *.tiff *.exr *.hdr *.psd *.mp4 *.mov *.m4v *.avi *.mkv *.webm *.wmv);;All Files (*)";
 
 // A colour: its swatch, and the slot a texture goes in.
 QWidget* color_field(const QJsonObject& a, QWidget* parent) {
@@ -767,6 +788,15 @@ QWidget* ae_bump(const QJsonObject& a, QWidget* parent);
 
 QWidget* attr_field(const QJsonObject& a, QWidget* parent) {
     if (a["slot"].toBool()) return ae_bump(a, parent);
+    if (a["unused"].toBool()) {
+        // A displacement shader takes its height or its vector, whichever is connected: the other shows as locked.
+        QJsonObject shown = a;
+        shown["unused"] = false;
+        shown["locked"] = true;
+        QWidget* w = attr_field(shown, parent);
+        w->setToolTip(a["attr"].toString() == "displacement" ? "Not used while Vector Displacement is connected" : "Not used while Displacement is connected");
+        return w;
+    }
     QString type = a["type"].toString(), plug = a["plug"].toString();
     bool ro = read_only(a);
     if (a["attr"].toString() == "overrideColor") return color_index_field(a, parent);
@@ -837,6 +867,7 @@ QWidget* attr_field(const QJsonObject& a, QWidget* parent) {
             });
             h->addWidget(e);
         }
+        if (a["mappable"].toBool()) h->addWidget(map_button(a, w));
         return w;
     }
     if (type == "float" || type == "int") {
@@ -2224,7 +2255,7 @@ QWidget* ae_field(const AeRow& r, const QJsonObject& a, const QString& style, QW
     int width = 0;
     if (r.kind == "matrix" || type == "matrix") width = 295;
     else if (r.kind == "combo" || type == "enum") width = r.attr == "rotateOrder" ? 72 : 148;
-    else if (type == "vec3") width = 212;
+    else if (type == "vec3") width = a["mappable"].toBool() && !a["color"].toBool() ? 233 : 212;
     else if (r.kind == "text") width = 0;
     else if (type == "float" || type == "int") {
         // Ranged numbers keep their slider, and the slider runs to the end of the value column.
@@ -3595,6 +3626,17 @@ int AttributeEditor::content_width() const {
     if (const auto* rows = page ? page->findChild<QScrollArea*>() : nullptr; rows && rows->widget())
         w = qMax(w, rows->widget()->minimumSizeHint().width() + rows->verticalScrollBar()->sizeHint().width() + 2 * rows->frameWidth());
     return w;
+}
+
+int AttributeEditor::least_width() const {
+    const QWidget* bar = findChild<QWidget*>("aeMenuBar");
+    int button = 0, buttons = 0;
+    for (const auto* b : findChildren<QPushButton*>("aeBottomButton")) {
+        button = qMax(button, b->sizeHint().width());
+        ++buttons;
+    }
+    // The buttons share the row evenly, with 4 pixels between them and at each end.
+    return qMax(buttons * (button + 4) + 4, bar ? bar->minimumSizeHint().width() : 0);
 }
 
 void AttributeEditor::refresh() {

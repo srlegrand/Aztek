@@ -44,6 +44,11 @@ fn base(name: &str, short: &str, ty: PlugType, default: PlugValue, fl: u32) -> A
 fn fl(name: &str, short: &str, d: f64) -> AttrDef {
     base(name, short, PlugType::Float, PlugValue::Float(d), IN)
 }
+fn choice(name: &str, short: &str, d: i64, names: &[&str]) -> AttrDef {
+    let mut a = base(name, short, PlugType::Enum, PlugValue::Int(d), STORE);
+    a.enum_names = names.iter().map(|n| n.to_string()).collect();
+    a
+}
 fn fl01(name: &str, short: &str, d: f64) -> AttrDef {
     let mut a = fl(name, short, d);
     a.soft_min = Some(0.0);
@@ -259,7 +264,7 @@ fn table() -> Vec<Spec> {
         base("colorManagementConfigFileEnabled", "cmcf", PlugType::Bool, PlugValue::Bool(false), flags::INPUT | flags::HIDDEN),
         base("colorManagementConfigFilePath", "cmcp", PlugType::String, PlugValue::String(String::new()), flags::INPUT | flags::HIDDEN),
         base("workingSpace", "ws", PlugType::String, PlugValue::String(String::new()), flags::INPUT | flags::HIDDEN),
-        base("filterType", "ft", PlugType::Int, PlugValue::Int(3), STORE),
+        choice("filterType", "ft", 3, &["Off", "Mipmap", "Box", "Quadratic", "Quartic", "Gaussian"]),
         fl("filter", "f", 1.0),
         fl("filterOffset", "fo", 0.0),
         on("invert", "i", false),
@@ -274,7 +279,7 @@ fn table() -> Vec<Spec> {
         on("useFrameExtension", "ufe", false),
         fl("frameExtension", "fe", 1.0),
         base("frameOffset", "fro", PlugType::Int, PlugValue::Int(0), STORE),
-        base("uvTilingMode", "uvt", PlugType::Int, PlugValue::Int(0), STORE),
+        choice("uvTilingMode", "uvt", 0, &["Off", "0-based (ZBrush)", "1-based (Mudbox)", "UDIM (Mari)", "Explicit Tiles"]),
         fl("exposure", "exp", 0.0),
         on("fileHasAlpha", "fha", false),
         pair("outSize", "os", [("outSizeX", "osx"), ("outSizeY", "osy")], [0.0, 0.0], STORE | flags::HIDDEN),
@@ -344,6 +349,40 @@ pub fn takes_textures(t: &NodeType) -> bool {
 
 pub fn is_texture_type(t: &NodeType) -> bool {
     t.name == "file" || t.name == "psdFileTex" || t.name == "ramp" || crate::harold_nodes::classification(&t.name) == Some("texture/2d") || crate::texture_nodes::is_texture(&t.name)
+}
+
+/// Which of the Hypershade's tabs a node type is listed in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BrowserTab {
+    Materials,
+    Textures,
+    Utilities,
+}
+
+/// The Hypershade's tab for a node type: displacement and volume shaders are with the materials, as in the reference.
+pub fn browser_tab(t: &NodeType) -> Option<BrowserTab> {
+    // Nodes made in passing, a shading group's and those between angles and numbers, are not listed.
+    if matches!(t.name.as_str(), "materialInfo" | "unitConversion") {
+        return None;
+    }
+    if is_material_type(t) {
+        return Some(BrowserTab::Materials);
+    }
+    if is_texture_type(t) {
+        return Some(BrowserTab::Textures);
+    }
+    // A classification can have several parts, split by colons.
+    let class = crate::utility_nodes::classification(&t.name)?;
+    let under = |want: &str| class.split(':').any(|p| p.split('/').next() == Some(want));
+    if under("shader") {
+        Some(BrowserTab::Materials)
+    } else if under("texture") {
+        Some(BrowserTab::Textures)
+    } else if under("utility") {
+        Some(BrowserTab::Utilities)
+    } else {
+        None
+    }
 }
 
 pub fn register_types() {
@@ -1074,6 +1113,178 @@ fn default_navigation(s: &mut Session, a: &Args) -> CmdResult {
     Ok(json!([]))
 }
 
+/// The image a texture node reads now, found on disk.
+fn texture_on_disk(s: &mut Session, node: NodeId) -> Option<PathBuf> {
+    let (scene, project) = (s.scene_path.clone(), project_dir(s));
+    let g = &mut s.graph;
+    let written = if plug_named(g, node, "fileTextureName").is_some() {
+        image_name(g, node).0
+    } else {
+        match g.value(&plug_named(g, node, "filename")?) {
+            Ok(PlugValue::String(x)) => x,
+            _ => return None,
+        }
+    };
+    if written.is_empty() || crate::movie::is_movie(&written) {
+        return None;
+    }
+    resolve_texture_for_graph(g, &written, scene.as_deref(), project.as_deref())
+}
+
+/// Whether a displacementShader's height or vector (`name`) goes unused for the other being connected: it displaces by one
+/// of them. With both connected the vector is used.
+pub fn displacement_unused(g: &Graph, id: NodeId, name: &str) -> bool {
+    if !g.node(id).is_some_and(|n| n.ty().name == "displacementShader") {
+        return false;
+    }
+    let fed = |name: &str| plug_named(g, id, name).is_some_and(|p| g.source(&p).is_some() || (0..3).any(|k| g.source(&PlugRef::component(id, p.attr, k)).is_some()));
+    match name {
+        "displacement" => fed("vectorDisplacement"),
+        "vectorDisplacement" => fed("displacement") && !fed("vectorDisplacement"),
+        _ => false,
+    }
+}
+
+/// Whether a plug is where a displacement goes in: a shading group's, or a displacementShader's height.
+pub fn is_displacement_input(g: &Graph, p: &PlugRef) -> bool {
+    let Some(n) = g.node(p.node) else { return false };
+    match g.attr(p).name.as_str() {
+        "displacementShader" => n.ty().is_a(SG_TYPE),
+        "displacement" => n.ty().name == "displacementShader",
+        _ => false,
+    }
+}
+
+/// The alphaOffset that makes a file texture's heights average zero, so a displacement's scale makes the relief higher
+/// and deeper and leaves the surface where it is. None for an image that won't read.
+fn centred_offset(s: &mut Session, file: NodeId) -> Option<(PlugRef, f64)> {
+    let offset = plug_named(&s.graph, file, "alphaOffset")?;
+    let path = texture_on_disk(s, file)?;
+    let g = &mut s.graph;
+    let space = plug_named(g, file, "colorSpace").and_then(|p| g.value(&p).ok()).and_then(|v| if let PlugValue::String(x) = v { Some(x) } else { None }).unwrap_or_default();
+    let mut mean = aztek_render::texture::mean_luminance(&path, aztek_render::texture::ColorSpace::parse(&space))? as f64;
+    mean *= 2f64.powf(crate::harold::network::get_f(g, file, "exposure", 0.0));
+    if crate::harold::network::get_b(g, file, "invert", false) {
+        mean = 1.0 - mean;
+    }
+    Some((offset, -mean * crate::harold::network::get_f(g, file, "alphaGain", 1.0)))
+}
+
+/// A texture into a displacement: see aztekConnectDisplacement.
+fn connect_displacement(s: &mut Session, a: &Args) -> CmdResult {
+    const NAME: &str = "aztekConnectDisplacement";
+    let Some(src) = a.get("source").and_then(Value::as_str) else { fail!("{NAME}: give -source") };
+    let from = if src.contains('.') { Some(s.graph.plug(src)?) } else { None };
+    let src_id = match from {
+        Some(p) => p.node,
+        None => node_named(&s.graph, src, NAME)?,
+    };
+    // A plug of one number is taken as it is; a colour or a whole node may be a vector map.
+    let number = from.is_some_and(|p| p.component >= 0 || s.graph.attr(&p).ty == PlugType::Float);
+    let vector = if number { None } else { texture_on_disk(s, src_id).and_then(|p| aztek_render::texture::vector_map(&p)) };
+    let centre = if number || vector.is_some() { None } else { centred_offset(s, src_id) };
+    let g = &mut s.graph;
+    let is_disp = |g: &Graph, id: NodeId| g.node(id).is_some_and(|n| n.ty().name == "displacementShader");
+    let color = plug_named(g, src_id, "outColor");
+    let into_vector = |g: &mut Graph, disp: NodeId, signed: bool| -> CmdResult<()> {
+        let (Some(color), Some(to), Some(how)) = (color, plug_named(g, disp, "vectorDisplacement"), plug_named(g, disp, "vectorEncoding")) else { fail!("{NAME}: no colour to connect") };
+        g.connect(&color, &to, true)?;
+        g.set_value(how, PlugValue::Int(signed as i64))?;
+        Ok(())
+    };
+    if a.bool("update") {
+        // The image or how it is read changed: a vector map that goes in as a height moves over, a height is centred again.
+        // A shader with a vector connected already keeps both its links: that vector is the one in use.
+        let Some(signed) = vector else {
+            let Some((offset, by)) = centre else { return Ok(json!([])) };
+            let fed = |g: &Graph| g.connections().into_iter().any(|(d, x)| x.node == src_id && g.attr(&x).name == "outAlpha" && is_disp(g, d.node) && g.attr(&d).name == "displacement");
+            if fed(g) && g.source(&offset).is_none() {
+                g.set_value(offset, PlugValue::Float(by))?;
+            }
+            return Ok(json!([]));
+        };
+        let heights: Vec<PlugRef> = g
+            .connections()
+            .into_iter()
+            .filter(|(d, x)| x.node == src_id && is_disp(g, d.node) && g.attr(d).name == "displacement" && !displacement_unused(g, d.node, "displacement"))
+            .map(|(d, _)| d)
+            .collect();
+        if heights.is_empty() {
+            return Ok(json!([]));
+        }
+        g.open_chunk(NAME);
+        let r = heights.iter().try_for_each(|d| {
+            g.disconnect(d);
+            into_vector(g, d.node, signed)
+        });
+        g.close_chunk();
+        r?;
+        return Ok(json!(heights.iter().map(|d| g.path(d.node)).collect::<Vec<_>>()));
+    }
+    let Some(dst) = a.get("destination").and_then(Value::as_str) else { fail!("{NAME}: give -destination") };
+    let to = if dst.contains('.') {
+        g.plug(dst)?
+    } else {
+        let id = node_named(g, dst, NAME)?;
+        match plug_named(g, id, "displacementShader").or_else(|| plug_named(g, id, "displacement")) {
+            Some(p) => p,
+            None => fail!("{NAME}: {dst} takes no displacement"),
+        }
+    };
+    let group = g.node(to.node).unwrap().ty().is_a(SG_TYPE);
+    if !is_displacement_input(g, &to) {
+        fail!("{NAME}: {dst} takes no displacement");
+    }
+    g.open_chunk(NAME);
+    let r = (|| -> CmdResult<NodeId> {
+        // A displacement shader goes straight into the group.
+        if group && classification(&g.node(src_id).unwrap().ty().name).is_some_and(|c| c.starts_with("shader/displacement")) {
+            let Some(out) = from.or_else(|| plug_named(g, src_id, "displacement")) else { fail!("{NAME}: {src} has no displacement") };
+            g.connect(&out, &to, true)?;
+            return Ok(src_id);
+        }
+        let disp = match g.source(&to).map(|p| p.node).filter(|&n| group && is_disp(g, n)) {
+            Some(n) => n,
+            None if !group => to.node,
+            None => {
+                let n = g.create_node(&types::find("displacementShader").unwrap(), "displacementShader1", NO_NODE, true)?;
+                let out = plug_named(g, n, "displacement").unwrap();
+                g.connect(&out, &to, true)?;
+                n
+            }
+        };
+        let height = plug_named(g, disp, "displacement").unwrap();
+        if let Some(signed) = vector.filter(|_| color.is_some()) {
+            g.disconnect(&height);
+            into_vector(g, disp, signed)?;
+            return Ok(disp);
+        }
+        let out = if number {
+            from
+        } else if let Some(lum) = plug_named(g, src_id, "alphaIsLuminance") {
+            // The height is the colour's luminance, as a bump's is.
+            g.set_value(lum, PlugValue::Bool(true))?;
+            if let Some((offset, by)) = centre.filter(|(p, _)| g.source(p).is_none()) {
+                g.set_value(offset, PlugValue::Float(by))?;
+            }
+            plug_named(g, src_id, "outAlpha")
+        } else if let Some(c) = from.or(color) {
+            Some(PlugRef::component(c.node, c.attr, 0))
+        } else {
+            default_out(g, src_id, Some(&height))
+        };
+        let Some(out) = out else { fail!("{NAME}: {src} has no default output") };
+        g.connect(&out, &height, true)?;
+        // A connected vector would be used in its place.
+        if let Some(v) = plug_named(g, disp, "vectorDisplacement") {
+            g.disconnect(&v);
+        }
+        Ok(disp)
+    })();
+    g.close_chunk();
+    Ok(json!([g.path(r?)]))
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Texture paths
 
@@ -1596,9 +1807,61 @@ fn file_feeding(g: &Graph, id: NodeId, attr: &str) -> Option<NodeId> {
     None
 }
 
+/// The picture a file node asks for of a sequence or a movie: frameExtension plus frameOffset.
+pub fn image_number(g: &mut Graph, file: NodeId) -> i64 {
+    (value_f(g, file, "frameExtension").unwrap_or(1.0) + value_f(g, file, "frameOffset").unwrap_or(0.0)).round() as i64
+}
+
+/// A file node's image name at this frame, and the same with a UV tile's number written as the token `<UDIM>`. With
+/// useFrameExtension on, frameExtension plus frameOffset stand in place of the name's frame number, padded as it is:
+/// the digits before the extension, or before the tile when the tile comes last.
+pub fn image_name(g: &mut Graph, file: NodeId) -> (String, String) {
+    let written = plug_named(g, file, "fileTextureName").and_then(|p| g.value(&p).ok()).and_then(|v| if let PlugValue::String(x) = v { Some(x) } else { None }).unwrap_or_default();
+    let name_start = written.rfind(['/', '\\']).map_or(0, |i| i + 1);
+    let low = written.to_ascii_lowercase();
+    // In the name: a folder's is none of this.
+    let token = ["<udim>", "<uvtile>"].iter().find_map(|t| low[name_start..].find(t).map(|i| name_start + i..name_start + i + t.len()));
+    let tile = match token {
+        Some(r) => Some((r, false)),
+        None if value_f(g, file, "uvTilingMode") == Some(3.0) => crate::harold::network::find_udim(&written).map(|i| (i..i + 4, true)),
+        None => None,
+    };
+    // A movie is one file for every frame.
+    let sequence = value_f(g, file, "useFrameExtension").is_some_and(|x| x != 0.0) && !crate::movie::is_movie(&written);
+    let frame = sequence.then(|| image_number(g, file));
+    let stem_end = written[name_start..].rfind('.').map_or(written.len(), |i| name_start + i);
+    // The name in parts: what ends in the frame's digits, and what follows them.
+    let join = |tile_as: Option<&str>| {
+        let Some((r, _)) = &tile else {
+            let stem = frame.and_then(|f| crate::image_plane::numbered(&written[name_start..stem_end], f)).unwrap_or_else(|| written[name_start..stem_end].to_string());
+            return format!("{}{stem}{}", &written[..name_start], &written[stem_end..]);
+        };
+        let (before, after) = (&written[name_start..r.start], &written[r.end..stem_end.max(r.end)]);
+        let tile_as = tile_as.unwrap_or(&written[r.clone()]);
+        let last = r.end >= stem_end;
+        let (before, after) = match frame {
+            Some(f) if last => {
+                let core = before.trim_end_matches(['.', '_', '-']);
+                (crate::image_plane::numbered(core, f).map_or(before.to_string(), |n| format!("{n}{}", &before[core.len()..])), after.to_string())
+            }
+            Some(f) => (before.to_string(), crate::image_plane::numbered(after, f).unwrap_or_else(|| after.to_string())),
+            None => (before.to_string(), after.to_string()),
+        };
+        format!("{}{before}{tile_as}{after}{}", &written[..name_start], &written[stem_end.max(r.end)..])
+    };
+    let name = join(None);
+    let pattern = if tile.as_ref().is_some_and(|t| t.1) { join(Some("<UDIM>")) } else { name.clone() };
+    (name, pattern)
+}
+
 /// The image a file node shows, from the file its name resolves to: a Photoshop document's layer set (the node's
-/// layerSetName when it is a psdFileTex, all of it otherwise) as a PNG made from it, any other file as it is.
+/// layerSetName when it is a psdFileTex, all of it otherwise) as a PNG made from it, a movie's frame likewise, any other
+/// file as it is.
 pub fn on_disk(g: &mut Graph, file: NodeId, resolved: std::path::PathBuf) -> Option<std::path::PathBuf> {
+    if crate::movie::is_movie(&resolved.to_string_lossy()) {
+        let number = image_number(g, file);
+        return crate::movie::frame(&resolved, number);
+    }
     if !resolved.extension().is_some_and(|e| e.eq_ignore_ascii_case("psd")) {
         return Some(resolved);
     }
@@ -1645,7 +1908,7 @@ fn texture_ref(g: &mut Graph, file: NodeId, scene: Option<&str>, project: Option
     if g.node(file).is_some_and(|n| n.ty().name == "aiImage") {
         return ai_image_ref(g, file, scene, project);
     }
-    let written = plug_named(g, file, "fileTextureName").and_then(|p| g.value(&p).ok()).and_then(|v| if let PlugValue::String(x) = v { Some(x) } else { None }).unwrap_or_default();
+    let written = image_name(g, file).0;
     let space = plug_named(g, file, "colorSpace").and_then(|p| g.value(&p).ok()).and_then(|v| if let PlugValue::String(x) = v { Some(x) } else { None }).unwrap_or_default();
     let found = resolve_texture_for_graph(g, &written, scene, project);
     let resolved = found.and_then(|p| on_disk(g, file, p)).map(|p| p.display().to_string());
@@ -1963,6 +2226,12 @@ pub fn register(c: &mut Commands<Session>) {
         .flag(f("incremental", "inc", ArgType::Bool, "Accepted for existing scripts."))
         .flag(f("clearWorkArea", "cwa", ArgType::Bool, "Accepted: the Node Editor has its own work area."))
         .flag(f("networks", "n", ArgType::Bool, "Accepted for existing scripts.")),
+    );
+    c.register(
+        Cmd::new("aztekConnectDisplacement", "For the interface: a texture into a shading group's or a displacementShader's displacement, through a displacementShader made when there is none. A vector map, told by its image, goes into vectorDisplacement, anything else in as a height, a file's alphaOffset set so that it averages zero. Returns the displacementShader.", connect_displacement)
+            .flag(f("source", "s", ArgType::String, "Node or plug to connect from."))
+            .flag(f("destination", "d", ArgType::String, "The plug to connect to, or its node."))
+            .flag(f("update", "u", ArgType::Bool, "After the source's image or colour space changed: a vector map connected as a height is connected as a vector, and a height is centred again.")),
     );
     c.register(
         Cmd::new("defaultNavigation", "Connects as dropping one node on another does: -connectToExisting -source file1 -destination lambert2.color. Plugs left out take the node's usual one.", default_navigation)

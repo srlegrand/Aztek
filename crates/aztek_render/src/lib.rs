@@ -6,6 +6,7 @@ pub mod bake;
 pub mod bsdf;
 pub mod bvh;
 pub mod camera;
+pub mod displace;
 pub mod geom;
 pub mod hair;
 pub mod math;

@@ -336,7 +336,7 @@ fn ls(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
                 "cameras" => ty.is_a("camera"),
                 "lights" => ty.is_a("light"),
                 "sets" => ty.is_a("objectSet"),
-                "materials" => crate::shading::is_material_type(ty) || crate::shading::classification(&ty.name).is_some_and(|c| c.starts_with("shader/volume")),
+                "materials" => crate::shading::browser_tab(ty) == Some(crate::shading::BrowserTab::Materials),
                 _ => crate::shading::is_texture_type(ty),
             })
     };

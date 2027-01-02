@@ -3,6 +3,7 @@
 #include "mainwindow.h"
 #include "aztek.h"
 #include "host.h"
+#include "rendernodes.h"
 #include "panels.h"
 
 #include <QCursor>
@@ -97,8 +98,7 @@ void MainWindow::assign_new_material(const QString& hit) {
 }
 
 void MainWindow::assign_existing_material_menu(QMenu* menu, const QString& hit) {
-    for (const QJsonValue& v : ask("ls", QJsonObject{{"materials", true}}).toArray()) {
-        QString mat = v.toString();
+    for (const QString& mat : assignable_materials()) {
         menu->addAction(mat, [this, hit, mat] { assign_existing_material(hit, mat); });
     }
 }

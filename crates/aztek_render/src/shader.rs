@@ -342,7 +342,7 @@ pub enum Node {
     Place { place: Place2d, uv: Option<Input> },
     Checker { c1: Input, c2: Input, contrast: f32, place: Place2d, uv: Option<Input> },
     RampTex { ramp: Ramp, #[serde(default = "Input::unit_gain")] gain: Input, kind: i64, place: Place2d, uv: Option<Input>, u_wave: f32, v_wave: f32, noise: f32, noise_freq: f32 },
-    Noise { threshold: f32, amplitude: f32, ratio: f32, freq_ratio: f32, depth: u32, frequency: f32, inflection: bool, time: f32, place: Place2d, uv: Option<Input>, gain: Vec3, offset: Vec3 },
+    Noise { threshold: f32, amplitude: f32, ratio: f32, freq_ratio: f32, depth: u32, frequency: f32, inflection: bool, time: f32, place: Place2d, uv: Option<Input>, gain: Vec3, offset: Vec3, #[serde(default)] style: crate::procedural::NoiseType },
     Layered { layers: Vec<(Input, Input, Blend, bool)> },
     MultiplyDivide { op: MathOp, a: Input, b: Input },
     PlusMinus { op: SumOp, inputs: Vec<Input> },
@@ -638,8 +638,13 @@ impl Network {
                 let c = raw * self.sub(*gain, ctx, tex, depth);
                 c.extend(crate::math::luminance(raw))
             }
-            Node::Noise { threshold, amplitude, ratio, freq_ratio, depth: octaves, frequency, inflection, time, place, uv, gain, offset } => {
+            Node::Noise { threshold, amplitude, ratio, freq_ratio, depth: octaves, frequency, inflection, time, place, uv, gain, offset, style } => {
                 let Some(q) = place.apply(self.uv_of(uv, ctx, tex, depth), false) else { return Vec4::ZERO };
+                let q = style.imploded(q);
+                if let Some(v) = style.eval(q * *frequency, *octaves, *ratio, *freq_ratio, *time) {
+                    let v = (threshold + amplitude * v).clamp(0.0, 1.0);
+                    return (Vec3::splat(v) * *gain + *offset).extend(v);
+                }
                 let (mut sum, mut amp, mut fr) = (0.0, 1.0, *frequency);
                 for _ in 0..(*octaves).clamp(1, 12) {
                     let mut v = perlin(Vec3::new(q.x * fr, q.y * fr, *time));

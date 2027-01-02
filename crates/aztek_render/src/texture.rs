@@ -403,6 +403,56 @@ fn read_level(path: &Path) -> Result<(Level, bool, bool), String> {
     }
 }
 
+/// Whether an image is a vector displacement map: `Some(true)` with no movement stored as 0.5, `Some(false)` with the
+/// distances as they are, `None` for a height. Told by its values: a grey image is a height, one going below zero or
+/// resting at the middle grey a vector. A name that says so settles a coloured one that could be either.
+pub fn vector_map(path: &Path) -> Option<bool> {
+    let stem = path.file_stem()?.to_string_lossy().to_ascii_lowercase();
+    let named = ["vector", "vecdisp", "vdisp"].iter().any(|w| stem.contains(w)) || stem.split(|c: char| !c.is_ascii_alphabetic()).any(|w| w == "vdm");
+    let exr = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("exr"));
+    if !named && !exr {
+        // Eight bits a channel is too coarse for vectors: not worth reading the image through.
+        let reader = image::ImageReader::open(path).ok()?.with_guessed_format().ok()?;
+        let color = image::ImageDecoder::color_type(&reader.into_decoder().ok()?);
+        if color.bytes_per_pixel() / color.channel_count() < 2 {
+            return None;
+        }
+    }
+    let Ok((level, ..)) = read_level(path) else { return None };
+    let count = (level.w as usize * level.h as usize).max(1);
+    let step = (count / 65536).max(1);
+    let Texels::F32(texels) = &level.texels else { return None };
+    let px: Vec<glam::Vec3> = texels.iter().step_by(step).map(|t| glam::Vec3::new(t[0], t[1], t[2])).filter(|p| p.is_finite()).collect();
+    let most = px.iter().map(|p| p.abs().max_element()).fold(0.0f32, f32::max);
+    // One channel alone is a height, in the red.
+    let grey = px.iter().all(|p| (p.y - p.x).abs().max((p.z - p.x).abs()) <= most * 4e-3) || px.iter().all(|p| p.y == 0.0 && p.z == 0.0);
+    if grey {
+        return None;
+    }
+    if px.iter().any(|p| p.min_element() < -most * 1e-3) {
+        return Some(false);
+    }
+    let middle = (0..3).all(|k| {
+        let mut c: Vec<f32> = px.iter().map(|p| p[k]).collect();
+        c.sort_unstable_by(f32::total_cmp);
+        (c[c.len() / 2] - 0.5).abs() < 0.02
+    });
+    if middle && most <= 1.001 {
+        return Some(true);
+    }
+    // Whole numbers can't go below zero, so theirs are encoded.
+    named.then_some(!exr && level.source_depth < 32)
+}
+
+/// The average luminance of an image read in a colour space: what a height map rests at. None for one that won't read.
+pub fn mean_luminance(path: &Path, space: ColorSpace) -> Option<f32> {
+    const SIDE: usize = 64;
+    let img = TextureCache::new(0).image(&path.to_string_lossy(), space)?;
+    let at = |i: usize| (i as f32 + 0.5) / SIDE as f32;
+    let sum: f64 = (0..SIDE * SIDE).map(|i| crate::math::luminance(img.sample(Vec2::new(at(i % SIDE), at(i / SIDE)), 1.0 / SIDE as f32).truncate()) as f64).sum();
+    Some((sum / (SIDE * SIDE) as f64) as f32).filter(|m| m.is_finite())
+}
+
 /// Which tokens a texture path carries.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum TilePattern {
@@ -564,6 +614,26 @@ impl TextureCache {
         std::mem::take(&mut *self.warnings.lock().unwrap())
     }
 
+    /// Forgets the images nothing holds once they take more than half the memory there is for them (2 GB with no limit),
+    /// so the frames of a sequence don't pile up.
+    pub fn trim(&self) {
+        let budget = match self.budget_mb.load(Ordering::Relaxed) {
+            0 => 4096,
+            mb => mb,
+        };
+        if self.bytes.load(Ordering::Relaxed) <= budget * 1024 * 1024 / 2 {
+            return;
+        }
+        self.slots.write().unwrap().retain(|_, slot| match slot.get() {
+            // One count is the cache's own.
+            Some(Some(img)) if Arc::strong_count(slot) == 1 && Arc::strong_count(img) == 1 => {
+                self.bytes.fetch_sub(img.bytes, Ordering::Relaxed);
+                false
+            }
+            _ => true,
+        });
+    }
+
     /// Forget every image: files saved over are read again.
     pub fn clear(&self) {
         self.slots.write().unwrap().clear();
@@ -644,6 +714,26 @@ mod tests {
         crate::output::write_exr(&path, 1, 1, &[depth], false).unwrap();
         assert_eq!(exr_pixels(&path).unwrap().texels, [[10.0, 10.0, 10.0, 1.0]]);
         let _ = std::fs::remove_file(path);
+    }
+
+    /// Images nothing holds go once over half the limit; one in use stays.
+    #[test]
+    fn trim_lets_unused_images_go() {
+        let dir = std::env::temp_dir().join(format!("aztek_trim_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cache = TextureCache::new(1);
+        let path = |k: u8| dir.join(format!("t.{k}.png")).display().to_string();
+        for k in 0..3u8 {
+            image::save_buffer(path(k), &[k; 256 * 256 * 3], 256, 256, image::ExtendedColorType::Rgb8).unwrap();
+        }
+        let held = cache.image(&path(0), ColorSpace::Raw).unwrap();
+        cache.trim();
+        assert_eq!(cache.bytes.load(Ordering::Relaxed), held.bytes, "under the limit nothing goes");
+        cache.image(&path(1), ColorSpace::Raw).unwrap();
+        cache.image(&path(2), ColorSpace::Raw).unwrap();
+        cache.trim();
+        assert_eq!(cache.bytes.load(Ordering::Relaxed), held.bytes);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

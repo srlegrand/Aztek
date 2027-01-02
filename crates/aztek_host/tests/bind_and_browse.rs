@@ -119,6 +119,33 @@ fn the_hypershade_is_told_of_materials_lights_cameras_and_shading_groups() {
     }
 }
 
+// Whatever the Create panel makes is listed in one of the Browser's tabs, the one the reference has it in.
+#[test]
+fn every_node_the_create_panel_makes_is_in_a_browser_tab() {
+    let mut c = Core::new();
+    for (class, flag, tab) in [
+        ("shader/surface", "asShader", "materials"),
+        ("shader/volume", "asShader", "materials"),
+        ("shader/displacement", "asShader", "materials"),
+        ("texture", "asTexture", "textures"),
+        ("utility", "asUtility", "utilities"),
+    ] {
+        let types: Vec<String> = c.mel(&format!("listNodeTypes \"{class}\"")).as_array().unwrap().iter().map(|t| t.as_str().unwrap().to_string()).collect();
+        assert!(!types.is_empty(), "{class}");
+        let mut made = Vec::new();
+        for t in types.iter().filter(|t| !matches!(t.as_str(), "materialInfo" | "unitConversion")) {
+            made.push((t.clone(), c.mel(&format!("shadingNode -{flag} {t}")).as_str().unwrap_or_else(|| panic!("{t} not made")).to_string()));
+        }
+        let all = query::shading(&mut c);
+        let listed: Vec<&str> = all[tab].as_array().unwrap().iter().map(|n| n["name"].as_str().unwrap()).collect();
+        let missing: Vec<_> = made.iter().filter(|(_, n)| !listed.contains(&n.as_str())).collect();
+        assert!(missing.is_empty(), "{class} not in {tab}: {missing:?}");
+    }
+    c.mel("shadingNode -asShader displacementShader -n bumps");
+    assert!(c.mel("ls -materials").as_array().unwrap().contains(&json!("bumps")));
+    assert!(c.mel("ls -textures").as_array().unwrap().iter().all(|n| n != "bumps"));
+}
+
 // Issues 30 and 31: Harold's lights had the other renderer's name and nothing to see or pick in the view.
 #[test]
 fn harolds_lights_are_named_as_harolds_and_have_a_shape_in_the_view() {

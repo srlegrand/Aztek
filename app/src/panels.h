@@ -194,6 +194,8 @@ public:
     void show_node(const QString& path);
     // The width the tab on show needs for its rows to be seen whole.
     int content_width() const;
+    // The narrowest it goes docked: its three buttons and its menu bar whole.
+    int least_width() const;
 protected:
     void refresh() override;
     bool eventFilter(QObject* o, QEvent* e) override;

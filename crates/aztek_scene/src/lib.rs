@@ -127,6 +127,7 @@ pub mod mesh_nodes;
 pub mod model_extra;
 pub mod modifiers;
 pub mod motion_path;
+pub mod movie;
 pub mod naming;
 pub mod node_bounds;
 pub mod nurbs_components;

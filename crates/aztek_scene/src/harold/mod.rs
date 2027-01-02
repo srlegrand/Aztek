@@ -244,11 +244,13 @@ fn build_mesh_from(name: &str, mesh: &Mesh, levels: u32, source: Option<&str>, t
         uv_layers,
         tangents: Vec::new(),
         source_tangents: Vec::new(),
+        points: rm.vertex_point.clone(),
         tris,
         tri_shader: vec![0; n],
         bvh: Default::default(),
         tri_soa: Default::default(),
         curves: None,
+        autobump: None,
     };
     let old = old.filter(|o| o.tris == data.tris && o.curves.is_none());
     data.build_from(old.map(|o| &o.bvh));
@@ -467,6 +469,8 @@ fn translate_scene(s: &mut Session, tr: &mut Translator, req: &Request) -> Resul
             t
         }
     };
+    // A sequence's earlier frames make room for this one.
+    textures.trim();
     let mut scene = Scene::new(opts.clone());
     scene.textures = textures;
     tr.reused = 0;
@@ -561,7 +565,7 @@ fn translate_scene(s: &mut Session, tr: &mut Translator, req: &Request) -> Resul
             jobs.push(MeshJob { shape, name, mesh, levels, source, target, groups: members.get(&shape).unwrap_or(&none) });
         }
         tr.make_all(&jobs, &uv_slots);
-        let mut group_disps: HashMap<NodeId, Option<displace::Disp>> = HashMap::new();
+        let mut group_disps: HashMap<NodeId, Option<aztek_render::displace::Disp>> = HashMap::new();
         for MeshJob { shape, name, mesh, levels, source, target, groups } in jobs {
             let world = states[mid][&shape].1;
             let data = tr.meshes[&shape].data.clone();
@@ -583,7 +587,7 @@ fn translate_scene(s: &mut Session, tr: &mut Translator, req: &Request) -> Resul
             }
             let moving = keys.len() == times.len() && keys.windows(2).any(|w| w[0] != w[1]);
             // Displacement, by shading group, unless switched off.
-            let disps: Vec<Option<displace::Disp>> = if ignore_disp { Vec::new() } else { groups.iter().map(|(sg, _)| *group_disps.entry(*sg).or_insert_with(|| displace::of_group(mb.nb, *sg))).collect() };
+            let disps: Vec<Option<aztek_render::displace::Disp>> = if ignore_disp { Vec::new() } else { groups.iter().map(|(sg, _)| *group_disps.entry(*sg).or_insert_with(|| displace::of_group(mb.nb, *sg))).collect() };
             let displaced = disps.iter().any(Option::is_some);
             let data = if !moving && !displaced {
                 data
@@ -595,8 +599,8 @@ fn translate_scene(s: &mut Session, tr: &mut Translator, req: &Request) -> Resul
                     d.build();
                 }
                 if displaced {
-                    let h = get_f(mb.nb.g, shape, "aiDispHeight", 1.0) as f32;
-                    displace::displace(&mut d, &disps, h, mb.nb.net, &mb.nb.textures);
+                    let own = displace::of_shape(get_f(mb.nb.g, shape, "aiDispHeight", 1.0), get_f(mb.nb.g, shape, "aiDispZeroValue", 0.0), &mat4(&world));
+                    displace::displace(&mut d, &disps, own, get_b(mb.nb.g, shape, "aiDispAutobump", false), mb.nb.net, &mb.nb.textures);
                 }
                 Arc::new(d)
             };

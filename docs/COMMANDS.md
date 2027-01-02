@@ -3,7 +3,7 @@
 Generated from the command registry by `cargo run -p aztek_host --example gen_commands`; do not edit by hand.
 Commands take the reference's flags, long or short, in MEL and in Python (`aztek.cmds` or `maya.cmds`).
 
-1599 commands.
+1600 commands.
 
 ## AL_usdmaya_LayerCreateLayer
 
@@ -3751,6 +3751,16 @@ Arguments: shell line
 For a commandLine: runs a line entered in it, in its language, keeps it in its history and shows what it gave.
 
 Arguments: commandLine line
+
+## aztekConnectDisplacement
+
+For the interface: a texture into a shading group's or a displacementShader's displacement, through a displacementShader made when there is none. A vector map, told by its image, goes into vectorDisplacement, anything else in as a height, a file's alphaOffset set so that it averages zero. Returns the displacementShader.
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `source` | `s` | Node or plug to connect from. |
+| `destination` | `d` | The plug to connect to, or its node. |
+| `update` | `u` | After the source's image or colour space changed: a vector map connected as a height is connected as a vector, and a height is centred again. |
 
 ## aztekEnvironment
 

@@ -1321,7 +1321,10 @@ impl Viewport {
                 for m in self.mats.materials.values() {
                     for t in [&m.color_map, &m.alpha_map].into_iter().flatten() {
                         if t.resolved.is_none() && !t.written.is_empty() {
-                            c.warn(format!("Cannot find texture {}", t.written));
+                            match aztek_scene::movie::failure(std::path::Path::new(&t.written)) {
+                                Some(why) => c.warn(format!("Cannot read movie {}: {why}", t.written)),
+                                None => c.warn(format!("Cannot find texture {}", t.written)),
+                            }
                         }
                     }
                 }
@@ -1334,6 +1337,7 @@ impl Viewport {
         }
         let mut found = Vec::new();
         crate::textures::with_cache(gpu, |c| {
+            c.begin_round(gpu);
             for (sg, m) in &self.mats.materials {
                 let mut load = |t: &shading::TextureRef| match &t.baked {
                     Some(pic) => c.get_picture(gpu, pic),

@@ -278,16 +278,18 @@ pub(crate) fn constant(scene: &Scene, material: &Material) -> Option<Box<Constan
 
 #[inline]
 pub(crate) fn surface<'a>(scene: &'a Scene, constants: &Constants, sp: &SurfacePoint, wo: Vec3, footprint: f32, time: f32, rng: &mut Pcg) -> (ShadeCtx, Resolved<'a>, f32, Vec3) {
+    let bumped = crate::displace::bumped(scene, sp, wo, footprint, time);
     // No network reads object space or the instance ID on the constant path.
     if constants.get(sp.shader as usize).is_some_and(Option::is_some) {
         if let Material::Standard(s) = &scene.materials[sp.shader as usize] {
             if let Input::Const(opacity) = s.opacity {
-                let ctx = ShadeCtx { n: sp.n, ng: sp.ng, dpdu: sp.dpdu, dpdv: sp.dpdv, p: sp.p, p_obj: Vec3::ZERO, uv: sp.uv, tangent: sp.tangent, uv_extra: sp.uv_extra, uv_extra_count: sp.uv_extra_count, footprint, wo, front: sp.front, object_id: 0 };
+                let ctx = ShadeCtx { n: bumped.unwrap_or(sp.n), ng: sp.ng, dpdu: sp.dpdu, dpdv: sp.dpdv, p: sp.p, p_obj: Vec3::ZERO, uv: sp.uv, tangent: sp.tangent, uv_extra: sp.uv_extra, uv_extra_count: sp.uv_extra_count, footprint, wo, front: sp.front, object_id: 0 };
                 return (ctx, Resolved::Standard(s), 1.0, opacity);
             }
         }
     }
-    let ctx = ctx_of(scene, sp, wo, footprint, time);
+    let mut ctx = ctx_of(scene, sp, wo, footprint, time);
+    ctx.n = bumped.unwrap_or(ctx.n);
     let (mat, mw) = resolve(scene, sp.shader, &ctx, rng);
     let alpha = opacity(scene, &mat, &ctx);
     (ctx, mat, mw, alpha)

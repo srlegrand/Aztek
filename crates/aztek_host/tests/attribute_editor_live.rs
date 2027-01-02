@@ -142,3 +142,33 @@ fn an_objects_tabs_say_which_is_its_shape_group_and_material() {
     mel(&mut c, "shadingNode -asTexture file -name pic;");
     assert_eq!(tab(&query::attribute_editor(&c, "pic"), "pic")["kind"], "");
 }
+
+#[test]
+fn a_vector_displacement_follows_its_connection() {
+    let mut c = Core::new();
+    mel(&mut c, "shadingNode -asShader displacementShader -name disp; shadingNode -asTexture file -name map;");
+    let row = |c: &Core, name: &str| attr(tab(&query::attribute_editor(c, "disp"), "disp"), name).clone();
+    assert_eq!((&row(&c, "vectorDisplacement")["mappable"], &row(&c, "tangent")["mappable"]), (&Value::Bool(true), &Value::Bool(false)));
+    mel(&mut c, "connectAttr map.outAlpha disp.displacement;");
+    assert_eq!((&row(&c, "displacement")["unused"], &row(&c, "vectorDisplacement")["unused"]), (&Value::Bool(false), &Value::Bool(true)));
+    mel(&mut c, "disconnectAttr map.outAlpha disp.displacement; connectAttr map.outColor disp.vectorDisplacement; connectAttr map.outColor disp.tangent;");
+    assert_eq!((&row(&c, "displacement")["unused"], &row(&c, "vectorDisplacement")["unused"]), (&Value::Bool(true), &Value::Bool(false)));
+    for name in ["vectorDisplacement", "tangent"] {
+        assert_eq!((&row(&c, name)["mappable"], &row(&c, name)["source"]), (&Value::Bool(true), &Value::from("map")), "{name}");
+    }
+}
+
+#[test]
+fn a_file_nodes_filter_and_tiling_are_lists() {
+    let mut c = Core::new();
+    mel(&mut c, "shadingNode -asTexture file -name map;");
+    let ae = query::attribute_editor(&c, "map");
+    let filter = attr(tab(&ae, "map"), "filterType");
+    assert_eq!(filter["type"], "enum");
+    assert_eq!(filter["enum"], serde_json::json!(["Off", "Mipmap", "Box", "Quadratic", "Quartic", "Gaussian"]));
+    assert_eq!(filter["value"], 3);
+    let tiling = attr(tab(&ae, "map"), "uvTilingMode");
+    assert_eq!((&tiling["type"], &tiling["enum"][3], &tiling["value"]), (&serde_json::json!("enum"), &serde_json::json!("UDIM (Mari)"), &serde_json::json!(0)));
+    mel(&mut c, "setAttr map.filterType 0;");
+    assert_eq!(mel(&mut c, "getAttr -asString map.filterType;"), "Off");
+}

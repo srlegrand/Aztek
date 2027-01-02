@@ -43,6 +43,10 @@ pub struct MeshData {
     /// Smooth tangents made from `source_uvs`, used when shading through a source UV layout.
     #[serde(skip)]
     pub source_tangents: Vec<Vec4>,
+    /// Per vertex, the point of the scene's mesh it stands for: those split at a UV seam or a hard edge share one.
+    /// Empty when not known.
+    #[serde(skip)]
+    pub points: Vec<u32>,
     pub tris: Vec<[u32; 3]>,
     /// Per triangle, the index into its instance's shader list.
     pub tri_shader: Vec<u16>,
@@ -56,6 +60,9 @@ pub struct MeshData {
     /// When set, the points are curves' control points and the primitives are their segments, not triangles.
     #[serde(default)]
     pub curves: Option<Curves>,
+    /// Set where the shading normal is the displaced surface's, finer than the points moved by it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub autobump: Option<std::sync::Arc<crate::displace::AutoBump>>,
 }
 
 /// Triangles in BVH order, component by component (`p0`, `e1 = p1 - p0`, `e2 = p2 - p0`), so a leaf can load four
@@ -260,7 +267,7 @@ pub struct Curves {
 impl MeshData {
     pub fn new(name: &str, positions: Vec<Vec3>, normals: Vec<Vec3>, uvs: Vec<Vec2>, tris: Vec<[u32; 3]>, tri_shader: Vec<u16>) -> MeshData {
         let normals = if normals.len() == positions.len() { vec![normals] } else { Vec::new() };
-        let mut m = MeshData { name: name.into(), keys: vec![positions], normals, uvs, source_uvs: Vec::new(), uv_layers: Vec::new(), tangents: Vec::new(), source_tangents: Vec::new(), tris, tri_shader, bvh: Bvh::default(), tri_soa: TriSoa::default(), curves: None };
+        let mut m = MeshData { name: name.into(), keys: vec![positions], normals, uvs, source_uvs: Vec::new(), uv_layers: Vec::new(), tangents: Vec::new(), source_tangents: Vec::new(), points: Vec::new(), tris, tri_shader, bvh: Bvh::default(), tri_soa: TriSoa::default(), curves: None, autobump: None };
         m.build();
         m
     }
@@ -308,11 +315,13 @@ impl MeshData {
             uv_layers: Vec::new(),
             tangents: Vec::new(),
             source_tangents: Vec::new(),
+            points: Vec::new(),
             tris: Vec::new(),
             tri_shader,
             bvh: Bvh::default(),
             tri_soa: TriSoa::default(),
             curves: Some(c),
+            autobump: None,
         };
         m.build();
         m
@@ -622,6 +631,7 @@ impl MeshData {
             + self.tris.len() * 14
             + self.bvh.memory_bytes()
             + self.tri_soa.memory_bytes()
+            + self.autobump.as_ref().map_or(0, |a| a.memory_bytes())
     }
 }
 
@@ -897,6 +907,8 @@ pub struct SurfacePoint {
     pub uv_density: f32,
     pub inst: u32,
     pub prim: u32,
+    /// The weights of the triangle's second and third points.
+    pub bary: Vec2,
     pub shader: u32,
     /// Interpolated named UV layers of the hit mesh, for textures with explicit UV-set links.
     pub uv_extra: [Vec2; 4],
@@ -1034,7 +1046,7 @@ impl Geometry {
             n = -n;
         }
         let shader = instance.shaders.get(mesh.tri_shader[prim as usize] as usize).or(instance.shaders.first()).copied().unwrap_or(0);
-        SurfacePoint { p, ng, n, uv, dpdu, dpdv, tangent, front: true, uv_density: density, inst, prim, shader, uv_extra, uv_extra_count, curve_h: None }
+        SurfacePoint { p, ng, n, uv, dpdu, dpdv, tangent, front: true, uv_density: density, inst, prim, bary: Vec2::new(u, v), shader, uv_extra, uv_extra_count, curve_h: None }
     }
 
     /// A curve's point: dpdu runs along the curve, the normal faces the ray (a ribbon) or out of the tube (thick).
@@ -1068,7 +1080,7 @@ impl Geometry {
         // offset across and the distance along.
         let uv = c.root_uv.get(ci).copied().unwrap_or(Vec2::new(h.v * 0.5 + 0.5, along));
         let shader = inst.shaders.get(mesh.tri_shader[h.prim as usize] as usize).or(inst.shaders.first()).copied().unwrap_or(0);
-        SurfacePoint { p, ng: facing, n, uv, dpdu: t, dpdv: facing.cross(t), tangent: Vec4::ZERO, front: true, uv_density: 1.0, inst: h.inst, prim: h.prim, shader, uv_extra: [Vec2::ZERO; 4], uv_extra_count: 0, curve_h: Some(h.v) }
+        SurfacePoint { p, ng: facing, n, uv, dpdu: t, dpdv: facing.cross(t), tangent: Vec4::ZERO, front: true, uv_density: 1.0, inst: h.inst, prim: h.prim, bary: Vec2::ZERO, shader, uv_extra: [Vec2::ZERO; 4], uv_extra_count: 0, curve_h: Some(h.v) }
     }
 }
 

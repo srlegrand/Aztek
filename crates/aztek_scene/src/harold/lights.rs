@@ -64,9 +64,9 @@ fn dome_source(
     let Some(ty) = mb.nb.g.node(n).map(|node| node.ty().name.clone()) else { return (None, None, None) };
     match ty.as_str() {
         "file" | "aiImage" => {
-            let attr = if ty == "file" { "fileTextureName" } else { "filename" };
-            let written = get_s(mb.nb.g, n, attr);
-            let Some(resolved) = crate::shading::resolve_texture_for_graph(mb.nb.g, &written, mb.nb.scene_path.as_deref(), mb.nb.project.as_deref()) else {
+            let written = if ty == "file" { crate::shading::image_name(mb.nb.g, n).0 } else { get_s(mb.nb.g, n, "filename") };
+            let resolved = crate::shading::resolve_texture_for_graph(mb.nb.g, &written, mb.nb.scene_path.as_deref(), mb.nb.project.as_deref());
+            let Some(resolved) = resolved.and_then(|p| crate::shading::on_disk(mb.nb.g, n, p)) else {
                 mb.nb.warn(format!("sky dome texture {written} could not be resolved"));
                 return (None, None, None);
             };
@@ -454,7 +454,7 @@ fn filters(g: &mut Graph, shape: NodeId, ty: &str) -> Vec<aztek_render::lights::
                 // The slide: a file texture's image (its path resolved with the rest of the lights), or its colour.
                 let src = super::network::attr(g, f, "slidemap").and_then(|p| g.source(&p)).map(|s| s.node);
                 let file = src.filter(|&n| g.node(n).is_some_and(|x| x.ty().name == "file"));
-                let source = file.map(|n| aztek_render::texture::TextureKey { path: get_s(g, n, "fileTextureName"), space: aztek_render::texture::ColorSpace::parse(&get_s(g, n, "colorSpace")) });
+                let source = file.map(|n| aztek_render::texture::TextureKey { path: crate::shading::image_name(g, n).0, space: aztek_render::texture::ColorSpace::parse(&get_s(g, n, "colorSpace")) });
                 let default_color = file.map_or(Vec3::splat(0.5), |n| get_v(g, n, "defaultColor", Vec3::splat(0.5)));
                 let rotate = super::network::attr(g, f, "rotate")
                     .and_then(|p| g.value(&crate::plug::PlugRef::element(f, p.attr, 0)).ok())

@@ -12,6 +12,7 @@ extern "C" {
 #include "icons.h"
 #include "themes.h"
 #include "nodeeditor.h"
+#include "rendernodes.h"
 #include "viewport.h"
 
 #include <QApplication>
@@ -393,6 +394,21 @@ private:
         fill();
         if (!join_->isEnabled()) return;
         const QJsonArray ends{left_.plug(), right_.plug()};
+        if (!row_["connected"].toBool() && displacement_plug(right_.plug())) {
+            // Through a displacement shader, which the right side then shows with the input taken.
+            const QString made = connect_render_node(left_.plug(), right_.plug());
+            if (made.isEmpty()) {
+                error_ = exec_error();
+            } else if (made != left_.node) {
+                right_.node = made;
+                const bool vector = !ask("listConnections", QJsonObject{{"args", QJsonArray{made + ".vectorDisplacement"}}, {"source", true}, {"destination", false}}).toArray().isEmpty();
+                right_.attr = vector ? "vectorDisplacement" : "displacement";
+                if (!vector)
+                    left_.attr = ask("listConnections", QJsonObject{{"args", QJsonArray{made + ".displacement"}}, {"source", true}, {"destination", false}, {"plugs", true}}).toArray().at(0).toString().section('.', -1);
+            }
+            fill();
+            return;
+        }
         const QJsonValue done = row_["connected"].toBool() ? exec("disconnectAttr", args(ends)) : exec("connectAttr", QJsonObject{{"args", ends}, {"force", true}});
         // Kept under the lists until something else is picked.
         if (done.isUndefined()) error_ = exec_error();

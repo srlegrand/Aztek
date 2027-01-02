@@ -553,15 +553,14 @@ impl ViewLights {
             if let Some(t) = &e.image {
                 let path = t.resolved.clone();
                 key = path.clone();
-                if self.env_key != path || self.env_set.is_none() {
-                    // An image file or aiImage is loaded whole; any other network feeding the dome comes as its picture
-                    // over the UV square, which is the latlong the dome reads (#345).
-                    self.env_set = crate::textures::with_cache(gpu, |c| match &t.baked {
-                        Some(pic) => c.get_picture(gpu, pic),
-                        None => path.as_ref().and_then(|p| c.get(gpu, p, t.srgb)),
-                    })
-                    .map(|l| l.set);
-                }
+                // An image file or aiImage is loaded whole; any other network feeding the dome comes as its picture
+                // over the UV square, which is the latlong the dome reads (#345). Asked for every frame: the cache lets
+                // go of what isn't.
+                self.env_set = crate::textures::with_cache(gpu, |c| match &t.baked {
+                    Some(pic) => c.get_picture(gpu, pic),
+                    None => path.as_ref().and_then(|p| c.get(gpu, p, t.srgb)),
+                })
+                .map(|l| l.set);
             }
         }
         if self.env_key != key {

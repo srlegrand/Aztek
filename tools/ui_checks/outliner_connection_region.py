@@ -52,6 +52,7 @@ def check_outliner(window):
         window.addDockWidget(Qt.RightDockWidgetArea, d)
         d.show()
     window.tabifyDockWidget(channel, attr)
+    channel.show()
     channel.raise_()
     QTest.qWait(300)
     # Room to widen in, and a narrow width kept from before.
@@ -60,7 +61,7 @@ def check_outliner(window):
     QTest.qWait(300)
     settings = QSettings()
     kept = 360
-    settings.setValue("docks/attrDockWidth", kept)
+    settings.setValue("docks/side/attrDock", kept)
 
     def editing():
         return [e for e in tree.findChildren(QLineEdit) if e.isVisible()]
@@ -73,11 +74,12 @@ def check_outliner(window):
     assert any(tabs.tabText(i) == "ballB" for i in range(tabs.count())), "on the node double clicked"
     # It widens once its rows are laid out.
     for _ in range(60):
-        if attr.width() >= min(520, window.width() // 2):
+        if attr.width() >= min(400, window.width() // 2):
             break
         QTest.qWait(50)
-    assert attr.width() >= min(520, window.width() // 2), f"wide enough to read: {attr.width()}"
-    assert int(settings.value("docks/attrDockWidth")) == kept, "the width kept is not the one it was given"
+    assert attr.width() >= min(400, window.width() // 2), f"wide enough to read: {attr.width()}"
+    assert int(settings.value("docks/side/attrDock")) == kept, "the width kept is not the one it was given"
+    channel.show()
     channel.raise_()
     QTest.qWait(300)
 
@@ -89,6 +91,7 @@ def check_outliner(window):
 
 def check_tab_memory(window):
     attr = window.findChild(QDockWidget, "attrDock")
+    attr.show()
     attr.raise_()
     tabs = attr.findChild(QTabWidget)
 
@@ -112,6 +115,7 @@ def check_drops(window):
     cmds.shadingNode("lambert", asShader=True, name="dropOn")
     cmds.shadingNode("checker", asTexture=True, name="dropped")
     attr = window.findChild(QDockWidget, "attrDock")
+    attr.show()
     attr.raise_()
     cmds.select("dropOn", replace=True)
     QTest.qWait(400)

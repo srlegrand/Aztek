@@ -1737,8 +1737,7 @@ void MainWindow::build_docks() {
 
     attr_dock_ = new QDockWidget("Attribute Editor", this);
     attr_dock_->setObjectName("attrDock");
-    // Tabified docks share a minimum width. Let the editor scroll when narrow so its
-    // menu bar does not hold the Channel Box open at the editor's full width.
+    // Its least width is limit_side_widths'; a tab that needs more scrolls rather than widening the side.
     auto* editorScroll = new QScrollArea(attr_dock_);
     editorScroll->setFrameShape(QFrame::NoFrame);
     editorScroll->setWidgetResizable(true);
@@ -1749,6 +1748,7 @@ void MainWindow::build_docks() {
     channel_dock_->raise();
     resizeDocks({channel_dock_}, {290}, Qt::Horizontal);
     keep_dock_widths();
+    one_side_panel();
 
     tool_dock_ = new QDockWidget("Tool Settings", this);
     tool_dock_->setObjectName("toolDock");
@@ -3248,9 +3248,14 @@ void MainWindow::show_graph_editor() {
 }
 
 // The Channel Box and the Attribute Editor share a side but not a width (#159): the Channel Box as narrow as its numbers
-// need, the Attribute Editor about twice that. Each keeps the width it was last dragged to, and takes it again when it
+// need, the Attribute Editor wider, for its rows. Each keeps the width it was last dragged to, and takes it again when it
 // comes to the front of the tab.
 namespace {
+constexpr int kChannelWidth = 260, kEditorWidth = 400;
+
+// Not "docks/<name>Width", which could be left holding the width of the other panel (#2239).
+QString side_width_key(const QDockWidget* d) { return "docks/side/" + d->objectName(); }
+
 class DockWidth : public QObject {
 public:
     DockWidth(QDockWidget* d, QString key, int fallback, bool& applying)
@@ -3293,10 +3298,10 @@ private:
 } // namespace
 
 void MainWindow::keep_dock_widths() {
-    const QList<QPair<QDockWidget*, int>> docks = {{channel_dock_, 260}, {attr_dock_, 520}};
+    const QList<QPair<QDockWidget*, int>> docks = {{channel_dock_, kChannelWidth}, {attr_dock_, kEditorWidth}};
     for (const auto& entry : docks) {
         QDockWidget* d = entry.first;
-        auto* keep = new DockWidth(d, "docks/" + d->objectName() + "Width", entry.second, restoring_dock_width_);
+        auto* keep = new DockWidth(d, side_width_key(d), entry.second, restoring_dock_width_);
         connect(d, &QDockWidget::visibilityChanged, this, [this, d, keep](bool on) {
             // Qt resizes the incoming tab before visibilityChanged. Ignore that temporary width.
             keep->active = on;
@@ -3307,6 +3312,90 @@ void MainWindow::keep_dock_widths() {
             set_dock_width(d, keep->width());
         });
     }
+}
+
+// The right side holds the Channel Box or the Attribute Editor, one at a time, as the reference's does: showing one hides
+// the other. Floating, or docked on different sides, both can be open. It waits for the event loop, as a layout being
+// restored shows both on the way.
+void MainWindow::one_side_panel() {
+    for (QDockWidget* d : {channel_dock_, attr_dock_}) {
+        auto changed = [this, d] {
+            if (side_shown_.isEmpty()) QTimer::singleShot(0, this, &MainWindow::settle_side_panel);
+            side_shown_.insert(d);
+        };
+        connect(d->toggleViewAction(), &QAction::toggled, this, [changed](bool on) { if (on) changed(); });
+        connect(d, &QDockWidget::dockLocationChanged, this, [changed](Qt::DockWidgetArea) { changed(); });
+    }
+    connect(channel_dock_, &QDockWidget::visibilityChanged, this, [this](bool on) {
+        channel_in_front_ = on;
+        QTimer::singleShot(0, this, &MainWindow::limit_side_widths);
+    });
+}
+
+// The Attribute Editor is never too narrow for its bottom buttons, and the Channel Box is always the narrower of the two.
+void MainWindow::limit_side_widths() {
+    const auto* editor = attr_dock_->findChild<AttributeEditor*>();
+    if (!isVisible() || !editor) return;
+    const int least = qMax(320, editor->least_width());
+    attr_dock_->setMinimumWidth(least);
+    // Docks in one column or tab share their limits: the Channel Box's is not for a tab in front of it or a panel beside it.
+    bool alone = channel_in_front_ && !channel_dock_->isHidden() && !channel_dock_->isFloating();
+    const QList<QDockWidget*> tabs = tabifiedDockWidgets(channel_dock_);
+    for (QDockWidget* d : findChildren<QDockWidget*>(QString(), Qt::FindDirectChildrenOnly))
+        if (d != channel_dock_ && d != attr_dock_ && !d->isHidden() && !d->isFloating() && !tabs.contains(d) && dockWidgetArea(d) == dockWidgetArea(channel_dock_)) alone = false;
+    channel_dock_->setMaximumWidth(alone ? qMax(channel_dock_->minimumSizeHint().width(), least - 40) : QWIDGETSIZE_MAX);
+}
+
+// In one step: nothing is drawn with both open, and the side goes from one width to the other once. settle_side_panel is
+// for what shows them without coming here: a layout restored, a panel docked by hand, a script.
+void MainWindow::show_side_panel(QDockWidget* d) {
+    QDockWidget* other = d == channel_dock_ ? attr_dock_ : channel_dock_;
+    if (!isVisible() || d->isFloating()) {
+        d->show();
+        d->raise();
+        return;
+    }
+    const int width = QSettings().value(side_width_key(d), d == channel_dock_ ? kChannelWidth : kEditorWidth).toInt();
+    const bool opens = d->isHidden();
+    const bool swaps = !other->isHidden() && !other->isFloating() && dockWidgetArea(other) == dockWidgetArea(d);
+    const QScopedValueRollback<bool> restoring(restoring_dock_width_, true);
+    setUpdatesEnabled(false);
+    // Without their limits the side stays as wide as it is until both are in place.
+    attr_dock_->setMinimumWidth(0);
+    channel_dock_->setMaximumWidth(QWIDGETSIZE_MAX);
+    d->show();
+    d->raise();
+    if (swaps) other->hide();
+    layout()->activate();
+    channel_in_front_ = d == channel_dock_;
+    limit_side_widths();
+    if (opens || swaps) set_dock_width(d, width);
+    setUpdatesEnabled(true);
+}
+
+void MainWindow::settle_side_panel() {
+    const QSet<QDockWidget*> shown = side_shown_;
+    side_shown_.clear();
+    limit_side_widths();
+    if (!isVisible() || channel_dock_->isHidden() || attr_dock_->isHidden()) return;
+    if (channel_dock_->isFloating() || attr_dock_->isFloating() || dockWidgetArea(channel_dock_) != dockWidgetArea(attr_dock_)) return;
+    auto in_front = [](QDockWidget* d) { return d->isVisible() && !d->visibleRegion().isEmpty(); };
+    // The one just shown stays. With a layout that holds both, the one in front does.
+    QDockWidget* keep = shown.size() == 1 ? *shown.begin() : in_front(attr_dock_) && !in_front(channel_dock_) ? attr_dock_ : channel_dock_;
+    QDockWidget* other = keep == channel_dock_ ? attr_dock_ : channel_dock_;
+    const bool raise = in_front(other);
+    // The side is still as wide as the one that goes, whose least width held it: the one that stays takes its own width
+    // once the other is out of the layout, and the widths on the way are not kept as its own.
+    const int width = QSettings().value(side_width_key(keep), keep == channel_dock_ ? kChannelWidth : kEditorWidth).toInt();
+    restoring_dock_width_ = true;
+    other->hide();
+    if (raise) keep->raise();
+    QTimer::singleShot(0, this, [this, keep, width, in_front] {
+        limit_side_widths();
+        layout()->activate();
+        if (in_front(keep) && !keep->isFloating()) set_dock_width(keep, width);
+        restoring_dock_width_ = false;
+    });
 }
 
 void MainWindow::set_dock_width(QDockWidget* d, int width) {
@@ -3332,8 +3421,7 @@ void MainWindow::set_dock_width(QDockWidget* d, int width) {
 }
 
 void MainWindow::focus_attribute_editor(const QString& node) {
-    attr_dock_->show();
-    attr_dock_->raise();
+    show_side_panel(attr_dock_);
     if (attr_dock_->isFloating()) attr_dock_->activateWindow();
     auto* editor = attr_dock_->findChild<AttributeEditor*>();
     if (!editor) return;
@@ -3343,7 +3431,7 @@ void MainWindow::focus_attribute_editor(const QString& node) {
     QTimer::singleShot(0, this, [this, editor = QPointer<AttributeEditor>(editor)] {
         if (!editor || !attr_dock_->isVisible()) return;
         layout()->activate();
-        const int need = qMin(qMax(520, editor->content_width()), width() / 2);
+        const int need = qMin(qMax(kEditorWidth, editor->content_width()), width() / 2);
         if (attr_dock_->width() >= need) return;
         if (attr_dock_->isFloating()) attr_dock_->resize(need, attr_dock_->height());
         else set_dock_width(attr_dock_, need);
@@ -3352,11 +3440,10 @@ void MainWindow::focus_attribute_editor(const QString& node) {
 
 void MainWindow::show_attribute_editor() {
     if (attr_dock_->isVisible() && !attr_dock_->visibleRegion().isEmpty()) {
-        channel_dock_->raise();
+        show_side_panel(channel_dock_);
         return;
     }
-    attr_dock_->show();
-    attr_dock_->raise();
+    show_side_panel(attr_dock_);
 }
 
 // A panel floated off the main window is a window of the system's own, with its border, title and buttons, as the

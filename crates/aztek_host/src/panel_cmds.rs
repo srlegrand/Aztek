@@ -866,11 +866,7 @@ fn view_set(s: &mut Session, a: &Args) -> CmdResult {
 // ---------------------------------------------------------------------------------------------------------------------
 // Playblast
 
-/// A program on the PATH, by name; Windows' .exe is tried too.
-pub fn find_program(name: &str) -> Option<std::path::PathBuf> {
-    let path = std::env::var_os("PATH")?;
-    std::env::split_paths(&path).find_map(|dir| [dir.join(name), dir.join(format!("{name}.exe"))].into_iter().find(|p| p.is_file()))
-}
+pub use aztek_scene::movie::find_program;
 
 /// The file a movie goes in: the name given, with the format's extension when it has none.
 pub fn movie_file_name(base: &str, format: &str) -> String {

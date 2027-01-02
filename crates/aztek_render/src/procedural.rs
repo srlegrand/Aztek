@@ -100,6 +100,115 @@ fn cells(p: Vec3, randomness: f32) -> (f32, f32, u32) {
     (f1, f2, id)
 }
 
+/// What the 2D noise goes by besides its octaves, which is all Perlin has but for the implosion. The blobs and waves are the reference's as measured, exactly
+/// where they don't depend on its random numbers and with the same spread where they do.
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, Default)]
+pub struct NoiseType {
+    /// 0 Perlin, 1 billow, 2 wave, 3 wispy, 4 space and time.
+    pub kind: u8,
+    /// Blobs in a cell, on average.
+    pub density: f32,
+    /// How much the blobs differ in strength, and in size.
+    pub spottyness: f32,
+    pub size_rand: f32,
+    /// How far the blobs lie from a regular grid.
+    pub randomness: f32,
+    /// From a blob's middle to its edge: 0 linear, 1 smooth, 2 fast, 3 bubble.
+    pub falloff: u8,
+    pub waves: u32,
+    /// Draws the pattern in round a point of the texture, or pushes it out below 0.
+    pub implode: f32,
+    pub implode_center: Vec2,
+}
+
+/// A blob's strength, `r` going from 0 in its middle to 1 at its edge.
+fn blob(r: f32, falloff: u8) -> f32 {
+    match falloff {
+        0 => 1.0 - r,
+        1 => (1.0 - r) * (1.0 - r) * (1.0 + 2.0 * r),
+        3 => (1.1 * r * r).min(21.9 * (1.0 - r)).min(1.0),
+        _ => 1.0 - r * r,
+    }
+}
+
+impl NoiseType {
+    /// Where the texture is read for `uv`: a distance from the centre to the power of 1 less the implosion.
+    pub fn imploded(&self, uv: Vec2) -> Vec2 {
+        let d = uv - self.implode_center;
+        let r = d.length();
+        if self.implode == 0.0 || r < 1e-9 {
+            return uv;
+        }
+        self.implode_center + d * r.powf(-self.implode).min(1e6)
+    }
+
+    /// One octave of blobs at `p`, in cells: one blob fills half a cell, and where they overlap they add up.
+    fn billow(&self, p: Vec2, octave: u32, time: f32) -> f32 {
+        // At no randomness a cell's first blob lies here, the second half a cell on and any more between them.
+        const AT: Vec2 = Vec2::new(0.08, 0.9);
+        // How far one strays at a randomness of 1.
+        const STRAY: f32 = 1.25;
+        let random = |x: i32, y: i32, k: u32| crate::math::to_unit(crate::math::hash_u32(hash3(x as u32, y as u32, octave) ^ k.wrapping_mul(0x9e37_79b9)));
+        let p = p - Vec2::new(0.56, 0.42) * octave as f32;
+        let stray = self.randomness.max(0.0) * STRAY;
+        let reach = std::f32::consts::FRAC_1_SQRT_2 + stray * 0.5 + if self.density > 1.0 { 0.5 } else { 0.0 };
+        let (lo, hi) = ((p - AT - Vec2::splat(reach)).floor(), (p - AT + Vec2::splat(reach)).ceil());
+        let mut sum = 0.0;
+        for y in lo.y as i32..=hi.y as i32 {
+            for x in lo.x as i32..=hi.x as i32 {
+                let count = (self.density.clamp(0.0, 16.0) + random(x, y, 0)) as u32;
+                for b in 0..count {
+                    let k = 1 + b * 6;
+                    // With time a blob goes to and fro across its range.
+                    let to = |k: u32| 1.0 - (1.0 - (random(x, y, k) + time).rem_euclid(2.0)).abs() - 0.5;
+                    let rest = AT + Vec2::new(0.49, 0.5) * (b % 2) as f32 + Vec2::new(0.23, 0.31) * (b / 2) as f32;
+                    // Kept within the cell, whose neighbours are looked through for it.
+                    let rest = AT + Vec2::new((rest.x - AT.x + 0.5).rem_euclid(1.0) - 0.5, (rest.y - AT.y + 0.5).rem_euclid(1.0) - 0.5);
+                    let at = Vec2::new(x as f32, y as f32) + rest + Vec2::new(to(k), to(k + 1)) * stray;
+                    let size = 0.5 * (1.0 - self.size_rand.clamp(0.0, 1.0) * random(x, y, k + 2));
+                    let r2 = (p - at).length_squared();
+                    if r2 < size {
+                        sum += blob((r2 / size).sqrt(), self.falloff) * (1.0 + self.spottyness * (2.0 * random(x, y, k + 3) - 1.0));
+                    }
+                }
+            }
+        }
+        sum
+    }
+
+    /// One octave of waves at `p`, from -1 to 1: each a cell long, in a direction of its own.
+    fn wave(&self, p: Vec2, octave: u32, time: f32) -> f32 {
+        let waves = self.waves.clamp(1, 256);
+        let random = |k: u32| crate::math::to_unit(hash3(k, octave, 0x5761)) * std::f32::consts::TAU;
+        (0..waves).map(|k| (p.dot(Vec2::from_angle(random(k * 2))) * std::f32::consts::TAU + random(k * 2 + 1) + time * std::f32::consts::TAU).cos()).sum::<f32>() / waves as f32
+    }
+
+    /// The octaves at `q`, in cells of the first, before amplitude and threshold. None for Perlin.
+    pub fn eval(&self, q: Vec2, octaves: u32, ratio: f32, lacunarity: f32, time: f32) -> Option<f32> {
+        if !(1..=4).contains(&self.kind) {
+            return None;
+        }
+        // Wispy: smeared by a slower noise.
+        let q = if self.kind == 3 { q + Vec2::new(perlin((q * 0.5).extend(3.1)), perlin((q * 0.5).extend(11.3))) * 1.5 } else { q };
+        let (mut sum, mut amp, mut all, mut f) = (0.0, 1.0, 0.0, 1.0);
+        for k in 0..octaves.clamp(1, 12) {
+            let p = q * f;
+            sum += amp * match self.kind {
+                1 => self.billow(p, k, time),
+                2 => self.wave(p, k, time),
+                3 => perlin(p.extend(k as f32 * 17.3 + time)),
+                // Less of it than of Perlin: the sample lies between the planes of one more dimension.
+                _ => 0.67 * perlin((p + Vec2::splat(k as f32 * 5.7)).extend(time + 0.5)),
+            };
+            all += amp;
+            amp *= ratio;
+            f *= lacunarity;
+        }
+        // Blobs keep their strength whatever the octaves; the rest swing wider with each.
+        Some(if self.kind == 1 { sum / all } else { 0.5 + 0.5 * sum })
+    }
+}
+
 /// A 2D texture, by its node type.
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
 pub enum Tex2d {
@@ -409,6 +518,52 @@ pub fn texture_point(to_texture: &Mat4, world: Vec3, object: Vec3, local: bool) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The reference's 2D billow at a frequency of 8, sampled; randomness and spottyness at 0 leave nothing to chance.
+    #[test]
+    fn the_noise_types_are_the_references() {
+        let still = NoiseType { kind: 1, density: 1.0, falloff: 0, waves: 5, ..Default::default() };
+        let at = |t: &NoiseType, x: f32, y: f32| t.eval(Vec2::new(x, y), 1, 0.707, 2.0, 0.0).unwrap();
+        // In a blob's middle, and where four meet.
+        for (falloff, middle, corner) in [(0, 1.0, 0.0), (1, 1.0, 0.0), (2, 1.0, 0.0), (3, 0.0, 0.0)] {
+            let t = NoiseType { falloff, ..still };
+            assert!((at(&t, 3.08, 2.9) - middle).abs() < 1e-3 && (at(&t, 3.58, 2.4) - corner).abs() < 0.01, "{falloff}");
+        }
+        for (falloff, x, y, is) in [(0, 0.4583, 0.6250, 0.3772), (0, 3.3750, 0.9583, 0.5747), (0, 5.1250, 4.3750, 0.5801), (0, 6.9583, 7.5417, 0.5412), (0, 1.8750, 6.2917, 0.4670), (1, 0.4583, 0.6250, 0.2706), (1, 3.3750, 0.9583, 0.6113), (1, 5.1250, 4.3750, 0.4102), (1, 6.9583, 7.5417, 0.4639), (1, 1.8750, 6.2917, 0.3401), (2, 0.4583, 0.6250, 0.6383), (2, 3.3750, 0.9583, 0.8191), (2, 5.1250, 4.3750, 0.9894), (2, 6.9583, 7.5417, 0.8605), (2, 1.8750, 6.2917, 0.7850), (3, 0.4583, 0.6250, 1.0000), (3, 3.3750, 0.9583, 0.1989), (3, 5.1250, 4.3750, 1.0000), (3, 6.9583, 7.5417, 1.0000), (3, 1.8750, 6.2917, 1.0000)] {
+            let got = at(&NoiseType { falloff, ..still }, x, y).min(1.0);
+            assert!((got - is).abs() < 0.003, "falloff {falloff} at {x} {y}: {got}, not {is}");
+        }
+        for (implode, center, u, v, is) in [(0.5, [0.5, 0.5], 0.148438, 0.226562, 0.5137), (0.5, [0.5, 0.5], 0.632812, 0.335938, 0.5240), (0.5, [0.5, 0.5], 0.867188, 0.789062, 0.4581), (0.5, [0.3, 0.6], 0.148438, 0.226562, 0.4801), (0.5, [0.3, 0.6], 0.632812, 0.335938, 0.2814), (0.5, [0.3, 0.6], 0.867188, 0.789062, 0.6648), (-0.5, [0.5, 0.5], 0.148438, 0.226562, 0.5801), (-0.5, [0.5, 0.5], 0.632812, 0.335938, 0.1744), (-0.5, [0.5, 0.5], 0.867188, 0.789062, 0.5691), (-0.5, [0.3, 0.6], 0.148438, 0.226562, 0.5858), (-0.5, [0.3, 0.6], 0.632812, 0.335938, 0.5771), (-0.5, [0.3, 0.6], 0.867188, 0.789062, 0.7383), (-1.0, [0.5, 0.5], 0.148438, 0.226562, 0.5367), (-1.0, [0.5, 0.5], 0.632812, 0.335938, 0.6770), (-1.0, [0.5, 0.5], 0.867188, 0.789062, 0.5135), (-1.0, [0.3, 0.6], 0.148438, 0.226562, 0.5083), (-1.0, [0.3, 0.6], 0.632812, 0.335938, 0.5858), (-1.0, [0.3, 0.6], 0.867188, 0.789062, 0.7193), (0.2, [0.5, 0.5], 0.148438, 0.226562, 0.2121), (0.2, [0.5, 0.5], 0.632812, 0.335938, 0.3267), (0.2, [0.5, 0.5], 0.867188, 0.789062, 0.4583), (0.2, [0.3, 0.6], 0.148438, 0.226562, 0.5288), (0.2, [0.3, 0.6], 0.632812, 0.335938, 0.2008), (0.2, [0.3, 0.6], 0.867188, 0.789062, 0.2706)] {
+            let t = NoiseType { implode, implode_center: center.into(), ..still };
+            let q = t.imploded(Vec2::new(u, v)) * 8.0;
+            let got = at(&t, q.x, q.y).min(1.0);
+            assert!((got - is).abs() < 0.003, "implode {implode} round {center:?} at {u} {v}: {got}, not {is}");
+        }
+        // The mean and spread over many cells: of the types, and of blobs by each control.
+        let spread = |t: NoiseType, octaves: u32| {
+            let v: Vec<f32> = (0..160_000).map(|i| t.eval(Vec2::new((i % 400) as f32, (i / 400) as f32) * 0.1037, octaves, 0.707, 2.0, 0.0).unwrap().min(1.0)).collect();
+            let mean = v.iter().sum::<f32>() / v.len() as f32;
+            (mean, (v.iter().map(|x| (x - mean).powi(2)).sum::<f32>() / v.len() as f32).sqrt())
+        };
+        let usual = NoiseType { kind: 1, density: 1.0, spottyness: 0.1, randomness: 1.0, falloff: 2, waves: 5, ..Default::default() };
+        for (name, t, octaves, mean, sd) in [
+            ("as made", usual, 3, 0.720, 0.258),
+            ("one octave", usual, 1, 0.647, 0.368),
+            ("half dense", NoiseType { density: 0.5, ..still }, 1, 0.262, 0.249),
+            ("dense twice", NoiseType { density: 2.0, ..still }, 1, 0.998, 0.005),
+            ("spots", NoiseType { spottyness: 1.0, ..still }, 1, 0.512, 0.298),
+            ("sizes", NoiseType { size_rand: 1.0, ..still }, 1, 0.259, 0.254),
+            ("strayed", NoiseType { randomness: 1.0, ..still }, 1, 0.485, 0.335),
+            ("one wave", NoiseType { kind: 2, waves: 1, ..usual }, 1, 0.5, 0.354),
+            ("waves", NoiseType { kind: 2, ..usual }, 1, 0.5, 0.171),
+            ("wispy", NoiseType { kind: 3, ..usual }, 1, 0.536, 0.160),
+            ("space and time", NoiseType { kind: 4, ..usual }, 1, 0.510, 0.105),
+        ] {
+            let (m, s) = spread(t, octaves);
+            assert!((m - mean).abs() < 0.05 && (s - sd).abs() < 0.05, "{name}: {m:.3} and {s:.3}, not {mean} and {sd}");
+        }
+        assert!(NoiseType::default().eval(Vec2::ONE, 3, 0.7, 2.0, 0.0).is_none());
+    }
 
     #[test]
     fn patterns_answer_their_controls() {

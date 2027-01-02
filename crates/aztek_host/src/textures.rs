@@ -70,7 +70,16 @@ struct Entry {
     color: u64,
     /// The version of the 3D Paint picture it shows, when that isn't the file.
     painted: Option<u64>,
+    /// The last round of materials it was asked for in.
+    used: u64,
 }
+
+/// Bytes of file textures above which the ones no view has asked for lately go, and how many there may be: the frames of
+/// a sequence would pile up otherwise. The descriptor pool holds 1024.
+const KEEP_BYTES: u64 = 1 << 30;
+const KEEP_COUNT: usize = 768;
+/// Rounds of materials, one per view drawn, after which a texture is out of use.
+const IDLE_ROUNDS: u64 = 16;
 
 /// What a material needs of a texture.
 #[derive(Clone, Copy)]
@@ -90,6 +99,7 @@ pub struct TextureCache {
     /// The UV Editor's checker, shown on meshes in the views.
     checker: Option<Entry>,
     entries: HashMap<(String, bool), Entry>,
+    round: u64,
     /// Files that failed to decode, with the time they had: tried again when the file changes.
     failed: HashMap<(String, bool), Option<SystemTime>>,
     warned: HashSet<String>,
@@ -163,7 +173,7 @@ impl TextureCache {
             let commands = d
                 .create_command_pool(&vk::CommandPoolCreateInfo::default().queue_family_index(gpu.shared.queue_family).flags(vk::CommandPoolCreateFlags::TRANSIENT), None)
                 .expect("texture commands");
-            TextureCache { layout, pool, sampler, commands, white: None, checker: None, entries: HashMap::new(), failed: HashMap::new(), warned: HashSet::new(), warnings: Vec::new() }
+            TextureCache { layout, pool, sampler, commands, white: None, checker: None, entries: HashMap::new(), round: 0, failed: HashMap::new(), warned: HashSet::new(), warnings: Vec::new() }
         }
     }
 
@@ -211,6 +221,29 @@ impl TextureCache {
         self.checker.as_ref().map_or(vk::DescriptorSet::null(), |e| e.set)
     }
 
+    /// A view is about to ask for its materials' textures: those out of use go first when there are too many.
+    pub fn begin_round(&mut self, gpu: &Gpu) {
+        self.round += 1;
+        let bytes = |e: &Entry| e.size.0 as u64 * e.size.1 as u64 * 16 / 3;
+        let mut total: u64 = self.entries.values().map(bytes).sum();
+        let mut count = self.entries.len();
+        if total <= KEEP_BYTES && count <= KEEP_COUNT {
+            return;
+        }
+        let mut idle: Vec<(u64, (String, bool))> = self.entries.iter().filter(|(_, e)| e.used + IDLE_ROUNDS < self.round).map(|(k, e)| (e.used, k.clone())).collect();
+        idle.sort();
+        for (_, k) in idle {
+            if total <= KEEP_BYTES && count <= KEEP_COUNT {
+                break;
+            }
+            if let Some(e) = self.entries.remove(&k) {
+                total -= bytes(&e);
+                count -= 1;
+                self.destroy(gpu, e);
+            }
+        }
+    }
+
     /// A file's texture: loaded on first use, reloaded when it changes on disk. None when it can't be read.
     pub fn get(&mut self, gpu: &Gpu, path: &str, srgb: bool) -> Option<Loaded> {
         let key = (path.to_string(), srgb);
@@ -221,6 +254,7 @@ impl TextureCache {
             self.destroy(gpu, old);
         }
         if let Some(e) = self.entries.get_mut(&key) {
+            e.used = self.round;
             if e.checked.elapsed() < Duration::from_secs(1) {
                 return Some(Loaded { set: e.set, has_alpha: e.has_alpha, size: e.size });
             }
@@ -264,7 +298,8 @@ impl TextureCache {
     /// A network's picture as a texture, made on first use. A newer picture of the same output replaces the older.
     pub fn get_picture(&mut self, gpu: &Gpu, pic: &aztek_scene::harold::swatch::Picture) -> Option<Loaded> {
         let key = (pic.key.clone(), true);
-        if let Some(e) = self.entries.get(&key) {
+        if let Some(e) = self.entries.get_mut(&key) {
+            e.used = self.round;
             return Some(Loaded { set: e.set, has_alpha: e.has_alpha, size: e.size });
         }
         let stem = pic.key.rsplit_once(':').map(|x| format!("{}:", x.0)).unwrap_or_default();
@@ -406,7 +441,7 @@ impl TextureCache {
                 vk::WriteDescriptorSet::default().dst_set(set).dst_binding(1).descriptor_type(vk::DescriptorType::SAMPLER).image_info(&sampler_info),
             ];
             dev.update_descriptor_sets(&writes, &[]);
-            Some(Entry { image, view, alloc: Some(alloc), set, mtime, checked: Instant::now(), has_alpha: source.has_alpha, size: (source.width, source.height), color: 0, painted: None })
+            Some(Entry { image, view, alloc: Some(alloc), set, mtime, checked: Instant::now(), has_alpha: source.has_alpha, size: (source.width, source.height), color: 0, painted: None, used: self.round })
         }
     }
 }

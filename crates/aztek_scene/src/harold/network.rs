@@ -216,19 +216,18 @@ impl NetBuilder<'_> {
     }
 
     fn texture_key(&mut self, id: NodeId, file_attr: &str) -> Option<TextureKey> {
-        let written = get_s(self.g, id, file_attr);
+        // A file node's name is that of the frame.
+        let (written, pattern) = if file_attr == "fileTextureName" {
+            crate::shading::image_name(self.g, id)
+        } else {
+            let name = get_s(self.g, id, file_attr);
+            (name.clone(), name)
+        };
         if written.is_empty() {
             return None;
         }
         let space = ColorSpace::parse(&get_s(self.g, id, "colorSpace"));
-        let tiling = get_f(self.g, id, "uvTilingMode", 0.0) as i64;
-        let mut pattern = written.clone();
-        // UDIM by Mari's numbering: the file names one tile, the token stands for all.
-        if tiling == 3 && !pattern.to_lowercase().contains("<udim>") {
-            if let Some(i) = find_udim(&pattern) {
-                pattern = format!("{}<UDIM>{}", &pattern[..i], &pattern[i + 4..]);
-            }
-        }
+        // UDIM: the file names one tile, the token stands for all.
         let resolved = if pattern.to_lowercase().contains("<udim>") || pattern.to_lowercase().contains("<uvtile>") {
             // Resolve the folder through one tile that exists.
             let probe = written.clone();
@@ -243,10 +242,13 @@ impl NetBuilder<'_> {
             }
         } else {
             let found = crate::shading::resolve_texture_for_graph(self.g, &written, self.scene_path.as_deref(), self.project.as_deref());
+            let movie = found.clone().filter(|p| crate::movie::is_movie(&p.to_string_lossy()));
             match found.and_then(|p| crate::shading::on_disk(self.g, id, p)) {
                 Some(p) => p.display().to_string(),
                 None => {
-                    self.warn(format!("{}: texture {written} not found", self.g.node(id).map(|n| n.name().to_string()).unwrap_or_default()));
+                    let node = self.g.node(id).map(|n| n.name().to_string()).unwrap_or_default();
+                    let why = movie.and_then(|p| crate::movie::failure(&p)).map_or("not found".to_string(), |e| format!("could not be read: {e}"));
+                    self.warn(format!("{node}: texture {written} {why}"));
                     return None;
                 }
             }
@@ -313,6 +315,17 @@ impl NetBuilder<'_> {
                     uv: None,
                     gain: get_v(g, id, "colorGain", Vec3::ONE),
                     offset: get_v(g, id, "colorOffset", Vec3::ZERO),
+                    style: aztek_render::procedural::NoiseType {
+                        kind: get_f(g, id, "noiseType", 1.0) as u8,
+                        density: get_f(g, id, "density", 1.0) as f32,
+                        spottyness: get_f(g, id, "spottyness", 0.1) as f32,
+                        size_rand: get_f(g, id, "sizeRand", 0.0) as f32,
+                        randomness: get_f(g, id, "randomness", 1.0) as f32,
+                        falloff: get_f(g, id, "falloff", 2.0) as u8,
+                        waves: get_f(g, id, "numWaves", 5.0) as u32,
+                        implode: get_f(g, id, "implode", 0.0) as f32,
+                        implode_center: get_v(g, id, "implodeCenter", Vec3::new(0.5, 0.5, 0.0)).truncate(),
+                    },
                 }
             }
             "aiCellNoise" => {
@@ -623,7 +636,7 @@ fn is_shading(ty: &str) -> bool {
 }
 
 /// Where a run of four digits between 1001 and 1999 sits in a file name: Mari's UDIM number.
-fn find_udim(path: &str) -> Option<usize> {
+pub(crate) fn find_udim(path: &str) -> Option<usize> {
     let name_start = path.rfind(['/', '\\']).map_or(0, |i| i + 1);
     let b = path.as_bytes();
     let mut i = path.len().saturating_sub(4);

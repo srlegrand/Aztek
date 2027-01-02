@@ -6,6 +6,7 @@
 #include <QMimeData>
 #include "aztek.h"
 #include "host.h"
+#include "rendernodes.h"
 #include "icons.h"
 #include "markingmenu.h"
 #include "panels.h"
@@ -179,7 +180,7 @@ void ViewportWidget::dragEnterEvent(QDragEnterEvent* e) {
 void ViewportWidget::dropEvent(QDropEvent* e) {
     if (e->mimeData()->hasFormat("application/x-aztek-material")) {
         const QString material = QString::fromUtf8(e->mimeData()->data("application/x-aztek-material"));
-        if (!ask("ls", QJsonObject{{"materials", true}}).toArray().contains(material)) return;
+        if (!assignable_materials().contains(material)) return;
         const QPointF pixel = e->position() * devicePixelRatioF();
         const QString hit = take(aztek_view_hit(id_, pixel.x(), pixel.y()));
         if (hit.isEmpty()) return;
