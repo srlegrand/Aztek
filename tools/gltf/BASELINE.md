@@ -4,6 +4,41 @@ Checked 02/01/2027 against the current glTF import/export implementation and the
 `2.0.0-dev.3.10`. This report is the baseline for the glTF compatibility and Blender companion issues: it lists what
 Aztek reads and writes today, the known gaps, and the commands that reproduce the validator and fixture results.
 
+## Extension support matrix
+
+`extensionsUsed` and `extensionsRequired` are validated on import: a wrong JSON type, a non-string or invalid name,
+a duplicate entry, a required extension missing from `extensionsUsed`, or an unsupported required extension fails the
+import deterministically. Supported extensions are accepted in both lists; optional unsupported extensions warn once
+and are ignored (fallback data still imports); unsupported required extensions fail with an actionable diagnostic.
+On export, `extensionsUsed` lists only extensions needed by features actually written, in sorted order, and
+`extensionsRequired` is emitted only when an extension cannot be safely ignored (currently `KHR_mesh_quantization` and
+WebP-only `EXT_texture_webp`).
+
+| Extension | Status | Import | Export | Notes |
+| --- | --- | --- | --- | --- |
+| `KHR_texture_transform` | Supported | Read | Written | Texture scale, offset, rotation and `texCoord` on every texture channel. |
+| `KHR_materials_unlit` | Supported | Read | Written | `surfaceShader` material. |
+| `KHR_materials_emissive_strength` | Supported | Read | Written | Emission intensity preserved. |
+| `KHR_materials_clearcoat` | Supported | Read | Written | Coat factor, roughness, texture and normal. |
+| `KHR_materials_transmission` | Supported | Read | Written | Transmission factor and texture. |
+| `KHR_materials_ior` | Supported | Read | Written | Index of refraction. |
+| `KHR_materials_specular` | Supported | Read | Written | Specular factor, colour and textures. |
+| `KHR_materials_sheen` | Supported | Read | Written | Sheen colour, roughness and textures. |
+| `KHR_materials_anisotropy` | Supported | Read | Written | Strength, rotation and texture; direction channels noted lossy on import. |
+| `KHR_lights_punctual` | Supported | Read | Written | Directional, point and spot lights; written to `extensionsUsed` only when a light is written, never required. |
+| `KHR_node_visibility` | Supported | Read | Written | `visible: false` only; written to `extensionsUsed` only when a hidden node is written. |
+| `KHR_mesh_quantization` | Supported | Read | Written with `-quantize` | Normalized/raw byte and short positions, normals, tangents, UVs and morph deltas; bounds and node/skin dequantization transforms; required in both lists. |
+| `EXT_texture_webp` | Supported | Read | Written | Pure Rust `image-webp` decoder through the existing `image` crate; WebP-only exports are required because no PNG/JPEG fallback is generated. |
+| `KHR_draco_mesh_compression` | Rejected | Required fails, optional warns and falls back | Never written | No Draco decoder is built in; decompress the mesh or import an uncompressed glTF. |
+| `EXT_meshopt_compression` | Rejected | Required fails, optional warns and falls back | Never written | No meshopt codec is built in; provide uncompressed buffer data or convert the asset. |
+| `KHR_texture_basisu` | Rejected | Required fails, optional warns and falls back | Never written | KTX2/Basis Universal is not decoded; provide a PNG/JPEG fallback or convert the texture. |
+| Other/vendor extensions | Unsupported | Optional warns as `extensions not read: ...`; required fails | Never written | Vendor-specific features outside the supported set are diagnosed rather than dropped silently. |
+
+Dependency decision: WebP needed only the existing pure-Rust `image-webp` crate enabled through `image`'s `webp`
+feature, with no native library or packaging change on any platform. Draco (C++), meshopt (C++) and Basis Universal
+(KTX2 transcoder) would add native toolchains or large decoders for all-platform bundles, so they are explicitly
+rejected with tested diagnostics instead.
+
 ## Commands
 
 From the repository root:
@@ -89,11 +124,18 @@ Read:
   axes independently.
 - Core accessors with float and integer component types, `normalized` integer decoding for byte/short/unsigned
   components, `byteStride` interleaving, accessor offsets, and sparse overrides on a base buffer or a zero-filled
-  accessor without a bufferView. Matrix accessors honour glTF's 4-byte column padding.
+  accessor without a bufferView. Matrix accessors honour glTF's 4-byte column padding. `KHR_mesh_quantization`
+  accessors decode normalized and unnormalized byte/short positions, normalized byte/short normals (renormalized
+  after decoding) and tangents, normalized/raw byte/short UVs and quantized morph `POSITION`/`NORMAL`/`TANGENT`
+  deltas, with node transforms and skin bind matrices applying the dequantization scale/offset. Quantized accessors
+  without the extension are decoded with a deterministic diagnostic, and invalid quantized formats are left out with
+  a diagnostic.
 - Core images: external relative PNG/JPEG files (including percent-encoded paths), data URIs (base64 or percent
-  encoded) and `.glb` bufferView images with `mimeType`. Images are decoded to verify format/dimensions; embedded and
-  data-URI bytes are cached as image files, images are deduplicated by resolved resource/content, and each readable
-  texture makes a shared file node and place2dTexture through the importer's texture/file-node path.
+  encoded) and `.glb` bufferView images with `mimeType`. `EXT_texture_webp` textures decode WebP images (external,
+  data URI or GLB bufferView) through the pure-Rust `image-webp` support in `image`, preferring the WebP source when
+  present and falling back to the core source when it is not. Images are decoded to verify format/dimensions; embedded
+  and data-URI bytes are cached as image files, images are deduplicated by resolved resource/content, and each
+  readable texture makes a shared file node and place2dTexture through the importer's texture/file-node path.
 - Samplers (wrapS/wrapT, magFilter/minFilter, with deterministic warnings for unsupported values) and textures
   (name, source image, sampler, shared file-node key) are parsed and validated for material channel binding. Invalid
   image or sampler references are diagnosed.
@@ -126,11 +168,14 @@ Read:
 
 Reported and left out (one deterministic warning per feature, deduplicated across shared meshes and resources):
 
-- Unsupported required extensions fail the import (`unsupported required extension: ...`); supported material
-  extensions, `KHR_lights_punctual` and `KHR_node_visibility` are accepted. Unused `extensionsUsed` and nested
-  `extensions` objects are listed in `extensions not read: ...`, including `KHR_mesh_quantization`, which remains out
-  of scope for this baseline.
-- Missing external images, unreadable/corrupt PNG/JPEG data, unsupported image formats or MIME types, malformed unsafe
+- Extension negotiation: malformed `extensionsUsed`/`extensionsRequired` lists (wrong type, non-string, invalid name),
+  duplicate entries, required extensions missing from `extensionsUsed`, and unsupported required extensions fail the
+  import deterministically (`unsupported required extension: ...`, with an actionable hint for compressed formats).
+  Supported extensions are accepted in both lists. Optional unsupported extensions warn once: compressed Draco,
+  meshopt and KTX2/Basis gets specific actionable notes (`...: not supported, ignored; ...`) and leaves fallback data
+  in place, while other unknown/vendor extensions are listed in `extensions not read: ...`. Images referenced only by
+  `KHR_texture_basisu` are left unread so the user sees the extension diagnostic once.
+- Missing external images, unreadable/corrupt PNG/JPEG/WebP data, unsupported image formats or MIME types, malformed unsafe
   image URIs, invalid/out-of-range bufferView image references, unsupported sampler filter/wrap values and invalid
   texture source/sampler references. Missing/unreadable/unsupported buffers fail the import rather than being skipped.
   A material channel whose image or texture could not be bound is diagnosed (`<channel> could not be bound`).
@@ -169,15 +214,17 @@ whole frame times into Euler keys (so subframe interpolation between samples is 
 import, material extensions outside the supported list (for example `KHR_materials_volume`, `KHR_materials_iridescence`,
 dispersion or diffuse transmission) and vendor extensions are diagnosed and left out, occlusion and MASK cutout are
 not applied by the renderer, imported light `range` is kept as metadata because the renderer has no range cutoff,
-node visibility animation is not read, camera depth of field/pan-zoom is not read, no `KHR_mesh_quantization`
-quantized attribute scaling, no curve or line geometry and only the default scene imports. `.gltf` files that require
-an unsupported extension are refused rather than partially read.
+node visibility animation is not read, camera depth of field/pan-zoom is not read, no curve or line geometry and only
+the default scene imports. `KHR_draco_mesh_compression`, `EXT_meshopt_compression` and `KHR_texture_basisu` payloads
+are not decoded; optional uses rely on their core fallback data and required uses refuse the file with an actionable
+error. `.gltf` files that require any other unsupported extension are refused rather than partially read.
 
 ## Current export support
 
 `exportGltf path [objects...]` keeps its result object and `notes` array. Existing options are preserved:
 `-all`, `-upAxis y|z`, `-materials`, `-skins`, `-blendShapes`, `-animation`, `-startTime`, `-endTime`, plus
-`-separateBuffer` for a `.gltf` sibling `.bin` buffer (off by default, so the default embedded buffer is unchanged).
+`-separateBuffer` for a `.gltf` sibling `.bin` buffer (off by default, so the default embedded buffer is unchanged)
+and `-quantize` for `KHR_mesh_quantization` vertex attributes (off by default).
 
 Written:
 
@@ -187,8 +234,10 @@ Written:
 - Portable `.gltf` image URIs: images already under the output folder are referenced relatively in place (with
   percent-encoded path segments); images outside it are copied beside the `.gltf` with collision-free names so no
   absolute or `..` path is ever emitted. Deduplication covers image files (canonical source path), samplers (identical
-  wrap/filter settings) and textures (same image and sampler). PNG/JPEG are detected from their content; other,
-  unreadable or uncopyable images are noted clearly and left off their material.
+  wrap/filter settings) and textures (same image and sampler). PNG, JPEG and WebP are detected from their content;
+  WebP images are emitted as `EXT_texture_webp` textures (no PNG/JPEG fallback is generated, so `EXT_texture_webp` is
+  in both `extensionsUsed` and `extensionsRequired`); other, unreadable or uncopyable images are noted clearly and left
+  off their material.
 - Transform hierarchy leading to meshes; selected transform-only roots, empties, locators, cameras and lights and
   intermediate transforms; triangulated meshes with `POSITION`, `NORMAL`, `TANGENT`, every UV set
   (`TEXCOORD_0`, `TEXCOORD_1`, ...), `COLOR_0`, valid `uint` triangle indices and one primitive per shading group.
@@ -198,6 +247,14 @@ Written:
   node; unrelated empty branches under an exported root are left out with a note. Node `extras` (`gltfExtras` JSON),
   imported scene name/extras and `KHR_node_visibility` (only for hidden nodes, with the extension in `extensionsUsed`)
   are kept. `-all` exports every top-level transform except the startup cameras.
+- Quantized meshes with `-quantize`: positions are normalized unsigned-short `VEC3` with 8-byte stride and raw integer
+  `min`/`max` bounds, normals and tangents are normalized signed-byte `VEC3`/`VEC4` with unit-length-aware rounding,
+  and UVs inside [-1, 1] are normalized unsigned/signed short. The position dequantization scale/offset is folded into
+  the mesh node transform (or into `inverseBindMatrices` for skinned meshes and animation samples), so world bounds
+  stay correct. A quantized mesh sharing a node with children, a camera or a light rides on a child node of its own so
+  the dequantization never moves them. Morph-target meshes keep float positions with a deterministic note while still
+  quantizing other attributes; UVs outside [-1, 1] stay float with a note. `KHR_mesh_quantization` is emitted in both
+  `extensionsUsed` and `extensionsRequired` only when an attribute was actually quantized.
 - Cameras: selected or child Aztek camera shapes write perspective cameras (`yfov` from focal length and vertical film
   back, `aspectRatio` from the film back, metres near/far clips) or orthographic cameras (`xmag`/`ymag` from
   `orthographicWidth`, film aspect and film fit, near/far clips), with names, `extras`, infinite far clips from
@@ -254,7 +311,8 @@ Reported in `notes` (and shown as warnings by File > Export), deduplicated and d
   texture-driven material inputs that no supported channel covers (`texture channels not written: ...`). Unsupported
   Aztek material features such as coat/transmission are now exported through their glTF extensions rather than
   noted.
-- Images that are not PNG/JPEG, unreadable images, images that cannot be copied beside a `.gltf`, skin/bind
+- Images that are not PNG/JPEG/WebP, unreadable images, images that cannot be copied beside a `.gltf`, quantization
+  notes (morph positions or out-of-range UVs kept as float), skin/bind
   limitations, left-out in-between blend shapes, missing skeleton joints, empty or unsupported clips (`has no curves`,
   `drives no exported channels`, `has no frames in the requested range`, `has no frame range`, `no channels change`)
   and the Z-up note.
@@ -264,21 +322,25 @@ Reported in `notes` (and shown as warnings by File > Export), deduplicated and d
 
 Known export gaps: morph targets are written dense (no sparse deltas) and in-betweens are skipped with a note; material
 export covers the supported channels/extensions above but not `KHR_materials_volume`, iridescence, dispersion, diffuse
-transmission or vendor extensions; textures are limited to PNG and JPEG; animation is resampled once per frame with
+transmission or vendor extensions; textures are limited to PNG, JPEG and WebP; Draco, meshopt and KTX2/Basis
+compression are never written; quantization keeps morph-target positions float and out-of-range UVs float with notes,
+and quantized skinned meshes fold the dequantization into inverse bind matrices; animation is resampled once per frame with
 LINEAR samplers (no key-time compression or STEP/CUBICSPLINE output interpolation); no extensions beyond
 `KHR_texture_transform`, `KHR_materials_unlit`, `KHR_materials_emissive_strength`, clearcoat, transmission, IOR,
-specular, sheen, anisotropy, `KHR_lights_punctual` and `KHR_node_visibility`. `KHR_lights_punctual` has no ambient,
+specular, sheen, anisotropy, `KHR_lights_punctual`, `KHR_node_visibility`, `KHR_mesh_quantization` and
+`EXT_texture_webp`. `extensionsUsed` is emitted only for extensions actually written, sorted, and `extensionsRequired`
+only for the required ones (`KHR_mesh_quantization`, WebP-only `EXT_texture_webp`). `KHR_lights_punctual` has no ambient,
 area, volume, photometric or sky-dome light, no decay/dropoff/emit/shadow attributes and never writes `range` without
 `gltfLightRange`; camera depth of field, lens squeeze, pan/zoom and film offsets are not written and only one camera or
 light attaches to a node (extras are left out with a note); multiple glTF scenes are not exported (one scene with the
 exported roots); visibility is static `false` only; scene name/extras live in the session from import. Feature-option
-parity is limited to preserving and documenting the existing options; no new flags or UI options were added for
-#2254, #2255 or #2256.
+parity is limited to preserving and documenting the existing options plus the #2257 `-quantize` option.
 
 Feature flags: `importGltf` keeps `-upAxis`; `exportGltf` keeps `-separateBuffer` for a `.gltf` sibling `.bin` buffer
-(also in the glTF export options panel), `-animation`, `-startTime` and `-endTime` and all the flags listed above. No
-new flags or UI options were added for #2254, #2255 or #2256: `-animation` now also exports character clips as named
-animations, `-startTime`/`-endTime` still select the timeline range and clip clip ranges, and `exportGltf` keeps
+(also in the glTF export options panel), `-animation`, `-startTime` and `-endTime` and all the flags listed above, and
+adds `-quantize` (short `qz`, also a "Quantize mesh attributes" checkbox in the glTF export options panel) for
+`KHR_mesh_quantization`. `-animation` now also exports character clips as named animations,
+`-startTime`/`-endTime` still select the timeline range and clip clip ranges, and `exportGltf` keeps
 `-all`, `-upAxis`, `-materials`, `-skins` and `-blendShapes`. Import metadata (alpha mode/cutoff, emissive strength,
 occlusion strength, camera/light names/extras, infinite far clip, light range, node extras/options) is stored as user
 attributes on imported nodes and shapes.
@@ -287,7 +349,7 @@ attributes on imported nodes and shapes.
 
 Fixture corpus (`tools/gltf/validate.sh --manifest crates/aztek_host/tests/fixtures/gltf/manifest.json`):
 
-- 60 files, 60 passed expectations: 45 expected valid (0 validator errors), 15 expected invalid: `malformed_json.gltf`
+- 66 files, 66 passed expectations: 50 expected valid (0 validator errors), 16 expected invalid: `malformed_json.gltf`
   (`INVALID_JSON`), `truncated_glb.glb` (`GLB_UNEXPECTED_END_OF_CHUNK_DATA`), `skin_invalid_weights.gltf`
   (`ACCESSOR_JOINTS_INDEX_OOB`, `ACCESSOR_WEIGHTS_NEGATIVE`, `ACCESSOR_WEIGHTS_NON_NORMALIZED`),
   `skin_invalid_ibm.gltf` (`INVALID_IBM_ACCESSOR_COUNT`), `skin_missing_weights.gltf`
@@ -305,7 +367,7 @@ Fixture corpus (`tools/gltf/validate.sh --manifest crates/aztek_host/tests/fixtu
   (`ANIMATION_CHANNEL_TARGET_NODE_WEIGHTS_NO_MORPHS`, `ANIMATION_SAMPLER_OUTPUT_ACCESSOR_INVALID_COUNT`) and
   `unsupported_scene_properties.gltf` (`CAMERA_ZFAR_LEQUAL_ZNEAR`, `VALUE_NOT_IN_RANGE`, `TYPE_MISMATCH`,
   `KHR_LIGHTS_PUNCTUAL_LIGHT_SPOT_ANGLES`, `UNDEFINED_PROPERTY`, `UNRESOLVED_REFERENCE`, `VALUE_NOT_IN_LIST`,
-  `UNEXPECTED_PROPERTY`).
+  `UNEXPECTED_PROPERTY`) and `duplicate_extensions_used.gltf` (`DUPLICATE_ELEMENTS`).
 - No expected-valid fixture has validator errors. The six expected-valid animation fixtures
   (`animation_trs_linear.gltf`, `animation_morph_weights.gltf`, `animation_interpolation_modes.gltf`,
   `animation_multiple_takes.gltf`, `animation_range.gltf`, `animation_step_boundaries.gltf`) and the new
@@ -325,9 +387,13 @@ Fixture corpus (`tools/gltf/validate.sh --manifest crates/aztek_host/tests/fixtu
   `TANGENT` and `TEXCOORD_0`), and `pbr_unsupported_material.gltf` has 3 (two vendor extension infos and an unused
   `TANGENT`); `pbr_core_channels.gltf` and `pbr_material_extensions.gltf` have 0 errors/warnings/infos. The external,
   data-URI, GLB bufferView and sampler-dedup texture fixtures (`external_textures.gltf`, `data_uri_image.gltf`,
-  `glb_buffer_view_image.glb`, `sampler_dedup.gltf`), the valid skin/morph fixtures, the valid camera/light fixtures and
-  the valid animation fixtures have 0 errors, 0 warnings and 0 infos; the remaining fixtures also have no errors.
-- Import expectations for all 60 fixtures pass in `crates/aztek_host/tests/gltf_fixtures.rs`, including exact warning
+  `glb_buffer_view_image.glb`, `sampler_dedup.gltf`), the valid skin/morph fixtures, the valid camera/light fixtures,
+  the valid animation fixtures, `webp_texture.gltf`, `mesh_quantization_morph.gltf` and the required/optional
+  compressed fixtures' expected outcomes have no unexpected errors. `mesh_quantization.gltf` has 4 unused
+  tangent/UV infos; `compressed_optional.gltf` has 1 `IMAGE_UNRECOGNIZED_FORMAT` warning and 5 infos (three
+  `UNSUPPORTED_EXTENSION` infos for the rejected Draco, meshopt and KTX2 extensions, two unused-object infos);
+  `compressed_required.gltf` and `unsupported_required_extension.gltf` have their `UNSUPPORTED_EXTENSION` infos.
+- Import expectations for all 66 fixtures pass in `crates/aztek_host/tests/gltf_fixtures.rs`, including exact warning
   text and counts, plus an export round-trip after each successful import. The transformed-parent fixture checks rest
   and posed world bounds, bind pose, inverse bind matrices, weights and joint hierarchy; the morph fixtures check
   target names, weights, order, deformations and diagnostics; the animation fixtures check clip names, take ranges,
@@ -342,8 +408,11 @@ Fixture corpus (`tools/gltf/validate.sh --manifest crates/aztek_host/tests/fixtu
   placement, and deterministic missing/unreadable/unsupported/unsafe resource diagnostics. The PBR material fixtures
   check graph wiring, factors, texture transform conversion (including rotation and texCoord), alpha modes/cutoffs,
   doubleSided, emissive strength, supported extensions, lossy diagnostics and exported JSON; a gradient PNG fixture
-  checks exact byte round-trip through shared base-color/metallic-roughness channels.
-- Round-trip exports (with `-materials false`) of all 56 fixtures that import successfully (56 `.glb` files generated by
+  checks exact byte round-trip through shared base-color/metallic-roughness channels. Extension negotiation tests
+  cover every supported extension in both lists, optional vendor and compressed warnings, malformed/duplicate lists and
+  required-in-used validation; new tests cover quantized geometry, quantized morphs, WebP round-trips and compressed
+  fallback export.
+- Round-trip exports (with `-materials false`) of all 60 fixtures that import successfully (60 `.glb` files generated by
   the fixture loop) validate with 0 errors, carrying only the known `NODE_SKINNED_MESH_NON_ROOT` warning for
   `skin_parent_transform.gltf`, the unused tangent/UV infos noted above and empty-node infos on camera/light/empty-only
   scenes. `cameras_rt.gltf`/`.glb` and `lights_rt.gltf`/`.glb` from the camera and light fixtures validate with 0 errors,
@@ -374,13 +443,21 @@ Fixture corpus (`tools/gltf/validate.sh --manifest crates/aztek_host/tests/fixtu
   a channel keeps that channel at its base value.
 - Exports in `gltf_export.rs` cover out-of-tree images copied beside the `.gltf` with collision-free relative
   percent-encoded URIs and no absolute source paths, in-tree nested relative image URIs, image/texture/sampler
-  deduplication (including shared PNG and JPEG entries and distinct sampler placement), embedded `.glb` PNG/JPEG
-  images, unsupported-format notes, the `-separateBuffer` sibling `.bin` buffer (default embedded base64 buffer
+  deduplication (including shared PNG, JPEG and WebP entries and distinct sampler placement), embedded `.glb`
+  PNG/JPEG/WebP images, unsupported-format notes, the `-separateBuffer` sibling `.bin` buffer (default embedded base64 buffer
   unchanged; ignored for `.glb`), selected transform-only roots/intermediates and omitted unrelated empty branches,
   camera-only and light-only exports, optics/clipping/range/cone mapping, `KHR_lights_punctual`/`KHR_node_visibility`
   extension declaration, unsupported light type notes and semantic Z-up basis conversion for cameras, lights and empty
   nodes. Camera and light fixture imports also exercise perspective/orthographic optics, infinite far planes, source
   names/extras, default-light-set membership, invalid property warnings and Z-up orientation.
+- `-quantize` and WebP exports were validated through `run_mel`: `quantized_box.gltf`/`.glb`,
+  `quantized_fixture.gltf`/`.glb` (re-exported quantized import), `quantized_morph.gltf`, `quantized_skin.glb`,
+  `webp_fixture.gltf`/`.glb` all validate with 0 errors, 0 warnings; `quantized_skin.glb` has the expected
+  `NODE_SKINNED_MESH_LOCAL_TRANSFORMS` warning and the rest only unused-tangent/UV infos. WebP exports contain
+  `EXT_texture_webp` in both `extensionsUsed` and `extensionsRequired`, an `image/webp` GLB bufferView (or relative
+  `.webp` URI beside the `.gltf`), and no core texture `source` fallback. Quantized exports contain
+  `KHR_mesh_quantization` in both lists, normalized byte/short accessors, raw integer `POSITION` bounds and the
+  dequantization transform on the node or inverse bind matrices.
 Exported scene baseline (produced through `crates/aztek_host/examples/run_mel.rs` with a box plus sphere, a
 `standardSurface`, a Z-up export and a skinned/animated arm; validated with `tools/gltf/validate.sh`):
 
@@ -393,6 +470,9 @@ Exported scene baseline (produced through `crates/aztek_host/examples/run_mel.rs
 | `textured_scene.glb` | 0 | 0 | 4 | External PNG and JPEG outside the output folder embedded and deduplicated; unused tangents on three primitives and unused `TEXCOORD_0`. |
 | `textured_scene.gltf` | 0 | 0 | 4 | Images copied beside the `.gltf` with relative percent-encoded URIs; same four tangent/UV infos. |
 | `textured_separate.gltf` | 0 | 0 | 4 | `-separateBuffer` sibling `.bin` (`separate.bin`) with the same relative copied images; same four infos. |
+| `quantized_box.gltf`/`.glb` | 0 | 0 | 2 | `-quantize` box: `KHR_mesh_quantization` in used and required, quantized byte/short accessors and raw bounds. |
+| `quantized_skin.glb` | 0 | 1 | 2 | `NODE_SKINNED_MESH_LOCAL_TRANSFORMS`; quantized skinned mesh with dequantization in inverse bind matrices. |
+| `webp_fixture.gltf`/`.glb` | 0 | 0 | 1 | `EXT_texture_webp` in used and required; embedded bufferView or relative `.webp` URI, no fallback source. |
 
 All exports pass the Khronos validator with zero errors. The skin warning is the validator's note that local
 transforms on a skinned mesh node are ignored by readers; Aztek's exporter keeps the node's scene transform. The

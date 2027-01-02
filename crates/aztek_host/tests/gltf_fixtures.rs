@@ -83,7 +83,7 @@ fn manifest_fixtures_have_the_expected_import_and_export_outcomes() {
             other => panic!("{file}: unknown import outcome {other}"),
         }
     }
-    assert_eq!(seen.len(), 60, "the corpus has all sixty fixtures");
+    assert_eq!(seen.len(), 66, "the corpus has all sixty-six fixtures");
 }
 
 #[test]
@@ -828,26 +828,266 @@ fn skinned_mesh_under_transformed_parent_uses_gltf_skin_space() {
 }
 
 #[test]
-fn khr_mesh_quantization_remains_diagnosed_and_required_fails() {
+fn extension_negotiation_accepts_supported_and_rejects_malformed_lists() {
     let _guard = warning_lock();
-    let dir = std::env::temp_dir().join(format!("aztek_gltf_quantization_{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("aztek_gltf_extensions_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let mut doc: Value = serde_json::from_slice(&std::fs::read(fixtures_dir().join("valid_minimal.gltf")).unwrap()).unwrap();
-    doc["extensionsUsed"] = json!(["KHR_mesh_quantization"]);
-    let used = dir.join("used.gltf");
-    std::fs::write(&used, serde_json::to_vec_pretty(&doc).unwrap()).unwrap();
+    let base: Value = serde_json::from_slice(&std::fs::read(fixtures_dir().join("valid_minimal.gltf")).unwrap()).unwrap();
+    let mut c = Core::new();
+    let import = |c: &mut Core, path: &Path| c.mel_checked(&format!("importGltf {};", support::mel_path(path)));
+
+    // All extensions implemented by the glTF feature set are accepted, including in extensionsRequired.
+    let supported = [
+        "KHR_texture_transform",
+        "KHR_materials_unlit",
+        "KHR_materials_emissive_strength",
+        "KHR_materials_clearcoat",
+        "KHR_materials_transmission",
+        "KHR_materials_ior",
+        "KHR_materials_specular",
+        "KHR_materials_sheen",
+        "KHR_materials_anisotropy",
+        "KHR_lights_punctual",
+        "KHR_node_visibility",
+        "KHR_mesh_quantization",
+        "EXT_texture_webp",
+    ];
+    let mut doc = base.clone();
+    doc["extensionsUsed"] = json!(supported);
+    doc["extensionsRequired"] = json!(supported);
+    let ok_path = dir.join("all_supported.gltf");
+    std::fs::write(&ok_path, serde_json::to_vec_pretty(&doc).unwrap()).unwrap();
+    c.log.clear();
+    assert_eq!(strings(&import(&mut c, &ok_path).unwrap()), ["triangle"]);
+    assert!(import_warnings(&c).is_empty(), "{:?}", import_warnings(&c));
+
+    // Optional unsupported extensions warn once through the generic extensions-not-read diagnostic.
+    c.mel("file -f -new;");
+    let mut optional = base.clone();
+    optional["extensionsUsed"] = json!(["VENDOR_aztek_optional"]);
+    let optional_path = dir.join("optional_vendor.gltf");
+    std::fs::write(&optional_path, serde_json::to_vec_pretty(&optional).unwrap()).unwrap();
+    c.log.clear();
+    assert_eq!(strings(&import(&mut c, &optional_path).unwrap()), ["triangle"]);
+    assert_eq!(import_warnings(&c), ["extensions not read: VENDOR_aztek_optional"]);
+
+    let cases: [(&str, Value, &str); 6] = [
+        ("used_not_array", json!({"extensionsUsed": "KHR_materials_unlit"}), "extensionsUsed is not an array"),
+        ("used_not_string", json!({"extensionsUsed": [1]}), "extensionsUsed[0] is not a string"),
+        ("used_bad_name", json!({"extensionsUsed": [""]}), "extensionsUsed[0] \"\" is not a valid extension name"),
+        (
+            "used_duplicate",
+            json!({"extensionsUsed": ["KHR_materials_unlit", "KHR_materials_unlit"]}),
+            "extensionsUsed[1]: duplicate extension KHR_materials_unlit",
+        ),
+        ("required_not_array", json!({"extensionsRequired": "KHR_materials_unlit"}), "extensionsRequired is not an array"),
+        (
+            "required_not_used",
+            json!({"extensionsUsed": ["KHR_materials_unlit"], "extensionsRequired": ["KHR_materials_ior"]}),
+            "extensionsRequired names KHR_materials_ior, which is not in extensionsUsed",
+        ),
+    ];
+    for (name, patch, needle) in cases {
+        c.mel("file -f -new;");
+        let mut bad = base.clone();
+        for (key, value) in patch.as_object().unwrap() {
+            bad[key] = value.clone();
+        }
+        let path = dir.join(format!("{name}.gltf"));
+        std::fs::write(&path, serde_json::to_vec_pretty(&bad).unwrap()).unwrap();
+        c.log.clear();
+        let err = import(&mut c, &path).expect_err(name);
+        assert!(err.contains(needle), "{name}: {err:?} does not contain {needle:?}");
+        assert!(import_warnings(&c).is_empty(), "{name}: no warnings on a failed import");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn quantized_geometry_imports_with_bounds_normals_tangents_and_uvs() {
+    let _guard = warning_lock();
     let mut c = Core::new();
     c.log.clear();
-    let made = c.mel_checked(&format!("importGltf {};", support::mel_path(&used))).unwrap();
-    assert_eq!(strings(&made), ["triangle"]);
-    assert_eq!(import_warnings(&c), ["extensions not read: KHR_mesh_quantization"]);
+    assert_eq!(import_fixture(&mut c, "mesh_quantization.gltf"), ["quantized_quad", "quantized_raw_triangle"]);
+    assert!(import_warnings(&c).is_empty(), "{:?}", import_warnings(&c));
 
-    doc["extensionsRequired"] = json!(["KHR_mesh_quantization"]);
-    let required = dir.join("required.gltf");
-    std::fs::write(&required, serde_json::to_vec_pretty(&doc).unwrap()).unwrap();
+    // Normalized unsigned short positions decode to [0, 1], and the node's scale and translation dequantize them.
+    let m = imported_mesh_named(&mut c, "quantized_quad");
+    assert_eq!((m.num_points(), m.num_faces()), (4, 2));
+    let want = [[0.0, 0.0, 0.0], [100.0, 0.0, 0.0], [0.0, 100.0, 0.0], [100.0, 100.0, 0.0]];
+    for (p, w) in m.positions().iter().zip(want) {
+        assert!(close_nums(&[p.x, p.y, p.z], &w, 1e-4), "quad point {p:?} against {w:?}");
+    }
+    let bounds = nums(&c.mel("exactWorldBoundingBox quantized_quad;"));
+    assert!(close_nums(&bounds, &[100.0, 200.0, 300.0, 300.0, 400.0, 300.0], 1e-3), "quad bounds {bounds:?}");
+    let normals = m.corner_attrs().get::<[f32; 3]>("normal");
+    let tangents = m.corner_attrs().get::<[f32; 4]>("tangent");
+    assert_eq!(normals.len(), m.corner_capacity() as usize);
+    assert_eq!(tangents.len(), m.corner_capacity() as usize);
+    assert!(normals.iter().all(|n| (n[0]).abs() < 1e-4 && (n[1]).abs() < 1e-4 && (n[2] - 1.0).abs() < 1e-4), "{normals:?}");
+    assert!(tangents.iter().all(|t| (t[0] - 1.0).abs() < 1e-4 && (t[1]).abs() < 1e-4 && (t[2]).abs() < 1e-4 && (t[3] - 1.0).abs() < 1e-4), "{tangents:?}");
+    assert_eq!(aztek_scene::uv_sets::all(&m), ["map1", "uvSet1"]);
+    let uv0 = m.corner_attrs().get::<[f32; 2]>(&aztek_scene::uv_sets::layer(&m, "map1").unwrap());
+    let uv1 = m.corner_attrs().get::<[f32; 2]>(&aztek_scene::uv_sets::layer(&m, "uvSet1").unwrap());
+    let want_uv = [[0.0, 1.0], [1.0, 1.0], [0.0, 0.0], [1.0, 0.0]];
+    for cidx in 0..m.corner_capacity() as usize {
+        let k = m.corner_point(cidx as u32) as usize;
+        let a = uv0[cidx];
+        let b = uv1[cidx];
+        assert!(close_nums(&[a[0] as f64, a[1] as f64], &[want_uv[k][0] as f64, want_uv[k][1] as f64], 1e-4), "uv0 {a:?}");
+        assert!(close_nums(&[b[0] as f64, b[1] as f64], &[want_uv[k][0] as f64, want_uv[k][1] as f64], 1e-4), "uv1 {b:?}");
+    }
+
+    // Raw signed short positions stay integers in the mesh and scale through the node transform.
+    let raw = imported_mesh_named(&mut c, "quantized_raw_triangle");
+    assert_eq!((raw.num_points(), raw.num_faces()), (3, 1));
+    let want_raw = [[-10000.0, 0.0, -10000.0], [10000.0, 0.0, -10000.0], [0.0, 20000.0, -10000.0]];
+    for (p, w) in raw.positions().iter().zip(want_raw) {
+        assert!(close_nums(&[p.x, p.y, p.z], &w, 1e-2), "raw point {p:?} against {w:?}");
+    }
+    let raw_bounds = nums(&c.mel("exactWorldBoundingBox quantized_raw_triangle;"));
+    assert!(close_nums(&raw_bounds, &[-100.0, 0.0, -100.0, 100.0, 200.0, -100.0], 1e-2), "raw bounds {raw_bounds:?}");
+    let raw_normals = raw.corner_attrs().get::<[f32; 3]>("normal");
+    assert!(raw_normals.iter().all(|n| n[2] > 0.999 && n[0].abs() < 1e-4 && n[1].abs() < 1e-4), "{raw_normals:?}");
+    let raw_uv = raw.corner_attrs().get::<[f32; 2]>(&aztek_scene::uv_sets::layer(&raw, "map1").unwrap());
+    assert_eq!(raw_uv.len(), raw.corner_capacity() as usize);
+}
+
+#[test]
+fn quantized_morph_targets_decode_into_blend_shapes() {
+    let _guard = warning_lock();
+    let mut c = Core::new();
     c.log.clear();
-    let err = c.mel_checked(&format!("importGltf {};", support::mel_path(&required))).unwrap_err();
-    assert!(err.contains("unsupported required extension: KHR_mesh_quantization"), "{err}");
+    assert_eq!(import_fixture(&mut c, "mesh_quantization_morph.gltf"), ["quantized_morph"]);
+    assert!(import_warnings(&c).is_empty(), "{:?}", import_warnings(&c));
+    let bs = blend_shapes(&mut c);
+    assert_eq!(bs, ["blendShape1"]);
+    assert_eq!(c.mel("blendShape -q -wc blendShape1;"), json!(1));
+    assert!(close_nums(&blend_weights(&mut c, "blendShape1"), &[0.5], 1e-9));
+    assert!((c.mel("getAttr blendShape1.lift;").as_f64().unwrap() - 0.5).abs() < 1e-9);
+    let m = imported_mesh(&mut c);
+    let got: Vec<[f64; 3]> = m.positions().iter().map(|p| [p.x, p.y, p.z]).collect();
+    let want = [[-100.0, -50.0, 0.0], [100.0, -50.0, 0.0], [-100.0, 150.0, 0.0]];
+    for (g, w) in got.iter().zip(want) {
+        assert!(close_nums(g, &w, 1e-3), "morphed point {g:?} against {w:?}");
+    }
+}
+
+#[test]
+fn quantized_accessors_without_the_extension_are_diagnosed() {
+    let _guard = warning_lock();
+    let dir = std::env::temp_dir().join(format!("aztek_gltf_unmarked_quantized_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut doc: Value = serde_json::from_slice(&std::fs::read(fixtures_dir().join("mesh_quantization.gltf")).unwrap()).unwrap();
+    doc.as_object_mut().unwrap().remove("extensionsUsed");
+    doc.as_object_mut().unwrap().remove("extensionsRequired");
+    let path = dir.join("unmarked.gltf");
+    std::fs::write(&path, serde_json::to_vec_pretty(&doc).unwrap()).unwrap();
+    let mut c = Core::new();
+    c.log.clear();
+    let made = c.mel_checked(&format!("importGltf {};", support::mel_path(&path))).unwrap();
+    assert_eq!(strings(&made), ["quantized_quad", "quantized_raw_triangle"]);
+    let warnings = import_warnings(&c);
+    assert!(
+        warnings.iter().any(|w| w.contains("POSITION uses a quantized accessor without KHR_mesh_quantization")),
+        "{warnings:?}"
+    );
+    assert!(
+        warnings.iter().any(|w| w.contains("NORMAL uses a quantized accessor without KHR_mesh_quantization")),
+        "{warnings:?}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn webp_fixture_imports_and_round_trips_in_gltf_and_glb() {
+    let _guard = warning_lock();
+    let dir = std::env::temp_dir().join(format!("aztek_gltf_webp_fixture_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut c = Core::new();
+    c.log.clear();
+    assert_eq!(import_fixture(&mut c, "webp_texture.gltf"), ["webp_texture_triangle"]);
+    assert!(import_warnings(&c).is_empty(), "{:?}", import_warnings(&c));
+    assert_eq!(image_file_nodes(&mut c), ["WebPTexture"]);
+    let path = image_file_path(&mut c, "WebPTexture");
+    assert!(path.ends_with("textures/pixel.webp"), "{path}");
+    assert_eq!(std::fs::read(&path).unwrap(), std::fs::read(fixtures_dir().join("textures/pixel.webp")).unwrap());
+    let (doc, out) = export_gltf_json(&mut c, "webp_texture_triangle", &dir, "webp_rt.gltf");
+    assert_eq!(doc["extensionsUsed"], json!(["EXT_texture_webp"]));
+    assert_eq!(doc["extensionsRequired"], json!(["EXT_texture_webp"]));
+    let tex = &doc["textures"][0];
+    assert!(tex.get("source").is_none(), "{tex}");
+    let image = &doc["images"][tex["extensions"]["EXT_texture_webp"]["source"].as_u64().unwrap() as usize];
+    let uri = image["uri"].as_str().unwrap();
+    assert_eq!(std::fs::read(dir.join(uri)).unwrap(), std::fs::read(fixtures_dir().join("textures/pixel.webp")).unwrap());
+
+    let glb_path = dir.join("webp_rt.glb");
+    c.mel_checked(&format!("select -r webp_texture_triangle; exportGltf {};", support::mel_path(&glb_path))).unwrap();
+    for file in [&out, &glb_path] {
+        c.mel("file -f -new;");
+        c.log.clear();
+        let made = c.mel_checked(&format!("importGltf {};", support::mel_path(file))).unwrap();
+        assert_eq!(strings(&made), ["webp_texture_triangle"]);
+        assert!(import_warnings(&c).is_empty(), "{file:?}: {:?}", import_warnings(&c));
+        let files = image_file_nodes(&mut c);
+        assert_eq!(files.len(), 1, "{files:?}");
+        let path = image_file_path(&mut c, &files[0]);
+        assert!(path.ends_with(".webp"), "{path}");
+        assert_eq!(std::fs::read(&path).unwrap(), std::fs::read(fixtures_dir().join("textures/pixel.webp")).unwrap());
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn compressed_required_fails_and_optional_falls_back_deterministically() {
+    let _guard = warning_lock();
+    let dir = std::env::temp_dir().join(format!("aztek_gltf_compressed_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut c = Core::new();
+    c.log.clear();
+    let err = c
+        .mel_checked(&format!("importGltf {};", support::mel_path(&fixtures_dir().join("compressed_required.gltf"))))
+        .expect_err("required compressed extensions fail");
+    for needle in [
+        "unsupported required extensions: EXT_meshopt_compression, KHR_draco_mesh_compression, KHR_texture_basisu",
+        "Draco-compressed geometry is not decoded",
+        "meshopt-compressed buffers are not decoded",
+        "KTX2/Basis Universal textures are not decoded",
+    ] {
+        assert!(err.contains(needle), "{err:?} does not contain {needle:?}");
+    }
+    assert!(import_warnings(&c).is_empty());
+
+    c.log.clear();
+    assert_eq!(import_fixture(&mut c, "compressed_optional.gltf"), ["compressed_optional_triangle"]);
+    assert_eq!(
+        import_warnings(&c),
+        [
+            "KHR_draco_mesh_compression: not supported, ignored; Draco-compressed geometry is not decoded; decompress the mesh or import an uncompressed glTF",
+            "EXT_meshopt_compression: not supported, ignored; meshopt-compressed buffers are not decoded; provide uncompressed buffer data or convert the asset",
+            "KHR_texture_basisu: not supported, ignored; KTX2/Basis Universal textures are not decoded; provide a PNG or JPEG fallback or convert the texture",
+        ]
+    );
+    let m = imported_mesh(&mut c);
+    assert_eq!((m.num_points(), m.num_faces()), (3, 1), "fallback geometry imports");
+    assert_eq!(image_file_nodes(&mut c), ["FallbackTexture"], "fallback PNG texture imports");
+
+    // Export writes uncompressed geometry and the fallback PNG, never unsupported compressed extensions.
+    let (doc, out) = export_gltf_json(&mut c, "compressed_optional_triangle", &dir, "compressed_rt.gltf");
+    let text = std::fs::read_to_string(&out).unwrap();
+    for name in ["KHR_draco_mesh_compression", "EXT_meshopt_compression", "KHR_texture_basisu"] {
+        assert!(!text.contains(name), "{name} must not be emitted: {doc}");
+    }
+    assert!(doc.get("extensionsUsed").is_none(), "no extension is needed for the uncompressed fallback: {doc}");
+    let glb_path = dir.join("compressed_rt.glb");
+    c.mel_checked(&format!("select -r compressed_optional_triangle; exportGltf {};", support::mel_path(&glb_path))).unwrap();
+    c.mel("file -f -new;");
+    c.log.clear();
+    assert_eq!(
+        strings(&c.mel_checked(&format!("importGltf {};", support::mel_path(&glb_path))).unwrap()),
+        ["compressed_optional_triangle"]
+    );
+    assert!(import_warnings(&c).is_empty(), "{:?}", import_warnings(&c));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

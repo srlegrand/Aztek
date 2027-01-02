@@ -35,7 +35,10 @@
 //! those out. Unrelated empty branches and non-mesh shapes are left out, unsupported light types are not written, and
 //! unsupported attributes or lossy material mappings are reported once each in the result's `notes`. The format's
 //! `KHR_lights_punctual` goes in `extensionsUsed` only when lights are written, and `KHR_node_visibility` only when a
-//! node is hidden.
+//! node is hidden. `-quantize` writes `KHR_mesh_quantization` attributes with quantized bounds and node or skin
+//! dequantization transforms, and WebP image files are written as `EXT_texture_webp` textures; both extensions go in
+//! `extensionsUsed` and `extensionsRequired` only when actually used. Draco, meshopt and KTX2/Basis compression are
+//! not emitted.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -49,7 +52,7 @@ use crate::graph::Graph;
 use crate::plug::{NodeId, PlugRef, PlugValue, NO_NODE};
 use crate::gltf_import::{
     ATTR_CAMERA_EXTRAS, ATTR_CAMERA_NAME, ATTR_FAR_CLIP_INFINITE, ATTR_LIGHT_EXTRAS, ATTR_LIGHT_NAME, ATTR_LIGHT_RANGE,
-    ATTR_NODE_EXTRAS, LIGHTS_EXTENSION, VISIBILITY_EXTENSION,
+    ATTR_NODE_EXTRAS, LIGHTS_EXTENSION, QUANTIZATION_EXTENSION, VISIBILITY_EXTENSION, WEBP_EXTENSION,
 };
 use crate::session::Session;
 use crate::transform::Transform;
@@ -57,6 +60,8 @@ use crate::transform::Transform;
 /// Centimetres to metres.
 const SCALE: f64 = 0.01;
 
+const BYTE: u32 = 5120;
+const SHORT: u32 = 5122;
 const FLOAT: u32 = 5126;
 const UINT: u32 = 5125;
 const USHORT: u32 = 5123;
@@ -76,11 +81,22 @@ pub struct Options {
     pub animation: Option<(f64, f64)>,
     /// Whether -startTime or -endTime was given: then clips are clipped to that range too.
     pub animation_range_explicit: bool,
+    /// Quantize vertex attributes with KHR_mesh_quantization.
+    pub quantize: bool,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options { up_z: false, materials: true, skins: true, blend_shapes: true, separate_buffer: false, animation: None, animation_range_explicit: false }
+        Options {
+            up_z: false,
+            materials: true,
+            skins: true,
+            blend_shapes: true,
+            separate_buffer: false,
+            animation: None,
+            animation_range_explicit: false,
+            quantize: false,
+        }
     }
 }
 
@@ -111,6 +127,7 @@ struct Doc {
     cameras: Vec<Value>,
     lights: Vec<Value>,
     extensions: Vec<&'static str>,
+    extensions_required: Vec<&'static str>,
     skins: Vec<Value>,
     /// From the scene's axes to the file's: identity when both have the same up axis.
     basis: DMat4,
@@ -131,17 +148,30 @@ struct Doc {
     texture_of: HashMap<(usize, usize), usize>,
     /// Exported mesh UV set names to their TEXCOORD indices, for material file nodes naming a set.
     uv_sets: HashMap<String, usize>,
+    /// Image indices written as WebP, whose texture entries need EXT_texture_webp.
+    webp_images: HashSet<usize>,
+    /// Local dequantization matrices of quantized non-skinned mesh nodes, for their animation samples.
+    dequant_node: HashMap<usize, DMat4>,
+    /// Local dequantization matrices of quantized skinned mesh nodes, folded into their inverse bind matrices.
+    dequant_skin: HashMap<usize, DMat4>,
     notes: Vec<String>,
 }
 
 impl Doc {
     fn view(&mut self, bytes: &[u8], target: Option<u32>) -> usize {
+        self.view_with_stride(bytes, target, None)
+    }
+
+    fn view_with_stride(&mut self, bytes: &[u8], target: Option<u32>, stride: Option<usize>) -> usize {
         while self.bin.len() % 4 != 0 {
             self.bin.push(0);
         }
         let mut v = json!({"buffer": 0, "byteOffset": self.bin.len(), "byteLength": bytes.len()});
         if let Some(t) = target {
             v["target"] = json!(t);
+        }
+        if let Some(s) = stride {
+            v["byteStride"] = json!(s);
         }
         self.bin.extend_from_slice(bytes);
         self.views.push(v);
@@ -200,6 +230,90 @@ impl Doc {
         self.accessors.len() - 1
     }
 
+    /// Normalized unsigned short VEC3 positions: 8 bytes a vertex (6 bytes and 2 padding), with raw quantized bounds.
+    fn quantized_positions(&mut self, rows: &[[u16; 3]], min: [u16; 3], max: [u16; 3]) -> usize {
+        let mut bytes = Vec::with_capacity(rows.len() * 8);
+        for row in rows {
+            for v in row {
+                bytes.extend_from_slice(&v.to_le_bytes());
+            }
+            bytes.extend_from_slice(&[0, 0]);
+        }
+        let view = self.view_with_stride(&bytes, Some(ARRAY_BUFFER), Some(8));
+        self.accessors.push(json!({
+            "bufferView": view,
+            "componentType": USHORT,
+            "normalized": true,
+            "count": rows.len(),
+            "type": "VEC3",
+            "min": min,
+            "max": max,
+        }));
+        self.accessors.len() - 1
+    }
+
+    /// Normalized byte VEC3 normals: 4 bytes a vertex (3 bytes and 1 padding).
+    fn quantized_normals(&mut self, rows: &[[i8; 3]]) -> usize {
+        let mut bytes = Vec::with_capacity(rows.len() * 4);
+        for row in rows {
+            for v in row {
+                bytes.push(*v as u8);
+            }
+            bytes.push(0);
+        }
+        let view = self.view_with_stride(&bytes, Some(ARRAY_BUFFER), Some(4));
+        self.accessors.push(json!({
+            "bufferView": view,
+            "componentType": BYTE,
+            "normalized": true,
+            "count": rows.len(),
+            "type": "VEC3",
+        }));
+        self.accessors.len() - 1
+    }
+
+    /// Normalized byte VEC4 tangents: 4 bytes a vertex.
+    fn quantized_tangents(&mut self, rows: &[[i8; 4]]) -> usize {
+        let bytes: Vec<u8> = rows.iter().flatten().map(|v| *v as u8).collect();
+        let view = self.view_with_stride(&bytes, Some(ARRAY_BUFFER), Some(4));
+        self.accessors.push(json!({
+            "bufferView": view,
+            "componentType": BYTE,
+            "normalized": true,
+            "count": rows.len(),
+            "type": "VEC4",
+        }));
+        self.accessors.len() - 1
+    }
+
+    /// Normalized unsigned short VEC2 texture coordinates: 4 bytes a vertex.
+    fn quantized_uvs_u16(&mut self, rows: &[[u16; 2]]) -> usize {
+        let bytes: Vec<u8> = rows.iter().flat_map(|row| row.iter().flat_map(|v| v.to_le_bytes())).collect();
+        let view = self.view_with_stride(&bytes, Some(ARRAY_BUFFER), Some(4));
+        self.accessors.push(json!({
+            "bufferView": view,
+            "componentType": USHORT,
+            "normalized": true,
+            "count": rows.len(),
+            "type": "VEC2",
+        }));
+        self.accessors.len() - 1
+    }
+
+    /// Normalized signed short VEC2 texture coordinates: 4 bytes a vertex.
+    fn quantized_uvs_i16(&mut self, rows: &[[i16; 2]]) -> usize {
+        let bytes: Vec<u8> = rows.iter().flat_map(|row| row.iter().flat_map(|v| v.to_le_bytes())).collect();
+        let view = self.view_with_stride(&bytes, Some(ARRAY_BUFFER), Some(4));
+        self.accessors.push(json!({
+            "bufferView": view,
+            "componentType": SHORT,
+            "normalized": true,
+            "count": rows.len(),
+            "type": "VEC2",
+        }));
+        self.accessors.len() - 1
+    }
+
     fn opts(&self) -> Options {
         self.opts.clone().unwrap_or_default()
     }
@@ -207,6 +321,13 @@ impl Doc {
     fn uses(&mut self, extension: &'static str) {
         if !self.extensions.contains(&extension) {
             self.extensions.push(extension);
+        }
+    }
+
+    fn requires(&mut self, extension: &'static str) {
+        self.uses(extension);
+        if !self.extensions_required.contains(&extension) {
+            self.extensions_required.push(extension);
         }
     }
 
@@ -303,27 +424,34 @@ fn image_entry(doc: &mut Doc, path: &Path, out_dir: &Path, embed: bool) -> Optio
             return None;
         }
     };
-    let mime = if bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]) {
-        "image/png"
+    let (mime, webp) = if bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]) {
+        ("image/png", false)
     } else if bytes.len() >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF {
-        "image/jpeg"
+        ("image/jpeg", false)
+    } else if crate::gltf_import::is_webp_content(&bytes) {
+        ("image/webp", true)
     } else {
-        doc.note(format!("{}: not PNG or JPEG, so left off its material", path.display()));
+        doc.note(format!("{}: not PNG, JPEG or WebP, so left off its material", path.display()));
         return None;
     };
-    if embed {
+    let index = if embed {
         let view = doc.view(&bytes, None);
         let name = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
         doc.images.push(json!({"bufferView": view, "mimeType": mime, "name": name}));
-        Some(doc.images.len() - 1)
+        doc.images.len() - 1
     } else {
         let uri = portable_image_uri(doc, path, &bytes, out_dir)?;
         doc.images.push(json!({"uri": uri}));
-        Some(doc.images.len() - 1)
+        doc.images.len() - 1
+    };
+    if webp {
+        doc.webp_images.insert(index);
     }
+    Some(index)
 }
 
-/// The index of the texture for an image file. None when the format can't hold it: glTF takes PNG and JPEG.
+/// The index of the texture for an image file. None when the format can't hold it: glTF takes PNG, JPEG and WebP
+/// (WebP through `EXT_texture_webp`).
 fn texture(doc: &mut Doc, t: &crate::shading::TextureRef, out_dir: &Path, embed: bool) -> Option<usize> {
     let path = PathBuf::from(t.resolved.clone()?);
     let key = aztek_core::paths::to_utf8(&absolute_normal(&path));
@@ -345,7 +473,13 @@ fn texture(doc: &mut Doc, t: &crate::shading::TextureRef, out_dir: &Path, embed:
     if let Some(&index) = doc.texture_of.get(&(image, s)) {
         return Some(index);
     }
-    doc.textures.push(json!({"source": image, "sampler": s}));
+    if doc.webp_images.contains(&image) {
+        // WebP is emitted without a PNG/JPEG fallback, so EXT_texture_webp is required.
+        doc.requires(WEBP_EXTENSION);
+        doc.textures.push(json!({"sampler": s, "extensions": {WEBP_EXTENSION: {"source": image}}}));
+    } else {
+        doc.textures.push(json!({"source": image, "sampler": s}));
+    }
     let index = doc.textures.len() - 1;
     doc.texture_of.insert((image, s), index);
     Some(index)
@@ -1334,9 +1468,48 @@ fn blend_shape_rest(s: &mut Session, shape: NodeId, skin: Option<NodeId>) -> Opt
         .map(|m| (*m).clone())
 }
 
+/// Quantizes a unit vector to signed normalized bytes, nudging the rounded components to the closest unit length.
+fn quantize_unit_vec3(v: DVec3) -> [i8; 3] {
+    let v = v.try_normalize().unwrap_or(DVec3::Z);
+    let base = [
+        (v.x.clamp(-1.0, 1.0) * 127.0).round() as i32,
+        (v.y.clamp(-1.0, 1.0) * 127.0).round() as i32,
+        (v.z.clamp(-1.0, 1.0) * 127.0).round() as i32,
+    ];
+    let mut best = [0i8, 0, 127];
+    let mut best_err = f64::MAX;
+    for dx in -1..=1 {
+        for dy in -1..=1 {
+            for dz in -1..=1 {
+                let c = [
+                    (base[0] + dx).clamp(-127, 127),
+                    (base[1] + dy).clamp(-127, 127),
+                    (base[2] + dz).clamp(-127, 127),
+                ];
+                if c == [0, 0, 0] {
+                    continue;
+                }
+                let len = ((c[0] * c[0] + c[1] * c[1] + c[2] * c[2]) as f64).sqrt();
+                let err = (len - 127.0).abs();
+                if err < best_err {
+                    best_err = err;
+                    best = [c[0] as i8, c[1] as i8, c[2] as i8];
+                }
+            }
+        }
+    }
+    best
+}
+
 /// Writes a shape's mesh. The second value is its skinCluster when the mesh went out bound: in its bind pose, with
-/// JOINTS_0 and WEIGHTS_0.
-fn mesh(doc: &mut Doc, s: &mut Session, shape: NodeId, out_dir: &Path, embed: bool) -> Option<(usize, Option<NodeId>)> {
+/// JOINTS_0 and WEIGHTS_0. The third is the dequantization transform when positions went out quantized.
+fn mesh(
+    doc: &mut Doc,
+    s: &mut Session,
+    shape: NodeId,
+    out_dir: &Path,
+    embed: bool,
+) -> Option<(usize, Option<NodeId>, Option<DMat4>)> {
     let ptr = crate::modifiers::export_mesh(&mut s.graph, shape)?;
     let mut m = (*ptr).clone();
     if m.num_faces() == 0 {
@@ -1389,22 +1562,89 @@ fn mesh(doc: &mut Doc, s: &mut Session, shape: NodeId, out_dir: &Path, embed: bo
     let parent = s.graph.parent(shape);
     let semantic_parent = parent != NO_NODE && node_semantic(&s.graph, parent);
     let basis = if semantic_parent { DMat4::IDENTITY } else { doc.basis };
+    let quantize = opts.quantize;
+    let mut quantized_any = false;
+    let mut dequant = None;
     let positions: Vec<f32> = r.positions.iter().flat_map(|p| (basis.transform_point3(p.as_dvec3()) * SCALE).as_vec3().to_array()).collect();
-    attributes.insert("POSITION".into(), json!(doc.floats(&positions, 3, "VEC3", true)));
+    if quantize && morphs.is_empty() {
+        let count = positions.len() / 3;
+        let mut lo = [f64::INFINITY; 3];
+        let mut hi = [f64::NEG_INFINITY; 3];
+        let mut finite = count > 0;
+        for row in positions.chunks_exact(3) {
+            for k in 0..3 {
+                let v = row[k] as f64;
+                finite &= v.is_finite();
+                lo[k] = lo[k].min(v);
+                hi[k] = hi[k].max(v);
+            }
+        }
+        let extent = (0..3).map(|k| hi[k] - lo[k]).fold(0.0f64, f64::max);
+        if finite && extent.is_finite() && extent > 1e-12 {
+            let mut rows = Vec::with_capacity(count);
+            let mut qlo = [u16::MAX; 3];
+            let mut qhi = [0u16; 3];
+            for row in positions.chunks_exact(3) {
+                let mut q = [0u16; 3];
+                for k in 0..3 {
+                    let t = ((row[k] as f64 - lo[k]) / extent).clamp(0.0, 1.0);
+                    let value = (t * 65535.0).round() as u16;
+                    q[k] = value;
+                    qlo[k] = qlo[k].min(value);
+                    qhi[k] = qhi[k].max(value);
+                }
+                rows.push(q);
+            }
+            attributes.insert("POSITION".into(), json!(doc.quantized_positions(&rows, qlo, qhi)));
+            let d = DMat4::from_translation(DVec3::new(lo[0], lo[1], lo[2])) * DMat4::from_scale(DVec3::splat(extent));
+            dequant = Some(d);
+            quantized_any = true;
+        }
+    }
+    if !attributes.contains_key("POSITION") {
+        attributes.insert("POSITION".into(), json!(doc.floats(&positions, 3, "VEC3", true)));
+        if quantize && !morphs.is_empty() {
+            doc.note(format!("{}: morph target positions stay float under KHR_mesh_quantization", s.graph.path(shape)));
+        }
+    }
     if r.normals.len() == r.positions.len() {
-        let normals: Vec<f32> = r.normals.iter().flat_map(|n| basis.transform_vector3(n.as_dvec3()).as_vec3().try_normalize().unwrap_or(glam::Vec3::Y).to_array()).collect();
-        attributes.insert("NORMAL".into(), json!(doc.floats(&normals, 3, "VEC3", false)));
+        let normals: Vec<DVec3> = r
+            .normals
+            .iter()
+            .map(|n| basis.transform_vector3(n.as_dvec3()).try_normalize().unwrap_or(DVec3::Y))
+            .collect();
+        if quantize {
+            let rows: Vec<[i8; 3]> = normals.iter().map(|n| quantize_unit_vec3(*n)).collect();
+            attributes.insert("NORMAL".into(), json!(doc.quantized_normals(&rows)));
+            quantized_any = true;
+        } else {
+            let flat: Vec<f32> = normals.iter().flat_map(|n| n.as_vec3().to_array()).collect();
+            attributes.insert("NORMAL".into(), json!(doc.floats(&flat, 3, "VEC3", false)));
+        }
     }
     if r.tangents.len() == r.positions.len() && attributes.contains_key("NORMAL") {
-        let tangents: Vec<f32> = r
+        let tangents: Vec<[f64; 4]> = r
             .tangents
             .iter()
-            .flat_map(|t| {
-                let xyz = basis.transform_vector3(DVec3::new(t[0] as f64, t[1] as f64, t[2] as f64)).as_vec3().try_normalize().unwrap_or(glam::Vec3::X);
+            .map(|t| {
+                let xyz = basis.transform_vector3(DVec3::new(t[0] as f64, t[1] as f64, t[2] as f64)).try_normalize().unwrap_or(DVec3::X);
                 [xyz.x, xyz.y, xyz.z, if t[3] >= 0.0 { 1.0 } else { -1.0 }]
             })
             .collect();
-        attributes.insert("TANGENT".into(), json!(doc.floats(&tangents, 4, "VEC4", false)));
+        if quantize {
+            let rows: Vec<[i8; 4]> = tangents
+                .iter()
+                .map(|t| {
+                    let q = quantize_unit_vec3(DVec3::new(t[0], t[1], t[2]));
+                    [q[0], q[1], q[2], if t[3] >= 0.0 { 127 } else { -127 }]
+                })
+                .collect();
+            attributes.insert("TANGENT".into(), json!(doc.quantized_tangents(&rows)));
+            quantized_any = true;
+        } else {
+            let flat: Vec<f32> = tangents.iter().flat_map(|t| [t[0] as f32, t[1] as f32, t[2] as f32, t[3] as f32]).collect();
+            attributes.insert("TANGENT".into(), json!(doc.floats(&flat, 4, "VEC4", false)));
+        }
     }
     let mut skinned = None;
     if let Some((sk, _, bind)) = &skin {
@@ -1487,7 +1727,44 @@ fn mesh(doc: &mut Doc, s: &mut Session, shape: NodeId, out_dir: &Path, embed: bo
         let Some(uv) = r.uvs.get(layer).filter(|u| u.len() == r.positions.len()) else { continue };
         // V runs down from the top in glTF.
         let flat: Vec<f32> = uv.iter().flat_map(|v| [v[0], 1.0 - v[1]]).collect();
-        attributes.insert(format!("TEXCOORD_{slot}"), json!(doc.floats(&flat, 2, "VEC2", false)));
+        let mut wrote = false;
+        if quantize {
+            let (mut lo, mut hi) = (f32::INFINITY, f32::NEG_INFINITY);
+            for &v in &flat {
+                lo = lo.min(v);
+                hi = hi.max(v);
+            }
+            if flat.iter().all(|v| v.is_finite()) {
+                if lo >= -1e-6 && hi <= 1.0 + 1e-6 {
+                    let rows: Vec<[u16; 2]> = flat
+                        .chunks_exact(2)
+                        .map(|row| [((row[0].clamp(0.0, 1.0) as f64) * 65535.0).round() as u16, ((row[1].clamp(0.0, 1.0) as f64) * 65535.0).round() as u16])
+                        .collect();
+                    attributes.insert(format!("TEXCOORD_{slot}"), json!(doc.quantized_uvs_u16(&rows)));
+                    quantized_any = true;
+                    wrote = true;
+                } else if lo >= -1.0 - 1e-6 && hi <= 1.0 + 1e-6 {
+                    let rows: Vec<[i16; 2]> = flat
+                        .chunks_exact(2)
+                        .map(|row| {
+                            [
+                                ((row[0].clamp(-1.0, 1.0) as f64) * 32767.0).round() as i16,
+                                ((row[1].clamp(-1.0, 1.0) as f64) * 32767.0).round() as i16,
+                            ]
+                        })
+                        .collect();
+                    attributes.insert(format!("TEXCOORD_{slot}"), json!(doc.quantized_uvs_i16(&rows)));
+                    quantized_any = true;
+                    wrote = true;
+                }
+            }
+        }
+        if !wrote {
+            if quantize {
+                doc.note(format!("{}: TEXCOORD_{slot} outside [-1, 1] stays float under KHR_mesh_quantization", s.graph.path(shape)));
+            }
+            attributes.insert(format!("TEXCOORD_{slot}"), json!(doc.floats(&flat, 2, "VEC2", false)));
+        }
         slot += 1;
     }
     if r.colors.len() == r.positions.len() {
@@ -1613,7 +1890,10 @@ fn mesh(doc: &mut Doc, s: &mut Session, shape: NodeId, out_dir: &Path, embed: bo
     }
     doc.meshes.push(out);
     doc.pending_morph = morphs.iter().map(|t| t.source.clone()).collect();
-    Some((doc.meshes.len() - 1, skinned))
+    if quantized_any {
+        doc.requires(QUANTIZATION_EXTENSION);
+    }
+    Some((doc.meshes.len() - 1, skinned, dequant))
 }
 
 struct Morph {
@@ -1980,6 +2260,28 @@ fn write_light(doc: &mut Doc, g: &Graph, shape: NodeId, transform: NodeId, path:
 }
 
 /// A transform and what is under it. `matrix` is the node's own, or its world one for the top of what is exported.
+fn write_transform(out: &mut Value, m: DMat4) {
+    let (scale, rotation, translation) = m.to_scale_rotation_translation();
+    // The change of axes leaves dust where a zero was: a hundred-millionth of a millimetre is nothing.
+    let translation = translation.map(|v| if v.abs() < 1e-11 { 0.0 } else { v });
+    let rebuilt = DMat4::from_scale_rotation_translation(scale, rotation, translation);
+    let plain = (0..4).all(|c| (rebuilt.col(c) - m.col(c)).length() < 1e-6 * (1.0 + m.col(c).length()));
+    if plain {
+        if translation.length() > 0.0 {
+            out["translation"] = json!(translation.to_array());
+        }
+        if rotation.angle_between(DQuat::IDENTITY) > 1e-9 {
+            out["rotation"] = json!(rotation.normalize().to_array());
+        }
+        if (scale - DVec3::ONE).length() > 1e-9 {
+            out["scale"] = json!(scale.to_array());
+        }
+    } else if m != DMat4::IDENTITY {
+        // Sheared: a matrix says it where three values can't.
+        out["matrix"] = json!(m.to_cols_array());
+    }
+}
+
 fn node(doc: &mut Doc, s: &mut Session, id: NodeId, top: bool, out_dir: &Path, embed: bool, counts: &mut (usize, usize)) -> usize {
     let n = s.graph.node(id).unwrap();
     // In the file's axes and metres: the same turn and scale seen from there, the offset a hundredth. A node whose
@@ -2002,29 +2304,10 @@ fn node(doc: &mut Doc, s: &mut Session, id: NodeId, top: bool, out_dir: &Path, e
         (true, true) => base,
     };
     framed.w_axis = (framed.w_axis.truncate() * SCALE).extend(1.0);
-    let m: DMat4 = framed;
+    let mut m: DMat4 = framed;
     let name = leaf(&s.graph, id);
     let path = s.graph.path(id);
     let mut out = json!({"name": name});
-    let (scale, rotation, translation) = m.to_scale_rotation_translation();
-    // The change of axes leaves dust where a zero was: a hundred-millionth of a millimetre is nothing.
-    let translation = translation.map(|v| if v.abs() < 1e-11 { 0.0 } else { v });
-    let rebuilt = DMat4::from_scale_rotation_translation(scale, rotation, translation);
-    let plain = (0..4).all(|c| (rebuilt.col(c) - m.col(c)).length() < 1e-6 * (1.0 + m.col(c).length()));
-    if plain {
-        if translation.length() > 0.0 {
-            out["translation"] = json!(translation.to_array());
-        }
-        if rotation.angle_between(DQuat::IDENTITY) > 1e-9 {
-            out["rotation"] = json!(rotation.normalize().to_array());
-        }
-        if (scale - DVec3::ONE).length() > 1e-9 {
-            out["scale"] = json!(scale.to_array());
-        }
-    } else if m != DMat4::IDENTITY {
-        // Sheared: a matrix says it where three values can't.
-        out["matrix"] = json!(m.to_cols_array());
-    }
     if let Some(extras) = extras_attr(doc, &s.graph, id, ATTR_NODE_EXTRAS, &path) {
         out["extras"] = extras;
     }
@@ -2063,32 +2346,76 @@ fn node(doc: &mut Doc, s: &mut Session, id: NodeId, top: bool, out_dir: &Path, e
             doc.note(format!("{path}: a {} shape is not written", sn.ty().name));
         }
     }
+    let transform_children_exported = children.iter().any(|&c| {
+        is_transform(&s.graph, c)
+            && (has_exportable_below(&s.graph, c) || doc.needed.contains(&c) || contains_selected(&s.graph, c, &doc.explicit))
+    });
+    // A quantized mesh's dequantization transform must not move the node's children, cameras or lights, so a mesh
+    // sharing its node with any of those rides on a child node of its own instead.
+    let direct_mesh_allowed =
+        mesh_shapes.len() == 1 && camera_shapes.is_empty() && light_shapes.is_empty() && !transform_children_exported;
     let mut below = Vec::new();
     let mut own_skin = None;
+    let mut own_node_dequant = None;
+    let mut own_skin_dequant = None;
     let mut own_morph = Vec::new();
     for (k, shape) in mesh_shapes.iter().enumerate() {
         doc.pending_morph.clear();
-        let Some((mesh_index, skin)) = mesh(doc, s, *shape, out_dir, embed) else {
+        let Some((mesh_index, skin, dequant)) = mesh(doc, s, *shape, out_dir, embed) else {
             doc.note(format!("{}: no mesh was written, so it was left out", s.graph.path(*shape)));
             continue;
         };
         let morph = std::mem::take(&mut doc.pending_morph);
         counts.1 += 1;
         if k == 0 {
+            if dequant.is_some() && skin.is_none() && !direct_mesh_allowed {
+                let mut child = json!({"name": leaf(&s.graph, *shape), "mesh": mesh_index});
+                write_transform(&mut child, dequant.unwrap());
+                doc.nodes.push(child);
+                let child_index = doc.nodes.len() - 1;
+                below.push(child_index);
+                doc.dequant_node.insert(child_index, dequant.unwrap());
+                if !morph.is_empty() {
+                    doc.morphed.push((child_index, morph));
+                }
+                continue;
+            }
             out["mesh"] = json!(mesh_index);
             own_skin = skin;
+            if let Some(d) = dequant {
+                if skin.is_some() {
+                    own_skin_dequant = Some(d);
+                } else {
+                    m *= d;
+                    own_node_dequant = Some(d);
+                }
+            }
             if !morph.is_empty() {
                 own_morph = morph;
             }
         } else {
             // glTF has one mesh to a node: a second shape rides on a node of its own.
-            doc.nodes.push(json!({"name": leaf(&s.graph, *shape), "mesh": mesh_index}));
-            below.push(doc.nodes.len() - 1);
+            let mut child = json!({"name": leaf(&s.graph, *shape), "mesh": mesh_index});
+            if let Some(d) = dequant {
+                if skin.is_none() {
+                    write_transform(&mut child, d);
+                }
+            }
+            doc.nodes.push(child);
+            let child_index = doc.nodes.len() - 1;
+            below.push(child_index);
+            if let Some(d) = dequant {
+                if skin.is_some() {
+                    doc.dequant_skin.insert(child_index, d);
+                } else {
+                    doc.dequant_node.insert(child_index, d);
+                }
+            }
             if !morph.is_empty() {
-                doc.morphed.push((doc.nodes.len() - 1, morph));
+                doc.morphed.push((child_index, morph));
             }
             if let Some(sk) = skin {
-                doc.bound.push((doc.nodes.len() - 1, sk));
+                doc.bound.push((child_index, sk));
             }
         }
     }
@@ -2121,6 +2448,7 @@ fn node(doc: &mut Doc, s: &mut Session, id: NodeId, top: bool, out_dir: &Path, e
             }
         }
     }
+    write_transform(&mut out, m);
     if !below.is_empty() {
         out["children"] = json!(below);
     }
@@ -2130,6 +2458,12 @@ fn node(doc: &mut Doc, s: &mut Session, id: NodeId, top: bool, out_dir: &Path, e
     doc.node_of.insert(id, index);
     if top {
         doc.tops.insert(id);
+    }
+    if let Some(d) = own_node_dequant {
+        doc.dequant_node.insert(index, d);
+    }
+    if let Some(d) = own_skin_dequant {
+        doc.dequant_skin.insert(index, d);
     }
     if let Some(sk) = own_skin {
         doc.bound.push((index, sk));
@@ -2166,6 +2500,7 @@ fn sample_animation(
     basis: DMat4,
     g: &mut Graph,
     nodes: &[(NodeId, usize, bool)],
+    dequant: &HashMap<usize, DMat4>,
     morphed: &[(usize, Vec<MorphWeight>)],
     frames: &[f64],
 ) -> AnimSamples {
@@ -2196,6 +2531,9 @@ fn sample_animation(
                     (true, true) => m,
                 };
                 scene.w_axis = (scene.w_axis.truncate() * SCALE).extend(1.0);
+                if let Some(d) = dequant.get(&nodes[k].1) {
+                    scene *= *d;
+                }
                 let (scale, rotation, translation) = scene.to_scale_rotation_translation();
                 let mut r = rotation.normalize();
                 // The short way round from the last sample, so the reader doesn't spin.
@@ -2329,7 +2667,9 @@ fn write_animation(doc: &mut Doc, g: &mut Graph, start: f64, end: f64, explicit_
                 doc.note(format!("clip {label}: has no frame range, left out"));
                 continue;
             }
-            let samples = crate::characters::with_only_clip(g, c, clip.index, |g| sample_animation(basis, g, &nodes, &morphed, &frames));
+            let samples = crate::characters::with_only_clip(g, c, clip.index, |g| {
+                sample_animation(basis, g, &nodes, &doc.dequant_node, &morphed, &frames)
+            });
             if !push_sampled_animation(doc, &nodes, &morphed, &samples, &frames, lo, &clip.name) {
                 doc.note(format!("clip {label}: no channels change, left out"));
             }
@@ -2342,7 +2682,8 @@ fn write_animation(doc: &mut Doc, g: &mut Graph, start: f64, end: f64, explicit_
     if frames.len() < 2 {
         return;
     }
-    let samples = sample_animation(basis, g, &nodes, &morphed, &frames);
+    let dequant = doc.dequant_node.clone();
+    let samples = sample_animation(basis, g, &nodes, &dequant, &morphed, &frames);
     push_sampled_animation(doc, &nodes, &morphed, &samples, &frames, start, "Take 001");
 }
 
@@ -2410,7 +2751,11 @@ fn write_skins(doc: &mut Doc, g: &Graph) {
                         joints.push(*doc.node_of.get(&joint)?);
                         // A point of the mesh at the bind, seen from the joint as it stood then.
                         let pre = bind.bind_pre.get(element as usize).copied().unwrap_or(DMat4::IDENTITY);
-                        inverse.push(doc.matrix(pre * bind.geom));
+                        let mut inv = doc.matrix(pre * bind.geom);
+                        if let Some(d) = doc.dequant_skin.get(&node_index) {
+                            inv *= *d;
+                        }
+                        inverse.push(inv);
                     }
                     if joints.is_empty() {
                         return None;
@@ -2572,8 +2917,13 @@ pub fn export(s: &mut Session, path: &str, objects: &[NodeId], opts: &Options) -
             root[key] = json!(list);
         }
     }
+    doc.extensions.sort_unstable();
+    doc.extensions_required.sort_unstable();
     if !doc.extensions.is_empty() {
         root["extensionsUsed"] = json!(doc.extensions);
+    }
+    if !doc.extensions_required.is_empty() {
+        root["extensionsRequired"] = json!(doc.extensions_required);
     }
     let bytes = if glb {
         let mut text = root.to_string().into_bytes();
@@ -2626,7 +2976,10 @@ pub fn register(c: &mut Commands<Session>) {
              sheen and anisotropy extensions), skins (joints, weights, bind matrices) and blend shapes (morph targets), \
              in metres. Stored tangents are kept when valid and generated from the first UV set otherwise. The file is Y \
              up, as the format is: a Z-up scene is converted, with no node added to carry the turn. -upAxis z writes Z up \
-             instead. -separateBuffer writes a .gltf buffer as a sibling .bin. -animation samples transforms and morph \
+             instead. -separateBuffer writes a .gltf buffer as a sibling .bin. -quantize writes positions, normals, \
+             tangents and UVs quantized with KHR_mesh_quantization, listing it in extensionsUsed and \
+             extensionsRequired. WebP textures are written with EXT_texture_webp in extensionsUsed and \
+             extensionsRequired, without a PNG/JPEG fallback. -animation samples transforms and morph \
              weights once a frame with LINEAR samplers: character clips on the exported objects become named animations \
              over their clip ranges (cycles and scale included, resampled from the scene curves), otherwise the timeline \
              is sampled over -startTime to -endTime as Take 001; explicit -startTime/-endTime also clip clip animations. \
@@ -2671,7 +3024,16 @@ pub fn register(c: &mut Commands<Session>) {
                     (a.get("startTime").and_then(|v| v.as_f64()).unwrap_or(r.min), a.get("endTime").and_then(|v| v.as_f64()).unwrap_or(r.max))
                 });
                 let animation_range_explicit = a.get("startTime").is_some_and(|v| !v.is_null()) || a.get("endTime").is_some_and(|v| !v.is_null());
-                let opts = Options { up_z: up == "z", materials: on("materials"), skins: on("skins"), blend_shapes: on("blendShapes"), separate_buffer: a.bool("separateBuffer"), animation, animation_range_explicit };
+                let opts = Options {
+                    up_z: up == "z",
+                    materials: on("materials"),
+                    skins: on("skins"),
+                    blend_shapes: on("blendShapes"),
+                    separate_buffer: a.bool("separateBuffer"),
+                    animation,
+                    animation_range_explicit,
+                    quantize: a.bool("quantize"),
+                };
                 export(s, &path, &ids, &opts)
             },
         )
@@ -2682,6 +3044,7 @@ pub fn register(c: &mut Commands<Session>) {
         .flag(FlagDef::new("skins", "sk", ArgType::Bool, Value::Null, "Skins: joints, weights and bind matrices (on by default)."))
         .flag(FlagDef::new("blendShapes", "bs", ArgType::Bool, Value::Null, "Blend shapes as morph targets (on by default)."))
         .flag(FlagDef::new("separateBuffer", "sb", ArgType::Bool, Value::Null, "Write a .gltf buffer as a sibling .bin file instead of embedding it (off by default; ignored for .glb)."))
+        .flag(FlagDef::new("quantize", "qz", ArgType::Bool, Value::Null, "Quantize mesh positions, normals, tangents and UVs with KHR_mesh_quantization (off by default)."))
         .flag(FlagDef::new("animation", "an", ArgType::Bool, Value::Null, "Transforms and morph weights sampled once a frame."))
         .flag(FlagDef::new("startTime", "st", ArgType::Float, Value::Null, "First frame of the animation (the playback start by default)."))
         .flag(FlagDef::new("endTime", "et", ArgType::Float, Value::Null, "Last frame of the animation (the playback end by default)."))

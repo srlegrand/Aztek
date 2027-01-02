@@ -1199,7 +1199,7 @@ fn unsupported_export_image_formats_are_noted_and_never_emitted_as_absolute_uris
     let r = c.mel_checked(&format!("select -r box; exportGltf {};", support::mel_path(&out))).unwrap();
     let notes = strings(&r["notes"]);
     assert!(
-        notes.iter().any(|n| n.contains("not_an_image.bmp") && n.contains("not PNG or JPEG, so left off its material")),
+        notes.iter().any(|n| n.contains("not_an_image.bmp") && n.contains("not PNG, JPEG or WebP, so left off its material")),
         "unsupported image warning: {notes:?}"
     );
     let doc: Value = serde_json::from_slice(&std::fs::read(&out).unwrap()).unwrap();
@@ -1828,5 +1828,214 @@ fn a_top_level_node_with_mesh_camera_and_light_exports_all_three() {
     assert_eq!(doc["cameras"][0]["type"], json!("perspective"));
     assert_eq!(doc["extensions"]["KHR_lights_punctual"]["lights"][0]["type"], json!("point"));
     assert_eq!(doc["extensionsUsed"], json!(["KHR_lights_punctual"]));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn bounds_of(c: &mut Core, object: &str) -> Vec<f64> {
+    c.mel_checked(&format!("exactWorldBoundingBox {object};"))
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_f64().unwrap())
+        .collect()
+}
+
+#[test]
+fn gltf_quantized_export_writes_mesh_quantization_and_round_trips_attributes() {
+    let dir = std::env::temp_dir().join(format!("aztek_gltf_quantized_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut c = Core::new();
+    c.mel("polyCube -n box -w 200 -h 100 -d 50; move 37 11 -23 box;");
+    let want_bounds = bounds_of(&mut c, "box");
+
+    let gltf_path = dir.join("box_quantized.gltf");
+    let glb_path = dir.join("box_quantized.glb");
+    let r = c
+        .mel_checked(&format!("exportGltf -materials false -quantize true {} box;", support::mel_path(&gltf_path)))
+        .unwrap();
+    assert_eq!(r["notes"], json!([]), "{r}");
+    c.mel_checked(&format!("exportGltf -materials false -quantize true {} box;", support::mel_path(&glb_path)))
+        .unwrap();
+
+    let gdoc = read_json(&gltf_path);
+    let (bdoc, bin) = glb(&glb_path);
+    let mut bdoc_owned = bdoc.clone();
+    let check = |doc: &mut Value, bin: Option<&[u8]>| {
+        assert!(strings(&doc["extensionsUsed"]).contains(&"KHR_mesh_quantization".to_string()), "{doc}");
+        assert_eq!(doc["extensionsRequired"], json!(["KHR_mesh_quantization"]));
+        let node = node_named(doc, "box");
+        let mesh = &doc["meshes"][node["mesh"].as_u64().unwrap() as usize];
+        let attrs = &mesh["primitives"][0]["attributes"];
+        let accessor = |name: &str| &doc["accessors"][attrs[name].as_u64().unwrap() as usize];
+        let pos = accessor("POSITION");
+        assert_eq!(pos["componentType"], json!(5123), "quantized positions are unsigned shorts: {pos}");
+        assert_eq!(pos["normalized"], json!(true));
+        assert_eq!(pos["type"], json!("VEC3"));
+        let pos_view = &doc["bufferViews"][pos["bufferView"].as_u64().unwrap() as usize];
+        assert_eq!(pos_view["byteStride"], json!(8), "VEC3 shorts align to 4 bytes with one element padding");
+        assert!(pos["min"].as_array().unwrap().iter().all(Value::is_u64), "quantized bounds stay raw integers: {pos}");
+        assert!(pos["max"].as_array().unwrap().iter().all(Value::is_u64));
+        for (name, comp, ty) in [("NORMAL", 5120, "VEC3"), ("TANGENT", 5120, "VEC4"), ("TEXCOORD_0", 5123, "VEC2")] {
+            let a = accessor(name);
+            assert_eq!(a["componentType"], json!(comp), "{name}: {a}");
+            assert_eq!(a["normalized"], json!(true), "{name}: {a}");
+            assert_eq!(a["type"], json!(ty), "{name}: {a}");
+        }
+        let normal_view = &doc["bufferViews"][accessor("NORMAL")["bufferView"].as_u64().unwrap() as usize];
+        assert_eq!(normal_view["byteStride"], json!(4));
+        // The node carries the dequantization scale and offset, so the box stays where it was.
+        assert!(node.get("scale").is_some() || node.get("matrix").is_some(), "{node}");
+        let _ = bin;
+    };
+    let mut gdoc_mut = gdoc.clone();
+    check(&mut gdoc_mut, None);
+    check(&mut bdoc_owned, Some(&bin));
+
+    for out in [&gltf_path, &glb_path] {
+        c.mel("file -f -new;");
+        c.log.clear();
+        let made = c.mel_checked(&format!("importGltf {};", support::mel_path(out))).unwrap();
+        assert_eq!(strings(&made), ["box"]);
+        let got = bounds_of(&mut c, "box");
+        assert!(got.len() == 6 && want_bounds.len() == 6);
+        for (a, b) in got.iter().zip(&want_bounds) {
+            assert!((a - b).abs() < 0.05, "quantized round-trip bounds {got:?} against {want_bounds:?}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn gltf_quantized_mesh_moves_off_a_node_with_children() {
+    let dir = std::env::temp_dir().join(format!("aztek_gltf_quantized_child_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut c = Core::new();
+    c.mel("polyCube -n box -w 100 -h 100 -d 100; group -em -n child; setAttr child.translate 200 0 0; parent child box;");
+    let want_child = triple(&c.mel("getAttr child.translate;"));
+    let out = dir.join("box_child.glb");
+    c.mel_checked(&format!("exportGltf -materials false -quantize true {} box child;", support::mel_path(&out))).unwrap();
+    let (doc, _) = glb(&out);
+    assert_eq!(doc["extensionsRequired"], json!(["KHR_mesh_quantization"]));
+    let parent = node_named(&doc, "box");
+    assert!(parent.get("mesh").is_none(), "the quantized mesh moves to a child so the child transform stays put: {parent}");
+    let children = parent["children"].as_array().unwrap();
+    assert!(children.iter().any(|i| doc["nodes"][i.as_u64().unwrap() as usize]["name"] == json!("child")));
+    c.mel("file -f -new;");
+    c.log.clear();
+    assert_eq!(
+        strings(&c.mel_checked(&format!("importGltf {};", support::mel_path(&out))).unwrap()),
+        ["box"]
+    );
+    let got = triple(&c.mel("getAttr child.translate;"));
+    assert!(close(got, want_child), "child translation {got:?} against {want_child:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn gltf_quantized_skinned_export_adjusts_inverse_bind_matrices_and_round_trips() {
+    let dir = std::env::temp_dir().join(format!("aztek_gltf_quantized_skin_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut c = Core::new();
+    c.mel("polyCylinder -n arm -r 1 -h 8 -sy 8; move 0 4 0 arm; select -cl; joint -n shoulder -p 0 0 0; joint -n elbow -p 0 4 0; joint -n wrist -p 0 8 0; skinCluster shoulder elbow wrist arm;");
+    let want_bounds = bounds_of(&mut c, "arm");
+    let out = dir.join("arm_quantized.glb");
+    let r = c
+        .mel_checked(&format!("exportGltf -materials false -quantize true {} arm shoulder elbow wrist;", support::mel_path(&out)))
+        .unwrap();
+    assert_eq!(r["notes"], json!([]), "{r}");
+    let (doc, _) = glb(&out);
+    assert_eq!(doc["extensionsRequired"], json!(["KHR_mesh_quantization"]));
+    let node = node_named(&doc, "arm");
+    assert!(node.get("skin").is_some(), "{node}");
+    let skin = &doc["skins"][node["skin"].as_u64().unwrap() as usize];
+    assert!(skin.get("inverseBindMatrices").is_some(), "{skin}");
+    c.mel("file -f -new;");
+    c.log.clear();
+    let made = c.mel_checked(&format!("importGltf {};", support::mel_path(&out))).unwrap();
+    assert!(!made.as_array().unwrap().is_empty());
+    let got = bounds_of(&mut c, "arm");
+    for (a, b) in got.iter().zip(&want_bounds) {
+        assert!((a - b).abs() < 0.05, "quantized skinned bounds {got:?} against {want_bounds:?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn gltf_quantized_export_keeps_morph_positions_float_and_records_a_note() {
+    let dir = std::env::temp_dir().join(format!("aztek_gltf_quantized_morph_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut c = Core::new();
+    c.mel("polyPlane -n face -sx 1 -sy 1 -w 100 -h 100; polyPlane -n smile -sx 1 -sy 1 -w 100 -h 100; move -r 0 50 0 smile.vtx[0]; blendShape -n bs smile face;");
+    let out = dir.join("morph_quantized.gltf");
+    let r = c
+        .mel_checked(&format!("exportGltf -materials false -quantize true {} face;", support::mel_path(&out)))
+        .unwrap();
+    let notes = strings(&r["notes"]);
+    assert!(
+        notes.iter().any(|n| n.contains("morph target positions stay float under KHR_mesh_quantization")),
+        "morph position note: {notes:?}"
+    );
+    let doc = read_json(&out);
+    assert_eq!(doc["extensionsRequired"], json!(["KHR_mesh_quantization"]));
+    let attrs = &doc["meshes"][0]["primitives"][0]["attributes"];
+    let pos = &doc["accessors"][attrs["POSITION"].as_u64().unwrap() as usize];
+    assert_eq!(pos["componentType"], json!(5126), "morph mesh positions stay float: {pos}");
+    if let Some(n) = attrs.get("NORMAL") {
+        let a = &doc["accessors"][n.as_u64().unwrap() as usize];
+        assert_eq!(a["componentType"], json!(5120), "base normals still quantize: {a}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn gltf_webp_textures_export_with_ext_texture_webp_and_round_trip() {
+    let dir = std::env::temp_dir().join(format!("aztek_gltf_webp_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let webp_source = fixture("textures/pixel.webp");
+    let mut c = Core::new();
+    c.mel("polyPlane -n face -sx 1 -sy 1 -w 100 -h 100; shadingNode -asShader standardSurface -n mat; shadingNode -asTexture file -n tex;");
+    c.mel_checked(&format!("setAttr -type \"string\" tex.fileTextureName {};", support::mel_path(&webp_source))).unwrap();
+    c.mel_checked("connectAttr tex.outColor mat.baseColor; select -r face.f[0]; hyperShade -assign mat;").unwrap();
+    let gltf_path = dir.join("webp.gltf");
+    let glb_path = dir.join("webp.glb");
+    let r = c.mel_checked(&format!("exportGltf {} face;", support::mel_path(&gltf_path))).unwrap();
+    assert_eq!(r["textures"], json!(1), "{r}");
+    c.mel_checked(&format!("exportGltf {} face;", support::mel_path(&glb_path))).unwrap();
+
+    let gdoc = read_json(&gltf_path);
+    assert_eq!(gdoc["extensionsUsed"], json!(["EXT_texture_webp"]));
+    assert_eq!(gdoc["extensionsRequired"], json!(["EXT_texture_webp"]));
+    let tex = &gdoc["textures"][0];
+    assert!(tex.get("source").is_none(), "WebP texture has no PNG/JPEG fallback: {tex}");
+    let source = tex["extensions"]["EXT_texture_webp"]["source"].as_u64().unwrap() as usize;
+    assert_eq!(gdoc["images"][source]["uri"], json!("pixel.webp"));
+    assert_eq!(std::fs::read(dir.join("pixel.webp")).unwrap(), std::fs::read(&webp_source).unwrap());
+    let text = std::fs::read_to_string(&gltf_path).unwrap();
+    assert!(!text.contains(&webp_source.display().to_string()), "portable WebP URI only: {text}");
+
+    let (bdoc, bbin) = glb(&glb_path);
+    assert_eq!(bdoc["extensionsUsed"], json!(["EXT_texture_webp"]));
+    assert_eq!(bdoc["extensionsRequired"], json!(["EXT_texture_webp"]));
+    let btex = &bdoc["textures"][0];
+    let bsource = btex["extensions"]["EXT_texture_webp"]["source"].as_u64().unwrap() as usize;
+    let image = &bdoc["images"][bsource];
+    assert_eq!(image["mimeType"], json!("image/webp"));
+    let view = &bdoc["bufferViews"][image["bufferView"].as_u64().unwrap() as usize];
+    let at = view["byteOffset"].as_u64().unwrap() as usize;
+    let len = view["byteLength"].as_u64().unwrap() as usize;
+    assert_eq!(&bbin[at..at + len], std::fs::read(&webp_source).unwrap().as_slice());
+
+    for out in [&gltf_path, &glb_path] {
+        c.mel("file -f -new;");
+        c.log.clear();
+        let made = c.mel_checked(&format!("importGltf {};", support::mel_path(out))).unwrap();
+        assert_eq!(strings(&made), ["face"]);
+        let files = strings(&c.mel("ls -type file;"));
+        assert_eq!(files.len(), 1, "{files:?}");
+        let path = c.mel(&format!("getAttr {}.fileTextureName;", files[0])).as_str().unwrap().to_string();
+        assert!(path.ends_with(".webp"), "{path}");
+        assert_eq!(std::fs::read(&path).unwrap(), std::fs::read(&webp_source).unwrap());
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }

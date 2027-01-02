@@ -89,6 +89,7 @@ OptionsPanel gltf_export_panel(QWidget* parent) {
         {"Skins", "skins", true, "Joints, weights and bind matrices of bound meshes"},
         {"Blend Shapes", "blendShapes", true, "Each blend shape target as a morph target, with the weights as they are"},
         {"Separate .bin buffer", "separateBuffer", false, "For .gltf: write the buffer as a sibling .bin file instead of embedding it"},
+        {"Quantize mesh attributes", "quantize", false, "Write positions, normals, tangents and UVs with KHR_mesh_quantization"},
         {"Animation", "animation", false, "Keyed transforms and blend shape weights, sampled over the frame range; character clips export as named animations"},
     };
     QList<QPair<QString, QCheckBox*>> checks;
@@ -113,7 +114,7 @@ OptionsPanel gltf_export_panel(QWidget* parent) {
     };
     auto reset = [] {
         QSettings s;
-        for (const char* k : {"format", "exportYUp", "materials", "skins", "blendShapes", "separateBuffer", "animation", "range"}) s.remove(QString("gltf/") + k);
+        for (const char* k : {"format", "exportYUp", "materials", "skins", "blendShapes", "separateBuffer", "quantize", "animation", "range"}) s.remove(QString("gltf/") + k);
     };
     return {w, save, reset};
 }
@@ -372,6 +373,7 @@ QJsonObject gltf_export_flags() {
                   {"skins", s.value("gltf/skins", true).toBool()},
                   {"blendShapes", s.value("gltf/blendShapes", true).toBool()},
                   {"separateBuffer", s.value("gltf/separateBuffer", false).toBool()},
+                  {"quantize", s.value("gltf/quantize", false).toBool()},
                   {"animation", s.value("gltf/animation", false).toBool()}};
     if (f["animation"].toBool()) {
         const bool whole = s.value("gltf/range", 0).toInt() == 1;

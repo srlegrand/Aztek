@@ -1691,6 +1691,32 @@ glTF 2.0 (issue 26): `exportGltf path [objects]`, `-all`, and File > Export All 
   axis/unit conversion, selection rules, invalid diagnostics and `.gltf`/`.glb` round-trips. Baseline validator results
   and gaps are in `tools/gltf/BASELINE.md`.
 
+### glTF extensions and compressed assets round-trip (02/01/2027, #2257)
+
+- `importGltf` validates `extensionsUsed` and `extensionsRequired` (wrong types, non-string or invalid names,
+  duplicates and required extensions missing from `extensionsUsed` fail deterministically) and accepts every
+  extension implemented by #2249-#2256 plus `KHR_mesh_quantization` and `EXT_texture_webp`. Unsupported required
+  extensions fail with actionable diagnostics; optional unsupported extensions warn once and leave fallback data in
+  place. Draco (`KHR_draco_mesh_compression`), meshopt (`EXT_meshopt_compression`) and KTX2/Basis
+  (`KHR_texture_basisu`) are explicitly rejected (no native codec dependencies added); WebP (`EXT_texture_webp`) is
+  decoded through the pure-Rust `image-webp` support already available to the `image` crate.
+- `importGltf` reads `KHR_mesh_quantization` normalized and raw byte/short `POSITION`, `NORMAL`, `TANGENT`,
+  `TEXCOORD_n` and quantized morph target accessors, applying node/skin dequantization transforms and renormalizing
+  quantized normals/tangents, with diagnostics for quantized accessors without the extension and invalid formats.
+- `exportGltf` adds `-quantize` (short `qz`, also in the glTF export options panel) for `KHR_mesh_quantization`:
+  normalized unsigned-short positions with raw integer bounds and node or inverse-bind dequantization, normalized
+  byte normals/tangents, normalized short UVs inside [-1, 1], and float fallbacks with notes for morph positions or
+  out-of-range UVs. WebP image files are emitted as `EXT_texture_webp` textures without PNG/JPEG fallback; extension
+  declarations are sorted, emitted only when used and accurate, with `extensionsRequired` limited to
+  `KHR_mesh_quantization` and WebP-only `EXT_texture_webp`. Draco, meshopt and KTX2/Basis compression are never
+  emitted.
+- The synthetic fixture corpus now has 66 assets, adding `mesh_quantization.gltf`, `mesh_quantization_morph.gltf`,
+  `duplicate_extensions_used.gltf`, `webp_texture.gltf`, `compressed_optional.gltf` and `compressed_required.gltf`
+  plus synthetic `textures/pixel.webp` and `textures/dummy.ktx2`; `gltf_fixtures.rs` and `gltf_export.rs` cover the
+  extension matrix, list validation, quantized geometry/morphs/skins, WebP import/export, compressed fallback and
+  rejection behavior, and `.gltf`/`.glb` round-trips. Updated validator results, the extension support matrix and
+  dependency decisions are in `tools/gltf/BASELINE.md`.
+
 ### File browsers that leave Aztek usable (17/11/2026, #109)
 
 The Import, Export All and Export Selection browsers (with their options panels), their Options windows, and now

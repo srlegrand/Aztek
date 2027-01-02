@@ -1223,6 +1223,122 @@
           "UNEXPECTED_PROPERTY"
         ]
       }
+    },
+    {
+      "file": "mesh_quantization.gltf",
+      "provenance": "synthetic: quad with normalized USHORT positions, BYTE normals/tangents and USHORT/BYTE UVs plus a triangle with raw SHORT positions and normalized SHORT normals/UVs, with node dequantization transforms",
+      "description": "KHR_mesh_quantization fixture covering normalized and raw byte/short accessors, node scale/translation dequantization and bounds.",
+      "import": {
+        "outcome": "ok",
+        "nodes": [
+          "quantized_quad",
+          "quantized_raw_triangle"
+        ],
+        "meshes": 2,
+        "warnings": [],
+        "warning_count": 0
+      },
+      "validator": {
+        "outcome": "pass",
+        "codes": []
+      }
+    },
+    {
+      "file": "mesh_quantization_morph.gltf",
+      "provenance": "synthetic: quantized base mesh with normalized SHORT positions and quantized POSITION/NORMAL morph target deltas",
+      "description": "KHR_mesh_quantization morph targets with quantized deltas read as blend shapes.",
+      "import": {
+        "outcome": "ok",
+        "nodes": [
+          "quantized_morph"
+        ],
+        "meshes": 1,
+        "warnings": [],
+        "warning_count": 0
+      },
+      "validator": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "file": "duplicate_extensions_used.gltf",
+      "provenance": "synthetic: valid triangle whose extensionsUsed lists KHR_mesh_quantization twice",
+      "description": "Duplicate extension declaration is rejected deterministically.",
+      "import": {
+        "outcome": "error",
+        "error_contains": [
+          "duplicate extension KHR_mesh_quantization"
+        ],
+        "warning_count": 0
+      },
+      "validator": {
+        "outcome": "fail",
+        "codes": [
+          "DUPLICATE_ELEMENTS"
+        ]
+      }
+    },
+    {
+      "file": "webp_texture.gltf",
+      "provenance": "synthetic: triangle with an external lossless 4x4 WebP texture referenced only through EXT_texture_webp",
+      "description": "EXT_texture_webp texture without PNG/JPEG fallback is decoded and imported.",
+      "import": {
+        "outcome": "ok",
+        "nodes": [
+          "webp_texture_triangle"
+        ],
+        "meshes": 1,
+        "warnings": [],
+        "warning_count": 0
+      },
+      "validator": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "file": "compressed_optional.gltf",
+      "provenance": "synthetic: triangle with fallback geometry and PNG texture plus optional Draco, meshopt and KTX2/Basis extension references",
+      "description": "Optional unsupported compressed extensions warn and fallback geometry/texture still import.",
+      "import": {
+        "outcome": "ok",
+        "nodes": [
+          "compressed_optional_triangle"
+        ],
+        "meshes": 1,
+        "warnings": [
+          "KHR_draco_mesh_compression: not supported, ignored; Draco-compressed geometry is not decoded; decompress the mesh or import an uncompressed glTF",
+          "EXT_meshopt_compression: not supported, ignored; meshopt-compressed buffers are not decoded; provide uncompressed buffer data or convert the asset",
+          "KHR_texture_basisu: not supported, ignored; KTX2/Basis Universal textures are not decoded; provide a PNG or JPEG fallback or convert the texture"
+        ],
+        "warning_count": 3
+      },
+      "validator": {
+        "outcome": "pass",
+        "codes": [
+          "IMAGE_UNRECOGNIZED_FORMAT"
+        ]
+      }
+    },
+    {
+      "file": "compressed_required.gltf",
+      "provenance": "synthetic: valid triangle requiring Draco, meshopt and KTX2/Basis extensions",
+      "description": "Required compressed extensions fail the import with deterministic actionable diagnostics.",
+      "import": {
+        "outcome": "error",
+        "error_contains": [
+          "unsupported required extensions: EXT_meshopt_compression, KHR_draco_mesh_compression, KHR_texture_basisu",
+          "Draco-compressed geometry is not decoded",
+          "meshopt-compressed buffers are not decoded",
+          "KTX2/Basis Universal textures are not decoded"
+        ],
+        "warning_count": 0
+      },
+      "validator": {
+        "outcome": "pass",
+        "codes": [
+          "UNSUPPORTED_EXTENSION"
+        ]
+      }
     }
   ]
 }

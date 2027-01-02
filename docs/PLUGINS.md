@@ -28,16 +28,22 @@ specified), transform-only nodes/empties with names and `extras` (as `gltfExtras
 names/extras) and `KHR_lights_punctual` directional/point/spot lights (colour, intensity, range, cone angles,
 names/extras), diagnosing skipped scenes/nodes and invalid or unsupported camera/light/visibility properties. It reads
 triangle, triangle strip and triangle fan meshes with normals,
-tangents, `COLOR_0`, every `TEXCOORD_n` set, core byteStride/normalized/sparse accessors and per-corner mapping, plus
+tangents, `COLOR_0`, every `TEXCOORD_n` set, core byteStride/normalized/sparse accessors, `KHR_mesh_quantization`
+normalized/raw byte and short positions, normals, tangents, UVs and morph deltas with node/skin dequantization, and
+per-corner mapping, plus
 morph targets: dense and sparse `POSITION`/`NORMAL`/`TANGENT` deltas, `extras.targetNames`, mesh default weights and
 node weight overrides, made into blendShape targets in glTF order with names as aliases and weights as they stand;
 authored normal/tangent deltas are kept for export and morphs apply before a skinCluster. It also reads skins: every
 `JOINTS_n`/`WEIGHTS_n` set, normalized weights, column-major `inverseBindMatrices` (identity when absent), multiple
 skins, bind pose and skeleton roots, bound as skinClusters with joint hierarchy and transforms preserved; skinned mesh
 node and ancestor transforms are ignored for skinning per glTF. Core images from relative files beside the `.gltf`
-(percent-decoded and kept inside its folder), data URIs and `.glb` bufferViews are decoded as PNG/JPEG and cached as
+(percent-decoded and kept inside its folder), data URIs and `.glb` bufferViews are decoded as PNG/JPEG, and
+`EXT_texture_webp` images as WebP (preferring the extension source and falling back to core sources), and cached as
 image files, with samplers (wrap and filter metadata) and textures parsed and shared file nodes used for material
-channels; resource references are validated and deduplicated. Metallic-roughness materials bind to standardSurface
+channels; resource references are validated and deduplicated. `extensionsUsed` and `extensionsRequired` are validated:
+malformed, duplicate or inconsistent lists fail, supported extensions are accepted, optional unsupported extensions
+warn and are ignored, and unsupported required extensions (including Draco, meshopt and KTX2/Basis, which are not
+decoded) fail with actionable diagnostics. Metallic-roughness materials bind to standardSurface
 graphs (or surfaceShader for unlit): baseColorFactor and sRGB baseColorTexture, metallicFactor/roughnessFactor and the
 packed metallicRoughnessTexture B/G channels, tangent-space normalTexture with scale, occlusionTexture with strength on
 an occlusion attribute, emissiveFactor/emissiveTexture and `KHR_materials_emissive_strength`, alphaMode
@@ -59,7 +65,9 @@ with notes, selected cameras/orthographic-and-perspective optics/clipping/transf
 directional/point/spot lights (colour, intensity, range metadata, cone angles, names/extras) with
 `KHR_lights_punctual` in `extensionsUsed` only when lights are written, node extras and `KHR_node_visibility` only for
 hidden nodes, consistent normals, tangents (stored when valid, otherwise computed from the first UV
-set), all UV sets, vertex colours, valid indices and hard-edge/UV-seam splits, PBR metallic-roughness materials (base
+set), all UV sets, vertex colours, valid indices and hard-edge/UV-seam splits, optional `KHR_mesh_quantization`
+byte/short attributes with `-quantize` (also in the glTF export options panel) including raw bounds, node transform
+and skinned inverse-bind dequantization, PBR metallic-roughness materials (base
 colour, metalness/roughness, normal, occlusion and emissive channels/factors, alpha modes/cutoff, doubleSided from the
 shape, texture transforms including rotation, unlit and supported extensions), dense morph targets with names and
 current weights (POSITION deltas plus available NORMAL/TANGENT deltas, in-between targets skipped and noted, multiple
@@ -70,7 +78,10 @@ and morph-weight targets, while a scene
 without clips samples the timeline as Take 001; both resample once per frame with LINEAR samplers from the scene curves
 and honor `-startTime`/`-endTime`. It writes portable relative `.gltf` image URIs (copying images outside the output
 folder beside the `.gltf` under collision-free names), keeps `.glb` images embedded, deduplicates images, textures and
-samplers, and supports PNG/JPEG with clear notes for other or unreadable images. `-separateBuffer` (also in the glTF
+samplers, and supports PNG/JPEG/WebP with clear notes for other or unreadable images; WebP textures are written with
+`EXT_texture_webp` in both `extensionsUsed` and `extensionsRequired` and no fallback source. `extensionsUsed` lists
+only extensions actually written (sorted) and `extensionsRequired` only `KHR_mesh_quantization` and WebP-only
+`EXT_texture_webp`; Draco, meshopt and KTX2/Basis compression are never emitted. `-separateBuffer` (also in the glTF
 export options panel) writes a `.gltf` buffer as a sibling `.bin` while the default stays embedded. It notes points
 with more than four influences (many consumers only read the first set), points without usable weights, meshes changed
 after their skin, empty or unsupported clips, unsupported light types and lossy light attributes, omitted unrelated

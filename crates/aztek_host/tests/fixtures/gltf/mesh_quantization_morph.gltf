@@ -1,0 +1,158 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "Aztek glTF fixture generator"
+  },
+  "extensionsUsed": [
+    "KHR_mesh_quantization"
+  ],
+  "extensionsRequired": [
+    "KHR_mesh_quantization"
+  ],
+  "scene": 0,
+  "scenes": [
+    {
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "quantized_morph",
+      "mesh": 0,
+      "scale": [
+        2.0,
+        2.0,
+        2.0
+      ]
+    }
+  ],
+  "meshes": [
+    {
+      "name": "quantized_morph",
+      "weights": [
+        0.5
+      ],
+      "extras": {
+        "targetNames": [
+          "lift"
+        ]
+      },
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1
+          },
+          "indices": 2,
+          "targets": [
+            {
+              "POSITION": 3,
+              "NORMAL": 4
+            }
+          ],
+          "mode": 4
+        }
+      ]
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 80,
+      "uri": "data:application/octet-stream;base64,AYABgAAAAAD/fwGAAAAAAAGA/38AAAAAAAB/AAAAfwAAAH8AAAABAAIAAAAAAP9/AAAAAAAA/38AAAAAAAD/fwAAAAAAAAAAAAAAAAAAAAA="
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 24,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 24,
+      "byteLength": 12,
+      "target": 34962,
+      "byteStride": 4
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 36,
+      "byteLength": 6,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 44,
+      "byteLength": 24,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 68,
+      "byteLength": 12,
+      "target": 34962,
+      "byteStride": 4
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5122,
+      "normalized": true,
+      "count": 3,
+      "type": "VEC3",
+      "min": [
+        -32767,
+        -32767,
+        0
+      ],
+      "max": [
+        32767,
+        32767,
+        0
+      ]
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5120,
+      "normalized": true,
+      "count": 3,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5123,
+      "count": 3,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5122,
+      "normalized": true,
+      "count": 3,
+      "type": "VEC3",
+      "min": [
+        0,
+        32767,
+        0
+      ],
+      "max": [
+        0,
+        32767,
+        0
+      ]
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5120,
+      "normalized": true,
+      "count": 3,
+      "type": "VEC3"
+    }
+  ]
+}

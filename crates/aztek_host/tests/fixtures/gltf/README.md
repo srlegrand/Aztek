@@ -2,7 +2,8 @@
 
 Small synthetic glTF 2.0 files checked in for Aztek's import/export tests and for the local Khronos glTF Validator
 runner. None is a third-party asset: each file is made from glTF JSON and raw little-endian buffers written for these
-tests, including the inline 1x1 PNG/JPEG images and the synthetic image/buffer files under `textures/` and `buffers/`.
+tests, including the inline 1x1 PNG/JPEG images, the synthetic 4x4 lossless WebP and KTX2 placeholder files under
+`textures/` and the synthetic image/buffer files under `textures/` and `buffers/`.
 The files are covered by the repository's MIT-0 license.
 
 `manifest.json` is the source of truth for what each file tests. Its `import` block says whether `importGltf` succeeds
@@ -81,6 +82,12 @@ unsupported features diagnosed by the importer.
 | `cameras.gltf` | Perspective and orthographic cameras with aspect ratio, xmag/ymag, finite and infinite clipping, names, extras and transforms. |
 | `lights_punctual.gltf` | `KHR_lights_punctual` directional, point and spot lights (also in `extensionsRequired`) with colour, intensity, range, cone angles, names and extras. |
 | `unsupported_scene_properties.gltf` | Unsupported camera/light types, invalid optics/light properties, invalid references and an unknown extension diagnosed deterministically. |
+| `mesh_quantization.gltf` | `KHR_mesh_quantization` quad and triangle with normalized unsigned short positions, byte/short normals and tangents, normalized/raw UVs and node dequantization transforms. |
+| `mesh_quantization_morph.gltf` | Quantized base mesh with normalized short `POSITION` and `NORMAL` morph target deltas. |
+| `duplicate_extensions_used.gltf` | Duplicate `KHR_mesh_quantization` entry in `extensionsUsed`; import and validator reject it. |
+| `webp_texture.gltf` | External lossless WebP texture referenced only through `EXT_texture_webp` with no PNG/JPEG fallback. |
+| `compressed_optional.gltf` | Optional Draco geometry, meshopt bufferView and KTX2/Basis texture extensions with fallback geometry and PNG; unsupported extensions warn and fallbacks import. |
+| `compressed_required.gltf` | Required Draco, meshopt and KTX2/Basis extensions; import fails with actionable diagnostics. |
 
 The Rust host test `crates/aztek_host/tests/gltf_fixtures.rs` reads `manifest.json` and checks every fixture's import
 outcome, visible mesh count, warning set and count through `importGltf`, plus bound weights, bind poses and deformation
@@ -89,9 +96,11 @@ names, ranges, interpolation values and diagnostics for the animation fixtures, 
 resource loading, cached image bytes, file-node deduplication and sampler placement for the texture fixtures, and
 material graph wiring, factors, transforms, alpha modes, extensions, lossy notes and material export JSON for the PBR
 material fixtures, and scene node hierarchy/extras/visibility, skipped scenes/nodes, camera optics/axes, punctual lights
-and invalid camera/light diagnostics for the scene fixtures. The `textures/` folder holds the synthetic 1x1 PNG/JPEG/GIF
-inputs, the corrupt PNG and the 4x1 gradient PNG; `buffers/` holds the external little-endian geometry buffer. The
-corpus has 60 fixtures.
+and invalid camera/light diagnostics for the scene fixtures. Extension negotiation, `KHR_mesh_quantization` geometry
+and morph tests, `EXT_texture_webp` round-trips and compressed extension fallback/rejection tests cover the final
+extensions and compressed assets matrix. The `textures/` folder holds the synthetic 1x1 PNG/JPEG/GIF inputs, the
+corrupt PNG, the 4x1 gradient PNG, the 4x4 lossless WebP image and a minimal KTX2 placeholder; `buffers/` holds the
+external little-endian geometry buffer. The corpus has 66 fixtures.
 
 From the repository root, the Khronos validator runner checks the same expectations with the pinned package:
 

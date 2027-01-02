@@ -30,12 +30,16 @@
 //! deterministically. Camera and light nodes keep their local -Z semantic direction when the axes change, converting
 //! their transform in a Z-up scene accordingly, and lights join the default light set with inverse-square decay.
 //! Skipped scenes and nodes, invalid or unsupported camera/light properties and missing references are diagnosed
-//! deterministically. Not read: `KHR_mesh_quantization`, point and line primitives, and unsupported material
-//! extensions or channels. Features the importer leaves out or maps lossily are logged as warnings, once each and in a
-//! fixed order.
+//! deterministically. `KHR_mesh_quantization` accessors (normalized or raw byte, short and integer attributes with
+//! their node or skin dequantization transform) and `EXT_texture_webp` images are read. `KHR_draco_mesh_compression`,
+//! `EXT_meshopt_compression` and `KHR_texture_basisu` are not decoded: optional uses warn and leave the fallback data
+//! in place, while required uses fail with an actionable diagnostic. Point and line primitives, and unsupported
+//! material extensions or channels, are left out. Features the importer leaves out or maps lossily are logged as
+//! warnings, once each and in a fixed order.
 //!
 //! A required extension fails the import unless it is one this importer applies (`KHR_texture_transform`, the
-//! supported `KHR_materials_*` extensions, `KHR_lights_punctual` and `KHR_node_visibility`).
+//! supported `KHR_materials_*` extensions, `KHR_lights_punctual`, `KHR_node_visibility`, `KHR_mesh_quantization` and
+//! `EXT_texture_webp`). Malformed, duplicate or inconsistent `extensionsUsed`/`extensionsRequired` lists fail.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io::Cursor;
@@ -72,6 +76,16 @@ const MATERIAL_EXTENSIONS: &[&str] = &[
 pub(crate) const LIGHTS_EXTENSION: &str = "KHR_lights_punctual";
 /// Node visibility, read and written on nodes whose visibility is off.
 pub(crate) const VISIBILITY_EXTENSION: &str = "KHR_node_visibility";
+/// Quantized mesh attributes, read and written on request.
+pub(crate) const QUANTIZATION_EXTENSION: &str = "KHR_mesh_quantization";
+/// WebP textures, read and written for WebP image files.
+pub(crate) const WEBP_EXTENSION: &str = "EXT_texture_webp";
+/// Draco-compressed geometry, not decoded.
+pub(crate) const DRACO_EXTENSION: &str = "KHR_draco_mesh_compression";
+/// Meshopt-compressed buffers, not decoded.
+pub(crate) const MESHOPT_EXTENSION: &str = "EXT_meshopt_compression";
+/// KTX2/Basis Universal textures, not decoded.
+pub(crate) const BASISU_EXTENSION: &str = "KHR_texture_basisu";
 
 /// Metadata attributes the importer keeps on nodes and shapes, and the exporter reads back.
 pub(crate) const ATTR_NODE_EXTRAS: &str = "gltfExtras";
@@ -83,7 +97,60 @@ pub(crate) const ATTR_LIGHT_EXTRAS: &str = "gltfLightExtras";
 pub(crate) const ATTR_LIGHT_RANGE: &str = "gltfLightRange";
 
 fn extension_applied(name: &str) -> bool {
-    MATERIAL_EXTENSIONS.contains(&name) || matches!(name, LIGHTS_EXTENSION | VISIBILITY_EXTENSION)
+    MATERIAL_EXTENSIONS.contains(&name)
+        || matches!(
+            name,
+            LIGHTS_EXTENSION | VISIBILITY_EXTENSION | QUANTIZATION_EXTENSION | WEBP_EXTENSION
+        )
+}
+
+/// What to tell the user about a compressed extension this build does not decode.
+fn compressed_extension_hint(name: &str) -> Option<&'static str> {
+    match name {
+        DRACO_EXTENSION => Some(
+            "Draco-compressed geometry is not decoded; decompress the mesh or import an uncompressed glTF",
+        ),
+        MESHOPT_EXTENSION => Some(
+            "meshopt-compressed buffers are not decoded; provide uncompressed buffer data or convert the asset",
+        ),
+        BASISU_EXTENSION => Some(
+            "KTX2/Basis Universal textures are not decoded; provide a PNG or JPEG fallback or convert the texture",
+        ),
+        _ => None,
+    }
+}
+
+/// A glTF extension name: an alphanumeric prefix and an alphanumeric body, separated by an underscore.
+fn valid_extension_name(name: &str) -> bool {
+    let Some((prefix, rest)) = name.split_once('_') else { return false };
+    !prefix.is_empty()
+        && !rest.is_empty()
+        && !rest.ends_with('_')
+        && prefix.bytes().all(|b| b.is_ascii_alphanumeric())
+        && rest.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+
+/// Reads and validates `extensionsUsed` or `extensionsRequired`: an array of unique extension names.
+fn parse_extension_list(doc: &Value, key: &str) -> Result<Vec<String>, String> {
+    let Some(value) = doc.get(key) else { return Ok(Vec::new()) };
+    let Some(items) = value.as_array() else {
+        return Err(format!("{key} is not an array"));
+    };
+    let mut out = Vec::with_capacity(items.len());
+    let mut seen = BTreeSet::new();
+    for (i, item) in items.iter().enumerate() {
+        let Some(name) = item.as_str() else {
+            return Err(format!("{key}[{i}] is not a string"));
+        };
+        if !valid_extension_name(name) {
+            return Err(format!("{key}[{i}] {name:?} is not a valid extension name"));
+        }
+        if !seen.insert(name.to_string()) {
+            return Err(format!("{key}[{i}]: duplicate extension {name}"));
+        }
+        out.push(name.to_string());
+    }
+    Ok(out)
 }
 
 /// Film back height used to translate glTF vertical field of view to a focal length, in inches (24 mm).
@@ -453,11 +520,12 @@ fn parse_sampler(value: &Value, index: usize, notes: &mut Notes) -> GltfSampler 
     out
 }
 
-/// The decoded core image formats glTF defines.
+/// The decoded image formats glTF defines, plus WebP through `EXT_texture_webp`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum GltfImageFormat {
     Png,
     Jpeg,
+    WebP,
 }
 
 impl GltfImageFormat {
@@ -465,6 +533,7 @@ impl GltfImageFormat {
         match self {
             GltfImageFormat::Png => "image/png",
             GltfImageFormat::Jpeg => "image/jpeg",
+            GltfImageFormat::WebP => "image/webp",
         }
     }
 
@@ -472,6 +541,7 @@ impl GltfImageFormat {
         match self {
             GltfImageFormat::Png => "png",
             GltfImageFormat::Jpeg => "jpg",
+            GltfImageFormat::WebP => "webp",
         }
     }
 }
@@ -510,18 +580,25 @@ enum ImageDecodeError {
     Decode,
 }
 
-fn decode_image(bytes: &[u8]) -> Result<(GltfImageFormat, u32, u32), ImageDecodeError> {
+pub(crate) fn is_webp_content(bytes: &[u8]) -> bool {
+    bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP"
+}
+
+fn decode_image(bytes: &[u8], allow_webp: bool) -> Result<(GltfImageFormat, u32, u32), ImageDecodeError> {
     use image::GenericImageView;
     let format = if bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]) {
         GltfImageFormat::Png
     } else if bytes.len() >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF {
         GltfImageFormat::Jpeg
+    } else if allow_webp && is_webp_content(bytes) {
+        GltfImageFormat::WebP
     } else {
         return Err(ImageDecodeError::Unsupported);
     };
     let kind = match format {
         GltfImageFormat::Png => image::ImageFormat::Png,
         GltfImageFormat::Jpeg => image::ImageFormat::Jpeg,
+        GltfImageFormat::WebP => image::ImageFormat::WebP,
     };
     let decoded = image::ImageReader::with_format(Cursor::new(bytes), kind).decode().map_err(|_| ImageDecodeError::Decode)?;
     let (width, height) = decoded.dimensions();
@@ -560,8 +637,20 @@ struct LoadedImage {
     path: String,
 }
 
-fn image_mime_supported(mime: &str) -> bool {
-    matches!(mime.to_ascii_lowercase().as_str(), "image/png" | "image/jpeg")
+fn image_mime_supported(mime: &str, allow_webp: bool) -> bool {
+    match mime.to_ascii_lowercase().as_str() {
+        "image/png" | "image/jpeg" => true,
+        "image/webp" => allow_webp,
+        _ => false,
+    }
+}
+
+fn unsupported_image_format_note(allow_webp: bool) -> &'static str {
+    if allow_webp {
+        "unsupported image format (PNG, JPEG and WebP are read), left out"
+    } else {
+        "unsupported image format (PNG and JPEG are read), left out"
+    }
 }
 
 /// Loads one glTF image from its URI, data URI or bufferView, decoding PNG/JPEG and caching embedded bytes as a file.
@@ -571,6 +660,7 @@ fn load_image(
     gltf_path: &str,
     index: usize,
     value: &Value,
+    allow_webp: bool,
     cache: &mut HashMap<String, Option<LoadedImage>>,
     notes: &mut Notes,
 ) -> GltfImage {
@@ -611,7 +701,7 @@ fn load_image(
     let loaded = (|| -> Option<LoadedImage> {
         if let Some(uri) = uri {
             if let Some(mime) = &declared_mime {
-                if !image_mime_supported(mime) {
+                if !image_mime_supported(mime, allow_webp) {
                     notes.add(format!("{label}: unsupported image mime type {mime}, left out"));
                     return None;
                 }
@@ -625,7 +715,7 @@ fn load_image(
                     }
                 };
                 if let Some(mime) = &mime {
-                    if !image_mime_supported(mime) {
+                    if !image_mime_supported(mime, allow_webp) {
                         notes.add(format!("{label}: unsupported image mime type {mime}, left out"));
                         return None;
                     }
@@ -643,10 +733,10 @@ fn load_image(
                     }
                 }
             };
-            let (format, width, height) = match decode_image(&bytes) {
+            let (format, width, height) = match decode_image(&bytes, allow_webp) {
                 Ok(v) => v,
                 Err(ImageDecodeError::Unsupported) => {
-                    notes.add(format!("{label}: {source_label}: unsupported image format (PNG and JPEG are read), left out"));
+                    notes.add(format!("{label}: {source_label}: {}", unsupported_image_format_note(allow_webp)));
                     return None;
                 }
                 Err(ImageDecodeError::Decode) => {
@@ -661,7 +751,7 @@ fn load_image(
             Some(LoadedImage { format, width, height, path })
         } else if let Some(view_index) = view {
             if let Some(mime) = &declared_mime {
-                if !image_mime_supported(mime) {
+                if !image_mime_supported(mime, allow_webp) {
                     notes.add(format!("{label}: unsupported image mime type {mime}, left out"));
                     return None;
                 }
@@ -686,10 +776,10 @@ fn load_image(
                 return None;
             };
             let source_label = format!("bufferView {view_index}");
-            let (format, width, height) = match decode_image(bytes) {
+            let (format, width, height) = match decode_image(bytes, allow_webp) {
                 Ok(v) => v,
                 Err(ImageDecodeError::Unsupported) => {
-                    notes.add(format!("{label}: {source_label}: unsupported image format (PNG and JPEG are read), left out"));
+                    notes.add(format!("{label}: {source_label}: {}", unsupported_image_format_note(allow_webp)));
                     return None;
                 }
                 Err(ImageDecodeError::Decode) => {
@@ -812,22 +902,48 @@ impl ParsedTextures {
 }
 
 /// Parses core images, samplers and textures, decoding images and making shared file-node specs for channel binding.
-fn parse_textures(file: &File, gltf_path: &str, notes: &mut Notes) -> ParsedTextures {
+fn parse_textures(file: &File, gltf_path: &str, allow_webp: bool, notes: &mut Notes) -> ParsedTextures {
     let doc = &file.doc;
     let list = |v: &Value| v.as_array().cloned().unwrap_or_default();
+    // Images used only by the unsupported KTX2/Basis Universal extension are left unnamed and unread; the
+    // extension diagnostic names the limitation once.
+    let texture_values = list(&doc["textures"]);
+    let mut readable_images = HashSet::new();
+    let mut basisu_images = HashSet::new();
+    for t in &texture_values {
+        if let Some(n) = t["source"].as_u64() {
+            readable_images.insert(n as usize);
+        }
+        if let Some(n) = t["extensions"][WEBP_EXTENSION]["source"].as_u64() {
+            readable_images.insert(n as usize);
+        }
+        if let Some(n) = t["extensions"][BASISU_EXTENSION]["source"].as_u64() {
+            basisu_images.insert(n as usize);
+        }
+    }
     let mut cache = HashMap::new();
     let images: Vec<GltfImage> = list(&doc["images"])
         .iter()
         .enumerate()
-        .map(|(i, v)| load_image(file, gltf_path, i, v, &mut cache, notes))
+        .map(|(i, v)| {
+            if basisu_images.contains(&i) && !readable_images.contains(&i) {
+                return GltfImage {
+                    name: v["name"].as_str().filter(|n| !n.is_empty()).map(str::to_string),
+                    mime_type: v["mimeType"].as_str().map(str::to_string),
+                    ..Default::default()
+                };
+            }
+            load_image(file, gltf_path, i, v, allow_webp, &mut cache, notes)
+        })
         .collect();
     let samplers: Vec<GltfSampler> = list(&doc["samplers"]).iter().enumerate().map(|(i, v)| parse_sampler(v, i, notes)).collect();
     let mut nodes: Vec<ImpTextureNode> = Vec::new();
     let mut shared: HashMap<(String, (GltfWrap, GltfWrap, Option<GltfMagFilter>, Option<GltfMinFilter>)), i64> = HashMap::new();
     let mut textures: Vec<GltfTexture> = Vec::new();
-    for (i, t) in list(&doc["textures"]).iter().enumerate() {
+    for (i, t) in texture_values.iter().enumerate() {
         let name = t["name"].as_str().filter(|n| !n.is_empty()).map(str::to_string);
-        let source = match t.get("source").filter(|v| !v.is_null()) {
+        let mut source_declared = t.get("source").filter(|v| !v.is_null()).is_some();
+        let mut source = match t.get("source").filter(|v| !v.is_null()) {
             Some(v) => match v.as_u64() {
                 Some(n) if (n as usize) < images.len() => Some(n as usize),
                 Some(n) => {
@@ -839,11 +955,39 @@ fn parse_textures(file: &File, gltf_path: &str, notes: &mut Notes) -> ParsedText
                     None
                 }
             },
-            None => {
-                notes.add(format!("texture {i}: no source image, left out"));
-                None
-            }
+            None => None,
         };
+        if let Some(webp) = t.get("extensions").and_then(|e| e.get(WEBP_EXTENSION)).filter(|v| !v.is_null()) {
+            match webp.as_object() {
+                None => notes.add(format!("texture {i}: EXT_texture_webp extension is not an object, ignored")),
+                Some(obj) => match obj.get("source").filter(|v| !v.is_null()) {
+                    None => notes.add(format!("texture {i}: EXT_texture_webp has no source image, ignored")),
+                    Some(v) => {
+                        source_declared = true;
+                        match v.as_u64() {
+                            Some(n) if (n as usize) < images.len() => {
+                                let image = &images[n as usize];
+                                if image.path.is_none() {
+                                    notes.add(format!("texture {i}: EXT_texture_webp source {n} could not be loaded, ignored"));
+                                } else if image.format != Some(GltfImageFormat::WebP) {
+                                    notes.add(format!("texture {i}: EXT_texture_webp source {n} is not a WebP image, ignored"));
+                                } else {
+                                    source = Some(n as usize);
+                                }
+                            }
+                            Some(n) => notes.add(format!("texture {i}: EXT_texture_webp source {n} is not an image, ignored")),
+                            None => notes.add(format!("texture {i}: EXT_texture_webp source {v} is not an image, ignored")),
+                        }
+                    }
+                },
+            }
+        }
+        if source.is_none() && !source_declared {
+            notes.add(format!("texture {i}: no source image, left out"));
+        }
+        if source_declared && source.is_none() && t.get("source").filter(|v| !v.is_null()).is_none() {
+            notes.add(format!("texture {i}: no usable source image, left out"));
+        }
         let sampler = match t.get("sampler").filter(|v| !v.is_null()) {
             Some(v) => match v.as_u64() {
                 Some(n) if (n as usize) < samplers.len() => Some(n as usize),
@@ -1311,10 +1455,87 @@ fn parse_material(k: usize, m: &Value, pt: &mut ParsedTextures, notes: &mut Note
     im
 }
 
-fn accessor_rows(file: &File, p: &Value, name: &str, count: usize, min_width: usize, notes: &mut Notes, mesh: usize, primitive: usize) -> Option<Vec<Vec<f64>>> {
+enum AttrFormatIssue {
+    MissingQuantization,
+    Invalid(String),
+}
+
+fn attribute_expected_type(attr: &str, morph: bool) -> Option<&'static str> {
+    match attr {
+        "POSITION" | "NORMAL" => Some("VEC3"),
+        "TANGENT" => Some(if morph { "VEC3" } else { "VEC4" }),
+        _ if texcoord_index(attr).is_some() => Some("VEC2"),
+        _ => None,
+    }
+}
+
+/// Checks an attribute accessor against core glTF and `KHR_mesh_quantization` formats.
+fn attribute_format_issue(accessor: &Value, attr: &str, morph: bool, quantized: bool) -> Result<(), AttrFormatIssue> {
+    let Some(expected) = attribute_expected_type(attr, morph) else { return Ok(()) };
+    if accessor["type"].as_str() != Some(expected) {
+        return Err(AttrFormatIssue::Invalid(format!("is not {expected}")));
+    }
+    let Some(component) = accessor["componentType"].as_u64() else {
+        return Err(AttrFormatIssue::Invalid("has no componentType".into()));
+    };
+    if component == 5126 {
+        return Ok(());
+    }
+    let normalized = accessor["normalized"].as_bool().unwrap_or(false);
+    let is_uv = texcoord_index(attr).is_some();
+    let (quant_ok, core_ok) = match attr {
+        "POSITION" if morph => (matches!(component, 5120 | 5122), false),
+        "POSITION" => (matches!(component, 5120 | 5121 | 5122 | 5123), false),
+        "NORMAL" | "TANGENT" if morph => (matches!(component, 5120 | 5122) && normalized, false),
+        "NORMAL" | "TANGENT" => (matches!(component, 5120 | 5122) && normalized, false),
+        _ if is_uv => (matches!(component, 5120 | 5121 | 5122 | 5123), matches!(component, 5121 | 5123) && normalized),
+        _ => (false, false),
+    };
+    if core_ok {
+        return Ok(());
+    }
+    if !quant_ok {
+        return Err(AttrFormatIssue::Invalid(format!("componentType {component} is not supported for {attr}")));
+    }
+    if !quantized {
+        return Err(AttrFormatIssue::MissingQuantization);
+    }
+    Ok(())
+}
+
+fn quantized_accessor(file: &File, attr: &Value) -> bool {
+    attr.as_u64()
+        .and_then(|i| file.doc["accessors"].get(i as usize))
+        .and_then(|a| a["componentType"].as_u64())
+        .is_some_and(|c| c != 5126)
+}
+
+fn accessor_rows(
+    file: &File,
+    p: &Value,
+    name: &str,
+    count: usize,
+    min_width: usize,
+    quantized: bool,
+    notes: &mut Notes,
+    mesh: usize,
+    primitive: usize,
+) -> Option<Vec<Vec<f64>>> {
     let accessor = &p["attributes"][name];
     if accessor.is_null() {
         return None;
+    }
+    if let Some(index) = accessor.as_u64().and_then(|i| file.doc["accessors"].get(i as usize)) {
+        match attribute_format_issue(index, name, false, quantized) {
+            Ok(()) => {}
+            Err(AttrFormatIssue::MissingQuantization) => {
+                notes.add(format!("mesh {mesh} primitive {primitive}: {name} uses a quantized accessor without KHR_mesh_quantization"));
+            }
+            Err(AttrFormatIssue::Invalid(reason)) => {
+                notes.add(format!("mesh {mesh} primitive {primitive}: {name} accessor {reason}, left out"));
+                return None;
+            }
+        }
     }
     let rows = match file.rows(accessor) {
         Some(rows) => rows,
@@ -1337,12 +1558,14 @@ fn accessor_rows(file: &File, p: &Value, name: &str, count: usize, min_width: us
     Some(rows)
 }
 
-/// Reads a morph target attribute accessor (VEC3 float, dense or sparse) for one primitive vertex count.
+/// Reads a morph target attribute accessor (VEC3 float, or quantized when the extension allows it, dense or sparse)
+/// for one primitive vertex count.
 fn morph_accessor_rows(
     file: &File,
     accessor: &Value,
     attr: &str,
     count: usize,
+    quantized: bool,
     notes: &mut Notes,
     mesh: usize,
     primitive: usize,
@@ -1353,10 +1576,17 @@ fn morph_accessor_rows(
         notes.add(format!("{label} could not be read, left out"));
         return None;
     };
-    let format_ok = a["type"].as_str() == Some("VEC3")
-        && a["componentType"].as_u64() == Some(5126)
-        && !a["normalized"].as_bool().unwrap_or(false);
-    if !format_ok {
+    if let Err(issue) = attribute_format_issue(a, attr, true, quantized) {
+        match issue {
+            AttrFormatIssue::MissingQuantization => {
+                notes.add(format!("mesh {mesh} primitive {primitive} target {target}: {attr} uses a quantized accessor without KHR_mesh_quantization"));
+            }
+            AttrFormatIssue::Invalid(_) => {
+                notes.add(format!("{label} could not be read, left out"));
+                return None;
+            }
+        }
+    } else if a["type"].as_str() != Some("VEC3") {
         notes.add(format!("{label} could not be read, left out"));
         return None;
     }
@@ -2734,18 +2964,48 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
     let list = |v: &Value| v.as_array().cloned().unwrap_or_default();
     let gltf_nodes = list(&doc["nodes"]);
 
-    // Only the extensions this importer applies can satisfy a required extension.
-    let required: BTreeSet<String> = list(&doc["extensionsRequired"]).iter().filter_map(Value::as_str).map(str::to_string).collect();
-    let unsupported_required: Vec<String> = required.iter().filter(|name| !extension_applied(name)).cloned().collect();
+    // Extension declarations are validated before any resource is read: malformed and duplicate lists fail,
+    // required extensions must be listed as used, and only the extensions this importer applies can satisfy one.
+    let used = match parse_extension_list(doc, "extensionsUsed") {
+        Ok(v) => v,
+        Err(e) => fail!("importGltf: {e}"),
+    };
+    let required = match parse_extension_list(doc, "extensionsRequired") {
+        Ok(v) => v,
+        Err(e) => fail!("importGltf: {e}"),
+    };
+    let used_set: BTreeSet<&str> = used.iter().map(String::as_str).collect();
+    let mut unsupported_required: Vec<&String> = required.iter().filter(|name| !extension_applied(name)).collect();
+    unsupported_required.sort();
     if !unsupported_required.is_empty() {
-        fail!(
+        let mut message = format!(
             "importGltf: unsupported required extension{}: {}",
             if unsupported_required.len() == 1 { "" } else { "s" },
-            unsupported_required.join(", ")
+            unsupported_required.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", ")
         );
+        let hints: Vec<String> = unsupported_required
+            .iter()
+            .filter_map(|name| compressed_extension_hint(name).map(|hint| format!("{name}: {hint}")))
+            .collect();
+        if !hints.is_empty() {
+            message.push_str(&format!(" ({})", hints.join("; ")));
+        }
+        fail!("{message}");
+    }
+    for name in &required {
+        if !used_set.contains(name.as_str()) {
+            fail!("importGltf: extensionsRequired names {name}, which is not in extensionsUsed");
+        }
     }
 
     let mut notes = Notes::default();
+    let mut all_extensions = BTreeSet::new();
+    collect_extensions(doc, &mut all_extensions);
+    for name in &used {
+        all_extensions.insert(name.clone());
+    }
+    let allow_webp = used_set.contains(WEBP_EXTENSION) || all_extensions.contains(WEBP_EXTENSION);
+    let quantized = used_set.contains(QUANTIZATION_EXTENSION) || all_extensions.contains(QUANTIZATION_EXTENSION);
 
     // The file's axes to the scene's: a quarter turn about X one way or the other, or nothing when they agree or the
     // file is to come in as it is.
@@ -2959,18 +3219,14 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
     }
 
     // Unsupported extensions, resources and materials.
-    let mut extensions = BTreeSet::new();
-    for name in list(&doc["extensionsUsed"]) {
-        if let Some(name) = name.as_str() {
-            extensions.insert(name.to_string());
-        }
-    }
-    collect_extensions(doc, &mut extensions);
+    let mut extensions = all_extensions.clone();
     for name in MATERIAL_EXTENSIONS {
         extensions.remove(*name);
     }
     extensions.remove(LIGHTS_EXTENSION);
     extensions.remove(VISIBILITY_EXTENSION);
+    extensions.remove(QUANTIZATION_EXTENSION);
+    extensions.remove(WEBP_EXTENSION);
     let mut material_extensions = BTreeSet::new();
     for m in list(&doc["materials"]) {
         collect_extensions(&m, &mut material_extensions);
@@ -2978,13 +3234,20 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
     for name in &material_extensions {
         extensions.remove(name);
     }
+    for name in [DRACO_EXTENSION, MESHOPT_EXTENSION, BASISU_EXTENSION] {
+        if extensions.remove(name) {
+            if let Some(hint) = compressed_extension_hint(name) {
+                notes.add(format!("{name}: not supported, ignored; {hint}"));
+            }
+        }
+    }
     if !extensions.is_empty() {
         notes.add(format!("extensions not read: {}", extensions.into_iter().collect::<Vec<_>>().join(", ")));
     }
 
     // Images, samplers and textures: image resources are decoded and cached, file nodes are shared by image and
     // sampler, and each material's channels are then bound onto its shading graph.
-    let mut parsed_textures = parse_textures(&file, path, &mut notes);
+    let mut parsed_textures = parse_textures(&file, path, allow_webp, &mut notes);
     let materials: Vec<ImpMaterial> = list(&doc["materials"])
         .iter()
         .enumerate()
@@ -3177,6 +3440,20 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
                 continue;
             }
             let pos_attr = &p["attributes"]["POSITION"];
+            if let Some(accessor) = pos_attr.as_u64().and_then(|i| doc["accessors"].get(i as usize)) {
+                match attribute_format_issue(accessor, "POSITION", false, quantized) {
+                    Ok(()) => {}
+                    Err(AttrFormatIssue::MissingQuantization) => {
+                        notes.add(format!(
+                            "mesh {index} primitive {pi}: POSITION uses a quantized accessor without KHR_mesh_quantization"
+                        ));
+                    }
+                    Err(AttrFormatIssue::Invalid(reason)) => {
+                        notes.add(format!("mesh {index} primitive {pi}: POSITION accessor {reason}, left out"));
+                        continue;
+                    }
+                }
+            }
             let positions = match file.rows(pos_attr) {
                 Some(rows) if rows.iter().all(|r| r.len() >= 3) => rows,
                 _ => {
@@ -3211,7 +3488,7 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
                 for (attr, accessor) in target_attrs {
                     match attr.as_str() {
                         "POSITION" => {
-                            if let Some(rows) = morph_accessor_rows(&file, accessor, "POSITION", count, notes, index, pi, ti) {
+                            if let Some(rows) = morph_accessor_rows(&file, accessor, "POSITION", count, quantized, notes, index, pi, ti) {
                                 for (v, r) in rows.iter().enumerate() {
                                     let d = mesh_basis * DVec3::new(r[0], r[1], r[2]) * SCALE;
                                     if d.length_squared() > 0.0 {
@@ -3225,7 +3502,7 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
                                 notes.add(format!("mesh {index} primitive {pi} target {ti}: NORMAL delta has no base NORMAL, left out"));
                                 continue;
                             }
-                            if let Some(rows) = morph_accessor_rows(&file, accessor, "NORMAL", count, notes, index, pi, ti) {
+                            if let Some(rows) = morph_accessor_rows(&file, accessor, "NORMAL", count, quantized, notes, index, pi, ti) {
                                 let map = morph_acc[ti].normal.get_or_insert_with(BTreeMap::new);
                                 for (v, r) in rows.iter().enumerate() {
                                     let d = mesh_basis * DVec3::new(r[0], r[1], r[2]);
@@ -3240,7 +3517,7 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
                                 notes.add(format!("mesh {index} primitive {pi} target {ti}: TANGENT delta has no base TANGENT, left out"));
                                 continue;
                             }
-                            if let Some(rows) = morph_accessor_rows(&file, accessor, "TANGENT", count, notes, index, pi, ti) {
+                            if let Some(rows) = morph_accessor_rows(&file, accessor, "TANGENT", count, quantized, notes, index, pi, ti) {
                                 let map = morph_acc[ti].tangent.get_or_insert_with(BTreeMap::new);
                                 for (v, r) in rows.iter().enumerate() {
                                     let d = mesh_basis * DVec3::new(r[0], r[1], r[2]);
@@ -3259,9 +3536,11 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
             if let Some(joint_count) = skin_joint_count {
                 out.weights.extend(read_skin_weights(&file, p, count, joint_count, notes, index, pi));
             }
-            let normal_rows = accessor_rows(&file, p, "NORMAL", count, 3, notes, index, pi);
-            let tangent_rows = accessor_rows(&file, p, "TANGENT", count, 4, notes, index, pi);
-            let color_rows = accessor_rows(&file, p, "COLOR_0", count, 3, notes, index, pi);
+            let normal_rows = accessor_rows(&file, p, "NORMAL", count, 3, quantized, notes, index, pi);
+            let tangent_rows = accessor_rows(&file, p, "TANGENT", count, 4, quantized, notes, index, pi);
+            let color_rows = accessor_rows(&file, p, "COLOR_0", count, 3, quantized, notes, index, pi);
+            let normal_quantized = quantized_accessor(&file, &p["attributes"]["NORMAL"]);
+            let tangent_quantized = quantized_accessor(&file, &p["attributes"]["TANGENT"]);
             let mut prim_uvs: BTreeMap<u64, Vec<[f32; 2]>> = BTreeMap::new();
             let mut tex_names: Vec<(u64, String)> = p["attributes"]
                 .as_object()
@@ -3269,7 +3548,7 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
                 .unwrap_or_default();
             tex_names.sort();
             for (n, name) in tex_names {
-                if let Some(rows) = accessor_rows(&file, p, &name, count, 2, notes, index, pi) {
+                if let Some(rows) = accessor_rows(&file, p, &name, count, 2, quantized, notes, index, pi) {
                     prim_uvs.insert(n, rows.iter().map(|r| [r[0] as f32, 1.0 - r[1] as f32]).collect());
                     present_uvs.insert(n);
                 }
@@ -3313,14 +3592,27 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
                     out.indices.push(base + i);
                     let at = i as usize;
                     let n = normal_rows.as_ref().and_then(|rows| rows.get(at)).map(|r| {
-                        let v = mesh_basis * DVec3::new(r[0], r[1], r[2]);
+                        let mut raw = DVec3::new(r[0], r[1], r[2]);
+                        if normal_quantized {
+                            raw = raw.normalize_or_zero();
+                        }
+                        let v = mesh_basis * raw;
                         [v.x as f32, v.y as f32, v.z as f32]
                     });
                     any_normals |= n.is_some();
                     normals.push(n.unwrap_or([0.0, 0.0, 1.0]));
                     let t = tangent_rows.as_ref().and_then(|rows| rows.get(at)).map(|r| {
-                        let v = mesh_basis * DVec3::new(r[0], r[1], r[2]);
-                        [v.x as f32, v.y as f32, v.z as f32, r[3] as f32]
+                        let mut raw = DVec3::new(r[0], r[1], r[2]);
+                        if tangent_quantized {
+                            raw = raw.normalize_or_zero();
+                        }
+                        let v = mesh_basis * raw;
+                        let w = if tangent_quantized {
+                            if r[3] < 0.0 { -1.0 } else { 1.0 }
+                        } else {
+                            r[3]
+                        };
+                        [v.x as f32, v.y as f32, v.z as f32, w as f32]
                     });
                     any_tangents |= t.is_some();
                     tangents.push(t.unwrap_or([1.0, 0.0, 0.0, 1.0]));
@@ -3625,9 +3917,10 @@ pub fn register(c: &mut Commands<Session>) {
              factor/texture and KHR_materials_emissive_strength, alpha OPAQUE/MASK/BLEND with cutoff, doubleSided, \
              KHR_texture_transform including rotation, KHR_materials_unlit and clearcoat, transmission, IOR, specular, \
              sheen and anisotropy extensions), or surfaceShader for unlit. Core images from relative files beside the \
-             glTF, data URIs and .glb bufferViews are decoded as PNG or JPEG and cached as image files; samplers and \
-             textures are shared and missing, unreadable and unsupported resources are reported. Core accessors with \
-             byteStride, normalized integer components and sparse overrides are read; animations read node translation, \
+             glTF, data URIs and .glb bufferViews are decoded as PNG, JPEG or EXT_texture_webp WebP and cached as image \
+             files; samplers and textures are shared and missing, unreadable and unsupported resources are reported. \
+             Core accessors with byteStride, normalized integer components, sparse overrides and KHR_mesh_quantization \
+             byte/short attributes are read; animations read node translation, \
              rotation, scale and morph-weight channels with STEP, LINEAR and CUBICSPLINE interpolation, one named source \
              clip and scheduled take per glTF animation on a character (first take enabled, others disabled on their \
              tracks, playback range spanning the takes), with LINEAR slerp and CUBICSPLINE quaternion Hermite rotation \
@@ -3635,7 +3928,11 @@ pub fn register(c: &mut Commands<Session>) {
              point and line primitives are reported and left out. Lengths come in as centimetres and the file's Y up \
              becomes the scene's up axis (-upAxis says otherwise); camera and light orientation follows the same axis \
              change. Skipped scenes/nodes, unsupported or invalid camera and light properties and missing references \
-             are reported deterministically, as are unsupported or lossy material mappings. Returns the top nodes made.",
+             are reported deterministically, as are unsupported or lossy material mappings. extensionsUsed and \
+             extensionsRequired are validated: supported extensions are accepted, optional unsupported extensions \
+             warn and are ignored, and unsupported required extensions (including KHR_draco_mesh_compression, \
+             EXT_meshopt_compression and KHR_texture_basisu, which are not decoded) fail with actionable errors. \
+             Returns the top nodes made.",
             |s, a| {
                 let Some(path) = a.pos_str(0).map(str::to_string) else { fail!("importGltf: path required") };
                 let up = match a.get("upAxis").and_then(serde_json::Value::as_str).unwrap_or("y").to_ascii_lowercase().as_str() {
