@@ -3477,7 +3477,7 @@ bool MainWindow::eventFilter(QObject* o, QEvent* e) {
             if (!rel.isEmpty()) run_command(rel);
     }
     if (e->type() == QEvent::KeyPress || e->type() == QEvent::KeyRelease) {
-        // The hotbox also works in floating editors. Other shortcuts belong to the main window.
+        // Floating editors share the hotbox. Render Settings also shares scene history.
         QWidget* w = qobject_cast<QWidget*>(o);
         if (!w) return QMainWindow::eventFilter(o, e);
         auto* k = static_cast<QKeyEvent*>(e);
@@ -3490,6 +3490,16 @@ bool MainWindow::eventFilter(QObject* o, QEvent* e) {
         }
         // Enter in a panel's number field hands the keyboard back.
         if (e->type() == QEvent::KeyRelease && (k->key() == Qt::Key_Return || k->key() == Qt::Key_Enter) && qobject_cast<QAbstractSpinBox*>(focus)) focus->clearFocus();
+        // A committed attribute or render setting belongs to scene history. Let the editor handle
+        // unfinished text first, and only pass the configured undo and redo shortcuts through.
+        if (e->type() == QEvent::KeyPress && o == focus && (k->modifiers() & Qt::ControlModifier)) {
+            auto* edit = qobject_cast<QLineEdit*>(focus);
+            const bool attribute = edit && edit->objectName() == "aeField" && edit->property("plugKey").isValid();
+            const bool render = w->window()->objectName() == "renderSettingsWindow";
+            if (render && qobject_cast<QAbstractSpinBox*>(focus)) edit = focus->findChild<QLineEdit*>();
+            const bool local = edit && (edit->isUndoAvailable() || (edit->isRedoAvailable() && k->matches(QKeySequence::Redo)));
+            if ((attribute || render) && !local && hotkey(k, true, HotkeyScope::History)) return true;
+        }
         // A number field has no use for a plain letter: it goes to the hotkeys.
         bool letter_in_number = qobject_cast<QAbstractSpinBox*>(focus) && k->key() >= Qt::Key_A && k->key() <= Qt::Key_Z && !(k->modifiers() & (Qt::ControlModifier | Qt::AltModifier));
         if (typing_widget(focus) && !letter_in_number) return QMainWindow::eventFilter(o, e);
@@ -3516,7 +3526,7 @@ bool MainWindow::eventFilter(QObject* o, QEvent* e) {
         }
         if (w->window() != this) {
             if ((!focus || o == focus) && w->window()->windowType() != Qt::Popup
-                && hotkey(k, e->type() == QEvent::KeyPress, true)) return true;
+                && hotkey(k, e->type() == QEvent::KeyPress, HotkeyScope::Hotbox)) return true;
             return QMainWindow::eventFilter(o, e);
         }
         // A key goes to the panel under the pointer, as the reference's hotkeys do (#112): the keyboard follows the

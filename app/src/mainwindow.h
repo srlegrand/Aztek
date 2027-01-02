@@ -182,7 +182,8 @@ private:
     /// True when the scene saved, or when it can be thrown away: asks if it has changes. False: stay where you are.
     bool save_scene(bool as);
     bool no_prompts_ = false;
-    bool hotkey(QKeyEvent* k, bool press, bool only_hotbox = false);
+    enum class HotkeyScope { All, Hotbox, History };
+    bool hotkey(QKeyEvent* k, bool press, HotkeyScope scope = HotkeyScope::All);
     // runtime.cpp: named actions, the hotkey table and its editor.
     void build_runtime();
     void add_runtime(const QString& name, const QString& category, const QString& annotation, std::function<void()> fn);
