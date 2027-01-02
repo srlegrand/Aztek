@@ -104,8 +104,9 @@ impl Writer<'_> {
             counts[kind as usize] += 1;
             let node = g.path(p.node);
             let attr = member_attr(g, p);
+            let plug_attr = if p.element >= 0 { format!("{attr}[{}]", p.element) } else { attr.clone() };
             let alias_node = node.rsplit('|').next().unwrap_or(&node).replace(':', "_");
-            members.push(Member { plug: format!("{node}.{attr}"), alias_node, attr, kind, short, long, index: counts[kind as usize], value: units::to_user(kind_unit(kind), value) });
+            members.push(Member { plug: format!("{node}.{plug_attr}"), alias_node, attr, kind, short, long, index: counts[kind as usize], value: units::to_user(kind_unit(kind), value) });
         }
         let n = members.len();
         let (caching, node_state, hidden_in_outliner, override_enabled, match_node, offset_node) = {

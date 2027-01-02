@@ -23,10 +23,15 @@
 //! deltas when a target came from glTF, otherwise computed relative to the base normals and tangents from the deformed
 //! target shape. Targets follow the blend shapes' history order and each blend shape's target index order. In-betweens
 //! are left out and noted for each target that has them. `-animation` samples every exported node's translate, rotate
-//! and scale and every morph weight once a frame over `-startTime` to `-endTime`, writing the channels that change.
-//! `-materials`, `-skins` and `-blendShapes` off leave those out. Not written: cameras, lights and non-mesh shapes, with
-//! empty transforms left out; omitted features, unsupported material extensions and lossy material channel mappings
-//! are reported once each in the result's `notes`.
+//! and scale and every morph weight once a frame with LINEAR samplers, writing the channels that change: scheduled
+//! character clips on the exported objects (including disabled takes) become one named glTF animation each over each
+//! clip's range (cycles and scale included), while a scene without such clips samples `-startTime` to `-endTime` as
+//! "Take 001". Source curve
+//! interpolation and STEP/CUBICSPLINE keys are evaluated through the scene and resampled once a frame; explicit
+//! `-startTime`/`-endTime` also clips clip export to that range. `-materials`, `-skins` and `-blendShapes` off leave
+//! those out. Not written: cameras, lights and non-mesh shapes, with empty transforms left out; omitted features,
+//! unsupported material extensions and lossy material channel mappings are reported once each in the result's
+//! `notes`.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -61,11 +66,13 @@ pub struct Options {
     pub separate_buffer: bool,
     /// The first and last frame to sample, when animation goes out.
     pub animation: Option<(f64, f64)>,
+    /// Whether -startTime or -endTime was given: then clips are clipped to that range too.
+    pub animation_range_explicit: bool,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options { up_z: false, materials: true, skins: true, blend_shapes: true, separate_buffer: false, animation: None }
+        Options { up_z: false, materials: true, skins: true, blend_shapes: true, separate_buffer: false, animation: None, animation_range_explicit: false }
     }
 }
 
@@ -1815,64 +1822,85 @@ fn node(doc: &mut Doc, s: &mut Session, id: NodeId, top: bool, out_dir: &Path, e
     index
 }
 
-/// A node's translation, rotation and scale as the file has them, from its matrix in the scene.
-fn trs(doc: &Doc, m: DMat4) -> (DVec3, DQuat, DVec3) {
-    let (scale, rotation, translation) = doc.matrix(m).to_scale_rotation_translation();
-    (translation, rotation.normalize(), scale)
+/// Frames from start to end inclusive, stepping one frame and keeping a fractional end.
+fn animation_frames(start: f64, end: f64) -> Vec<f64> {
+    if !start.is_finite() || !end.is_finite() || end < start - 1e-9 {
+        return Vec::new();
+    }
+    let mut f = Vec::new();
+    let mut t = start;
+    while t < end - 1e-9 {
+        f.push(t);
+        t += 1.0;
+    }
+    f.push(end);
+    f
 }
 
-/// Samples each exported node and morph weight once a frame from `start` to `end`, and writes the channels that change
-/// as one animation.
-fn write_animation(doc: &mut Doc, g: &mut Graph, start: f64, end: f64) {
+struct AnimSamples {
+    t: Vec<Vec<DVec3>>,
+    r: Vec<Vec<DQuat>>,
+    s: Vec<Vec<DVec3>>,
+    w: Vec<Vec<f64>>,
+}
+
+fn sample_animation(
+    basis: DMat4,
+    g: &mut Graph,
+    nodes: &[(NodeId, usize, bool)],
+    morphed: &[(usize, Vec<MorphWeight>)],
+    frames: &[f64],
+) -> AnimSamples {
     let fps = crate::anim::fps();
-    let frames: Vec<f64> = {
-        let mut f = Vec::new();
-        let mut t = start;
-        while t <= end + 1e-9 {
-            f.push(t);
-            t += 1.0;
-        }
-        f
+    let mut out = AnimSamples {
+        t: vec![Vec::new(); nodes.len()],
+        r: vec![Vec::new(); nodes.len()],
+        s: vec![Vec::new(); nodes.len()],
+        w: vec![Vec::new(); morphed.len()],
     };
-    if frames.len() < 2 {
-        return;
-    }
-    let nodes: Vec<(NodeId, usize, bool)> = {
-        let mut v: Vec<(NodeId, usize, bool)> = doc.node_of.iter().map(|(&id, &i)| (id, i, doc.tops.contains(&id))).collect();
-        v.sort_by_key(|x| x.1);
-        v
-    };
-    let morphed = doc.morphed.clone();
-    let mut t_samples: Vec<Vec<DVec3>> = vec![Vec::new(); nodes.len()];
-    let mut r_samples: Vec<Vec<DQuat>> = vec![Vec::new(); nodes.len()];
-    let mut s_samples: Vec<Vec<DVec3>> = vec![Vec::new(); nodes.len()];
-    let mut w_samples: Vec<Vec<f64>> = vec![Vec::new(); morphed.len()];
-    for &f in &frames {
+    for &f in frames {
         g.at_time(f / fps, |g| {
             g.evaluate();
             for (k, &(id, _, top)) in nodes.iter().enumerate() {
                 let Some(n) = g.node(id) else { continue };
                 let m = n.matrix(if top { Transform::WORLD_MATRIX } else { Transform::MATRIX });
-                let (t, mut r, sc) = trs(doc, m);
+                let mut scene = basis * m * basis.inverse();
+                scene.w_axis = (scene.w_axis.truncate() * SCALE).extend(1.0);
+                let (scale, rotation, translation) = scene.to_scale_rotation_translation();
+                let mut r = rotation.normalize();
                 // The short way round from the last sample, so the reader doesn't spin.
-                if let Some(prev) = r_samples[k].last() {
+                if let Some(prev) = out.r[k].last() {
                     if prev.dot(r) < 0.0 {
                         r = -r;
                     }
                 }
-                t_samples[k].push(t);
-                r_samples[k].push(r);
-                s_samples[k].push(sc);
+                out.t[k].push(translation);
+                out.r[k].push(r);
+                out.s[k].push(scale);
             }
             for (k, (_, ws)) in morphed.iter().enumerate() {
                 for w in ws {
                     let envelope = g.node(w.blend).map_or(1.0, |x| x.data().float(crate::deform::ENVELOPE));
                     let v = g.value(&crate::plug::PlugRef::element(w.blend, crate::deform_blend::WEIGHT as i32, w.index)).ok().and_then(|v| v.scalar()).unwrap_or(0.0);
-                    w_samples[k].push(v * envelope);
+                    out.w[k].push(v * envelope);
                 }
             }
         });
     }
+    out
+}
+
+/// Writes one sampled take's changing channels; false when nothing changed.
+fn push_sampled_animation(
+    doc: &mut Doc,
+    nodes: &[(NodeId, usize, bool)],
+    morphed: &[(usize, Vec<MorphWeight>)],
+    samples: &AnimSamples,
+    frames: &[f64],
+    start: f64,
+    name: &str,
+) -> bool {
+    let fps = crate::anim::fps();
     let times: Vec<f32> = frames.iter().map(|f| ((f - start) / fps) as f32).collect();
     let mut samplers = Vec::new();
     let mut channels = Vec::new();
@@ -1885,26 +1913,107 @@ fn write_animation(doc: &mut Doc, g: &mut Graph, start: f64, end: f64) {
     };
     let varies3 = |v: &[DVec3]| v.iter().any(|x| (*x - v[0]).length() > 1e-7);
     for (k, &(_, index, _)) in nodes.iter().enumerate() {
-        if varies3(&t_samples[k]) {
-            add(doc, index, "translation", t_samples[k].iter().flat_map(|v| v.as_vec3().to_array()).collect(), "VEC3", 3);
+        if samples.t[k].is_empty() {
+            continue;
         }
-        if r_samples[k].iter().any(|q| q.dot(r_samples[k][0]).abs() < 1.0 - 1e-9) {
-            add(doc, index, "rotation", r_samples[k].iter().flat_map(|q| q.as_quat().to_array()).collect(), "VEC4", 4);
+        if varies3(&samples.t[k]) {
+            add(doc, index, "translation", samples.t[k].iter().flat_map(|v| v.as_vec3().to_array()).collect(), "VEC3", 3);
         }
-        if varies3(&s_samples[k]) {
-            add(doc, index, "scale", s_samples[k].iter().flat_map(|v| v.as_vec3().to_array()).collect(), "VEC3", 3);
+        if samples.r[k].iter().any(|q| q.dot(samples.r[k][0]).abs() < 1.0 - 1e-9) {
+            add(doc, index, "rotation", samples.r[k].iter().flat_map(|q| q.as_quat().to_array()).collect(), "VEC4", 4);
+        }
+        if varies3(&samples.s[k]) {
+            add(doc, index, "scale", samples.s[k].iter().flat_map(|v| v.as_vec3().to_array()).collect(), "VEC3", 3);
         }
     }
     for (k, (index, ws)) in morphed.iter().enumerate() {
         let n = ws.len();
-        let first = &w_samples[k][..n];
-        if w_samples[k].chunks(n).any(|c| c.iter().zip(first).any(|(a, b)| (a - b).abs() > 1e-7)) {
-            add(doc, *index, "weights", w_samples[k].iter().map(|&x| x as f32).collect(), "SCALAR", 1);
+        if n == 0 || samples.w[k].len() < n {
+            continue;
+        }
+        let first = &samples.w[k][..n];
+        if samples.w[k].chunks(n).any(|c| c.iter().zip(first).any(|(a, b)| (a - b).abs() > 1e-7)) {
+            add(doc, *index, "weights", samples.w[k].iter().map(|&x| x as f32).collect(), "SCALAR", 1);
         }
     }
-    if !channels.is_empty() {
-        doc.animations.push(json!({"name": "Take 001", "samplers": samplers, "channels": channels}));
+    if channels.is_empty() {
+        return false;
     }
+    doc.animations.push(json!({"name": name, "samplers": samplers, "channels": channels}));
+    true
+}
+
+/// Samples each exported node and morph weight once a frame from `start` to `end`. Character clips on the exported
+/// nodes go out as one named animation each; otherwise the timeline goes out as one "Take 001" animation.
+fn write_animation(doc: &mut Doc, g: &mut Graph, start: f64, end: f64, explicit_range: bool) {
+    let nodes: Vec<(NodeId, usize, bool)> = {
+        let mut v: Vec<(NodeId, usize, bool)> = doc.node_of.iter().map(|(&id, &i)| (id, i, doc.tops.contains(&id))).collect();
+        v.sort_by_key(|x| x.1);
+        v
+    };
+    let morphed = doc.morphed.clone();
+    let basis = doc.basis;
+    let exported_nodes: HashSet<NodeId> = doc.node_of.keys().copied().collect();
+    let morph_blends: HashSet<NodeId> = morphed.iter().flat_map(|(_, ws)| ws.iter().map(|w| w.blend)).collect();
+    let clips = crate::characters::scheduled_clips(g);
+    let mut characters: Vec<NodeId> = Vec::new();
+    for clip in &clips {
+        if !characters.contains(&clip.character) {
+            characters.push(clip.character);
+        }
+    }
+    let mut relevant_any = false;
+    for c in characters {
+        let entries = crate::characters::member_entries(g, c);
+        let relevant: HashSet<i32> = entries
+            .iter()
+            .filter(|(_, p)| exported_nodes.contains(&p.node) || (morph_blends.contains(&p.node) && p.element >= 0))
+            .map(|(element, _)| *element)
+            .collect();
+        if relevant.is_empty() {
+            continue;
+        }
+        relevant_any = true;
+        let character_clips: Vec<_> = clips.iter().filter(|x| x.character == c).collect();
+        for clip in character_clips {
+            let label = if clip.name.is_empty() { "clip".to_string() } else { clip.name.clone() };
+            if clip.members.is_empty() {
+                doc.note(format!("clip {label}: has no curves, left out"));
+                continue;
+            }
+            if !clip.members.iter().any(|m| relevant.contains(m)) {
+                doc.note(format!("clip {label}: drives no exported channels, left out"));
+                continue;
+            }
+            let (mut lo, mut hi) = (clip.start, clip.end);
+            if explicit_range {
+                lo = lo.max(start);
+                hi = hi.min(end);
+            }
+            if !lo.is_finite() || !hi.is_finite() || hi < lo - 1e-9 {
+                doc.note(format!("clip {label}: has no frames in the requested range, left out"));
+                continue;
+            }
+            let frames = animation_frames(lo, hi);
+            if frames.len() < 2 {
+                doc.note(format!("clip {label}: has no frame range, left out"));
+                continue;
+            }
+            let samples = crate::characters::with_only_clip(g, c, clip.index, |g| sample_animation(basis, g, &nodes, &morphed, &frames));
+            if !push_sampled_animation(doc, &nodes, &morphed, &samples, &frames, lo, &clip.name) {
+                doc.note(format!("clip {label}: no channels change, left out"));
+            }
+        }
+    }
+    if relevant_any {
+        return;
+    }
+    let frames = animation_frames(start, end);
+    if frames.len() < 2 {
+        return;
+    }
+    let samples = sample_animation(basis, g, &nodes, &morphed, &frames);
+    push_sampled_animation(doc, &nodes, &morphed, &samples, &frames, start, "Take 001");
 }
 
 /// The joints the skins under these objects use, each with everything above it.
@@ -2062,7 +2171,7 @@ pub fn export(s: &mut Session, path: &str, objects: &[NodeId], opts: &Options) -
     }
     write_skins(&mut doc, &s.graph);
     if let Some((a, b)) = opts.animation {
-        write_animation(&mut doc, &mut s.graph, a, b);
+        write_animation(&mut doc, &mut s.graph, a, b, opts.animation_range_explicit);
     }
     if up_z {
         doc.note("written Z up: the format is Y up, and a reader that follows it will turn the scene");
@@ -2149,9 +2258,12 @@ pub fn register(c: &mut Commands<Session>) {
              in metres. Stored tangents are kept when valid and generated from the first UV set otherwise. The file is Y \
              up, as the format is: a Z-up scene is converted, with no node added to carry the turn. -upAxis z writes Z up \
              instead. -separateBuffer writes a .gltf buffer as a sibling .bin. -animation samples transforms and morph \
-             weights once a frame over -startTime to -endTime. -materials, -skins and -blendShapes false leave those out. \
-             Cameras and lights are not written. -all exports every top-level object. Lossy or unsupported material \
-             mappings are listed in the result notes.",
+             weights once a frame with LINEAR samplers: character clips on the exported objects become named animations \
+             over their clip ranges (cycles and scale included, resampled from the scene curves), otherwise the timeline \
+             is sampled over -startTime to -endTime as Take 001; explicit -startTime/-endTime also clip clip animations. \
+             -materials, -skins and -blendShapes false leave those out. Cameras and lights are not written. -all exports \
+             every top-level object. Lossy or unsupported material mappings and empty or unsupported clips are listed in \
+             the result notes.",
             |s, a| {
                 let Some(path) = a.pos_str(0).map(str::to_string) else { fail!("exportGltf: path required") };
                 let mut ids = Vec::new();
@@ -2182,7 +2294,8 @@ pub fn register(c: &mut Commands<Session>) {
                     let r = crate::anim::range();
                     (a.get("startTime").and_then(|v| v.as_f64()).unwrap_or(r.min), a.get("endTime").and_then(|v| v.as_f64()).unwrap_or(r.max))
                 });
-                let opts = Options { up_z: up == "z", materials: on("materials"), skins: on("skins"), blend_shapes: on("blendShapes"), separate_buffer: a.bool("separateBuffer"), animation };
+                let animation_range_explicit = a.get("startTime").is_some_and(|v| !v.is_null()) || a.get("endTime").is_some_and(|v| !v.is_null());
+                let opts = Options { up_z: up == "z", materials: on("materials"), skins: on("skins"), blend_shapes: on("blendShapes"), separate_buffer: a.bool("separateBuffer"), animation, animation_range_explicit };
                 export(s, &path, &ids, &opts)
             },
         )

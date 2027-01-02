@@ -83,7 +83,7 @@ fn manifest_fixtures_have_the_expected_import_and_export_outcomes() {
             other => panic!("{file}: unknown import outcome {other}"),
         }
     }
-    assert_eq!(seen.len(), 47, "the corpus has all forty-seven fixtures");
+    assert_eq!(seen.len(), 55, "the corpus has all fifty-five fixtures");
 }
 
 #[test]
@@ -1434,5 +1434,150 @@ fn required_supported_material_extensions_are_accepted() {
     assert_eq!(strings(&made), ["unlit_triangle"]);
     assert!(import_warnings(&c).is_empty(), "{:?}", import_warnings(&c));
     assert_eq!(c.mel("nodeType unlit_mat"), json!("surfaceShader"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn sample_plug(c: &mut Core, frame: f64, plug: &str) -> f64 {
+    let v = c.mel_checked(&format!("currentTime {frame}; getAttr {plug};")).unwrap_or_else(|e| panic!("{plug} at {frame}: {e}"));
+    match v {
+        Value::Number(n) => n.as_f64().unwrap(),
+        Value::Array(a) => a.first().and_then(Value::as_f64).unwrap_or_else(|| panic!("{plug}: {a:?}")),
+        other => panic!("{plug}: {other:?}"),
+    }
+}
+
+fn clips_of(c: &mut Core) -> Vec<String> {
+    let chars = strings(&c.mel_checked("ls -type character;").unwrap());
+    assert_eq!(chars.len(), 1, "one imported animation character: {chars:?}");
+    strings(&c.mel_checked(&format!("clip -q -allClips {};", chars[0])).unwrap())
+}
+
+#[test]
+fn gltf_animation_imports_trs_interpolation_morphs_and_multiple_takes() {
+    let _guard = warning_lock();
+    let mut c = Core::new();
+    c.mel_checked("file -f -new;").unwrap();
+    c.log.clear();
+    assert_eq!(import_fixture(&mut c, "animation_trs_linear.gltf"), ["trs_node"]);
+    assert!(import_warnings(&c).is_empty(), "{:?}", import_warnings(&c));
+    assert_eq!(clips_of(&mut c), ["MoveSpin"]);
+    assert_eq!(sample_plug(&mut c, 0.0, "trs_node.tx"), 0.0);
+    assert_eq!(sample_plug(&mut c, 12.0, "trs_node.tx"), 100.0);
+    assert_eq!(sample_plug(&mut c, 24.0, "trs_node.tx"), 200.0);
+    assert_eq!(sample_plug(&mut c, 12.0, "trs_node.sx"), 1.5);
+    assert_eq!(sample_plug(&mut c, 24.0, "trs_node.sx"), 2.0);
+    assert_eq!(sample_plug(&mut c, 12.0, "trs_node.rx"), 45.0, "linear rotation slerps to half the turn");
+
+    c.mel_checked("file -f -new;").unwrap();
+    c.log.clear();
+    assert_eq!(import_fixture(&mut c, "animation_interpolation_modes.gltf"), ["interp_node"]);
+    assert!(import_warnings(&c).is_empty(), "{:?}", import_warnings(&c));
+    assert_eq!(clips_of(&mut c), ["Interp", "CubicSpin"]);
+    assert_eq!(sample_plug(&mut c, 12.0, "interp_node.tx"), 0.0, "STEP holds the first key");
+    assert_eq!(sample_plug(&mut c, 24.0, "interp_node.tx"), 300.0);
+    assert!((sample_plug(&mut c, 12.0, "interp_node.sx") - 2.125).abs() < 1e-4, "CUBICSPLINE Hermite midpoint");
+    assert!((sample_plug(&mut c, 24.0, "interp_node.sx") - 3.0).abs() < 1e-4);
+    let rot_at = |c: &mut Core, frame: f64| {
+        c.mel_checked(&format!("currentTime {frame};")).unwrap();
+        c.s.graph.evaluate();
+        let id = c.s.graph.find("interp_node").unwrap().unwrap();
+        let m = c.s.graph.node(id).unwrap().matrix(aztek_scene::transform::Transform::MATRIX);
+        let (_, q, _) = m.to_scale_rotation_translation();
+        q.normalize()
+    };
+    let half = rot_at(&mut c, 12.0);
+    let want_half = glam::DQuat::from_axis_angle(glam::DVec3::new(1.0, 0.0, 1.0).normalize(), std::f64::consts::FRAC_PI_4);
+    assert!(half.dot(want_half).abs() > 0.9999, "slerped rotation {half:?} against {want_half:?}");
+    let end = rot_at(&mut c, 24.0);
+    let want_end = glam::DQuat::from_axis_angle(glam::DVec3::new(1.0, 0.0, 1.0).normalize(), std::f64::consts::FRAC_PI_2);
+    assert!(end.dot(want_end).abs() > 0.9999, "rotation end {end:?} against {want_end:?}");
+    let chars = strings(&c.mel_checked("ls -type character;").unwrap());
+    c.mel_checked(&format!("clipSchedule -e -n Interp -en false {}; clipSchedule -e -n CubicSpin -en true {};", chars[0], chars[0])).unwrap();
+    let cubic = rot_at(&mut c, 12.0);
+    let s = 0.7071067811865476;
+    let want_cubic = glam::DQuat::from_xyzw(0.0, 0.0, 0.125 + 0.5 * s, 0.5 + 0.5 * s).normalize();
+    assert!(cubic.dot(want_cubic).abs() > 0.9999, "CUBICSPLINE rotation {cubic:?} against {want_cubic:?}");
+
+    c.mel_checked("file -f -new;").unwrap();
+    c.log.clear();
+    assert_eq!(import_fixture(&mut c, "animation_morph_weights.gltf"), ["morph_node"]);
+    assert!(import_warnings(&c).is_empty(), "{:?}", import_warnings(&c));
+    assert_eq!(clips_of(&mut c), ["Pulse", "CubicPulse"]);
+    let bs = strings(&c.mel_checked("ls -type blendShape;").unwrap());
+    assert_eq!(bs.len(), 1, "{bs:?}");
+    let bs_path = bs[0].clone();
+    assert!((sample_plug(&mut c, 0.0, &format!("{bs_path}.smile"))).abs() < 1e-6);
+    assert!((sample_plug(&mut c, 12.0, &format!("{bs_path}.smile")) - 1.0).abs() < 1e-6);
+    assert!((sample_plug(&mut c, 24.0, &format!("{bs_path}.smile")) - 0.25).abs() < 1e-6);
+    let chars = strings(&c.mel_checked("ls -type character;").unwrap());
+    c.mel_checked(&format!("clipSchedule -e -n Pulse -en false {}; clipSchedule -e -n CubicPulse -en true {};", chars[0], chars[0])).unwrap();
+    assert!((sample_plug(&mut c, 0.0, &format!("{bs_path}.smile"))).abs() < 1e-6);
+    assert!((sample_plug(&mut c, 12.0, &format!("{bs_path}.smile")) - 0.625).abs() < 1e-5, "CUBICSPLINE weights midpoint");
+    assert!((sample_plug(&mut c, 24.0, &format!("{bs_path}.smile")) - 1.0).abs() < 1e-5);
+
+    c.mel_checked("file -f -new;").unwrap();
+    c.log.clear();
+    assert_eq!(import_fixture(&mut c, "animation_multiple_takes.gltf"), ["takes_node"]);
+    assert!(import_warnings(&c).is_empty(), "{:?}", import_warnings(&c));
+    assert_eq!(clips_of(&mut c), ["Walk", "Run", "Take 003"]);
+    let chars = strings(&c.mel_checked("ls -type character;").unwrap());
+    let ch = chars[0].clone();
+    assert_eq!(c.mel_checked(&format!("clipSchedule -q -en -n Walk {ch};")).unwrap(), json!(true));
+    assert_eq!(c.mel_checked(&format!("clipSchedule -q -en -n Run {ch};")).unwrap(), json!(false));
+    assert_eq!(c.mel_checked(&format!("clipSchedule -q -en -n \"Take 003\" {ch};")).unwrap(), json!(false));
+    assert_eq!(sample_plug(&mut c, 0.0, "takes_node.tx"), 0.0);
+    assert_eq!(sample_plug(&mut c, 6.0, "takes_node.tx"), 50.0);
+    assert_eq!(sample_plug(&mut c, 12.0, "takes_node.tx"), 100.0);
+    c.mel_checked(&format!("clipSchedule -e -n Walk -en false {ch}; clipSchedule -e -n Run -en true {ch};")).unwrap();
+    assert_eq!(sample_plug(&mut c, 6.0, "takes_node.tx"), 200.0);
+    assert_eq!(sample_plug(&mut c, 24.0, "takes_node.tx"), 600.0);
+    assert_eq!(sample_plug(&mut c, 24.0, "takes_node.sx"), 2.0);
+    assert_eq!(c.mel_checked("playbackOptions -q -minTime;").unwrap().as_f64().unwrap(), 0.0);
+    assert_eq!(c.mel_checked("playbackOptions -q -maxTime;").unwrap().as_f64().unwrap(), 24.0);
+
+    c.mel_checked("file -f -new;").unwrap();
+    c.log.clear();
+    assert_eq!(import_fixture(&mut c, "animation_range.gltf"), ["range_node"]);
+    assert_eq!(clips_of(&mut c), ["Late"]);
+    assert_eq!(c.mel_checked("playbackOptions -q -minTime;").unwrap().as_f64().unwrap(), 12.0);
+    assert_eq!(c.mel_checked("playbackOptions -q -maxTime;").unwrap().as_f64().unwrap(), 36.0);
+    assert!((sample_plug(&mut c, 12.0, "range_node.tx")).abs() < 1e-6);
+    assert!((sample_plug(&mut c, 24.0, "range_node.tx") - 200.0).abs() < 1e-4);
+    assert!((sample_plug(&mut c, 36.0, "range_node.tx") - 400.0).abs() < 1e-4);
+
+    c.mel_checked("file -f -new;").unwrap();
+    c.log.clear();
+    assert_eq!(import_fixture(&mut c, "ignored_skin_animation.gltf"), ["skinned_triangle", "root_joint"]);
+    assert!(import_warnings(&c).is_empty(), "{:?}", import_warnings(&c));
+    assert_eq!(clips_of(&mut c), ["move_joint"]);
+    assert!((sample_plug(&mut c, 0.0, "root_joint.ty")).abs() < 1e-6);
+    assert!((sample_plug(&mut c, 24.0, "root_joint.ty") - 100.0).abs() < 1e-4, "joint translation animates in scene units");
+    assert_eq!(strings(&c.mel_checked("ls -type skinCluster;").unwrap()).len(), 1);
+
+    c.mel_checked("file -f -new;").unwrap();
+    c.log.clear();
+    assert_eq!(import_fixture(&mut c, "animation_missing_targets.gltf"), ["plain_node", "morph_node"]);
+    assert_eq!(import_warnings(&c).len(), 4, "both bad weight takes diagnosed");
+    assert_eq!(strings(&c.mel_checked("ls -type character;").unwrap()).len(), 0, "no clip made for invalid takes");
+}
+
+#[test]
+fn imported_animation_clips_survive_scene_save_and_load() {
+    let _guard = warning_lock();
+    let dir = std::env::temp_dir().join(format!("aztek_gltf_anim_save_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("morph_anim.ma");
+    let mut c = Core::new();
+    c.log.clear();
+    assert_eq!(import_fixture(&mut c, "animation_morph_weights.gltf"), ["morph_node"]);
+    let bs = strings(&c.mel_checked("ls -type blendShape;").unwrap())[0].clone();
+    assert!((sample_plug(&mut c, 12.0, &format!("{bs}.smile")) - 1.0).abs() < 1e-6);
+    c.mel_checked(&format!("file -rename {}; file -save;", support::mel_path(&path))).unwrap();
+    c.mel_checked("file -f -new;").unwrap();
+    c.mel_checked(&format!("file -open {};", support::mel_path(&path))).unwrap();
+    assert_eq!(clips_of(&mut c), ["Pulse", "CubicPulse"]);
+    let bs = strings(&c.mel_checked("ls -type blendShape;").unwrap())[0].clone();
+    assert!((sample_plug(&mut c, 12.0, &format!("{bs}.smile")) - 1.0).abs() < 1e-5);
+    assert!((sample_plug(&mut c, 24.0, &format!("{bs}.smile")) - 0.25).abs() < 1e-5);
     let _ = std::fs::remove_dir_all(&dir);
 }

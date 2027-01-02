@@ -17,9 +17,15 @@
 //! URIs and `.glb` bufferViews are decoded as PNG or JPEG and cached as image files, with samplers and textures shared
 //! across material channels. The file is metres and Y up: lengths come in as centimetres, and into a Z-up scene
 //! everything changes basis, so nothing carries a turn the file did not have. Nodes a skin names come in as joints.
-//! Not read: animation, cameras, lights, `KHR_mesh_quantization`, point and line primitives, and unsupported material
-//! extensions or channels. Features the importer leaves out or maps lossily are logged as warnings, once each and in a
-//! fixed order.
+//! Animations read channels targeting node translation, rotation, scale and morph weights with STEP, LINEAR and
+//! CUBICSPLINE interpolation. Times convert from seconds to frames at the scene rate, each animation becomes a named
+//! source clip and scheduled take on a generated character, the first take is enabled and later takes are disabled on
+//! their own tracks, and the playback range spans the imported takes. Translation, scale and weights keep their keys
+//! and tangents; rotation LINEAR slerps and CUBICSPLINE evaluates the quaternion Hermite spline, sampled at key and
+//! frame times into Euler clip curves. Invalid samplers, channels, targets, times and counts are diagnosed
+//! deterministically. Not read: cameras, lights, `KHR_mesh_quantization`, point and line primitives, and unsupported
+//! material extensions or channels. Features the importer leaves out or maps lossily are logged as warnings, once each
+//! and in a fixed order.
 //!
 //! A required extension fails the import unless it is one this importer applies (`KHR_texture_transform` and the
 //! supported `KHR_materials_*` extensions).
@@ -29,12 +35,13 @@ use std::io::Cursor;
 use std::path::{Path, PathBuf};
 
 use aztek_ops::{fail, CmdResult, CommandDef, Commands};
-use glam::{DMat4, DQuat, DVec3};
+use glam::{DMat3, DMat4, DQuat, DVec3};
 use serde_json::Value;
 
+use crate::anim::{Key, Keys, Tangent};
 use crate::import_build::{
-    build_all, Extras, Hardness, ImpBlend, ImpCustom, ImpCustomValue, ImpMaterial, ImpMesh, ImpMorphData, ImpMorphTarget,
-    ImpNode, ImpSkin, ImpTexture, ImpTextureNode, TexUse,
+    build_all, clean_name, Extras, Hardness, ImpBlend, ImpCustom, ImpCustomValue, ImpMaterial, ImpMesh, ImpMorphData,
+    ImpMorphTarget, ImpNode, ImpSkin, ImpTexture, ImpTextureNode, TexUse,
 };
 use crate::session::Session;
 
@@ -1831,6 +1838,530 @@ impl File {
     }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum AnimInterp {
+    Step,
+    Linear,
+    Cubic,
+}
+
+#[derive(Clone, Copy)]
+enum AnimTarget {
+    Translate { node: usize, axis: usize },
+    Rotate { node: usize, axis: usize },
+    Scale { node: usize, axis: usize },
+    Weight { node: usize, target: usize },
+}
+
+struct ParsedTake {
+    name: String,
+    start: f64,
+    end: f64,
+    curves: Vec<(AnimTarget, Keys)>,
+}
+
+struct ParsedSampler {
+    times_sec: Vec<f64>,
+    interp: AnimInterp,
+    output: usize,
+}
+
+fn sec_to_frame(sec: f64, fps: f64) -> f64 {
+    let frame = sec * fps;
+    let r = frame.round();
+    if (frame - r).abs() < 1e-9 {
+        r
+    } else {
+        frame
+    }
+}
+
+fn anim_accessor_ok(accessor: &Value, ty: &str) -> bool {
+    accessor["type"].as_str() == Some(ty)
+        && accessor["componentType"].as_u64() == Some(5126)
+        && !accessor["normalized"].as_bool().unwrap_or(false)
+}
+
+fn parse_animation_sampler(file: &File, value: &Value, si: usize, label: &str, notes: &mut Notes) -> Option<ParsedSampler> {
+    let label = format!("{label} sampler {si}");
+    if !value.is_object() {
+        notes.add(format!("{label}: is not an object, sampler left out"));
+        return None;
+    }
+    let interp = match value.get("interpolation") {
+        None | Some(Value::Null) => AnimInterp::Linear,
+        Some(Value::String(s)) => match s.as_str() {
+            "STEP" => AnimInterp::Step,
+            "LINEAR" => AnimInterp::Linear,
+            "CUBICSPLINE" => AnimInterp::Cubic,
+            other => {
+                notes.add(format!("{label}: unsupported interpolation {other}, sampler left out"));
+                return None;
+            }
+        },
+        Some(other) => {
+            notes.add(format!("{label}: interpolation is not a string ({other}), sampler left out"));
+            return None;
+        }
+    };
+    let Some(input) = value.get("input").filter(|v| !v.is_null()) else {
+        notes.add(format!("{label}: input accessor is missing, sampler left out"));
+        return None;
+    };
+    let Some(input_index) = input.as_u64() else {
+        notes.add(format!("{label}: input accessor is not an index, sampler left out"));
+        return None;
+    };
+    let Some(accessor) = file.doc["accessors"].get(input_index as usize) else {
+        notes.add(format!("{label}: input accessor {input_index} is not an accessor, sampler left out"));
+        return None;
+    };
+    if !anim_accessor_ok(accessor, "SCALAR") {
+        notes.add(format!("{label}: input accessor is not SCALAR float, sampler left out"));
+        return None;
+    }
+    let Some(rows) = file.rows(input) else {
+        notes.add(format!("{label}: input accessor could not be read, sampler left out"));
+        return None;
+    };
+    if rows.is_empty() {
+        notes.add(format!("{label}: input accessor has no times, sampler left out"));
+        return None;
+    }
+    let mut times_sec = Vec::with_capacity(rows.len());
+    for row in &rows {
+        let Some(t) = row.first().copied() else {
+            notes.add(format!("{label}: input accessor could not be read, sampler left out"));
+            return None;
+        };
+        if !t.is_finite() {
+            notes.add(format!("{label}: input times are not finite, sampler left out"));
+            return None;
+        }
+        times_sec.push(t);
+    }
+    if times_sec.iter().any(|&t| t < 0.0) {
+        notes.add(format!("{label}: input times are negative, sampler left out"));
+        return None;
+    }
+    if times_sec.windows(2).any(|w| w[1] <= w[0]) {
+        notes.add(format!("{label}: input times are not strictly increasing, sampler left out"));
+        return None;
+    }
+    let Some(output) = value.get("output").filter(|v| !v.is_null()) else {
+        notes.add(format!("{label}: output accessor is missing, sampler left out"));
+        return None;
+    };
+    let Some(output_index) = output.as_u64() else {
+        notes.add(format!("{label}: output accessor is not an index, sampler left out"));
+        return None;
+    };
+    if file.doc["accessors"].get(output_index as usize).is_none() {
+        notes.add(format!("{label}: output accessor {output_index} is not an accessor, sampler left out"));
+        return None;
+    }
+    Some(ParsedSampler { times_sec, interp, output: output_index as usize })
+}
+
+fn mesh_morph_target_count(doc: &Value, mesh_index: usize) -> usize {
+    let Some(primitives) = doc["meshes"].get(mesh_index).and_then(|m| m["primitives"].as_array()) else { return 0 };
+    primitives
+        .iter()
+        .map(|p| p.get("targets").and_then(Value::as_array).map_or(0, Vec::len))
+        .max()
+        .unwrap_or(0)
+}
+
+fn scene_euler(q: DQuat, basis: DMat3, reference: &mut DVec3) -> DVec3 {
+    if !q.is_finite() || q.length_squared() < 1e-24 {
+        return *reference;
+    }
+    let m = basis * DMat3::from_quat(q.normalize()) * basis.transpose();
+    let e = crate::transform::euler_near(&m, crate::transform::RotateOrder::Xyz, *reference);
+    *reference = e;
+    e
+}
+
+fn slerp_short(a: DQuat, mut b: DQuat, s: f64) -> DQuat {
+    if a.dot(b) < 0.0 {
+        b = -b;
+    }
+    let dot = a.dot(b).clamp(-1.0, 1.0);
+    if dot > 0.9995 {
+        let q = DQuat::from_xyzw(a.x + (b.x - a.x) * s, a.y + (b.y - a.y) * s, a.z + (b.z - a.z) * s, a.w + (b.w - a.w) * s);
+        return if q.length_squared() > 1e-24 { q.normalize() } else { a };
+    }
+    let theta = dot.acos();
+    let sin = theta.sin();
+    if sin.abs() < 1e-12 {
+        return a;
+    }
+    let w0 = ((1.0 - s) * theta).sin() / sin;
+    let w1 = (s * theta).sin() / sin;
+    let q = DQuat::from_xyzw(a.x * w0 + b.x * w1, a.y * w0 + b.y * w1, a.z * w0 + b.z * w1, a.w * w0 + b.w * w1);
+    if q.length_squared() > 1e-24 {
+        q.normalize()
+    } else {
+        a
+    }
+}
+
+fn eval_quat_linear(times: &[f64], quats: &[DQuat], t: f64) -> DQuat {
+    let i = times.partition_point(|x| *x <= t);
+    if i == 0 {
+        return quats[0];
+    }
+    if i >= times.len() {
+        return *quats.last().unwrap();
+    }
+    let (t0, t1) = (times[i - 1], times[i]);
+    let s = if (t1 - t0).abs() < 1e-12 { 0.0 } else { ((t - t0) / (t1 - t0)).clamp(0.0, 1.0) };
+    slerp_short(quats[i - 1], quats[i], s)
+}
+
+fn eval_quat_cubic(times: &[f64], values: &[[f64; 4]], ins: &[[f64; 4]], outs: &[[f64; 4]], t: f64) -> DQuat {
+    let i = times.partition_point(|x| *x <= t);
+    if i == 0 {
+        return DQuat::from_xyzw(values[0][0], values[0][1], values[0][2], values[0][3]).normalize();
+    }
+    if i >= times.len() {
+        let v = values[times.len() - 1];
+        return DQuat::from_xyzw(v[0], v[1], v[2], v[3]).normalize();
+    }
+    let (t0, t1) = (times[i - 1], times[i]);
+    let dt = t1 - t0;
+    if dt <= 1e-12 {
+        let v = values[i];
+        return DQuat::from_xyzw(v[0], v[1], v[2], v[3]).normalize();
+    }
+    let s = ((t - t0) / dt).clamp(0.0, 1.0);
+    let (s2, s3) = (s * s, s * s * s);
+    let h00 = 2.0 * s3 - 3.0 * s2 + 1.0;
+    let h10 = s3 - 2.0 * s2 + s;
+    let h01 = -2.0 * s3 + 3.0 * s2;
+    let h11 = s3 - s2;
+    let (v0, v1, out0, in1) = (values[i - 1], values[i], outs[i - 1], ins[i]);
+    let mut comp = [0.0f64; 4];
+    for c in 0..4 {
+        comp[c] = h00 * v0[c] + h10 * dt * out0[c] + h01 * v1[c] + h11 * dt * in1[c];
+    }
+    let q = DQuat::from_xyzw(comp[0], comp[1], comp[2], comp[3]);
+    if q.is_finite() && q.length_squared() > 1e-24 {
+        q.normalize()
+    } else {
+        let v = values[i];
+        DQuat::from_xyzw(v[0], v[1], v[2], v[3]).normalize()
+    }
+}
+
+fn sample_frames(times: &[f64]) -> Vec<f64> {
+    let (Some(&lo), Some(&hi)) = (times.first(), times.last()) else { return Vec::new() };
+    let mut out = times.to_vec();
+    if lo <= hi {
+        let mut f = lo.ceil();
+        while f <= hi + 1e-9 {
+            out.push(f);
+            f += 1.0;
+        }
+    }
+    out.sort_by(f64::total_cmp);
+    out.dedup_by(|a, b| (*a - *b).abs() < 1e-7);
+    out
+}
+
+fn vec3_keys(times: &[f64], values: &[[f64; 3]], interp: AnimInterp, ins: &[[f64; 3]], outs: &[[f64; 3]]) -> [Keys; 3] {
+    let mut out = [Keys::default(), Keys::default(), Keys::default()];
+    for (k, &t) in times.iter().enumerate() {
+        for axis in 0..3 {
+            let key = match interp {
+                AnimInterp::Step => Key::new(t, values[k][axis], Tangent::Step, Tangent::Step),
+                AnimInterp::Linear => Key::new(t, values[k][axis], Tangent::Linear, Tangent::Linear),
+                AnimInterp::Cubic => {
+                    let mut key = Key::new(t, values[k][axis], Tangent::Fixed, Tangent::Fixed);
+                    key.in_slope = ins[k][axis];
+                    key.out_slope = outs[k][axis];
+                    key
+                }
+            };
+            out[axis].keys.push(key);
+        }
+    }
+    out
+}
+
+fn parse_animations(file: &File, gltf_nodes: &[Value], basis: DMat4, local_mats: &[DMat4], fps: f64, notes: &mut Notes) -> Vec<ParsedTake> {
+    let doc = &file.doc;
+    let animations = doc["animations"].as_array().cloned().unwrap_or_default();
+    let basis3 = DMat3::from_mat4(basis);
+    let scale_to_scene = |v: DVec3| -> DVec3 {
+        let m = basis3 * DMat3::from_diagonal(v) * basis3.transpose();
+        DVec3::new(m.x_axis.x, m.y_axis.y, m.z_axis.z)
+    };
+    let tangent_to_scene = |v: DVec3, factor: f64| -> DVec3 {
+        let m = basis3 * DMat3::from_diagonal(v) * basis3.transpose();
+        DVec3::new(m.x_axis.x, m.y_axis.y, m.z_axis.z) * factor
+    };
+    let mut takes = Vec::new();
+    for (ai, anim) in animations.iter().enumerate() {
+        let raw_name = anim.get("name").and_then(Value::as_str).filter(|s| !s.trim().is_empty()).map(str::to_string);
+        let label = match &raw_name {
+            Some(n) => format!("animation {ai} ({n})"),
+            None => format!("animation {ai}"),
+        };
+        let name = raw_name.unwrap_or_else(|| format!("Take {:03}", ai + 1));
+        if !anim.is_object() {
+            notes.add(format!("{label}: is not an object, left out"));
+            continue;
+        }
+        let samplers_raw = anim.get("samplers").and_then(Value::as_array).cloned().unwrap_or_default();
+        let channels_raw = anim.get("channels").and_then(Value::as_array).cloned().unwrap_or_default();
+        if channels_raw.is_empty() {
+            notes.add(format!("{label}: has no channels, left out"));
+            continue;
+        }
+        if samplers_raw.is_empty() {
+            notes.add(format!("{label}: has no samplers, left out"));
+            continue;
+        }
+        let samplers: Vec<Option<ParsedSampler>> = samplers_raw
+            .iter()
+            .enumerate()
+            .map(|(si, s)| parse_animation_sampler(file, s, si, &label, notes))
+            .collect();
+        let mut seen: HashSet<(usize, &'static str)> = HashSet::new();
+        let mut curves: Vec<(AnimTarget, Keys)> = Vec::new();
+        for (ci, channel) in channels_raw.iter().enumerate() {
+            let clabel = format!("{label} channel {ci}");
+            let Some(obj) = channel.as_object() else {
+                notes.add(format!("{clabel}: is not an object, left out"));
+                continue;
+            };
+            let Some(si) = obj.get("sampler").and_then(Value::as_u64) else {
+                notes.add(format!("{clabel}: sampler index is missing, left out"));
+                continue;
+            };
+            let si = si as usize;
+            if si >= samplers.len() {
+                notes.add(format!("{clabel}: sampler {si} is not in the animation, left out"));
+                continue;
+            }
+            let Some(sampler) = samplers[si].as_ref() else { continue };
+            let Some(target) = obj.get("target").filter(|v| v.is_object()) else {
+                notes.add(format!("{clabel}: target is missing, left out"));
+                continue;
+            };
+            let Some(path) = target.get("path").and_then(Value::as_str) else {
+                notes.add(format!("{clabel}: target path is missing, left out"));
+                continue;
+            };
+            let (kind, static_path) = match path {
+                "translation" => (0u8, "translation"),
+                "rotation" => (1, "rotation"),
+                "scale" => (2, "scale"),
+                "weights" => (3, "weights"),
+                other => {
+                    notes.add(format!("{clabel}: target path {other} is not supported, left out"));
+                    continue;
+                }
+            };
+            let node_value = target.get("node").filter(|v| !v.is_null());
+            let node = match node_value {
+                None => {
+                    notes.add(format!("{clabel}: target node is missing, left out"));
+                    continue;
+                }
+                Some(v) => match v.as_u64() {
+                    Some(n) if (n as usize) < gltf_nodes.len() => n as usize,
+                    Some(n) => {
+                        notes.add(format!("{clabel}: target node {n} is not a node, left out"));
+                        continue;
+                    }
+                    None => {
+                        notes.add(format!("{clabel}: target node {v} is not a node, left out"));
+                        continue;
+                    }
+                },
+            };
+            if seen.contains(&(node, static_path)) {
+                notes.add(format!("{clabel}: duplicate target node {node} path {static_path}, left out"));
+                continue;
+            }
+            let targets = if kind == 3 {
+                let count = gltf_nodes[node]["mesh"].as_u64().map_or(0, |m| mesh_morph_target_count(doc, m as usize));
+                if count == 0 {
+                    notes.add(format!("{clabel}: node {node} has no morph targets, left out"));
+                    continue;
+                }
+                count
+            } else {
+                1
+            };
+            let (expect_type, width) = match kind {
+                0 | 2 => ("VEC3", 3usize),
+                1 => ("VEC4", 4),
+                _ => ("SCALAR", 1),
+            };
+            let output_ref = Value::from(sampler.output as u64);
+            let Some(output_acc) = doc["accessors"].get(sampler.output) else { continue };
+            if !anim_accessor_ok(output_acc, expect_type) {
+                notes.add(format!("{clabel}: output accessor is not {expect_type} float, left out"));
+                continue;
+            }
+            let mult = if sampler.interp == AnimInterp::Cubic { 3 } else { 1 };
+            let Some(expected) = sampler.times_sec.len().checked_mul(mult).and_then(|v| v.checked_mul(targets)) else {
+                notes.add(format!("{clabel}: output accessor count is too large, left out"));
+                continue;
+            };
+            let Some(rows) = file.rows(&output_ref) else {
+                notes.add(format!("{clabel}: output accessor could not be read, left out"));
+                continue;
+            };
+            if rows.len() != expected {
+                notes.add(format!("{clabel}: output accessor has {} values, not {expected}; left out", rows.len()));
+                continue;
+            }
+            if rows.iter().any(|r| r.len() < width || r.iter().take(width).any(|x| !x.is_finite())) {
+                notes.add(format!("{clabel}: output accessor has invalid values, left out"));
+                continue;
+            }
+            let times: Vec<f64> = sampler.times_sec.iter().map(|&t| sec_to_frame(t, fps)).collect();
+            let nkeys = times.len();
+            if kind == 0 || kind == 2 {
+                let mut values = Vec::with_capacity(nkeys);
+                let mut ins = Vec::with_capacity(nkeys);
+                let mut outs = Vec::with_capacity(nkeys);
+                for i in 0..nkeys {
+                    if sampler.interp == AnimInterp::Cubic {
+                        let r_in = &rows[i * 3];
+                        let r_val = &rows[i * 3 + 1];
+                        let r_out = &rows[i * 3 + 2];
+                        let raw = |r: &[f64]| DVec3::new(r[0], r[1], r[2]);
+                        if kind == 0 {
+                            values.push((basis.transform_vector3(raw(r_val)) * SCALE).to_array());
+                            ins.push((basis.transform_vector3(raw(r_in)) * (SCALE / fps)).to_array());
+                            outs.push((basis.transform_vector3(raw(r_out)) * (SCALE / fps)).to_array());
+                        } else {
+                            values.push(scale_to_scene(raw(r_val)).to_array());
+                            ins.push(tangent_to_scene(raw(r_in), 1.0 / fps).to_array());
+                            outs.push(tangent_to_scene(raw(r_out), 1.0 / fps).to_array());
+                        }
+                    } else {
+                        let r = &rows[i];
+                        let raw = DVec3::new(r[0], r[1], r[2]);
+                        values.push(if kind == 0 {
+                            (basis.transform_vector3(raw) * SCALE).to_array()
+                        } else {
+                            scale_to_scene(raw).to_array()
+                        });
+                    }
+                }
+                let keys = vec3_keys(&times, &values, sampler.interp, &ins, &outs);
+                for (axis, k) in keys.into_iter().enumerate() {
+                    let target = if kind == 0 {
+                        AnimTarget::Translate { node, axis }
+                    } else {
+                        AnimTarget::Scale { node, axis }
+                    };
+                    curves.push((target, k));
+                }
+                seen.insert((node, static_path));
+                continue;
+            }
+            if kind == 3 {
+                for target_index in 0..targets {
+                    let mut keys = Keys::default();
+                    for i in 0..nkeys {
+                        let key = if sampler.interp == AnimInterp::Cubic {
+                            let in_v = rows[(i * 3) * targets + target_index][0];
+                            let value = rows[(i * 3 + 1) * targets + target_index][0];
+                            let out_v = rows[(i * 3 + 2) * targets + target_index][0];
+                            let mut key = Key::new(times[i], value, Tangent::Fixed, Tangent::Fixed);
+                            key.in_slope = in_v / fps;
+                            key.out_slope = out_v / fps;
+                            key
+                        } else if sampler.interp == AnimInterp::Step {
+                            Key::new(times[i], rows[i * targets + target_index][0], Tangent::Step, Tangent::Step)
+                        } else {
+                            Key::new(times[i], rows[i * targets + target_index][0], Tangent::Linear, Tangent::Linear)
+                        };
+                        keys.keys.push(key);
+                    }
+                    curves.push((AnimTarget::Weight { node, target: target_index }, keys));
+                }
+                seen.insert((node, static_path));
+                continue;
+            }
+            // Rotation: quaternion keys in the file's axes. STEP keeps its keys; LINEAR is slerped and CUBICSPLINE is
+            // the quaternion Hermite spline, both sampled at key and whole frame times into Euler curves because clip
+            // curves interpolate axes independently.
+            let mut quats = Vec::with_capacity(nkeys);
+            let mut ins = Vec::with_capacity(nkeys);
+            let mut outs = Vec::with_capacity(nkeys);
+            let mut raw_values = Vec::with_capacity(nkeys);
+            for i in 0..nkeys {
+                let (val_row, in_row, out_row) = if sampler.interp == AnimInterp::Cubic {
+                    (&rows[i * 3 + 1], Some(&rows[i * 3]), Some(&rows[i * 3 + 2]))
+                } else {
+                    (&rows[i], None, None)
+                };
+                let raw_val = [val_row[0], val_row[1], val_row[2], val_row[3]];
+                let q = DQuat::from_xyzw(raw_val[0], raw_val[1], raw_val[2], raw_val[3]);
+                if !q.is_finite() || q.length_squared() < 1e-24 {
+                    notes.add(format!("{clabel}: output accessor has an invalid rotation quaternion, left out"));
+                    quats.clear();
+                    break;
+                }
+                raw_values.push(raw_val);
+                quats.push(q.normalize());
+                if let (Some(ri), Some(ro)) = (in_row, out_row) {
+                    ins.push([ri[0], ri[1], ri[2], ri[3]]);
+                    outs.push([ro[0], ro[1], ro[2], ro[3]]);
+                }
+            }
+            if quats.len() != nkeys {
+                continue;
+            }
+            let rest_rot = local_mats.get(node).map_or(DQuat::IDENTITY, |m| m.to_scale_rotation_translation().1);
+            let mut reference = crate::transform::matrix_to_euler(&DMat3::from_quat(rest_rot), crate::transform::RotateOrder::Xyz);
+            let mut curve_keys = [Keys::default(), Keys::default(), Keys::default()];
+            if sampler.interp == AnimInterp::Step {
+                for i in 0..nkeys {
+                    let e = scene_euler(quats[i], basis3, &mut reference);
+                    for axis in 0..3 {
+                        curve_keys[axis].keys.push(Key::new(times[i], e[axis], Tangent::Step, Tangent::Step));
+                    }
+                }
+            } else {
+                let sample_times = sample_frames(&times);
+                let scene_ref = &mut reference;
+                for t in sample_times {
+                    let q = if sampler.interp == AnimInterp::Linear {
+                        eval_quat_linear(&sampler.times_sec, &quats, t / fps)
+                    } else {
+                        eval_quat_cubic(&sampler.times_sec, &raw_values, &ins, &outs, t / fps)
+                    };
+                    let e = scene_euler(q, basis3, scene_ref);
+                    for axis in 0..3 {
+                        curve_keys[axis].keys.push(Key::new(t, e[axis], Tangent::Linear, Tangent::Linear));
+                    }
+                }
+            }
+            for (axis, k) in curve_keys.into_iter().enumerate() {
+                curves.push((AnimTarget::Rotate { node, axis }, k));
+            }
+            seen.insert((node, static_path));
+        }
+        if curves.is_empty() {
+            notes.add(format!("{label}: has no usable channels, left out"));
+            continue;
+        }
+        let start = curves.iter().filter_map(|(_, k)| k.keys.first().map(|x| x.t)).fold(f64::MAX, f64::min);
+        let end = curves.iter().filter_map(|(_, k)| k.keys.last().map(|x| x.t)).fold(f64::MIN, f64::max);
+        takes.push(ParsedTake { name, start, end, curves });
+    }
+    takes
+}
+
 /// The file's up axis as the import is told it: Y (the format's), Z, or none for no conversion at all.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum FileUp {
@@ -2072,10 +2603,8 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
         parsed_skins.push(Some(GltfSkin { joints, ibm_scene }));
     }
 
-    let animations = list(&doc["animations"]).len();
-    if animations > 0 {
-        notes.add(format!("animation is not read: {} left out", plural(animations, "animation", "animations")));
-    }
+    // Animation takes: channels and samplers are parsed into frames in the scene's axes and units.
+    let parsed_animations = parse_animations(&file, &gltf_nodes, basis, &local_mats, crate::anim::fps(), &mut notes);
 
     // Primitive modes, missing positions and attributes the importer does not carry.
     let mut unsupported_attributes = BTreeSet::new();
@@ -2441,6 +2970,64 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
     let made = build_all(s, nodes, materials, extras);
     s.graph.close_chunk();
     let made = made?;
+    if !parsed_animations.is_empty() {
+        let ids = crate::import_build::LAST_BUILT.with(|l| l.borrow().clone());
+        let blend_of_node = |node_id: crate::plug::NodeId| -> Option<crate::plug::NodeId> {
+            let shape = crate::components::as_mesh(&s.graph, node_id)?;
+            crate::history::history_of(&s.graph, shape)
+                .into_iter()
+                .find(|&h| s.graph.node(h).is_some_and(|n| n.ty().name == "blendShape"))
+        };
+        let stem = Path::new(path).file_stem().and_then(|s| s.to_str()).unwrap_or("gltf");
+        let character_name = format!("{}Character", clean_name(stem, "gltf"));
+        let mut takes: Vec<crate::characters::ImportedTake> = Vec::new();
+        let mut lo = f64::MAX;
+        let mut hi = f64::MIN;
+        for (take_index, take) in parsed_animations.into_iter().enumerate() {
+            let mut curves = Vec::new();
+            for (target, keys) in take.curves {
+                let plug = match target {
+                    AnimTarget::Translate { node, axis } => {
+                        Some(crate::plug::PlugRef::component(ids[node], crate::transform::Transform::TRANSLATE as i32, axis as i32))
+                    }
+                    AnimTarget::Rotate { node, axis } => {
+                        Some(crate::plug::PlugRef::component(ids[node], crate::transform::Transform::ROTATE as i32, axis as i32))
+                    }
+                    AnimTarget::Scale { node, axis } => {
+                        Some(crate::plug::PlugRef::component(ids[node], crate::transform::Transform::SCALE as i32, axis as i32))
+                    }
+                    AnimTarget::Weight { node, target } => blend_of_node(ids[node]).map(|bs| {
+                        crate::plug::PlugRef::element(bs, crate::deform_blend::WEIGHT as i32, target as i32)
+                    }),
+                };
+                let Some(plug) = plug else { continue };
+                curves.push((plug, crate::plug::Data::to_json(&keys)));
+            }
+            if curves.is_empty() {
+                continue;
+            }
+            lo = lo.min(take.start);
+            hi = hi.max(take.end);
+            takes.push(crate::characters::ImportedTake {
+                name: take.name,
+                start: take.start,
+                end: take.end,
+                curves,
+                enabled: takes.is_empty(),
+                track: take_index as i64,
+            });
+        }
+        if !takes.is_empty() {
+            s.graph.open_chunk("Import glTF animation");
+            let r = crate::characters::add_imported_takes(&mut s.graph, &character_name, &takes);
+            s.graph.close_chunk();
+            r?;
+            if lo.is_finite() && hi.is_finite() {
+                let max = if hi <= lo { lo + 1.0 } else { hi };
+                s.run("playbackOptions", serde_json::json!({"minTime": lo, "maxTime": max}))?;
+            }
+        }
+    }
     for n in notes.list {
         log::warn!("importGltf: {n}");
     }
@@ -2465,9 +3052,14 @@ pub fn register(c: &mut Commands<Session>) {
              from relative files beside the glTF, data URIs and .glb bufferViews are decoded as PNG or JPEG and cached \
              as image files; samplers and textures are shared and missing, unreadable and unsupported resources are \
              reported. Core accessors with byteStride, normalized integer components and sparse overrides are read; \
-             point and line primitives are reported and left out. Lengths come in as centimetres and the file's Y up \
-             becomes the scene's up axis (-upAxis says otherwise). Animation, cameras and lights are not read; \
-             unsupported or lossy material mappings are reported deterministically. Returns the top nodes made.",
+             animations read node translation, rotation, scale and morph-weight channels with STEP, LINEAR and \
+             CUBICSPLINE interpolation, one named source clip and scheduled take per glTF animation on a character \
+             (first take enabled, others disabled on their tracks, playback range spanning the takes), with LINEAR \
+             slerp and CUBICSPLINE quaternion Hermite rotation sampled into Euler clip curves and invalid channels, \
+             accessors, times and counts reported deterministically; point and line primitives are reported and left \
+             out. Lengths come in as centimetres and the file's Y up becomes the scene's up axis (-upAxis says \
+             otherwise). Cameras and lights are not read; unsupported or lossy material mappings are reported \
+             deterministically. Returns the top nodes made.",
             |s, a| {
                 let Some(path) = a.pos_str(0).map(str::to_string) else { fail!("importGltf: path required") };
                 let up = match a.get("upAxis").and_then(serde_json::Value::as_str).unwrap_or("y").to_ascii_lowercase().as_str() {

@@ -88,7 +88,7 @@ OptionsPanel gltf_export_panel(QWidget* parent) {
         {"Skins", "skins", true, "Joints, weights and bind matrices of bound meshes"},
         {"Blend Shapes", "blendShapes", true, "Each blend shape target as a morph target, with the weights as they are"},
         {"Separate .bin buffer", "separateBuffer", false, "For .gltf: write the buffer as a sibling .bin file instead of embedding it"},
-        {"Animation", "animation", false, "Keyed transforms and blend shape weights, sampled over the frame range"},
+        {"Animation", "animation", false, "Keyed transforms and blend shape weights, sampled over the frame range; character clips export as named animations"},
     };
     QList<QPair<QString, QCheckBox*>> checks;
     for (const Box& b : boxes) {

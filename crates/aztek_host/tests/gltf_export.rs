@@ -1324,3 +1324,223 @@ fn ai_standard_surface_base_colour_is_exported_without_transmission_tint() {
     assert!(m["pbrMetallicRoughness"].get("baseColorTexture").is_none());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn character_clips_export_as_named_animations_and_round_trip() {
+    let dir = std::env::temp_dir().join(format!("aztek_gltf_clips_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut c = Core::new();
+    c.mel_checked(&format!("importGltf {};", support::mel_path(&fixture("animation_multiple_takes.gltf"))))
+        .unwrap();
+    let out = dir.join("takes.glb");
+    let r = c
+        .mel_checked(&format!("select -r takes_node; exportGltf -animation true {};", support::mel_path(&out)))
+        .unwrap();
+    assert_eq!(r["animations"], json!(3), "{r}");
+    let (doc, bin) = glb(&out);
+    let anims = doc["animations"].as_array().unwrap();
+    let names: Vec<&str> = anims.iter().map(|a| a["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["Walk", "Run", "Take 003"]);
+    let node_index = |name: &str| doc["nodes"].as_array().unwrap().iter().position(|n| n["name"] == name).unwrap();
+    let takes = node_index("takes_node");
+    let check_anim = |anim: &Value, path: &str, span: f64, expect: &[f32]| {
+        let ch = anim["channels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|ch| ch["target"]["path"] == path)
+            .unwrap_or_else(|| panic!("no {path} channel in {anim}"));
+        assert_eq!(ch["target"]["node"], json!(takes), "target node");
+        assert_eq!(anim["samplers"][ch["sampler"].as_u64().unwrap() as usize]["interpolation"], json!("LINEAR"));
+        let s = &anim["samplers"][ch["sampler"].as_u64().unwrap() as usize];
+        let times = floats(&doc, &bin, s["input"].as_u64().unwrap() as usize);
+        assert!((times[0]).abs() < 1e-6 && (times[times.len() - 1] - span as f32).abs() < 1e-4, "times {times:?}");
+        let out = floats(&doc, &bin, s["output"].as_u64().unwrap() as usize);
+        if path == "weights" {
+            assert!(out.len() >= 2);
+            return;
+        }
+        let width = if path == "rotation" { 4 } else { 3 };
+        assert_eq_row(&out[..width], expect);
+        assert_eq!(out.len(), times.len() * width);
+    };
+    check_anim(&anims[0], "translation", 0.5, &[0.0, 0.0, 0.0]);
+    let walk_out = {
+        let ch = &anims[0]["channels"][0];
+        let s = &anims[0]["samplers"][ch["sampler"].as_u64().unwrap() as usize];
+        floats(&doc, &bin, s["output"].as_u64().unwrap() as usize)
+    };
+    assert!((walk_out[walk_out.len() - 3] - 1.0).abs() < 1e-5, "{walk_out:?}");
+    check_anim(&anims[1], "translation", 0.75, &[2.0, 0.0, 0.0]);
+    check_anim(&anims[1], "scale", 0.75, &[1.0, 1.0, 1.0]);
+    check_anim(&anims[2], "translation", 1.0, &[0.0, 0.0, 0.0]);
+    let run_out = {
+        let ch = anims[1]["channels"].as_array().unwrap().iter().find(|ch| ch["target"]["path"] == "translation").unwrap();
+        let s = &anims[1]["samplers"][ch["sampler"].as_u64().unwrap() as usize];
+        floats(&doc, &bin, s["output"].as_u64().unwrap() as usize)
+    };
+    assert!((run_out[run_out.len() - 3] - 6.0).abs() < 1e-5, "{run_out:?}");
+
+    c.mel("file -f -new;");
+    let made = c.mel_checked(&format!("importGltf {};", support::mel_path(&out))).unwrap();
+    assert_eq!(strings(&made), ["takes_node"]);
+    let chars = strings(&c.mel_checked("ls -type character;").unwrap());
+    assert_eq!(chars.len(), 1, "{chars:?}");
+    let clips = strings(&c.mel_checked(&format!("clip -q -allClips {};", chars[0])).unwrap());
+    assert_eq!(clips, ["Walk", "Run", "Take 003"]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn assert_eq_row(got: &[f32], want: &[f32]) {
+    for (a, b) in got.iter().zip(want) {
+        assert!((a - b).abs() < 1e-5, "got {got:?}, want {want:?}");
+    }
+}
+
+#[test]
+fn joint_skin_and_morph_clips_export_and_diagnose_clips() {
+    let dir = std::env::temp_dir().join(format!("aztek_gltf_joint_clip_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut c = Core::new();
+    c.mel(
+        "polyCylinder -n arm -r 1 -h 8 -sy 8; move 0 4 0 arm; select -cl; joint -n shoulder -p 0 0 0; joint -n elbow -p 0 4 0; joint -n wrist -p 0 8 0; skinCluster shoulder elbow wrist arm;",
+    );
+    c.mel("polyPlane -n face -sx 1 -sy 1 -w 100 -h 100; polyPlane -n smile -sx 1 -sy 1 -w 100 -h 100; move -r 0 50 0 smile.vtx[0]; blendShape -n bs smile face;");
+    c.mel("character -n hero elbow.tx face.tx bs.weight[0];");
+    c.mel("setKeyframe -t 1 -v 0 elbow.tx; setKeyframe -t 11 -v 40 elbow.tx;");
+    c.mel("setKeyframe -t 1 -v 0 face.tx; setKeyframe -t 11 -v 60 face.tx;");
+    c.mel("setKeyframe -t 1 -v 0 bs.weight[0]; setKeyframe -t 11 -v 1 bs.weight[0];");
+    assert_eq!(c.mel_checked("clip -n Walk -st 1 -end 11 hero;").unwrap(), json!(["WalkSource", "Walk"]));
+    assert_eq!(c.mel_checked("clip -n Idle -st 1 -end 11 hero;").unwrap(), json!(["IdleSource", "Idle"]));
+    let out = dir.join("rig.glb");
+    let r = c
+        .mel_checked(&format!("exportGltf -materials false -animation true {} arm face;", support::mel_path(&out)))
+        .unwrap();
+    assert_eq!(r["animations"], json!(1), "the constant clip is left out: {r}");
+    let notes = strings(&r["notes"]);
+    assert!(notes.contains(&"clip Idle: no channels change, left out".to_string()), "{notes:?}");
+    let (doc, bin) = glb(&out);
+    let anim = &doc["animations"][0];
+    assert_eq!(anim["name"], json!("Walk"));
+    let nodes = doc["nodes"].as_array().unwrap();
+    let index = |name: &str| nodes.iter().position(|n| n["name"] == name).unwrap_or_else(|| panic!("no node {name}"));
+    let elbow = index("elbow") as u64;
+    let face = index("face") as u64;
+    assert_eq!(doc["skins"][0]["joints"], json!([index("shoulder") as u64, elbow, index("wrist") as u64]));
+    let n_face_morphs = doc["meshes"][doc["nodes"][face as usize]["mesh"].as_u64().unwrap() as usize]["primitives"][0]["targets"]
+        .as_array()
+        .unwrap()
+        .len();
+    assert_eq!(n_face_morphs, 1);
+    let trans_elbow = anim["channels"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|ch| ch["target"]["node"] == json!(elbow) && ch["target"]["path"] == json!("translation"))
+        .expect("joint translation channel");
+    let s = &anim["samplers"][trans_elbow["sampler"].as_u64().unwrap() as usize];
+    let times = floats(&doc, &bin, s["input"].as_u64().unwrap() as usize);
+    assert!((times[0]).abs() < 1e-6 && (times[times.len() - 1] - 10.0 / 24.0).abs() < 1e-4, "{times:?}");
+    let vals = floats(&doc, &bin, s["output"].as_u64().unwrap() as usize);
+    assert!(vals[0].abs() < 1e-5 && (vals[vals.len() - 3] - 0.4).abs() < 1e-4, "joint translation in metres: {vals:?}");
+    let weights = anim["channels"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|ch| ch["target"]["node"] == json!(face) && ch["target"]["path"] == json!("weights"))
+        .expect("morph weights channel");
+    let ws = &anim["samplers"][weights["sampler"].as_u64().unwrap() as usize];
+    let wv = floats(&doc, &bin, ws["output"].as_u64().unwrap() as usize);
+    assert!(wv[0].abs() < 1e-5 && (wv[wv.len() - 1] - 1.0).abs() < 1e-5, "{wv:?}");
+
+    // No frame in the requested range is diagnosed for every clip.
+    let r = c
+        .mel_checked(&format!("exportGltf -materials false -animation true -startTime 100 -endTime 120 {} arm face;", support::mel_path(&out)))
+        .unwrap();
+    assert_eq!(r["animations"], json!(0), "{r}");
+    let notes = strings(&r["notes"]);
+    assert!(notes.contains(&"clip Walk: has no frames in the requested range, left out".to_string()), "{notes:?}");
+    assert!(notes.contains(&"clip Idle: has no frames in the requested range, left out".to_string()), "{notes:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn imported_step_and_cubic_clips_export_as_resampled_linear_channels() {
+    let dir = std::env::temp_dir().join(format!("aztek_gltf_step_cubic_export_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut c = Core::new();
+    c.mel_checked(&format!("importGltf {};", support::mel_path(&fixture("animation_interpolation_modes.gltf"))))
+        .unwrap();
+    let out = dir.join("interp.glb");
+    let r = c
+        .mel_checked(&format!("select -r interp_node; exportGltf -materials false -animation true {};", support::mel_path(&out)))
+        .unwrap();
+    assert_eq!(r["animations"], json!(2), "{r}");
+    let (doc, bin) = glb(&out);
+    let names: Vec<&str> = doc["animations"].as_array().unwrap().iter().map(|a| a["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["Interp", "CubicSpin"]);
+    let anim = doc["animations"].as_array().unwrap().iter().find(|a| a["name"] == "Interp").unwrap();
+    let channel = |path: &str| {
+        anim["channels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|ch| ch["target"]["path"] == path)
+            .unwrap_or_else(|| panic!("no {path} channel"))
+            .clone()
+    };
+    for path in ["translation", "rotation", "scale"] {
+        let ch = channel(path);
+        let s = &anim["samplers"][ch["sampler"].as_u64().unwrap() as usize];
+        assert_eq!(s["interpolation"], json!("LINEAR"));
+        let times = floats(&doc, &bin, s["input"].as_u64().unwrap() as usize);
+        assert_eq!(times.len(), 25, "{path}: one sample per frame");
+        assert!((times[0]).abs() < 1e-6 && (times[24] - 1.0).abs() < 1e-5, "{times:?}");
+    }
+    let tr = channel("translation");
+    let st = &anim["samplers"][tr["sampler"].as_u64().unwrap() as usize];
+    let tv = floats(&doc, &bin, st["output"].as_u64().unwrap() as usize);
+    assert!(tv[0].abs() < 1e-5 && tv[3 * 12].abs() < 1e-5 && (tv[3 * 24] - 3.0).abs() < 1e-5, "STEP resampled: {tv:?}");
+    let sc = channel("scale");
+    let ss = &anim["samplers"][sc["sampler"].as_u64().unwrap() as usize];
+    let sv = floats(&doc, &bin, ss["output"].as_u64().unwrap() as usize);
+    assert!((sv[0] - 1.0).abs() < 1e-5 && (sv[3 * 12] - 2.125).abs() < 1e-4 && (sv[3 * 24] - 3.0).abs() < 1e-4, "CUBICSPLINE resampled: {sv:?}");
+    let spin = doc["animations"].as_array().unwrap().iter().find(|a| a["name"] == "CubicSpin").unwrap();
+    let ch = &spin["channels"][0];
+    assert_eq!(ch["target"]["path"], json!("rotation"));
+    let s = &spin["samplers"][ch["sampler"].as_u64().unwrap() as usize];
+    let rv = floats(&doc, &bin, s["output"].as_u64().unwrap() as usize);
+    let q = glam::DQuat::from_xyzw(rv[48] as f64, rv[49] as f64, rv[50] as f64, rv[51] as f64).normalize();
+    let s45 = 0.7071067811865476;
+    let want = glam::DQuat::from_xyzw(0.0, 0.0, 0.125 + 0.5 * s45, 0.5 + 0.5 * s45).normalize();
+    assert!(q.dot(want).abs() > 0.9999, "CUBICSPLINE rotation resampled {q:?} against {want:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn clip_cycles_export_over_the_looped_span() {
+    let dir = std::env::temp_dir().join(format!("aztek_gltf_clip_cycle_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut c = Core::new();
+    c.mel_checked(&format!("importGltf {};", support::mel_path(&fixture("animation_range.gltf")))).unwrap();
+    let chars = strings(&c.mel_checked("ls -type character;").unwrap());
+    c.mel_checked(&format!("clipSchedule -e -n Late -postCycle 2 {};", chars[0])).unwrap();
+    let out = dir.join("loop.glb");
+    let r = c
+        .mel_checked(&format!("select -r range_node; exportGltf -materials false -animation true {};", support::mel_path(&out)))
+        .unwrap();
+    assert_eq!(r["animations"], json!(1), "{r}");
+    let (doc, bin) = glb(&out);
+    let anim = &doc["animations"][0];
+    assert_eq!(anim["name"], json!("Late"));
+    let ch = &anim["channels"][0];
+    let s = &anim["samplers"][ch["sampler"].as_u64().unwrap() as usize];
+    let times = floats(&doc, &bin, s["input"].as_u64().unwrap() as usize);
+    assert_eq!(times.len(), 49, "two 1-second cycles at 24 fps");
+    assert!((times[0]).abs() < 1e-6 && (times[48] - 2.0).abs() < 1e-5, "{times:?}");
+    let vals = floats(&doc, &bin, s["output"].as_u64().unwrap() as usize);
+    let x = |i: usize| vals[i * 3];
+    assert!(x(0).abs() < 1e-5 && (x(12) - 2.0).abs() < 1e-4 && (x(23) - 46.0 / 12.0).abs() < 1e-4, "{vals:?}");
+    assert!(x(24).abs() < 1e-4 && (x(36) - 2.0).abs() < 1e-4 && (x(48) - 4.0).abs() < 1e-4, "the cycle restarts: {vals:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

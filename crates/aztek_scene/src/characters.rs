@@ -281,6 +281,141 @@ pub fn sync_all_clip_curves(g: &mut Graph) {
     });
 }
 
+/// A take an importer brings: one source clip and scheduled clip's keys, keyed by the plug each curve drives.
+pub(crate) struct ImportedTake {
+    pub name: String,
+    pub start: f64,
+    pub end: f64,
+    pub curves: Vec<(PlugRef, Value)>,
+    pub enabled: bool,
+    pub track: i64,
+}
+
+/// Make a character for the plugs and add each take as its source clip and scheduled clip. Returns the clip names made.
+pub(crate) fn add_imported_takes(g: &mut Graph, wanted: &str, takes: &[ImportedTake]) -> CmdResult<Vec<String>> {
+    let mut plugs: Vec<PlugRef> = Vec::new();
+    for take in takes {
+        for (p, _) in &take.curves {
+            if !plugs.contains(p) {
+                plugs.push(*p);
+            }
+        }
+    }
+    if plugs.is_empty() {
+        return Ok(Vec::new());
+    }
+    let ty = types::find("character").unwrap();
+    let c = g.create_node(&ty, wanted, NO_NODE, true)?;
+    add_members(g, c, &plugs)?;
+    let (lib, sched) = ensure_clip_nodes(g, c)?;
+    let entries: Vec<(PlugRef, i32)> = member_list(g, c).into_iter().filter_map(|m| member_plug(g, c, &m).map(|p| (p, m.0))).collect();
+    let mut sources = Map::new();
+    let mut clips = Vec::new();
+    let mut source_names: Vec<String> = Vec::new();
+    let mut clip_names: Vec<String> = Vec::new();
+    for take in takes {
+        let mut curves = Map::new();
+        for (p, keys) in &take.curves {
+            let Some((_, element)) = entries.iter().find(|(q, _)| q == p) else { continue };
+            curves.insert(element.to_string(), keys.clone());
+        }
+        if curves.is_empty() {
+            continue;
+        }
+        let source = unique_in(&source_names, &format!("{}Source", take.name));
+        source_names.push(source.clone());
+        sources.insert(source.clone(), json!({"start": take.start, "end": take.end, "curves": Value::Object(curves)}));
+        let name = unique_in(&clip_names, &take.name);
+        clip_names.push(name.clone());
+        clips.push(json!({
+            "name": name, "source": source, "start": take.start, "sourceStart": take.start, "sourceEnd": take.end,
+            "scale": 1.0, "preCycle": 0.0, "postCycle": 1.0, "weight": 1.0,
+            "enabled": take.enabled, "track": take.track, "relative": false
+        }));
+    }
+    set_json(g, lib, LIB_SOURCES, Value::Object(sources))?;
+    set_json(g, sched, SCHED_CLIPS, Value::Array(clips))?;
+    wire_channels(g, c, lib, sched)?;
+    sync_all_clip_curves(g);
+    Ok(clip_names)
+}
+
+/// A member's element id and plug, for matching exported nodes.
+pub(crate) fn member_entries(g: &Graph, c: NodeId) -> Vec<(i32, PlugRef)> {
+    member_list(g, c).into_iter().filter_map(|m| member_plug(g, c, &m).map(|p| (m.0, p))).collect()
+}
+
+/// A scheduled clip with its character, range (cycles and scale included) and the members its source curves animate.
+pub(crate) struct ScheduledClip {
+    pub character: NodeId,
+    pub name: String,
+    pub index: usize,
+    pub start: f64,
+    pub end: f64,
+    pub members: Vec<i32>,
+}
+
+/// Every scheduled clip in the scene, by character path and clip index, for exporters.
+pub(crate) fn scheduled_clips(g: &Graph) -> Vec<ScheduledClip> {
+    let mut chars: Vec<NodeId> = g.nodes().into_iter().filter(|&n| is_character(g, n)).collect();
+    chars.sort_by(|&a, &b| g.path(a).cmp(&g.path(b)));
+    let mut out = Vec::new();
+    for c in chars {
+        let (Some(lib), Some(sched)) = (library_of(g, c), scheduler_of(g, c)) else { continue };
+        let sources = node_json(g, lib, LIB_SOURCES);
+        let clips = node_json(g, sched, SCHED_CLIPS);
+        let Some(list) = clips.as_array() else { continue };
+        for (index, clip) in list.iter().enumerate() {
+            let source = clip.get("source").and_then(Value::as_str).unwrap_or("");
+            let mut members: Vec<i32> = sources
+                .get(source)
+                .and_then(|v| v.get("curves"))
+                .and_then(Value::as_object)
+                .map(|o| o.keys().filter_map(|k| k.parse::<i32>().ok()).collect())
+                .unwrap_or_default();
+            members.sort_unstable();
+            let (start, end) = clip_span(clip);
+            out.push(ScheduledClip {
+                character: c,
+                name: clip.get("name").and_then(Value::as_str).unwrap_or("").to_string(),
+                index,
+                start,
+                end,
+                members,
+            });
+        }
+    }
+    out
+}
+
+/// Run `f` with only the clip at `index` on character `c` enabled across the scene, restoring every schedule after.
+pub(crate) fn with_only_clip<R>(g: &mut Graph, c: NodeId, index: usize, f: impl FnOnce(&mut Graph) -> R) -> R {
+    let chars: Vec<NodeId> = g.nodes().into_iter().filter(|&n| is_character(g, n)).collect();
+    let mut saved: Vec<(NodeId, Value)> = Vec::new();
+    for ch in chars {
+        let Some(sched) = scheduler_of(g, ch) else { continue };
+        let old = node_json(g, sched, SCHED_CLIPS);
+        let mut list = old.as_array().cloned().unwrap_or_default();
+        for (i, clip) in list.iter_mut().enumerate() {
+            let Some(o) = clip.as_object_mut() else { continue };
+            let on = ch == c && i == index;
+            o.insert("enabled".into(), json!(on));
+            if on {
+                o.insert("mute".into(), json!(false));
+                o.insert("solo".into(), json!(false));
+            }
+        }
+        if set_json(g, sched, SCHED_CLIPS, Value::Array(list)).is_ok() {
+            saved.push((sched, old));
+        }
+    }
+    let r = f(g);
+    for (sched, old) in saved {
+        let _ = set_json(g, sched, SCHED_CLIPS, old);
+    }
+    r
+}
+
 fn char_clip_lookup(g: &Graph, c: NodeId, name: &str) -> Option<(usize, Value)> {
     let sched = scheduler_of(g, c)?;
     let clips = node_json(g, sched, SCHED_CLIPS);
@@ -560,18 +695,41 @@ pub fn is_clip_channel(g: &Graph, id: NodeId) -> bool {
     g.node(id).is_some_and(|n| n.ty().name == "clipChannel")
 }
 
-fn member_list(g: &Graph, c: NodeId) -> Vec<(i32, String, i32)> {
+type Member = (i32, String, i32, i32);
+
+fn member_list(g: &Graph, c: NodeId) -> Vec<Member> {
     let Some(n) = g.node(c) else { return Vec::new() };
     json_of(n.data(), MEMBER_ATTRS)
         .as_array()
-        .map(|v| v.iter().filter_map(|e| Some((e.get(0)?.as_i64()? as i32, e.get(1)?.as_str()?.to_string(), e.get(2)?.as_i64()? as i32))).collect())
+        .map(|v| {
+            v.iter()
+                .filter_map(|e| {
+                    Some((
+                        e.get(0)?.as_i64()? as i32,
+                        e.get(1)?.as_str()?.to_string(),
+                        e.get(2)?.as_i64()? as i32,
+                        e.get(3).and_then(Value::as_i64).unwrap_or(-1) as i32,
+                    ))
+                })
+                .collect()
+        })
         .unwrap_or_default()
 }
 
-fn member_plug(g: &Graph, c: NodeId, m: &(i32, String, i32)) -> Option<PlugRef> {
+fn member_json(m: &Member) -> Value {
+    if m.3 >= 0 { json!([m.0, m.1, m.2, m.3]) } else { json!([m.0, m.1, m.2]) }
+}
+
+fn member_plug(g: &Graph, c: NodeId, m: &Member) -> Option<PlugRef> {
     let owner = g.source(&PlugRef::element(c, MEMBER_OBJECTS as i32, m.0))?.node;
     let at = g.node(owner)?.ty().attr_index(&m.1)? as i32;
-    Some(if m.2 >= 0 { PlugRef::component(owner, at, m.2) } else { PlugRef::new(owner, at) })
+    Some(if m.3 >= 0 {
+        PlugRef::element(owner, at, m.3)
+    } else if m.2 >= 0 {
+        PlugRef::component(owner, at, m.2)
+    } else {
+        PlugRef::new(owner, at)
+    })
 }
 
 /// The channels of a character. Members whose nodes have been deleted drop out.
@@ -613,10 +771,10 @@ fn add_members(g: &mut Graph, c: NodeId, plugs: &[PlugRef]) -> CmdResult<usize> 
         };
         let elem = g.connect(&PlugRef::new(p.node, owner as i32), &PlugRef::new(c, MEMBER_OBJECTS as i32), false)?;
         let name = g.attr(p).name.clone();
-        list.push((elem.element, name, p.component));
+        list.push((elem.element, name, p.component, p.element));
         n += 1;
     }
-    let v: Vec<Value> = list.iter().map(|m| json!([m.0, m.1, m.2])).collect();
+    let v: Vec<Value> = list.iter().map(member_json).collect();
     set_json(g, c, MEMBER_ATTRS, json!(v))?;
     Ok(n)
 }
@@ -632,7 +790,7 @@ fn remove_members(g: &mut Graph, c: NodeId, plugs: &[PlugRef]) -> CmdResult<usiz
             g.remove_element(&e)?;
             n += 1;
         } else {
-            keep.push(json!([m.0, m.1, m.2]));
+            keep.push(member_json(&m));
         }
     }
     set_json(g, c, MEMBER_ATTRS, json!(keep))?;
@@ -2328,7 +2486,7 @@ fn clip(s: &mut Session, a: &Args) -> CmdResult {
         hi = hi.or(Some(r.max));
     }
     let members = member_list(g, c);
-    let mut plugs: Vec<((i32, String, i32), PlugRef)> = members.into_iter().filter_map(|m| member_plug(g, c, &m).map(|p| (m, p))).collect();
+    let mut plugs: Vec<(Member, PlugRef)> = members.into_iter().filter_map(|m| member_plug(g, c, &m).map(|p| (m, p))).collect();
     // -useChannel: only these of the character's channels go into the clip.
     let wanted_channels: Vec<String> = match a.get("useChannel") {
         Some(Value::String(x)) => vec![x.clone()],
@@ -2451,7 +2609,7 @@ fn bake_clip(s: &mut Session, a: &Args) -> CmdResult {
     let lo = spans.iter().map(|x| x.0).fold(f64::MAX, f64::min);
     let hi = spans.iter().map(|x| x.1).fold(f64::MIN, f64::max);
     let members = member_list(g, c);
-    let plugs: Vec<((i32, String, i32), PlugRef)> = members.into_iter().filter_map(|m| member_plug(g, c, &m).map(|p| (m, p))).collect();
+    let plugs: Vec<(Member, PlugRef)> = members.into_iter().filter_map(|m| member_plug(g, c, &m).map(|p| (m, p))).collect();
     let now = anim::frame(g);
     g.open_chunk("Bake Clip");
     let r = (|| -> CmdResult<Value> {
@@ -3201,7 +3359,7 @@ pub(crate) struct Saved {
 }
 
 pub(crate) fn saved(g: &Graph, c: NodeId) -> Saved {
-    let list: Vec<((i32, String, i32), PlugRef)> = member_list(g, c).into_iter().filter_map(|m| member_plug(g, c, &m).map(|p| (m, p))).collect();
+    let list: Vec<(Member, PlugRef)> = member_list(g, c).into_iter().filter_map(|m| member_plug(g, c, &m).map(|p| (m, p))).collect();
     let position: std::collections::HashMap<String, usize> = list.iter().enumerate().map(|(k, (m, _))| (m.0.to_string(), k)).collect();
     let library = library_of(g, c).map(|l| {
         let mut sources = node_json(g, l, LIB_SOURCES);

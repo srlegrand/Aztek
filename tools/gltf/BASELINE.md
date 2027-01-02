@@ -59,6 +59,16 @@ Read:
   stand and the position, normal and tangent deltas; authored normal and tangent deltas are kept for export. Morphs
   apply before a skinCluster on the same mesh, matching glTF order. Missing targets/names/weights default to zero
   deltas, default names and zero weights with deterministic diagnostics.
+- Animations: every `animations[]` entry becomes a named source clip and scheduled take on a generated character named
+  after the file stem plus `Character`. Channels targeting node `translation`, `rotation`, `scale` and morph
+  `weights` are read for skinned joints, mesh nodes and blendShape targets; `STEP`, `LINEAR` and `CUBICSPLINE`
+  interpolation, `input`/`output` accessors and key times are converted from seconds to frames at the scene rate.
+  Clip names come from `animation.name` (unnamed takes use `Take 001`, `Take 002`, ...); the first take is enabled
+  and later takes are scheduled disabled on their own tracks with their own source ranges, and the playback range is
+  set to the union of the imported takes' ranges. Translation, scale and weight curves keep their key times and
+  CUBICSPLINE tangents; rotation `STEP` keeps its keys, `LINEAR` slerps and `CUBICSPLINE` evaluates the quaternion
+  Hermite spline, sampled at key and whole frame times into Euler clip curves because Aztek clip curves interpolate
+  axes independently.
 - Core accessors with float and integer component types, `normalized` integer decoding for byte/short/unsigned
   components, `byteStride` interleaving, accessor offsets, and sparse overrides on a base buffer or a zero-filled
   accessor without a bufferView. Matrix accessors honour glTF's 4-byte column padding.
@@ -109,7 +119,12 @@ Reported and left out (one deterministic warning per feature, deduplicated acros
   renderer cutout, `alphaMode OPAQUE` ignoring a non-unit `baseColorFactor` alpha, unlit non-base channels ignored,
   and `anisotropyTexture` direction channels not represented (its strength channel is used).
 - Cameras and `KHR_lights_punctual` lights (their nodes still import as empty transforms).
-- Animation (including morph-weight animation, which remains #2255).
+- Invalid animation data: empty or missing samplers/channels, invalid input or output accessor references, non-SCALAR
+  or wrong-format accessors, unreadable accessors, negative, non-finite or non-increasing input times, unsupported
+  interpolation values, missing samplers/targets/paths, unsupported target paths, invalid target node indices,
+  duplicate targets, weight channels on nodes without morph targets, output accessor count mismatches (including
+  per-target weight counts and CUBICSPLINE triple counts), invalid values and invalid rotation quaternions. Each is
+  diagnosed deterministically and the affected sampler/channel/take is left out.
 - Invalid morph target data: unreadable or wrong-format/width target accessors, target accessors with the wrong
   vertex count, target `NORMAL`/`TANGENT` deltas with no matching base attribute, unsupported target attributes,
   primitives with different morph target counts (missing targets contribute zero deltas), and mismatched
@@ -126,11 +141,12 @@ Reported and left out (one deterministic warning per feature, deduplicated acros
   `POSITION`, `NORMAL`, `TANGENT`, `COLOR_0`, numeric `TEXCOORD_n` and `JOINTS_n`/`WEIGHTS_n` (`COLOR_1` and up,
   custom attributes).
 
-Known import gaps beyond the diagnostics list: no animation import (morph-weight animation is #2255), material
-extensions outside the supported list (for example `KHR_materials_volume`, `KHR_materials_iridescence`, dispersion or
-diffuse transmission) and vendor extensions are diagnosed and left out, occlusion and MASK cutout are not applied by
-the renderer, no cameras/lights, no `KHR_mesh_quantization` quantized attribute scaling, and no curve or line
-geometry. `.gltf` files that require an unsupported extension are refused rather than partially read.
+Known import gaps beyond the diagnostics list: rotation `LINEAR`/`CUBICSPLINE` clip curves are resampled at key and
+whole frame times into Euler keys (so subframe interpolation between samples is approximate), glTF has no loop flag to
+import, material extensions outside the supported list (for example `KHR_materials_volume`, `KHR_materials_iridescence`,
+dispersion or diffuse transmission) and vendor extensions are diagnosed and left out, occlusion and MASK cutout are
+not applied by the renderer, no cameras/lights, no `KHR_mesh_quantization` quantized attribute scaling, and no curve or
+line geometry. `.gltf` files that require an unsupported extension are refused rather than partially read.
 
 ## Current export support
 
@@ -176,7 +192,14 @@ Written:
   Multiple blendShapes on a mesh are combined in history order and each blendShape's targets in target index order;
   in-betweens are skipped and noted per target with no silent loss. Dense deltas are valid glTF; imported sparse targets
   are written dense.
-- Sampled animation of node translation/rotation/scale and morph weights over the requested frame range.
+- Animation: every scheduled character clip driving exported objects (enabled or disabled, so imported inactive takes
+  keep their clips) goes out as one named glTF animation each over the clip's scheduled range (pre/post cycles and
+  time scale included), with transform, joint/skin and morph-weight channels
+  using the same exported node and target mappings. A scene without such clips samples the requested frame range as
+  `Take 001`. Both paths sample once per frame with LINEAR samplers from the evaluated scene curves, so imported STEP,
+  LINEAR and CUBICSPLINE keys and clip loop/range behavior are preserved at frame samples and resampled on export;
+  explicit `-startTime`/`-endTime` limit timeline sampling and also clip clip animations to that range. Empty,
+  non-varying, out-of-range, non-exported and curve-less clips are diagnosed deterministically in `notes`.
 
 Reported in `notes` (and shown as warnings by File > Export), deduplicated and deterministic:
 
@@ -189,7 +212,9 @@ Reported in `notes` (and shown as warnings by File > Export), deduplicated and d
   Aztek material features such as coat/transmission are now exported through their glTF extensions rather than
   noted.
 - Images that are not PNG/JPEG, unreadable images, images that cannot be copied beside a `.gltf`, skin/bind
-  limitations, left-out in-between blend shapes, missing skeleton joints, and the Z-up note.
+  limitations, left-out in-between blend shapes, missing skeleton joints, empty or unsupported clips (`has no curves`,
+  `drives no exported channels`, `has no frames in the requested range`, `has no frame range`, `no channels change`)
+  and the Z-up note.
 - Points with more than four influences, noting that extra influences go in `JOINTS_1`/`WEIGHTS_1` and later sets
   because many consumers only read `JOINTS_0`/`WEIGHTS_0`; points with no usable weights bound to the first joint;
   meshes changed after their skin by later modifiers written without weights.
@@ -197,21 +222,23 @@ Reported in `notes` (and shown as warnings by File > Export), deduplicated and d
 Known export gaps: cameras and lights are not written; empty nodes are omitted; morph targets are written dense (no
 sparse deltas) and in-betweens are skipped with a note; material export covers the supported channels/extensions above
 but not `KHR_materials_volume`, iridescence, dispersion, diffuse transmission or vendor extensions; textures are
-limited to PNG and JPEG; no animation compression (baked linear samples); no extensions beyond
-`KHR_texture_transform`, `KHR_materials_unlit`, `KHR_materials_emissive_strength`, clearcoat, transmission, IOR,
-specular, sheen and anisotropy. Feature-option parity is limited to preserving and documenting the existing options;
-no new flags or UI options were added for #2254.
+limited to PNG and JPEG; animation is resampled once per frame with LINEAR samplers (no key-time compression or STEP/
+CUBICSPLINE output interpolation); no extensions beyond `KHR_texture_transform`, `KHR_materials_unlit`,
+`KHR_materials_emissive_strength`, clearcoat, transmission, IOR, specular, sheen and anisotropy. Feature-option parity
+is limited to preserving and documenting the existing options; no new flags or UI options were added for #2254 or
+#2255.
 
 Feature flags: `importGltf` keeps `-upAxis`; `exportGltf` keeps `-separateBuffer` for a `.gltf` sibling `.bin` buffer
-(also in the glTF export options panel) and all the flags listed above. No new flags or UI options were added for
-#2254; import metadata (alpha mode/cutoff, emissive strength, occlusion strength) is stored as user attributes on
-imported materials.
+(also in the glTF export options panel), `-animation`, `-startTime` and `-endTime` and all the flags listed above. No
+new flags or UI options were added for #2254 or #2255: `-animation` now also exports character clips as named
+animations, and `-startTime`/`-endTime` still select the timeline range and clip clip ranges. Import metadata (alpha
+mode/cutoff, emissive strength, occlusion strength) is stored as user attributes on imported materials.
 
 ## Baseline validator results
 
 Fixture corpus (`tools/gltf/validate.sh --manifest crates/aztek_host/tests/fixtures/gltf/manifest.json`):
 
-- 47 files, 47 passed expectations: 36 expected valid (0 validator errors), 11 expected invalid: `malformed_json.gltf`
+- 55 files, 55 passed expectations: 41 expected valid (0 validator errors), 14 expected invalid: `malformed_json.gltf`
   (`INVALID_JSON`), `truncated_glb.glb` (`GLB_UNEXPECTED_END_OF_CHUNK_DATA`), `skin_invalid_weights.gltf`
   (`ACCESSOR_JOINTS_INDEX_OOB`, `ACCESSOR_WEIGHTS_NEGATIVE`, `ACCESSOR_WEIGHTS_NON_NORMALIZED`),
   `skin_invalid_ibm.gltf` (`INVALID_IBM_ACCESSOR_COUNT`), `skin_missing_weights.gltf`
@@ -219,8 +246,18 @@ Fixture corpus (`tools/gltf/validate.sh --manifest crates/aztek_host/tests/fixtu
   (`UNRESOLVED_REFERENCE`), `morph_invalid_targets.gltf` (`MESH_INVALID_WEIGHTS_COUNT`, `UNRESOLVED_REFERENCE`,
   `MESH_PRIMITIVE_MORPH_TARGET_NO_BASE_ACCESSOR`, `MESH_PRIMITIVE_MORPH_TARGET_INVALID_ATTRIBUTE_COUNT`),
   `morph_unequal_targets.gltf` (`MESH_PRIMITIVES_UNEQUAL_TARGETS_COUNT`), `missing_image.gltf` (`IO_ERROR`),
-  `unreadable_image.gltf` (`IMAGE_UNEXPECTED_EOS`) and `missing_buffer.gltf` (`IO_ERROR`).
-- No expected-valid fixture has validator errors. `missing_position.gltf` has 1 warning
+  `unreadable_image.gltf` (`IMAGE_UNEXPECTED_EOS`), `missing_buffer.gltf` (`IO_ERROR`),
+  `animation_invalid_channels.gltf` (`VALUE_NOT_IN_LIST`, `UNDEFINED_PROPERTY`, `UNRESOLVED_REFERENCE`,
+  `ANIMATION_CHANNEL_TARGET_NODE_WEIGHTS_NO_MORPHS`, `ANIMATION_SAMPLER_OUTPUT_ACCESSOR_INVALID_FORMAT`),
+  `animation_invalid_accessors.gltf` (`ANIMATION_SAMPLER_INPUT_ACCESSOR_INVALID_FORMAT`,
+  `ANIMATION_SAMPLER_OUTPUT_ACCESSOR_INVALID_COUNT`, `ANIMATION_SAMPLER_OUTPUT_ACCESSOR_INVALID_FORMAT`,
+  `ACCESSOR_ANIMATION_INPUT_NON_INCREASING`, `ACCESSOR_ANIMATION_INPUT_NEGATIVE`, `ACCESSOR_INVALID_FLOAT`,
+  `UNRESOLVED_REFERENCE`, `VALUE_NOT_IN_LIST`) and `animation_missing_targets.gltf`
+  (`ANIMATION_CHANNEL_TARGET_NODE_WEIGHTS_NO_MORPHS`, `ANIMATION_SAMPLER_OUTPUT_ACCESSOR_INVALID_COUNT`).
+- No expected-valid fixture has validator errors. The five expected-valid animation fixtures
+  (`animation_trs_linear.gltf`, `animation_morph_weights.gltf`, `animation_interpolation_modes.gltf`,
+  `animation_multiple_takes.gltf`, `animation_range.gltf`) have 0 errors, 0 warnings and 0 infos.
+  `missing_position.gltf` has 1 warning
   (`MESH_PRIMITIVE_NO_POSITION`) beside its valid primitive, `skin_parent_transform.gltf` has 1 warning
   (`NODE_SKINNED_MESH_NON_ROOT`) for its skinned mesh under a transformed parent, and `unsupported_image.gltf` has 1
   warning (`IMAGE_UNRECOGNIZED_FORMAT`) beside its clean invalid-image import diagnostic. Info messages appear only
@@ -233,18 +270,21 @@ Fixture corpus (`tools/gltf/validate.sh --manifest crates/aztek_host/tests/fixtu
   `pbr_unsupported_material.gltf` has 3 (two vendor extension infos and an unused `TANGENT`); `pbr_core_channels.gltf`
   and `pbr_material_extensions.gltf` have 0 errors/warnings/infos. The external, data-URI, GLB bufferView and
   sampler-dedup texture fixtures (`external_textures.gltf`, `data_uri_image.gltf`, `glb_buffer_view_image.glb`,
-  `sampler_dedup.gltf`) and the valid skin/morph fixtures have 0 errors, 0 warnings and 0 infos; the remaining
-  fixtures also have no errors.
-- Import expectations for all 47 fixtures pass in `crates/aztek_host/tests/gltf_fixtures.rs`, including exact warning
+  `sampler_dedup.gltf`), the valid skin/morph fixtures and the valid animation fixtures have 0 errors, 0 warnings and
+  0 infos; the remaining fixtures also have no errors.
+- Import expectations for all 55 fixtures pass in `crates/aztek_host/tests/gltf_fixtures.rs`, including exact warning
   text and counts, plus an export round-trip after each successful import. The transformed-parent fixture checks rest
   and posed world bounds, bind pose, inverse bind matrices, weights and joint hierarchy; the morph fixtures check
-  target names, weights, order, deformations and diagnostics. The texture fixtures check external percent-encoded
+  target names, weights, order, deformations and diagnostics; the animation fixtures check clip names, take ranges,
+  frame conversion, STEP/LINEAR/CUBICSPLINE values (including slerp and quaternion Hermite rotation and cubic weight
+  tangents), morph-weight curves, joint animation import and deterministic invalid channel/accessor/target diagnostics.
+  The texture fixtures check external percent-encoded
   paths, data-URI and GLB bufferView image decoding, cached image bytes, shared file nodes, sampler wrap/mirror
   placement, and deterministic missing/unreadable/unsupported/unsafe resource diagnostics. The PBR material fixtures
   check graph wiring, factors, texture transform conversion (including rotation and texCoord), alpha modes/cutoffs,
   doubleSided, emissive strength, supported extensions, lossy diagnostics and exported JSON; a gradient PNG fixture
   checks exact byte round-trip through shared base-color/metallic-roughness channels.
-- Round-trip exports (with `-materials false`) of all 43 fixtures that import successfully (43 `.glb` files generated by
+- Round-trip exports (with `-materials false`) of all 51 fixtures that import successfully (51 `.glb` files generated by
   the fixture loop) validate with 0 errors, carrying only the known `NODE_SKINNED_MESH_NON_ROOT` warning for
   `skin_parent_transform.gltf` and the unused tangent/UV infos noted above.
 - Material round-trip exports (with materials on) of `pbr_core_channels.gltf`, `pbr_alpha_mask.gltf`,
@@ -262,7 +302,10 @@ Fixture corpus (`tools/gltf/validate.sh --manifest crates/aztek_host/tests/fixtu
   and multiple blendShapes evaluates and exports with 0 validator errors; the in-between skip is reported in the
   export notes. The `gltf_export.rs` regression test with an in-between at 0.5 and hero weights 0.4/0.75 checks the
   exported base corners, normals and tangents are the rest shape while the hero deltas, weights and in-between note
-  stay exact.
+  stay exact. Animation round-trip exports of the imported animation fixtures (named takes, STEP/CUBICSPLINE
+  resampled `Interp` and `CubicSpin`, and a clip cycle export) validate with 0 errors; joint/skin and morph-weight
+  clip exports validate with 0 errors (the usual skinned-mesh local-transform warning and tangent/UV infos) and report
+  non-varying or out-of-range clips deterministically in `notes`.
 - Exports in `gltf_export.rs` cover out-of-tree images copied beside the `.gltf` with collision-free relative
   percent-encoded URIs and no absolute source paths, in-tree nested relative image URIs, image/texture/sampler
   deduplication (including shared PNG and JPEG entries and distinct sampler placement), embedded `.glb` PNG/JPEG

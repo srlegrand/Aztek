@@ -37,27 +37,34 @@ graphs (or surfaceShader for unlit): baseColorFactor and sRGB baseColorTexture, 
 packed metallicRoughnessTexture B/G channels, tangent-space normalTexture with scale, occlusionTexture with strength on
 an occlusion attribute, emissiveFactor/emissiveTexture and `KHR_materials_emissive_strength`, alphaMode
 OPAQUE/MASK/BLEND with cutoff, doubleSided on shapes, `KHR_texture_transform` scale/offset/rotation and texCoord UV
-sets, and the supported clearcoat, transmission, IOR, specular, sheen and anisotropy extensions. Supported required
-material extensions are accepted. Invalid or missing morph targets, accessors, target counts, names or weights,
-invalid or missing skin joints, weights or inverse bind matrices, missing/unreadable/unsupported images and buffers,
-malformed or unsafe resource URIs, unsupported material extensions/channels and lossy mappings (occlusion/MASK
-renderer limits, unlit non-base channels, anisotropy direction channels, OPAQUE factor alpha) are reported as
-deterministic, deduplicated warnings or clear import errors, and a required extension the importer does not apply
-fails the import. `exportGltf` keeps its `notes` result, writes consistent normals, tangents (stored when valid,
-otherwise computed from the first UV set), all UV sets, vertex colours, valid indices and hard-edge/UV-seam splits,
-PBR metallic-roughness materials (base colour, metalness/roughness, normal, occlusion and emissive channels/factors,
-alpha modes/cutoff, doubleSided from the shape, texture transforms including rotation, unlit and supported
-extensions), dense morph targets with names and current weights (POSITION deltas plus available NORMAL/TANGENT
-deltas, in-between targets skipped and noted, multiple blendShapes in history order), and skinned bind-pose meshes
-with normalized multi-set `JOINTS_n`/`WEIGHTS_n`, inverse bind matrices and skeleton roots; it writes portable
-relative `.gltf` image URIs (copying images outside the output folder beside the `.gltf` under collision-free names),
-keeps `.glb` images embedded, deduplicates images, textures and samplers, and supports PNG/JPEG with clear notes for
-other or unreadable images. `-separateBuffer` (also in the glTF export options panel) writes a `.gltf` buffer as a
-sibling `.bin` while the default stays embedded. It notes points with more than four influences (many consumers only
-read the first set), points without usable weights and meshes changed after their skin, and reports omitted cameras,
-lights, non-mesh shapes, empty transforms, skipped in-between blend shapes and lossy or unsupported material mappings
-(also shown as warnings by File > Export). Morph-weight animation export stays on `-animation`; morph animation
-import remains #2255.
+sets, and the supported clearcoat, transmission, IOR, specular, sheen and anisotropy extensions. Animations read
+node translation, rotation, scale and morph-weight channels with STEP, LINEAR and CUBICSPLINE interpolation: times
+convert from seconds to frames, each glTF animation becomes a named source clip and scheduled take on a generated
+character (the first take active, later takes disabled on their tracks, playback range spanning the takes), rotation
+LINEAR slerp and CUBICSPLINE quaternion Hermite are sampled into Euler clip curves, and invalid or unsupported
+channels, accessors, targets, times and counts are diagnosed deterministically. Supported required material extensions
+are accepted. Invalid or missing morph targets, accessors, target counts, names or weights, invalid or missing skin
+joints, weights or inverse bind matrices, missing/unreadable/unsupported images and buffers, malformed or unsafe
+resource URIs, unsupported material extensions/channels and lossy mappings (occlusion/MASK renderer limits, unlit
+non-base channels, anisotropy direction channels, OPAQUE factor alpha) are reported as deterministic, deduplicated
+warnings or clear import errors, and a required extension the importer does not apply fails the import. `exportGltf`
+keeps its `notes` result, writes consistent normals, tangents (stored when valid, otherwise computed from the first UV
+set), all UV sets, vertex colours, valid indices and hard-edge/UV-seam splits, PBR metallic-roughness materials (base
+colour, metalness/roughness, normal, occlusion and emissive channels/factors, alpha modes/cutoff, doubleSided from the
+shape, texture transforms including rotation, unlit and supported extensions), dense morph targets with names and
+current weights (POSITION deltas plus available NORMAL/TANGENT deltas, in-between targets skipped and noted, multiple
+blendShapes in history order), skinned bind-pose meshes with normalized multi-set `JOINTS_n`/`WEIGHTS_n`, inverse
+bind matrices and skeleton roots, and animation: scheduled character clips on the exported objects (including
+disabled takes) become named glTF animations over their clip ranges (cycles and scale included) with joint, transform
+and morph-weight targets, while a scene
+without clips samples the timeline as Take 001; both resample once per frame with LINEAR samplers from the scene curves
+and honor `-startTime`/`-endTime`. It writes portable relative `.gltf` image URIs (copying images outside the output
+folder beside the `.gltf` under collision-free names), keeps `.glb` images embedded, deduplicates images, textures and
+samplers, and supports PNG/JPEG with clear notes for other or unreadable images. `-separateBuffer` (also in the glTF
+export options panel) writes a `.gltf` buffer as a sibling `.bin` while the default stays embedded. It notes points
+with more than four influences (many consumers only read the first set), points without usable weights, meshes changed
+after their skin, empty or unsupported clips, and reports omitted cameras, lights, non-mesh shapes, empty transforms,
+skipped in-between blend shapes and lossy or unsupported material mappings (also shown as warnings by File > Export).
 
 The synthetic fixture corpus is in `crates/aztek_host/tests/fixtures/gltf` with a manifest and provenance README. The
 optional Khronos glTF Validator runner under `tools/gltf` validates exports and fixtures with the pinned official

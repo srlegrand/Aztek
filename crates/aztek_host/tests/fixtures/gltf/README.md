@@ -12,7 +12,9 @@ report. The fixtures cover vertex normals, tangents, colours, multiple UV sets, 
 accessors with and without a base buffer, byteStride and normalized integer accessors, point/line diagnostics and
 missing attributes, morph targets with dense/sparse/normal/tangent deltas and diagnostics, skins with multiple weight
 sets, inverse bind matrices, missing IBM identity, multiple skins, invalid skin data, skinned meshes under transformed
-parents, external and percent-encoded image/buffer resources, data-URI and GLB bufferView images, sampler/texture
+parents, animation channels and samplers with STEP/LINEAR/CUBICSPLINE interpolation, morph weights, multiple takes and
+time ranges, invalid animation channels/accessors/targets, external and percent-encoded image/buffer resources,
+data-URI and GLB bufferView images, sampler/texture
 deduplication, missing/unreadable/unsupported image and buffer diagnostics, PBR metallic-roughness channels, factors,
 alpha modes/cutoffs, doubleSided, texture transforms, supported material extensions, lossy mappings, plus the
 unsupported features diagnosed by the importer.
@@ -26,7 +28,7 @@ unsupported features diagnosed by the importer.
 | `unsupported_required_extension.gltf` | `extensionsRequired` naming an unsupported extension; import refuses it. |
 | `non_triangle_primitive.gltf` | Triangle plus `LINES` primitive; the line primitive is reported and skipped. |
 | `ignored_textures.gltf` | Data-URI PNG image, sampler, texture and full material channels; textures, factors, MASK alpha, emissive and transform bind to the standard surface, with MASK cutoff and occlusion kept for export and diagnosed as renderer-lossy. |
-| `ignored_skin_animation.gltf` | Skin, joint attributes and inverse bind matrices import bound; one animation channel is diagnosed. |
+| `ignored_skin_animation.gltf` | Skin, joint attributes, inverse bind matrices and the joint translation animation import bound as a named clip. |
 | `ignored_morph_targets.gltf` | One POSITION morph target named `smile` with weight 0.5; imports as a blendShape target. |
 | `ignored_cameras_lights.gltf` | Perspective camera and `KHR_lights_punctual` point light. |
 | `ignored_extra_attributes.gltf` | Supported NORMAL, TANGENT, COLOR_0, TEXCOORD_0 and TEXCOORD_1 attributes; no warnings. |
@@ -66,14 +68,23 @@ unsupported features diagnosed by the importer.
 | `pbr_material_extensions.gltf` | Clearcoat, transmission, IOR, specular, sheen and anisotropy extensions with factors and textures; anisotropy direction channels are lossy and diagnosed. |
 | `pbr_unsupported_material.gltf` | Unsupported iridescence/vendor material and texture extensions, OPAQUE alpha-factor loss and an unlit material carrying ignored non-base channels. |
 | `pbr_gradient_mapping.gltf` | Shared synthetic `textures/gradient.png` used for base colour and packed metallic-roughness with factors; exact bytes round-trip. |
+| `animation_trs_linear.gltf` | LINEAR translation, rotation and scale channels on a triangle node; one named clip with exact times and slerped rotation. |
+| `animation_morph_weights.gltf` | One morph target with LINEAR and CUBICSPLINE morph-weight animation channels. |
+| `animation_interpolation_modes.gltf` | One animation with STEP translation, LINEAR rotation and CUBICSPLINE scale, plus a CUBICSPLINE rotation animation. |
+| `animation_multiple_takes.gltf` | Three takes (`Walk`, `Run` and an unnamed take) with different time ranges; named clips and generated fallback name. |
+| `animation_range.gltf` | Offset input time range (0.5 s to 1.5 s) converted to frames and playback range. |
+| `animation_invalid_channels.gltf` | Unsupported path, missing target, invalid node, weights without morph targets and missing sampler diagnosed deterministically. |
+| `animation_invalid_accessors.gltf` | Wrong input/output formats and counts, non-increasing/negative times, unsupported interpolation and non-finite values diagnosed deterministically. |
+| `animation_missing_targets.gltf` | Weight animation on a node without morph targets and a weight accessor with the wrong per-target count. |
 
 The Rust host test `crates/aztek_host/tests/gltf_fixtures.rs` reads `manifest.json` and checks every fixture's import
 outcome, visible mesh count, warning set and count through `importGltf`, plus bound weights, bind poses and deformation
-for the valid skin fixtures, morph target names, weights and deformation for the valid morph fixtures, image
+for the valid skin fixtures, morph target names, weights and deformation for the valid morph fixtures, animation clip
+names, ranges, interpolation values and diagnostics for the animation fixtures, image
 resource loading, cached image bytes, file-node deduplication and sampler placement for the texture fixtures, and
 material graph wiring, factors, transforms, alpha modes, extensions, lossy notes and material export JSON for the PBR
 material fixtures. The `textures/` folder holds the synthetic 1x1 PNG/JPEG/GIF inputs, the corrupt PNG and the 4x1
-gradient PNG; `buffers/` holds the external little-endian geometry buffer.
+gradient PNG; `buffers/` holds the external little-endian geometry buffer. The corpus has 55 fixtures.
 
 From the repository root, the Khronos validator runner checks the same expectations with the pinned package:
 

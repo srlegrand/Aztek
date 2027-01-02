@@ -132,7 +132,7 @@
     {
       "file": "ignored_skin_animation.gltf",
       "provenance": "synthetic: two-joint skin, JOINTS_0/WEIGHTS_0 and a translation animation on one joint",
-      "description": "The skin, its joint attributes and inverse bind matrices import bound; the animation is diagnosed.",
+      "description": "The skin, its joint attributes, inverse bind matrices and the joint translation animation import.",
       "import": {
         "outcome": "ok",
         "nodes": [
@@ -140,10 +140,8 @@
           "root_joint"
         ],
         "meshes": 1,
-        "warnings": [
-          "animation is not read: 1 animation left out"
-        ],
-        "warning_count": 1
+        "warnings": [],
+        "warning_count": 0
       },
       "validator": {
         "outcome": "pass"
@@ -909,6 +907,188 @@
       },
       "validator": {
         "outcome": "pass"
+      }
+    },
+    {
+      "file": "animation_trs_linear.gltf",
+      "provenance": "synthetic: triangle node with LINEAR translation, rotation and scale animation channels",
+      "description": "LINEAR translation, rotation and scale channels import as one named clip with exact times and slerped rotation.",
+      "import": {
+        "outcome": "ok",
+        "nodes": [
+          "trs_node"
+        ],
+        "meshes": 1,
+        "warnings": [],
+        "warning_count": 0
+      },
+      "validator": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "file": "animation_morph_weights.gltf",
+      "provenance": "synthetic: triangle with one morph target and a LINEAR morph-weight animation channel",
+      "description": "Morph weights import as blendShape target-weight curves with key times and values preserved.",
+      "import": {
+        "outcome": "ok",
+        "nodes": [
+          "morph_node"
+        ],
+        "meshes": 1,
+        "warnings": [],
+        "warning_count": 0
+      },
+      "validator": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "file": "animation_interpolation_modes.gltf",
+      "provenance": "synthetic: one animation with STEP translation, LINEAR rotation and CUBICSPLINE scale channels",
+      "description": "STEP, LINEAR slerp and CUBICSPLINE Hermite channels evaluate at their keys and between them.",
+      "import": {
+        "outcome": "ok",
+        "nodes": [
+          "interp_node"
+        ],
+        "meshes": 1,
+        "warnings": [],
+        "warning_count": 0
+      },
+      "validator": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "file": "animation_multiple_takes.gltf",
+      "provenance": "synthetic: three animations (Walk, Run and one unnamed) with different time ranges",
+      "description": "Multiple animations import as named source clips and scheduled takes; the unnamed take gets a generated name.",
+      "import": {
+        "outcome": "ok",
+        "nodes": [
+          "takes_node"
+        ],
+        "meshes": 1,
+        "warnings": [],
+        "warning_count": 0
+      },
+      "validator": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "file": "animation_range.gltf",
+      "provenance": "synthetic: animation whose input key times start at 0.5 s and end at 1.5 s",
+      "description": "Animation time ranges convert from seconds to frames and set the playback range.",
+      "import": {
+        "outcome": "ok",
+        "nodes": [
+          "range_node"
+        ],
+        "meshes": 1,
+        "warnings": [],
+        "warning_count": 0
+      },
+      "validator": {
+        "outcome": "pass"
+      }
+    },
+    {
+      "file": "animation_invalid_channels.gltf",
+      "provenance": "synthetic: animation channels with an unsupported path, missing target, bad node, weights without morphs and missing sampler",
+      "description": "Unsupported, missing and bad animation channels are diagnosed deterministically and left out.",
+      "import": {
+        "outcome": "ok",
+        "nodes": [
+          "badchan_node"
+        ],
+        "meshes": 1,
+        "warnings": [
+          "animation 0 (BadChannels) channel 0: target path pointer is not supported, left out",
+          "animation 0 (BadChannels) channel 1: target is missing, left out",
+          "animation 0 (BadChannels) channel 2: target node 9 is not a node, left out",
+          "animation 0 (BadChannels) channel 3: node 0 has no morph targets, left out",
+          "animation 0 (BadChannels) channel 4: sampler 5 is not in the animation, left out",
+          "animation 0 (BadChannels) channel 5: target path is missing, left out",
+          "animation 0 (BadChannels): has no usable channels, left out"
+        ],
+        "warning_count": 7
+      },
+      "validator": {
+        "outcome": "fail",
+        "codes": [
+          "VALUE_NOT_IN_LIST",
+          "UNDEFINED_PROPERTY",
+          "UNRESOLVED_REFERENCE",
+          "ANIMATION_CHANNEL_TARGET_NODE_WEIGHTS_NO_MORPHS",
+          "ANIMATION_SAMPLER_OUTPUT_ACCESSOR_INVALID_FORMAT"
+        ]
+      }
+    },
+    {
+      "file": "animation_invalid_accessors.gltf",
+      "provenance": "synthetic: animation samplers and channels with wrong input/output formats, counts, times, interpolation and non-finite values",
+      "description": "Invalid animation accessors, output counts, times and interpolation values are diagnosed deterministically and left out.",
+      "import": {
+        "outcome": "ok",
+        "nodes": [
+          "badacc_node"
+        ],
+        "meshes": 1,
+        "warnings": [
+          "animation 0 (BadAccessors) sampler 1: input accessor is not SCALAR float, sampler left out",
+          "animation 0 (BadAccessors) sampler 2: input times are not strictly increasing, sampler left out",
+          "animation 0 (BadAccessors) sampler 3: input times are negative, sampler left out",
+          "animation 0 (BadAccessors) sampler 4: unsupported interpolation BEZIER, sampler left out",
+          "animation 0 (BadAccessors) sampler 5: input accessor 99 is not an accessor, sampler left out",
+          "animation 0 (BadAccessors) channel 0: output accessor has 1 values, not 2; left out",
+          "animation 0 (BadAccessors) channel 6: output accessor is not VEC3 float, left out",
+          "animation 0 (BadAccessors) channel 7: output accessor has 2 values, not 6; left out",
+          "animation 0 (BadAccessors) channel 8: output accessor has invalid values, left out",
+          "animation 0 (BadAccessors): has no usable channels, left out"
+        ],
+        "warning_count": 10
+      },
+      "validator": {
+        "outcome": "fail",
+        "codes": [
+          "ANIMATION_SAMPLER_INPUT_ACCESSOR_INVALID_FORMAT",
+          "ANIMATION_SAMPLER_OUTPUT_ACCESSOR_INVALID_COUNT",
+          "ANIMATION_SAMPLER_OUTPUT_ACCESSOR_INVALID_FORMAT",
+          "ACCESSOR_ANIMATION_INPUT_NON_INCREASING",
+          "ACCESSOR_ANIMATION_INPUT_NEGATIVE",
+          "ACCESSOR_INVALID_FLOAT",
+          "UNRESOLVED_REFERENCE",
+          "VALUE_NOT_IN_LIST"
+        ]
+      }
+    },
+    {
+      "file": "animation_missing_targets.gltf",
+      "provenance": "synthetic: weight animation on a node without morph targets and a weight channel whose output count does not match two targets",
+      "description": "Weight animations with missing morph targets or wrong target counts are diagnosed deterministically and left out.",
+      "import": {
+        "outcome": "ok",
+        "nodes": [
+          "plain_node",
+          "morph_node"
+        ],
+        "meshes": 2,
+        "warnings": [
+          "animation 0 (NoMorph) channel 0: node 0 has no morph targets, left out",
+          "animation 0 (NoMorph): has no usable channels, left out",
+          "animation 1 (WeightCount) channel 0: output accessor has 3 values, not 4; left out",
+          "animation 1 (WeightCount): has no usable channels, left out"
+        ],
+        "warning_count": 4
+      },
+      "validator": {
+        "outcome": "fail",
+        "codes": [
+          "ANIMATION_CHANNEL_TARGET_NODE_WEIGHTS_NO_MORPHS",
+          "ANIMATION_SAMPLER_OUTPUT_ACCESSOR_INVALID_COUNT"
+        ]
       }
     }
   ]

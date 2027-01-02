@@ -1623,6 +1623,31 @@ glTF 2.0 (issue 26): `exportGltf path [objects]`, `-all`, and File > Export All 
   the 47-fixture manifest validate with zero validator errors. Baseline details, counts and gaps are in
   `tools/gltf/BASELINE.md`.
 
+### glTF animation clips round-trip (02/01/2027, #2255)
+
+- `importGltf` reads `animations[]` channels and samplers targeting node translation/rotation/scale and morph
+  weights, with STEP, LINEAR and CUBICSPLINE interpolation and input/output key times converted from seconds to
+  frames. Each animation becomes a named source clip and scheduled take on a generated character: the first take is
+  enabled, later takes are parked disabled on their own tracks with their own time ranges, clip names are preserved
+  (unnamed takes use `Take 001`, `Take 002`, ...), the playback range spans the takes, and skinned joint transforms and
+  blendShape target weights animate through the same channels. Translation, scale and weights preserve keys and
+  CUBICSPLINE tangents; rotation LINEAR slerps and CUBICSPLINE evaluates the quaternion Hermite spline, sampled at
+  key and frame times into Euler clip curves. Invalid input/output accessors, formats, counts, non-finite or
+  non-increasing/negative times, unsupported interpolation, missing/duplicate/unsupported targets, weights on nodes
+  without morph targets and wrong weight counts are diagnosed deterministically and left out; the top-node return
+  shape is unchanged. Export samples transforms, joints and morph weights as before; when a character clip drives
+  exported objects, `-animation` writes each scheduled clip as a named glTF animation over its clip range including
+  cycles and scale, otherwise it writes the timeline as `Take 001`. Export resamples once per frame with LINEAR
+  samplers from the scene curves, `-startTime`/`-endTime` still limit timeline sampling and also clip clip ranges, and
+  empty, non-varying, out-of-range or non-exported clips are reported deterministically in `notes`.
+- The synthetic fixture corpus now has 55 assets, adding LINEAR TRS, morph weights (LINEAR and CUBICSPLINE), STEP/
+  LINEAR/CUBICSPLINE transform and rotation modes, multiple named and unnamed takes with different ranges, an offset
+  time range, invalid channels/missing targets, invalid accessors/counts/times and missing morph targets;
+  `ignored_skin_animation.gltf` now imports its joint animation instead of warning. `gltf_fixtures.rs` and
+  `gltf_export.rs` check key values, timing, slerp and Hermite evaluation, multiple clips and take switching, clip
+  cycle export, joint/skin and morph-weight channels, clip diagnostics and `.glb` round-trips; updated baseline
+  validator results and gaps are in `tools/gltf/BASELINE.md`.
+
 ### File browsers that leave Aztek usable (17/11/2026, #109)
 
 The Import, Export All and Export Selection browsers (with their options panels), their Options windows, and now
