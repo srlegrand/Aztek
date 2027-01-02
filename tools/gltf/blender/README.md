@@ -391,9 +391,8 @@ fixtures reproducible.
   loaded images and material node graph (base colour and channel textures, factors, alpha mode/cutoff, doubleSided
   via backface culling, normal map strength, occlusion group strength/texture, emission strength/factor/texture,
   clearcoat/transmission/IOR/specular/sheen/anisotropy sockets and textures, unlit Emission graph, and Mapping/UV
-  Map nodes) are checked against both the Aztek report and explicit expectations. The `pbr_extensions` case currently
-  fails on the #2254 exporter defect recorded under "Expected differences and known limitations"
-  (`baseColorFactor` becomes `[0.88, 0.88, 0.88, 1.0]` instead of `[1, 1, 1, 1]`).
+  Map nodes) are checked against both the Aztek report and explicit expectations. The `pbr_extensions` checks guard
+  the base-colour/transmission separation regression fixed in #2254 follow-up `33c2aec36`.
 
 ### Validator expectations
 
@@ -634,18 +633,13 @@ These are recorded as expected behavior, not hidden:
   multiplyDivide `input2`/component and file node in the material graph channel checks, not from the evaluated
   attribute snapshot; `source_materials`, `aztek_materials` and Blender material checks therefore verify the real
   glTF factors. This getAttr evaluation behavior is documented so it is not mistaken for a material-factor mismatch.
-- **Known #2254 implementation defect found by this harness (`pbr_extensions`)**: exporting
-  `pbr_material_extensions.gltf` through Aztek writes `baseColorFactor: [0.88, 0.88, 0.88, 1.0]` instead of the
-  imported `[1, 1, 1, 1]` on `ext_mat` in both `.glb` and `.gltf`. The fixture has `baseColorFactor`
-  `[1, 1, 1, 1]` and `KHR_materials_transmission` factor `0.6` with its texture; the importer stores base colour
-  `[1, 1, 1]` and the transmission factor on a multiplyDivide, but `gltf_export.rs`'s material writer uses
-  `draw_material`'s `d.color`, which blends the renderer's glass tint using the evaluated `transmission` attribute
-  (0.3 because the connected multiplyDivide is evaluated against the file `defaultColor` 0.5):
-  `1 * (1 - 0.3) + 1 * 0.3 * 0.6 = 0.88`. All six extensions and their factors/textures round-trip correctly, and
-  the validator still reports 0 errors, but the base colour factor is corrupted; Blender imports the 0.88 colour
-  and its material graph check fails. The harness intentionally keeps the expected `[1, 1, 1, 1]` so
-  `pbr_extensions.glb` and `.gltf` raw inspection, Blender material subset and Blender-vs-Aztek scene comparisons
-  fail until the exporter uses the authored base colour instead of the transmission-tinted draw colour.
+- `pbr_extensions` guards the #2254 base-colour/transmission separation regression fixed in `33c2aec36`.
+  `pbr_material_extensions.gltf` has `baseColorFactor` `[1, 1, 1, 1]` and `KHR_materials_transmission` factor
+  `0.6` with its texture. Before the fix, `gltf_export.rs` used `draw_material`'s transmission-tinted `d.color`
+  (with the evaluated transmission attribute 0.3) and wrote `baseColorFactor: [0.88, 0.88, 0.88, 1.0]`; now both
+  `.glb` and `.gltf` raw inspection assert `baseColorFactor: [1, 1, 1, 1]`, transmission factor `0.6` and the
+  checker texture, and Blender import asserts base colour `[1, 1, 1]` with the Transmission Weight factor `0.6`
+  and texture channel intact. This is a regression expectation, not an expected difference.
 - Unlit exports write `metallicFactor` 0 and `roughnessFactor` 1 because `surfaceShader` has no metallic/roughness
   semantics; `pbr_unsupported`'s unlit material therefore drops the fixture's non-base channels `metallicFactor`
   0.5, normal and emissive factors as diagnosed on import (the validator and harness assert the resulting unlit
