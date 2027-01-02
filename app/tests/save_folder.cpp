@@ -2,7 +2,9 @@
 #include "fileoptions.h"
 #include "fbxui.h"
 #include "usdui.h"
+#include <QComboBox>
 #include <QFile>
+#include <QGroupBox>
 #include <QMessageBox>
 #include <QTimer>
 #include <QApplication>
@@ -191,7 +193,51 @@ workspace -fr "diskCache" "data";
     az::browse_file_with_options(false, az::FileAction::Import, "Import", {}, "Alembic (*.abc)", {}, [](const QString&) {});
     for (auto* w : QApplication::topLevelWidgets()) {
         if (!w->isVisible()) continue;
-        if (auto* fd = w->findChild<QFileDialog*>()) return fd->directory().absolutePath() == shots ? 0 : 16;
+        if (auto* fd = w->findChild<QFileDialog*>()) {
+            if (fd->directory().absolutePath() != shots) return 16;
+            static_cast<QDialog*>(w)->reject();
+            break;
+        }
     }
-    return 17;
+    // Picking .glb or .gltf keeps the glTF options and never picks the catch-all Scenes and meshes filter.
+    const QString all = "Scenes and meshes (*.ma *.mb *.glb *.gltf);;mayaAscii (*.ma);;glTF 2.0 (*.glb *.gltf)";
+    const QString gltf = "glTF 2.0 (*.glb *.gltf)";
+    az::browse_file_with_options(false, az::FileAction::Import, "Import", {}, all, gltf, [](const QString&) {});
+    QDialog* opts = nullptr;
+    QFileDialog* gb = nullptr;
+    for (auto* w : QApplication::topLevelWidgets()) {
+        if (!w->isVisible()) continue;
+        if (auto* fd = w->findChild<QFileDialog*>()) {
+            opts = qobject_cast<QDialog*>(w);
+            gb = fd;
+            break;
+        }
+    }
+    if (!opts || !gb) return 17;
+    auto side_title = [opts] {
+        auto* group = opts->findChild<QGroupBox*>();
+        return group ? group->title() : QString();
+    };
+    auto current_filters = [gb] { return gb->selectedNameFilter(); };
+    if (current_filters() != gltf || side_title() != "glTF 2.0 Options") return 43;
+    QMetaObject::invokeMethod(gb, "currentChanged", Q_ARG(QString, QString("/x/aztek-gltf-showcase.glb")));
+    QApplication::processEvents();
+    if (current_filters() != gltf || side_title() != "glTF 2.0 Options") return 44;
+    const QString broad = all.section(";;", 0, 0);
+    gb->selectNameFilter(broad);
+    QMetaObject::invokeMethod(gb, "filterSelected", Q_ARG(QString, broad));
+    QApplication::processEvents();
+    if (current_filters() != broad || side_title() != "Scenes and meshes Options") return 45;
+    QMetaObject::invokeMethod(gb, "currentChanged", Q_ARG(QString, QString("/x/aztek-gltf-showcase.gltf")));
+    QApplication::processEvents();
+    if (current_filters() != gltf || side_title() != "glTF 2.0 Options") return 46;
+    QMetaObject::invokeMethod(gb, "currentChanged", Q_ARG(QString, QString("/x/aztek-gltf-showcase.glb")));
+    QApplication::processEvents();
+    if (current_filters() != gltf || side_title() != "glTF 2.0 Options") return 47;
+    auto* group = opts->findChild<QGroupBox*>();
+    auto* combo = group ? group->findChild<QComboBox*>() : nullptr;
+    if (!combo || combo->count() != 3 || combo->itemText(0) != "Y Up" || combo->itemText(2) != "As Is") return 48;
+    opts->reject();
+    QApplication::processEvents();
+    return 0;
 }

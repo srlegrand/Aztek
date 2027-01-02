@@ -385,6 +385,31 @@ QJsonObject gltf_export_flags() {
 
 namespace {
 
+// The extensions a name filter names, lowercased: "glTF 2.0 (*.glb *.gltf)" -> {glb, gltf}.
+QStringList filter_extensions(const QString& filter) {
+    static const QRegularExpression pattern(R"(\*\.([A-Za-z0-9_+-]+))");
+    QStringList out;
+    for (auto it = pattern.globalMatch(filter); it.hasNext();) out << it.next().captured(1).toLower();
+    return out;
+}
+
+// The most specific filter naming an extension. The all-in-one "Scenes and meshes" filter names
+// every format's extensions, so it must not replace a format's own filter when a file is picked.
+QString filter_for_extension(const QStringList& filters, const QString& current, const QString& ext) {
+    QString best;
+    int best_count = 0;
+    for (const QString& filter : filters) {
+        const QStringList exts = filter_extensions(filter);
+        if (!exts.contains(ext)) continue;
+        const int count = exts.size();
+        if (best.isEmpty() || count < best_count || (count == best_count && filter == current)) {
+            best = filter;
+            best_count = count;
+        }
+    }
+    return best;
+}
+
 // The options for a file type filter's formats, for the browser's side panel.
 OptionsPanel panel_for_filter(FileAction action, const QString& filter, QWidget* parent) {
     const bool import = action == FileAction::Import;
@@ -450,12 +475,12 @@ void browse_file_with_options(bool save, FileAction action, const QString& title
     QObject::connect(fd, &QFileDialog::currentChanged, d, [fd, show](const QString& f) {
         const QString ext = QFileInfo(f).suffix().toLower();
         if (ext.isEmpty()) return;
-        for (const QString& filter : fd->nameFilters())
-            if (filter.contains("*." + ext) && filter != fd->selectedNameFilter() && !filter.contains(' ' + QString("*.ma *.mb"))) {
-                fd->selectNameFilter(filter);
-                show(filter);
-                return;
-            }
+        const QString current = fd->selectedNameFilter();
+        const QString chosen = filter_for_extension(fd->nameFilters(), current, ext);
+        if (!chosen.isEmpty() && chosen != current) {
+            fd->selectNameFilter(chosen);
+            show(chosen);
+        }
     });
     QObject::connect(fd, &QFileDialog::fileSelected, d, [d, fd, save, saver, done](QString f) {
         (*saver)();
