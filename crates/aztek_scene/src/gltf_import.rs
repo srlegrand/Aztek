@@ -1866,10 +1866,13 @@ struct ParsedSampler {
     output: usize,
 }
 
+/// Seconds to frames, snapping float32-near integer frames to the exact frame.
 fn sec_to_frame(sec: f64, fps: f64) -> f64 {
     let frame = sec * fps;
     let r = frame.round();
-    if (frame - r).abs() < 1e-9 {
+    // glTF times are float32: 13/24 s arrives as 0.5416666865348816, which becomes 13.0000004768 frames. A key
+    // that close to an integer frame is on that frame, and STEP keys must hit it inclusively.
+    if (frame - r).abs() < 1e-3 {
         r
     } else {
         frame
@@ -2333,12 +2336,13 @@ fn parse_animations(file: &File, gltf_nodes: &[Value], basis: DMat4, local_mats:
                 }
             } else {
                 let sample_times = sample_frames(&times);
+                let key_times_sec: Vec<f64> = times.iter().map(|&f| f / fps).collect();
                 let scene_ref = &mut reference;
                 for t in sample_times {
                     let q = if sampler.interp == AnimInterp::Linear {
-                        eval_quat_linear(&sampler.times_sec, &quats, t / fps)
+                        eval_quat_linear(&key_times_sec, &quats, t / fps)
                     } else {
-                        eval_quat_cubic(&sampler.times_sec, &raw_values, &ins, &outs, t / fps)
+                        eval_quat_cubic(&key_times_sec, &raw_values, &ins, &outs, t / fps)
                     };
                     let e = scene_euler(q, basis3, scene_ref);
                     for axis in 0..3 {
@@ -3159,6 +3163,16 @@ mod tests {
         assert_eq!(resolve_relative_uri(&base, "https://example.com/a.png").unwrap_err(), "unsupported URI scheme");
         assert_eq!(resolve_relative_uri(&base, "textures/%ZZ.png").unwrap_err(), "invalid percent escape");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn float32_near_integer_frame_times_snap_to_the_frame() {
+        // Blender writes 13/24 s as float32 0.5416666865348816, which is 13.0000004768 frames at 24 fps.
+        assert_eq!(sec_to_frame(0.5416666865348816, 24.0), 13.0);
+        assert_eq!(sec_to_frame(0.0416666679084301, 24.0), 1.0);
+        assert_eq!(sec_to_frame(1.0416666269302368, 24.0), 25.0);
+        assert_eq!(sec_to_frame(12.5 / 24.0, 24.0), 12.5, "a real fractional frame is not snapped");
+        assert!((sec_to_frame(0.5, 30.0) - 15.0).abs() < 1e-12);
     }
 
     #[test]

@@ -83,7 +83,7 @@ fn manifest_fixtures_have_the_expected_import_and_export_outcomes() {
             other => panic!("{file}: unknown import outcome {other}"),
         }
     }
-    assert_eq!(seen.len(), 55, "the corpus has all fifty-five fixtures");
+    assert_eq!(seen.len(), 56, "the corpus has all fifty-six fixtures");
 }
 
 #[test]
@@ -1580,4 +1580,33 @@ fn imported_animation_clips_survive_scene_save_and_load() {
     assert!((sample_plug(&mut c, 12.0, &format!("{bs}.smile")) - 1.0).abs() < 1e-5);
     assert!((sample_plug(&mut c, 24.0, &format!("{bs}.smile")) - 0.25).abs() < 1e-5);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn step_boundaries_snap_float32_near_frame_times_inclusively() {
+    let _guard = warning_lock();
+    let mut c = Core::new();
+    c.log.clear();
+    assert_eq!(
+        import_fixture(&mut c, "animation_step_boundaries.gltf"),
+        ["step_box", "step_morph", "skinned_triangle", "step_root"]
+    );
+    assert!(import_warnings(&c).is_empty(), "{:?}", import_warnings(&c));
+    assert_eq!(clips_of(&mut c), ["StepBoundaries"]);
+    let chars = strings(&c.mel_checked("ls -type character;").unwrap());
+    let line = c.mel_checked(&format!("clipSchedule -q -n StepBoundaries {};", chars[0])).unwrap();
+    let line = line.as_str().expect("clip line");
+    assert!(line.starts_with("StepBoundaries,0,1,1,13,"), "times snapped to frames 1 and 13: {line}");
+    assert_eq!(c.mel_checked("playbackOptions -q -minTime;").unwrap().as_f64().unwrap(), 1.0);
+    assert_eq!(c.mel_checked("playbackOptions -q -maxTime;").unwrap().as_f64().unwrap(), 13.0);
+    let frame = |c: &mut Core, f: f64, plug: &str| sample_plug(c, f, plug);
+    assert!((frame(&mut c, 12.0, "step_box.tx")).abs() < 1e-6);
+    assert!((frame(&mut c, 13.0, "step_box.tx") - 100.0).abs() < 1e-4, "frame 13 STEP key includes its value");
+    assert!((frame(&mut c, 13.0, "step_box.ty") - 200.0).abs() < 1e-4);
+    assert!((frame(&mut c, 13.0, "step_box.tz") - 300.0).abs() < 1e-4);
+    let bs = strings(&c.mel_checked("ls -type blendShape;").unwrap())[0].clone();
+    assert!((frame(&mut c, 12.0, &format!("{bs}.Swell"))).abs() < 1e-6);
+    assert!((frame(&mut c, 13.0, &format!("{bs}.Swell")) - 0.5).abs() < 1e-5, "frame 13 STEP weight applies");
+    assert!((frame(&mut c, 12.0, "step_joint.ty")).abs() < 1e-6);
+    assert!((frame(&mut c, 13.0, "step_joint.ty") - 100.0).abs() < 1e-4, "frame 13 STEP joint translation applies");
 }
