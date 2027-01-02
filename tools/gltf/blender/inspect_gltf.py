@@ -1,0 +1,380 @@
+#!/usr/bin/env python3
+"""Inspect raw glTF/GLB accessors and write a JSON summary for the Blender interoperability harness.
+
+Usage:
+  inspect_gltf.py --out report.json file.glb [file.gltf ...]
+
+The summary records node transforms, mesh primitives, accessor metadata, sorted unique rounded values for vertex
+attributes #2250 writes (NORMAL, TANGENT, TEXCOORD_0, TEXCOORD_1, COLOR_0), bounds and tangent sanity checks
+(unit xyz length, w bitangent sign and dot product against NORMAL). #2251 skin inspection adds skins (joints,
+skeleton root, inverse bind matrix accessor and values), per-node skin indices and primitives' JOINTS_n/WEIGHTS_n
+set completeness, weight sums, normalization, influence counts, duplicate joint indices, out-of-range indices and
+unweighted vertices. Standard library only.
+"""
+
+import argparse
+import base64
+import json
+import math
+import os
+import struct
+import sys
+
+COMPONENT_FORMATS = {
+    5120: ("b", 1),
+    5121: ("B", 1),
+    5122: ("h", 2),
+    5123: ("H", 2),
+    5125: ("I", 4),
+    5126: ("f", 4),
+}
+
+TYPE_WIDTHS = {
+    "SCALAR": 1,
+    "VEC2": 2,
+    "VEC3": 3,
+    "VEC4": 4,
+    "MAT2": 4,
+    "MAT3": 9,
+    "MAT4": 16,
+}
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(description="Inspect raw glTF accessors.")
+    parser.add_argument("--out", required=True, help="JSON report to write.")
+    parser.add_argument("inputs", nargs="+", help=".glb or .gltf files to inspect.")
+    return parser.parse_args()
+
+
+def load_file(path):
+    raw = open(path, "rb").read()
+    bin_chunk = None
+    if raw[:4] == b"glTF":
+        magic, version, length = struct.unpack_from("<4sII", raw, 0)
+        if magic != b"glTF" or version != 2 or length != len(raw):
+            raise ValueError("invalid GLB header")
+        offset = 12
+        doc = None
+        while offset < len(raw):
+            chunk_length, chunk_type = struct.unpack_from("<I4s", raw, offset)
+            chunk = raw[offset + 8:offset + 8 + chunk_length]
+            if chunk_type == b"JSON":
+                doc = json.loads(chunk.decode("utf-8"))
+            elif chunk_type == b"BIN\0":
+                bin_chunk = chunk
+            offset += 8 + chunk_length
+        if doc is None:
+            raise ValueError("GLB has no JSON chunk")
+        fmt = "glb"
+    else:
+        doc = json.loads(raw.decode("utf-8"))
+        fmt = "gltf"
+    base = os.path.dirname(os.path.abspath(path))
+    buffers = []
+    for index, buffer in enumerate(doc.get("buffers", [])):
+        uri = buffer.get("uri")
+        if uri is None:
+            if bin_chunk is None:
+                raise ValueError(f"buffer {index} has no uri and no BIN chunk")
+            buffers.append(bin_chunk)
+        elif uri.startswith("data:"):
+            buffers.append(base64.b64decode(uri.split(",", 1)[1]))
+        else:
+            with open(os.path.join(base, uri), "rb") as handle:
+                buffers.append(handle.read())
+    return doc, buffers, fmt
+
+
+def decode_component(raw, component_type, normalized):
+    fmt, _ = COMPONENT_FORMATS[component_type]
+    value = struct.unpack_from("<" + fmt, raw, 0)[0]
+    if not normalized:
+        return float(value)
+    if component_type == 5120:
+        return max(value / 127.0, -1.0)
+    if component_type == 5121:
+        return value / 255.0
+    if component_type == 5122:
+        return max(value / 32767.0, -1.0)
+    if component_type == 5123:
+        return value / 65535.0
+    if component_type == 5125:
+        return value / 4294967295.0
+    return float(value)
+
+
+def read_rows(doc, buffers, accessor_index):
+    accessor = doc["accessors"][accessor_index]
+    component_type = accessor["componentType"]
+    kind = accessor["type"]
+    width = TYPE_WIDTHS[kind]
+    _, size = COMPONENT_FORMATS[component_type]
+    normalized = bool(accessor.get("normalized", False))
+    count = accessor["count"]
+    if "bufferView" in accessor:
+        view = doc["bufferViews"][accessor["bufferView"]]
+        buffer = buffers[view.get("buffer", 0)]
+        start = view.get("byteOffset", 0) + accessor.get("byteOffset", 0)
+        stride = view.get("byteStride", size * width)
+        elem_size = size * width
+        rows = []
+        for index in range(count):
+            at = start + index * stride
+            rows.append([decode_component(buffer[at + k * size:at + (k + 1) * size], component_type, normalized) for k in range(width)])
+    else:
+        rows = [[0.0] * width for _ in range(count)]
+    sparse = accessor.get("sparse")
+    if sparse:
+        index_view = doc["bufferViews"][sparse["indices"]["bufferView"]]
+        value_view = doc["bufferViews"][sparse["values"]["bufferView"]]
+        index_component = sparse["indices"]["componentType"]
+        index_fmt, index_size = COMPONENT_FORMATS[index_component]
+        value_buffer = buffers[value_view.get("buffer", 0)]
+        value_start = value_view.get("byteOffset", 0) + sparse["values"].get("byteOffset", 0)
+        index_buffer = buffers[index_view.get("buffer", 0)]
+        index_start = index_view.get("byteOffset", 0) + sparse["indices"].get("byteOffset", 0)
+        for k in range(sparse["count"]):
+            target = struct.unpack_from("<" + index_fmt, index_buffer, index_start + k * index_size)[0]
+            at = value_start + k * size * width
+            rows[target] = [decode_component(value_buffer[at + j * size:at + (j + 1) * size], component_type, normalized) for j in range(width)]
+    return rows, accessor
+
+
+def rounded(value):
+    return round(float(value), 4)
+
+
+def unique_rows(rows):
+    return [list(row) for row in sorted({tuple(rounded(value) for value in row) for row in rows})]
+
+
+def attribute_summary(doc, buffers, accessor_index):
+    rows, accessor = read_rows(doc, buffers, accessor_index)
+    summary = {
+        "componentType": accessor["componentType"],
+        "type": accessor["type"],
+        "normalized": bool(accessor.get("normalized", False)),
+        "count": accessor["count"],
+        "unique": unique_rows(rows),
+    }
+    if "min" in accessor:
+        summary["declared_min"] = accessor["min"]
+    if "max" in accessor:
+        summary["declared_max"] = accessor["max"]
+    width = TYPE_WIDTHS[accessor["type"]]
+    if rows and width:
+        summary["bounds_min"] = [rounded(min(row[i] for row in rows)) for i in range(width)]
+        summary["bounds_max"] = [rounded(max(row[i] for row in rows)) for i in range(width)]
+    return summary, rows
+
+
+def inspect_file(path):
+    doc, buffers, fmt = load_file(path)
+    parents = {}
+    for index, node in enumerate(doc.get("nodes", [])):
+        for child in node.get("children", []):
+            parents[child] = index
+    nodes = []
+    for index, node in enumerate(doc.get("nodes", [])):
+        entry = {"name": node.get("name", f"node{index + 1}"), "parent": None, "mesh": node.get("mesh"), "skin": node.get("skin")}
+        if index in parents:
+            entry["parent"] = doc["nodes"][parents[index]].get("name", f"node{parents[index] + 1}")
+        for key in ("matrix", "translation", "rotation", "scale"):
+            if key in node:
+                entry[key] = node[key]
+        nodes.append(entry)
+    skins = []
+    for skin_index, skin in enumerate(doc.get("skins", [])):
+        skin_entry = {"name": skin.get("name", ""), "joints": [], "skeleton": None}
+        for joint_index in skin.get("joints", []):
+            if 0 <= int(joint_index) < len(doc.get("nodes", [])):
+                skin_entry["joints"].append(doc["nodes"][int(joint_index)].get("name", f"node{int(joint_index) + 1}"))
+            else:
+                skin_entry["joints"].append(f"node{int(joint_index) + 1}")
+        skeleton_index = skin.get("skeleton")
+        skin_entry["skeleton"] = (
+            doc["nodes"][int(skeleton_index)].get("name", f"node{int(skeleton_index) + 1}")
+            if skeleton_index is not None and 0 <= int(skeleton_index) < len(doc.get("nodes", []))
+            else None
+        )
+        ibm_index = skin.get("inverseBindMatrices")
+        if ibm_index is not None:
+            ibm_rows, ibm_accessor = read_rows(doc, buffers, int(ibm_index))
+            skin_entry["inverse_bind_matrices"] = {
+                "componentType": ibm_accessor["componentType"],
+                "type": ibm_accessor["type"],
+                "count": ibm_accessor["count"],
+                "matrices": [[rounded(value) for value in row] for row in ibm_rows],
+            }
+        else:
+            skin_entry["inverse_bind_matrices"] = None
+        skins.append(skin_entry)
+    node_skin_count = {}
+    for mesh_index, mesh in enumerate(doc.get("meshes", [])):
+        counts = set()
+        for index, node in enumerate(doc.get("nodes", [])):
+            if node.get("mesh") == mesh_index and node.get("skin") is not None:
+                si = int(node["skin"])
+                if 0 <= si < len(doc.get("skins", [])):
+                    counts.add(len(doc["skins"][si].get("joints", [])))
+        node_skin_count[mesh_index] = min(counts) if counts else None
+    meshes = []
+    for mesh_index, mesh in enumerate(doc.get("meshes", [])):
+        mesh_name = mesh.get("name", f"mesh{mesh_index}")
+        users = [node["name"] for node in nodes if node.get("mesh") == mesh_index]
+        primitives = []
+        for prim_index, primitive in enumerate(mesh.get("primitives", [])):
+            attrs = {}
+            rows_by_name = {}
+            for name, accessor_index in primitive.get("attributes", {}).items():
+                summary, rows = attribute_summary(doc, buffers, accessor_index)
+                attrs[name] = summary
+                rows_by_name[name] = rows
+            prim = {
+                "index": prim_index,
+                "mode": primitive.get("mode", 4),
+                "material": primitive.get("material"),
+                "attributes": attrs,
+            }
+            joint_sets = sorted(
+                int(name[len("JOINTS_"):]) for name in rows_by_name if name.startswith("JOINTS_") and name[len("JOINTS_"):].isdigit()
+            )
+            weight_sets = sorted(
+                int(name[len("WEIGHTS_"):]) for name in rows_by_name if name.startswith("WEIGHTS_") and name[len("WEIGHTS_"):].isdigit()
+            )
+            if joint_sets or weight_sets:
+                joint_count = node_skin_count.get(mesh_index)
+                complete = joint_sets == weight_sets
+                sums = []
+                max_influences = 0
+                negative_weights = 0
+                duplicate_joint_vertices = 0
+                out_of_range_joint_weights = 0
+                unweighted_vertices = 0
+                count_vertices = 0
+                if complete and joint_sets:
+                    common_sets = joint_sets
+                    for set_index in common_sets:
+                        count_vertices = max(count_vertices, len(rows_by_name[f"JOINTS_{set_index}"]))
+                    for vertex in range(count_vertices):
+                        total = 0.0
+                        used = set()
+                        influences = 0
+                        duplicate = False
+                        for set_index in common_sets:
+                            joints_rows = rows_by_name[f"JOINTS_{set_index}"]
+                            weights_rows = rows_by_name[f"WEIGHTS_{set_index}"]
+                            if vertex >= len(weights_rows) or vertex >= len(joints_rows):
+                                continue
+                            for lane in range(4):
+                                weight = float(weights_rows[vertex][lane])
+                                joint = int(round(float(joints_rows[vertex][lane])))
+                                if weight < 0.0:
+                                    negative_weights += 1
+                                if weight > 1e-7:
+                                    total += weight
+                                    influences += 1
+                                    if joint in used:
+                                        duplicate = True
+                                    used.add(joint)
+                                    if joint_count is not None and (joint < 0 or joint >= joint_count):
+                                        out_of_range_joint_weights += 1
+                        if duplicate:
+                            duplicate_joint_vertices += 1
+                        if influences == 0:
+                            unweighted_vertices += 1
+                        sums.append(total)
+                        max_influences = max(max_influences, influences)
+                prim["skin_checks"] = {
+                    "complete_sets": complete,
+                    "joint_sets": joint_sets,
+                    "weight_sets": weight_sets,
+                    "vertex_count": count_vertices,
+                    "skin_joint_count": joint_count,
+                    "min_weight_sum": rounded(min(sums)) if sums else None,
+                    "max_weight_sum": rounded(max(sums)) if sums else None,
+                    "max_influences": max_influences,
+                    "negative_weights": negative_weights,
+                    "duplicate_joint_vertices": duplicate_joint_vertices,
+                    "out_of_range_joint_weights": out_of_range_joint_weights,
+                    "unweighted_vertices": unweighted_vertices,
+                }
+            if "indices" in primitive:
+                index_rows, index_accessor = read_rows(doc, buffers, primitive["indices"])
+                indices = [int(row[0]) for row in index_rows]
+                prim["indices"] = {
+                    "componentType": index_accessor["componentType"],
+                    "count": index_accessor["count"],
+                    "min": min(indices) if indices else None,
+                    "max": max(indices) if indices else None,
+                }
+                prim["triangles"] = len(indices) // 3 if primitive.get("mode", 4) == 4 else None
+            else:
+                prim["triangles"] = len(rows_by_name.get("POSITION", [])) // 3 if primitive.get("mode", 4) == 4 else None
+            if "NORMAL" in rows_by_name and "TANGENT" in rows_by_name:
+                normals = rows_by_name["NORMAL"]
+                tangents = rows_by_name["TANGENT"]
+                lengths = []
+                abs_w = []
+                dots = []
+                negatives = 0
+                positives = 0
+                for normal, tangent in zip(normals, tangents):
+                    length = math.sqrt(sum(tangent[k] * tangent[k] for k in range(3)))
+                    lengths.append(length)
+                    abs_w.append(abs(tangent[3]))
+                    if tangent[3] < 0.0:
+                        negatives += 1
+                    elif tangent[3] > 0.0:
+                        positives += 1
+                    dots.append(abs(sum(normal[k] * tangent[k] for k in range(3))))
+                prim["tangent_checks"] = {
+                    "count": min(len(normals), len(tangents)),
+                    "min_xyz_length": rounded(min(lengths)) if lengths else 0.0,
+                    "max_xyz_length": rounded(max(lengths)) if lengths else 0.0,
+                    "min_abs_w": rounded(min(abs_w)) if abs_w else 0.0,
+                    "max_abs_w": rounded(max(abs_w)) if abs_w else 0.0,
+                    "max_abs_normal_dot": rounded(max(dots)) if dots else 0.0,
+                    "negative_w": negatives,
+                    "positive_w": positives,
+                }
+            primitives.append(prim)
+        meshes.append({"name": mesh_name, "nodes": users, "primitives": primitives})
+    materials = []
+    for material in doc.get("materials", []):
+        entry = {"name": material.get("name", "")}
+        pbr = material.get("pbrMetallicRoughness", {})
+        if "baseColorFactor" in pbr:
+            entry["base_color"] = [rounded(value) for value in pbr["baseColorFactor"]]
+        if "metallicFactor" in pbr:
+            entry["metallic"] = rounded(pbr["metallicFactor"])
+        if "roughnessFactor" in pbr:
+            entry["roughness"] = rounded(pbr["roughnessFactor"])
+        materials.append(entry)
+    return {
+        "file": os.path.basename(path),
+        "format": fmt,
+        "asset": doc.get("asset", {}),
+        "scene_roots": doc.get("scenes", [{}])[doc.get("scene", 0)].get("nodes", []) if doc.get("scenes") else [],
+        "nodes": nodes,
+        "skins": skins,
+        "meshes": meshes,
+        "materials": materials,
+    }
+
+
+def main():
+    args = parse_args()
+    report = {"files": [inspect_file(path) for path in args.inputs]}
+    directory = os.path.dirname(os.path.abspath(args.out))
+    if directory:
+        os.makedirs(directory, exist_ok=True)
+    with open(args.out, "w", encoding="utf-8") as handle:
+        json.dump(report, handle, indent=2, sort_keys=True)
+        handle.write("\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
