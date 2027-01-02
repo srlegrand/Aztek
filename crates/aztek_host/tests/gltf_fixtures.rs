@@ -3,6 +3,7 @@
 mod support;
 
 use aztek_host::Core;
+use glam::{DMat4, DVec3};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
@@ -82,7 +83,7 @@ fn manifest_fixtures_have_the_expected_import_and_export_outcomes() {
             other => panic!("{file}: unknown import outcome {other}"),
         }
     }
-    assert_eq!(seen.len(), 27, "the corpus has all twenty-seven fixtures");
+    assert_eq!(seen.len(), 28, "the corpus has all twenty-eight fixtures");
 }
 
 #[test]
@@ -218,6 +219,10 @@ fn nums(v: &Value) -> Vec<f64> {
 
 fn close_nums(a: &[f64], b: &[f64], eps: f64) -> bool {
     a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x - y).abs() < eps)
+}
+
+fn close_mat(a: DMat4, b: DMat4, eps: f64) -> bool {
+    (0..4).all(|c| (a.col(c) - b.col(c)).length() < eps)
 }
 
 fn imported_mesh_named(c: &mut Core, transform: &str) -> std::sync::Arc<aztek_geo::Mesh> {
@@ -627,6 +632,96 @@ fn unnormalized_weights_are_normalized_to_one() {
         assert!(close_nums(&got, &[0.5, 0.5], 1e-5), "vertex {v}: {got:?}");
     }
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+
+#[test]
+fn skinned_mesh_under_transformed_parent_uses_gltf_skin_space() {
+    let _guard = warning_lock();
+    let mut c = Core::new();
+    c.log.clear();
+    assert_eq!(import_fixture(&mut c, "skin_parent_transform.gltf"), ["Rig"]);
+    assert!(import_warnings(&c).is_empty(), "{:?}", import_warnings(&c));
+    let rig = DMat4::from_cols_array(&[
+        0.0, 1.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 100.0, 50.0, -50.0, 1.0,
+    ]);
+    let bind_tip = rig * DMat4::from_translation(DVec3::new(0.0, 100.0, 0.0));
+    let posed_tip = rig * DMat4::from_translation(DVec3::new(0.0, 150.0, 0.0));
+    let body_xf = c.s.graph.find("skin_parent_body").unwrap().unwrap();
+    let root_id = c.s.graph.find("root").unwrap().unwrap();
+    let tip_id = c.s.graph.find("tip").unwrap().unwrap();
+    c.s.graph.evaluate();
+    assert!(close_mat(aztek_scene::rig::world(&mut c.s.graph, body_xf), rig, 1e-5), "the mesh node keeps its parent transform");
+    assert!(close_mat(aztek_scene::rig::world(&mut c.s.graph, root_id), rig, 1e-5));
+    assert!(close_mat(aztek_scene::rig::world(&mut c.s.graph, tip_id), posed_tip, 1e-5));
+
+    let shape_id = c
+        .s
+        .graph
+        .children(body_xf)
+        .iter()
+        .copied()
+        .find(|&id| c.s.graph.node(id).is_some_and(|n| n.ty().is_a("mesh") && !n.bool(aztek_scene::transform::DagNode::INTERMEDIATE_OBJECT)))
+        .expect("visible skin shape");
+    let sk = aztek_scene::skin::skin_of(&c.s.graph, shape_id).expect("skinCluster");
+    let bind = aztek_scene::skin::bind_of(&c.s.graph, sk).expect("bind data");
+    assert!(close_mat(bind.geom, rig, 1e-5));
+    let ibm_root = rig.inverse();
+    let ibm_tip = bind_tip.inverse();
+    assert_eq!(bind.bind_pre.len(), 2);
+    assert!(close_mat(bind.bind_pre[0] * bind.geom, ibm_root, 1e-5), "inverse bind matrix for root");
+    assert!(close_mat(bind.bind_pre[1] * bind.geom, ibm_tip, 1e-5), "inverse bind matrix for tip");
+
+    let sk_name = skin_name(&mut c, "skin_parent_body");
+    assert_eq!(c.mel(&format!("skinCluster -q -inf {};", sk_name)), json!(["root", "tip"]));
+    for (v, want) in [
+        (0, [1.0, 0.0]),
+        (1, [0.0, 1.0]),
+        (2, [0.5, 0.5]),
+    ] {
+        let got = nums(&c.mel(&format!("skinPercent -q -v {} skin_parent_body.vtx[{}];", sk_name, v)));
+        assert!(close_nums(&got, &want, 1e-5), "vertex {v}: {got:?}");
+    }
+
+    // Posed bounds and points are in glTF skin space, unaffected by the parent transform.
+    let posed_box = nums(&c.mel("exactWorldBoundingBox skin_parent_body;"));
+    assert!(close_nums(&posed_box, &[-25.0, 0.0, 0.0, 50.0, 100.0, 0.0], 1e-4), "posed bounds {posed_box:?}");
+    let world = aztek_scene::rig::world(&mut c.s.graph, body_xf);
+    let posed = aztek_scene::modifiers::export_mesh(&mut c.s.graph, shape_id).unwrap();
+    let posed: Vec<[f64; 3]> = posed
+        .positions()
+        .iter()
+        .map(|p| {
+            let p = world.transform_point3(DVec3::new(p.x, p.y, p.z));
+            [p.x, p.y, p.z]
+        })
+        .collect();
+    for (p, w) in posed.iter().zip([[0.0, 0.0, 0.0], [50.0, 0.0, 0.0], [-25.0, 100.0, 0.0]]) {
+        assert!(close_nums(p, &w, 1e-4), "posed point {p:?} against {w:?}");
+    }
+
+    // The bind pose is the inverse of the inverse bind matrices, not scaled by the parent transform.
+    assert_eq!(strings(&c.mel("dagPose -q -ap bindPose1;")), ["tip"]);
+    c.mel_checked("dagPose -r bindPose1;").unwrap();
+    c.s.graph.evaluate();
+    assert!(close_mat(aztek_scene::rig::world(&mut c.s.graph, root_id), rig, 1e-5));
+    assert!(close_mat(aztek_scene::rig::world(&mut c.s.graph, tip_id), bind_tip, 1e-5), "bind world of tip");
+    assert!(close_nums(&nums(&c.mel("getAttr tip.translate;")), &[0.0, 100.0, 0.0], 1e-5));
+    let rest_box = nums(&c.mel("exactWorldBoundingBox skin_parent_body;"));
+    assert!(close_nums(&rest_box, &[0.0, 0.0, 0.0, 100.0, 100.0, 0.0], 1e-4), "rest bounds {rest_box:?}");
+    let world = aztek_scene::rig::world(&mut c.s.graph, body_xf);
+    let rest = aztek_scene::modifiers::export_mesh(&mut c.s.graph, shape_id).unwrap();
+    let rest: Vec<[f64; 3]> = rest
+        .positions()
+        .iter()
+        .map(|p| {
+            let p = world.transform_point3(DVec3::new(p.x, p.y, p.z));
+            [p.x, p.y, p.z]
+        })
+        .collect();
+    for (p, w) in rest.iter().zip([[0.0, 0.0, 0.0], [100.0, 0.0, 0.0], [0.0, 100.0, 0.0]]) {
+        assert!(close_nums(p, &w, 1e-4), "rest point {p:?} against {w:?}");
+    }
 }
 
 #[test]

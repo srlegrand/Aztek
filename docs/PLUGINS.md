@@ -26,7 +26,8 @@ The built-in `gltf` plug-in's importer and exporter report unsupported features 
 tangents, `COLOR_0`, every `TEXCOORD_n` set, core byteStride/normalized/sparse accessors and per-corner mapping, plus
 skins: every `JOINTS_n`/`WEIGHTS_n` set, normalized weights, column-major `inverseBindMatrices` (identity when
 absent), multiple skins, bind pose and skeleton roots, bound as skinClusters with joint hierarchy and transforms
-preserved. Invalid or missing skin joints, weights or inverse bind matrices and features it leaves out (required
+preserved; skinned mesh node and ancestor transforms are ignored for skinning per glTF. Invalid or missing skin
+joints, weights or inverse bind matrices and features it leaves out (required
 extensions, textures, material channels, animation, morph targets, cameras, lights, point/line primitives, missing
 positions and other attributes) are logged as deterministic, deduplicated warnings, and a required extension the
 importer does not apply fails the import. `exportGltf` keeps its `notes` result, writes consistent normals, tangents

@@ -1538,11 +1538,14 @@ glTF 2.0 (issue 26): `exportGltf path [objects]`, `-all`, and File > Export All 
   and warns when points have more than four influences because many consumers only read `JOINTS_0`/`WEIGHTS_0`.
   Meshes changed after their skin are written without weights and noted. Geometry, tangent and material behavior from
   #2250 is unchanged; no new UI toggles were added.
-- The fixture corpus now has 27 synthetic assets, adding valid multi-set/>4-influence, column-major IBM/bind-pose,
-  missing-IBM identity and multiple-skin fixtures, plus invalid weights/joints/IBM and missing-weight diagnostics.
-  `gltf_fixtures.rs` and `gltf_export.rs` check non-vacuous bound weights, deformation, bind pose restore, IBM values,
-  skeleton roots, export normalization, multi-set round-trips and after-skin modifier diagnostics. Updated baseline
-  validator results and gaps are in `tools/gltf/BASELINE.md`.
+- The fixture corpus now has 28 synthetic assets, adding valid multi-set/>4-influence, column-major IBM/bind-pose,
+  missing-IBM identity, multiple-skin and transformed-parent fixtures, plus invalid weights/joints/IBM and
+  missing-weight diagnostics. A skinned mesh's node and ancestor transforms are ignored for skinning, so rest and
+  posed bounds, bind pose, inverse bind matrices and weights match glTF skin space even under a rotated/translated
+  parent; `exactWorldBoundingBox` uses exact transformed mesh points for those bounds. `gltf_fixtures.rs` and
+  `gltf_export.rs` check non-vacuous bound weights, deformation, bind pose restore, IBM values, skeleton roots,
+  export normalization, multi-set round-trips and after-skin modifier diagnostics. Updated baseline validator
+  results and gaps are in `tools/gltf/BASELINE.md`.
 
 ### File browsers that leave Aztek usable (17/11/2026, #109)
 

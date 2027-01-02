@@ -10,7 +10,7 @@ or fails, the top nodes and mesh count it makes, and the exact warning substring
 report. The fixtures cover vertex normals, tangents, colours, multiple UV sets, triangle strips and fans, sparse
 accessors with and without a base buffer, byteStride and normalized integer accessors, point/line diagnostics and
 missing attributes, skins with multiple weight sets, inverse bind matrices, missing IBM identity, multiple skins,
-invalid skin data, plus the unsupported features diagnosed by the importer.
+invalid skin data, skinned meshes under transformed parents, plus the unsupported features diagnosed by the importer.
 
 | Fixture | Purpose |
 | --- | --- |
@@ -41,6 +41,7 @@ invalid skin data, plus the unsupported features diagnosed by the importer.
 | `skin_invalid_ibm.gltf` | inverseBindMatrices accessor shorter than its joint list; identity fallback diagnosed. |
 | `skin_missing_weights.gltf` | Skinned primitive with JOINTS_0 but no matching WEIGHTS_0. |
 | `skin_invalid_joints.gltf` | Skin joints list naming a node index that does not exist. |
+| `skin_parent_transform.gltf` | Skinned mesh under a rotated and translated parent; glTF skin space ignores both transforms. |
 
 The Rust host test `crates/aztek_host/tests/gltf_fixtures.rs` reads `manifest.json` and checks every fixture's import
 outcome, visible mesh count, warning set and count through `importGltf`, plus bound weights, bind poses and deformation
