@@ -1,0 +1,1535 @@
+"""Aztek batch script for the glTF interoperability harness.
+
+Set AZTEK_GLTF_ACTION to "import", "export", "export_geometry", "export_skin", "export_skin_multi", "export_morph",
+"export_morph_in_between", "export_morph_sparse", "export_morph_node_weights" or "export_textures" and run through
+`aztek --batch --script`:
+  import:               AZTEK_GLTF_INPUT, AZTEK_GLTF_REPORT
+  export:               AZTEK_GLTF_OUTDIR, AZTEK_GLTF_REPORT
+  export_geometry:      AZTEK_GLTF_OUTDIR, AZTEK_GLTF_REPORT, optional AZTEK_GLTF_FIXTURE_DIR
+  export_skin:          AZTEK_GLTF_OUTDIR, AZTEK_GLTF_REPORT
+  export_skin_multi:    AZTEK_GLTF_OUTDIR, AZTEK_GLTF_REPORT
+  export_morph:               AZTEK_GLTF_OUTDIR, AZTEK_GLTF_REPORT
+  export_morph_in_between:    AZTEK_GLTF_OUTDIR, AZTEK_GLTF_REPORT
+  export_morph_sparse:        AZTEK_GLTF_OUTDIR, AZTEK_GLTF_REPORT, optional AZTEK_GLTF_FIXTURE_DIR
+  export_morph_node_weights:  AZTEK_GLTF_OUTDIR, AZTEK_GLTF_REPORT, optional AZTEK_GLTF_FIXTURE_DIR
+  export_textures:            AZTEK_GLTF_OUTDIR, AZTEK_GLTF_REPORT, optional AZTEK_GLTF_TEXTURE_DIR
+  export_materials:           AZTEK_GLTF_OUTDIR, AZTEK_GLTF_REPORT, AZTEK_GLTF_MATERIAL_FIXTURE,
+                              optional AZTEK_GLTF_FIXTURE_DIR
+
+Reports use Z-up coordinates in centimetres. World matrices are 16 floats in column-major order (translation at 12..14),
+the same layout Blender's scene manifest uses after conversion to metres. Mesh entries include the geometry attributes
+#2250 covers: UV values per layer, colour sets, corner normals and hard edge count. Skin scenes add `joints` and `skins`
+with current and bind-pose world matrices, influence names, per-rest-position weights, unique weight rows and weight
+sums, plus current and bind-pose bounds for skinned meshes. Morph scenes add `morph` with the blendShape nodes and
+their targets (name, index, effective weight including envelope), local rest-relative deltas and isolated world bounds,
+plus rest bounds with all targets at zero. Resource reports list every file node with its file path, bytes hash,
+existence, colorSpace, uvSet, connected place2dTexture placement attributes and the file node's own placement
+attributes (#2253). Material reports add the #2254 graph attributes and channel source chains (multiplyDivide
+factors, file/place2dTexture/uvSet, reverse opacity, bump2d normal, extension attributes and file textures) and the
+shape doubleSided flag.
+"""
+
+import array
+import hashlib
+import json
+import os
+import sys
+
+import maya.cmds as cmds
+
+
+def leaf(name):
+    text = name.split("|")[-1]
+    return text.split(":")[-1]
+
+
+def attr_values(node, attr):
+    full = node + "." + attr
+    if not cmds.objExists(full):
+        return None
+    value = cmds.getAttr(full)
+    while isinstance(value, (list, tuple)) and len(value) == 1 and isinstance(value[0], (list, tuple)):
+        value = value[0]
+    if isinstance(value, (list, tuple)):
+        return [float(item) for item in value]
+    if isinstance(value, bool):
+        return [1.0 if value else 0.0]
+    try:
+        return [float(value)]
+    except (TypeError, ValueError):
+        return None
+
+
+def scalar_attr(node, attr, default=None):
+    try:
+        value = cmds.getAttr(node + "." + attr)
+    except (RuntimeError, TypeError):
+        return default
+    while isinstance(value, (list, tuple)) and len(value) == 1 and isinstance(value[0], (list, tuple)):
+        value = value[0]
+    if isinstance(value, (list, tuple)):
+        if not value:
+            return default
+        value = value[0]
+    return value
+
+
+def pair_attr(node, attr, default):
+    try:
+        value = cmds.getAttr(node + "." + attr)
+    except (RuntimeError, TypeError):
+        return list(default)
+    while isinstance(value, (list, tuple)) and len(value) == 1 and isinstance(value[0], (list, tuple)):
+        value = value[0]
+    if isinstance(value, (list, tuple)) and len(value) >= 2:
+        return [float(value[0]), float(value[1])]
+    return list(default)
+
+
+def bool_attr(node, attr, default):
+    value = scalar_attr(node, attr, None)
+    if value is None:
+        return bool(default)
+    return bool(value)
+
+
+def float_attr(node, attr, default):
+    value = scalar_attr(node, attr, None)
+    if value is None:
+        return float(default)
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return float(default)
+
+
+def string_attr(node, attr, default=""):
+    value = scalar_attr(node, attr, None)
+    if value is None:
+        return default
+    return str(value)
+
+
+def connection_sources(node, attr):
+    try:
+        found = cmds.listConnections(node + "." + attr, source=True, destination=False) or []
+    except (RuntimeError, TypeError):
+        found = []
+    if isinstance(found, str):
+        found = [found]
+    return [leaf(item) for item in found]
+
+
+def image_file_info(path):
+    exists = bool(path) and os.path.isfile(path)
+    return {
+        "file_texture_name": path,
+        "file_name": os.path.basename(path) if path else "",
+        "extension": os.path.splitext(path)[1].lower() if path else "",
+        "exists": exists,
+        "size": os.path.getsize(path) if exists else None,
+        "sha256": hashlib.sha256(open(path, "rb").read()).hexdigest() if exists else None,
+    }
+
+
+def placement_info(node):
+    return {
+        "wrapU": bool_attr(node, "wrapU", True),
+        "wrapV": bool_attr(node, "wrapV", True),
+        "mirrorU": bool_attr(node, "mirrorU", False),
+        "mirrorV": bool_attr(node, "mirrorV", False),
+        "repeatUV": pair_attr(node, "repeatUV", [1.0, 1.0]),
+        "offset": pair_attr(node, "offset", [0.0, 0.0]),
+        "rotateUV": float_attr(node, "rotateUV", 0.0),
+    }
+
+
+def node_plug_sources(node, attr):
+    """Source plug strings feeding node.attr, resolved to node names and output attributes."""
+    full = node + "." + attr
+    if not cmds.objExists(full):
+        return []
+    try:
+        found = cmds.listConnections(full, source=True, destination=False, plugs=True) or []
+    except (RuntimeError, TypeError):
+        try:
+            found = cmds.listConnections(full, source=True, destination=False) or []
+        except (RuntimeError, TypeError):
+            found = []
+    if isinstance(found, str):
+        found = [found]
+    result = []
+    for item in found:
+        text = str(item)
+        if "." in text:
+            source_node, source_attr = text.rsplit(".", 1)
+        else:
+            source_node, source_attr = text, ""
+        result.append((leaf(source_node), source_attr))
+    return result
+
+
+def attr_entry(node, attr):
+    full = node + "." + attr
+    if not cmds.objExists(full):
+        return None
+    try:
+        value = cmds.getAttr(full)
+    except (RuntimeError, TypeError):
+        return None
+    while isinstance(value, (list, tuple)) and len(value) == 1 and isinstance(value[0], (list, tuple)):
+        value = value[0]
+    if isinstance(value, str):
+        return value
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (list, tuple)):
+        try:
+            return [float(item) for item in value]
+        except (TypeError, ValueError):
+            return [str(item) for item in value]
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return str(value)
+
+
+def file_description(node):
+    raw = node
+    if not cmds.objExists(raw):
+        matches = cmds.ls(raw) or []
+        if not matches:
+            return {"type": "unknown", "name": leaf(raw)}
+        raw = matches[0]
+    path = string_attr(raw, "fileTextureName", "")
+    entry = {"type": "file", "name": leaf(raw), "color_space": string_attr(raw, "colorSpace", "")}
+    entry.update(image_file_info(path))
+    entry["uv_set"] = string_attr(raw, "uvSet", "")
+    entry["file_placement"] = placement_info(raw)
+    places = []
+    for connection in connection_sources(raw, "uvCoord"):
+        try:
+            if cmds.nodeType(connection) != "place2dTexture":
+                continue
+        except RuntimeError:
+            continue
+        place = {"name": leaf(connection)}
+        place.update(placement_info(connection))
+        places.append(place)
+    entry["place_nodes"] = places
+    return entry
+
+
+def describe_source(node_name, source_attr, depth=0):
+    raw = node_name
+    if not cmds.objExists(raw):
+        matches = cmds.ls(raw) or []
+        if not matches:
+            return {"type": "unknown", "name": leaf(raw), "output": source_attr}
+        raw = matches[0]
+    try:
+        node_type = cmds.nodeType(raw)
+    except RuntimeError:
+        return {"type": "unknown", "name": leaf(raw), "output": source_attr}
+    if node_type == "file":
+        return file_description(raw)
+    entry = {"type": node_type, "name": leaf(raw), "output": source_attr}
+    if node_type == "multiplyDivide":
+        entry["operation"] = attr_entry(raw, "operation")
+        entry["input2"] = attr_entry(raw, "input2")
+        for candidate in ("input1", "input1X", "input1Y", "input1Z"):
+            sources = node_plug_sources(raw, candidate)
+            if sources:
+                entry["input1"] = describe_source(sources[0][0], sources[0][1], depth + 1)
+                break
+    elif node_type in ("reverse", "bump2d", "place2dTexture"):
+        if node_type == "reverse":
+            for candidate in ("input", "inputX", "inputY", "inputZ"):
+                sources = node_plug_sources(raw, candidate)
+                if sources:
+                    entry["input"] = describe_source(sources[0][0], sources[0][1], depth + 1)
+                    break
+        elif node_type == "bump2d":
+            entry["bump_interp"] = attr_entry(raw, "bumpInterp")
+            entry["bump_depth"] = attr_entry(raw, "bumpDepth")
+            for candidate in ("bumpValue", "bumpValueX", "bumpValueY"):
+                sources = node_plug_sources(raw, candidate)
+                if sources:
+                    entry["bump_value"] = describe_source(sources[0][0], sources[0][1], depth + 1)
+                    break
+        else:
+            entry.update(placement_info(raw))
+    elif depth < 6:
+        for candidate in ("input", "input1", "input1X", "input1Y", "input1Z", "in", "color"):
+            sources = node_plug_sources(raw, candidate)
+            if sources:
+                entry["input"] = describe_source(sources[0][0], sources[0][1], depth + 1)
+                break
+    return entry
+
+
+def channel_source(name, attr):
+    sources = node_plug_sources(name, attr)
+    if not sources:
+        return None
+    return describe_source(sources[0][0], sources[0][1])
+
+
+MATERIAL_ATTRS = [
+    "baseColor", "metalness", "specularRoughness", "opacity", "normalCamera", "emission", "emissionColor",
+    "gltfEmissiveStrength", "occlusion", "gltfOcclusionStrength", "gltfOcclusionStrength", "gltfAlphaMode",
+    "gltfAlphaCutoff", "coat", "coatRoughness", "coatNormal", "transmission", "specularIOR", "specular",
+    "specularColor", "sheen", "sheenColor", "sheenRoughness", "specularAnisotropy", "specularRotation",
+    "outColor", "outTransparency", "color", "transparency", "incandescence",
+]
+
+
+def material_graph(name):
+    attributes = {}
+    channels = {}
+    for attr in MATERIAL_ATTRS:
+        value = attr_entry(name, attr)
+        if value is not None:
+            attributes[attr] = value
+        source = channel_source(name, attr)
+        if source is not None:
+            channels[attr] = source
+    return {"attributes": attributes, "channels": channels}
+
+
+def resource_report():
+    files = cmds.ls(type="file") or []
+    if isinstance(files, str):
+        files = [files]
+    entries = []
+    for raw in sorted(files, key=leaf):
+        name = leaf(raw)
+        path = string_attr(raw, "fileTextureName", "")
+        entry = {"name": name, "type": cmds.nodeType(raw)}
+        entry.update(image_file_info(path))
+        entry["color_space"] = string_attr(raw, "colorSpace", "")
+        entry["uv_set"] = string_attr(raw, "uvSet", "")
+        entry["file_placement"] = placement_info(raw)
+        places = []
+        for connection in connection_sources(raw, "uvCoord"):
+            try:
+                if cmds.nodeType(connection) != "place2dTexture":
+                    continue
+            except RuntimeError:
+                continue
+            place = {"name": leaf(connection)}
+            place.update(placement_info(connection))
+            places.append(place)
+        entry["place_nodes"] = places
+        entries.append(entry)
+    return {"file_count": len(entries), "files": entries}
+
+
+def channel_output_index(channel):
+    output = str(channel.get("output", "") or "")
+    if output.endswith("X"):
+        return 0
+    if output.endswith("Y"):
+        return 1
+    if output.endswith("Z"):
+        return 2
+    return None
+
+
+def color_factor_from_graph(graph, attr, fallback):
+    channel = graph["channels"].get(attr)
+    if channel is None:
+        return fallback
+    if channel.get("type") == "file":
+        return [1.0, 1.0, 1.0]
+    if channel.get("type") == "multiplyDivide":
+        vec = channel.get("input2")
+        if isinstance(vec, list) and len(vec) >= 3:
+            return [float(vec[0]), float(vec[1]), float(vec[2])]
+        if isinstance(vec, (int, float)):
+            return [float(vec)] * 3
+    return fallback
+
+
+def scalar_factor_from_graph(graph, attr, fallback, component=None):
+    channel = graph["channels"].get(attr)
+    if channel is None:
+        return fallback
+    if channel.get("type") in ("file", "reverse"):
+        return 1.0
+    if channel.get("type") == "multiplyDivide":
+        vec = channel.get("input2")
+        index = component if component is not None else channel_output_index(channel)
+        if isinstance(vec, list) and vec:
+            if index is not None and index < len(vec):
+                return float(vec[index])
+            return float(vec[0])
+        if isinstance(vec, (int, float)):
+            return float(vec)
+    return fallback
+
+
+def material_info(name, node_type):
+    info = {"name": name, "type": node_type}
+    graph = material_graph(name)
+    colour_attr = "baseColor" if node_type in ("standardSurface", "aiStandardSurface", "openPBRSurface") else "color"
+    if node_type == "surfaceShader":
+        colour_attr = "outColor"
+    raw_base = attr_values(name, colour_attr) or attr_values(name, "baseColor") or attr_values(name, "color") or [1.0, 1.0, 1.0]
+    base = color_factor_from_graph(graph, colour_attr, raw_base[:3])
+    # Aztek's exporter writes a white baseColorFactor when a colour texture drives the material directly.
+    if graph["channels"].get(colour_attr, {}).get("type") == "file":
+        base = [1.0, 1.0, 1.0]
+    info["base_color"] = base[:3]
+    raw_metal = attr_values(name, "metalness")
+    metal_default = raw_metal[0] if raw_metal else 0.0
+    info["metallic"] = scalar_factor_from_graph(graph, "metalness", metal_default)
+    raw_rough = attr_values(name, "specularRoughness") or attr_values(name, "roughness")
+    rough_default = raw_rough[0] if raw_rough else 0.5
+    rough_attr = "specularRoughness" if "specularRoughness" in graph["channels"] or node_type != "surfaceShader" else "roughness"
+    info["roughness"] = scalar_factor_from_graph(graph, rough_attr, rough_default, component=1 if rough_attr == "specularRoughness" else None)
+    raw_opacity = attr_values(name, "opacity")
+    opacity_default = raw_opacity[0] if raw_opacity else 1.0
+    info["opacity"] = scalar_factor_from_graph(graph, "opacity", opacity_default)
+    if "base_color_texture" in info:
+        del info["base_color_texture"]
+    channel = graph["channels"].get(colour_attr)
+    if channel is not None and channel.get("type") == "file":
+        texture = {
+            "file": channel.get("name", ""),
+            "file_name": channel.get("file_name", ""),
+            "sha256": channel.get("sha256"),
+            "size": channel.get("size"),
+            "exists": channel.get("exists", False),
+            "extension": channel.get("extension", ""),
+        }
+        info["base_color_texture"] = texture
+    info["graph"] = graph
+    return info
+
+
+def shape_materials(shape):
+    names = []
+    engines = cmds.listConnections(shape, type="shadingEngine") or []
+    for engine in engines:
+        shaders = cmds.listConnections(engine + ".surfaceShader", source=True, destination=False) or []
+        for shader in shaders:
+            if shader not in names:
+                names.append(shader)
+    return names
+
+
+def api(op, **kwargs):
+    import _aztek
+
+    return json.loads(_aztek.api(op, json.dumps(kwargs)))
+
+
+def node_id(raw_shape, shape):
+    for candidate in (raw_shape, shape):
+        try:
+            found = api("node.find", name=candidate)
+        except RuntimeError:
+            continue
+        if isinstance(found, int):
+            return found
+    return None
+
+
+def decode_doubles(raw):
+    values = array.array("d")
+    values.frombytes(raw)
+    if sys.byteorder != "little":
+        values.byteswap()
+    return list(values)
+
+
+def rounded(value):
+    return round(float(value), 4)
+
+
+def sorted_unique(rows):
+    return [list(row) for row in sorted(set(rows))]
+
+
+def uv_layer_values(shape, uv_set, fallback_count):
+    try:
+        flat = cmds.polyEditUV(shape + ".map[*]", query=True, uvs=uv_set) or []
+    except TypeError:
+        flat = cmds.polyEditUV(shape + ".map[*]", q=True, uvs=uv_set) or []
+    if isinstance(flat, (int, float)):
+        flat = [flat]
+    flat = list(flat)
+    if len(flat) < 2:
+        return []
+    return sorted_unique(tuple((rounded(flat[i]), rounded(flat[i + 1]))) for i in range(0, len(flat) - 1, 2))
+
+
+def run_mel(source):
+    import _aztek
+
+    result = json.loads(_aztek.mel(source))
+    if isinstance(result, dict) and "__error__" in result:
+        raise RuntimeError(result["__error__"])
+    return result
+
+
+def blend_shapes_for_shape(raw_shape):
+    shape = leaf(raw_shape)
+    names = []
+    try:
+        history = cmds.listHistory(raw_shape, type="blendShape") or []
+    except (RuntimeError, TypeError):
+        history = []
+    for item in history:
+        name = leaf(item)
+        if name not in names:
+            names.append(name)
+    if names:
+        return names
+    for item in cmds.ls(type="blendShape") or []:
+        name = leaf(item)
+        try:
+            geos = cmds.blendShape(item, query=True, geometry=True) or []
+        except (RuntimeError, TypeError):
+            geos = []
+        if isinstance(geos, str):
+            geos = [geos]
+        if any(leaf(geo) == shape for geo in geos) and name not in names:
+            names.append(name)
+    return names
+
+
+def blend_weight_count(bs):
+    try:
+        return int(mel_json("blendShape -q -wc %s;" % bs))
+    except (RuntimeError, TypeError, ValueError):
+        return 0
+
+
+def mel_json(source):
+    return run_mel(source)
+
+
+def blend_effective_weight(bs, index):
+    try:
+        value = cmds.getAttr("%s.weight[%d]" % (bs, index))
+    except (RuntimeError, TypeError):
+        return 0.0
+    if isinstance(value, (list, tuple)) and value:
+        value = value[0]
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def blend_envelope(bs):
+    try:
+        value = cmds.getAttr(bs + ".envelope")
+    except (RuntimeError, TypeError):
+        return 1.0
+    if isinstance(value, (list, tuple)) and value:
+        value = value[0]
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 1.0
+
+
+def blend_target_specs(bs):
+    names = {}
+    try:
+        aliases = mel_json("aliasAttr -q %s;" % bs)
+    except RuntimeError:
+        aliases = []
+    if isinstance(aliases, str):
+        aliases = [aliases]
+    for slot in range(0, len(aliases) - 1, 2):
+        alias = str(aliases[slot])
+        attr = str(aliases[slot + 1])
+        if attr.startswith("weight[") and attr.endswith("]"):
+            try:
+                index = int(attr[len("weight["):-1])
+            except ValueError:
+                continue
+            names[index] = alias
+    count = blend_weight_count(bs)
+    for index in names:
+        if index + 1 > count:
+            count = index + 1
+    envelope = blend_envelope(bs)
+    targets = []
+    for index in range(count):
+        raw = blend_effective_weight(bs, index)
+        targets.append({
+            "index": index,
+            "name": names.get(index, "target%d" % index),
+            "weight": rounded(raw * envelope, 5),
+            "raw_weight": rounded(raw, 5),
+        })
+    return envelope, targets
+
+
+def mesh_morph_report(raw_shape, node):
+    names = blend_shapes_for_shape(raw_shape)
+    if not names:
+        return None, None
+    shape = leaf(raw_shape)
+    sid = node_id(raw_shape, shape)
+    deformers = []
+    specs = []
+    saved = {}
+    for bs in names:
+        envelope, targets = blend_target_specs(bs)
+        count = blend_weight_count(bs)
+        saved[bs] = (count, [blend_effective_weight(bs, index) for index in range(count)])
+        deformers.append({
+            "name": bs,
+            "envelope": rounded(envelope, 5),
+            "targets": [
+                {"index": target["index"], "name": target["name"], "weight": target["weight"]}
+                for target in targets
+            ],
+        })
+        for target in targets:
+            specs.append((bs, target["index"], target["name"], target["weight"], envelope))
+    if sid is None or not specs:
+        return {"deformers": deformers, "targets": []}, None
+
+    def set_weight(bs, index, value):
+        cmds.setAttr("%s.weight[%d]" % (bs, index), float(value))
+
+    def set_all_zero():
+        for bs in names:
+            for index in range(saved[bs][0]):
+                set_weight(bs, index, 0.0)
+
+    def restore():
+        for bs in names:
+            for index, value in enumerate(saved[bs][1]):
+                set_weight(bs, index, value)
+
+    try:
+        import _aztek
+
+        set_all_zero()
+        arrays = _aztek.mesh_arrays(sid)
+        rest_flat = decode_doubles(arrays["points"])
+        rest_points = [rest_flat[i:i + 3] for i in range(0, len(rest_flat) - 2, 3)]
+        rest_bounds = bounds_for_nodes([node])
+        targets_out = []
+        for bs, index, name, effective, envelope in specs:
+            set_all_zero()
+            isolate = 1.0 / envelope if abs(envelope) > 1e-9 else 1.0
+            set_weight(bs, index, isolate)
+            arrays = _aztek.mesh_arrays(sid)
+            flat = decode_doubles(arrays["points"])
+            points = [flat[i:i + 3] for i in range(0, len(flat) - 2, 3)]
+            deltas = sorted_unique(
+                tuple(rounded(points[i][k] - rest_points[i][k]) for k in range(3))
+                for i in range(min(len(points), len(rest_points)))
+            )
+            targets_out.append({
+                "index": index,
+                "name": name,
+                "weight": effective,
+                "blend_shape": bs,
+                "deltas": deltas,
+                "bounds": bounds_for_nodes([node]),
+            })
+        return {"deformers": deformers, "targets": targets_out}, rest_bounds
+    finally:
+        restore()
+
+
+def shape_has_uvs(raw_shape, sid):
+    if sid is None:
+        return False
+    try:
+        import _aztek
+
+        return bool(_aztek.mesh_arrays(sid).get("has_uvs", False))
+    except (ImportError, RuntimeError, KeyError):
+        return True
+
+
+def mesh_attributes(raw_shape):
+    shape = leaf(raw_shape)
+    sid = node_id(raw_shape, shape)
+    result = {
+        "uv_values": [],
+        "color_sets": [],
+        "colors": [],
+        "normals": [],
+        "hard_edges": 0,
+    }
+    if sid is None:
+        return result
+    sets = cmds.polyUVSet(shape, query=True, allUVSets=True) if shape_has_uvs(raw_shape, sid) else []
+    if isinstance(sets, str):
+        sets = [sets]
+    for uv_set in sets:
+        result["uv_values"].append(uv_layer_values(shape, uv_set, 0))
+    color_sets = cmds.polyColorSet(shape, query=True, allColorSets=True) or []
+    if isinstance(color_sets, str):
+        color_sets = [color_sets]
+    for color_set in color_sets:
+        data = api("mesh.colors", id=sid, set=color_set)
+        flat = data.get("values", [])
+        result["color_sets"].append(color_set)
+        result["colors"].append(
+            sorted_unique(tuple(rounded(flat[i + k]) for k in range(4)) for i in range(0, len(flat) - 3, 4))
+        )
+    try:
+        import _aztek
+
+        arrays = _aztek.mesh_arrays(sid)
+        normals = decode_doubles(arrays["corner_normals"])
+        result["normals"] = sorted_unique(
+            tuple(rounded(normals[i + k]) for k in range(3)) for i in range(0, len(normals) - 2, 3)
+        )
+    except (ImportError, RuntimeError, KeyError):
+        pass
+    try:
+        state = api("mesh.edge_state", id=sid)
+        result["hard_edges"] = len(state.get("hard", []))
+    except RuntimeError:
+        pass
+    return result
+
+
+def visible_shapes(node):
+    shapes = cmds.listRelatives(node, children=True, shapes=True, type="mesh", fullPath=True) or []
+    visible = []
+    for raw_shape in shapes:
+        try:
+            if cmds.getAttr(raw_shape + ".intermediateObject"):
+                continue
+        except RuntimeError:
+            pass
+        visible.append(raw_shape)
+    return visible
+
+
+def bounds_for_nodes(nodes):
+    bounds = None
+    for node in nodes:
+        for raw_shape in visible_shapes(node):
+            box = cmds.exactWorldBoundingBox(raw_shape)
+            if box and len(box) == 6:
+                lo = [float(box[0]), float(box[1]), float(box[2])]
+                hi = [float(box[3]), float(box[4]), float(box[5])]
+                if bounds is None:
+                    bounds = {"min": lo, "max": hi}
+                else:
+                    bounds["min"] = [min(bounds["min"][i], lo[i]) for i in range(3)]
+                    bounds["max"] = [max(bounds["max"][i], hi[i]) for i in range(3)]
+    return bounds
+
+
+def object_entry(node):
+    parent = None
+    parents = cmds.listRelatives(node, parent=True, fullPath=True) or []
+    if parents:
+        parent = leaf(parents[0])
+    matrix = [float(value) for value in (cmds.xform(node, query=True, matrix=True, worldSpace=True) or [])]
+    shapes = visible_shapes(node)
+    node_kind = cmds.nodeType(node)
+    kind = "joint" if node_kind == "joint" else ("mesh" if shapes else "empty")
+    entry = {
+        "name": leaf(node),
+        "type": kind,
+        "parent": parent,
+        "world_matrix": matrix,
+        "bounds": None,
+        "rest_bounds": None,
+        "mesh": None,
+    }
+    materials = {}
+    if shapes:
+        bounds = bounds_for_nodes([node])
+        uv_layers = []
+        uv_values = []
+        colors = []
+        color_sets = []
+        normals_set = set()
+        hard_edges = 0
+        vertices = 0
+        faces = 0
+        triangles = 0
+        uv_count = 0
+        mat_names = []
+        double_sided = None
+        for raw_shape in shapes:
+            shape = leaf(raw_shape)
+            shape_sided = attr_entry(raw_shape, "doubleSided")
+            if isinstance(shape_sided, bool):
+                double_sided = shape_sided
+            vertices += int(round(float(cmds.polyEvaluate(shape, vertex=True))))
+            faces += int(round(float(cmds.polyEvaluate(shape, face=True))))
+            triangles += int(round(float(cmds.polyEvaluate(shape, triangle=True))))
+            shape_sid = node_id(raw_shape, shape)
+            sets = cmds.polyUVSet(shape, query=True, allUVSets=True) if shape_has_uvs(raw_shape, shape_sid) else []
+            if isinstance(sets, str):
+                sets = [sets]
+            for uv_set in sets:
+                if uv_set not in uv_layers:
+                    uv_layers.append(uv_set)
+            if sets:
+                uv_count += int(round(float(cmds.polyEvaluate(shape, uv=True))))
+            attributes = mesh_attributes(raw_shape)
+            uv_values.extend(attributes["uv_values"])
+            colors.extend(attributes["colors"])
+            color_sets.extend(attributes["color_sets"])
+            normals_set.update(tuple(item) for item in attributes["normals"])
+            hard_edges += attributes["hard_edges"]
+            for mat in shape_materials(shape):
+                if mat not in mat_names:
+                    mat_names.append(mat)
+                if mat not in materials:
+                    materials[mat] = material_info(mat, cmds.nodeType(mat))
+        morph, rest_bounds = mesh_morph_report(shapes[0], node)
+        entry["bounds"] = bounds
+        entry["rest_bounds"] = rest_bounds if morph is not None else bounds
+        if morph is not None:
+            entry["morph"] = morph
+        entry["mesh"] = {
+            "name": leaf(shapes[0]),
+            "vertices": vertices,
+            "polygons": faces,
+            "triangles": triangles,
+            "uv_layers": uv_layers,
+            "uv_count": uv_count,
+            "uv_values": uv_values,
+            "color_sets": color_sets,
+            "colors": colors,
+            "normals": sorted_unique(normals_set),
+            "hard_edges": hard_edges,
+            "materials": mat_names,
+            "double_sided": double_sided,
+        }
+    return entry, materials
+
+
+def joint_relations(node):
+    parents = cmds.listRelatives(node, parent=True, fullPath=True) or []
+    if not parents:
+        return None, None
+    immediate = leaf(parents[0])
+    cursor = parents[0]
+    while cursor:
+        if cmds.nodeType(cursor) == "joint":
+            return leaf(cursor), None
+        upper = cmds.listRelatives(cursor, parent=True, fullPath=True) or []
+        cursor = upper[0] if upper else None
+    return None, immediate
+
+
+def joint_matrices(key):
+    result = {}
+    for node in cmds.ls(type="joint") or []:
+        name = leaf(node)
+        parent_joint, parent_object = joint_relations(node)
+        matrix = [float(value) for value in (cmds.xform(node, query=True, matrix=True, worldSpace=True) or [])]
+        result[name] = {
+            "name": name,
+            "parent": parent_joint,
+            "parent_object": parent_object,
+            key: matrix,
+        }
+    return result
+
+
+def merge_joints(current, bind):
+    joints = []
+    for name in sorted(current):
+        entry = dict(current[name])
+        bind_entry = bind.get(name)
+        entry["bind_world_matrix"] = bind_entry["bind_world_matrix"] if bind_entry else current[name]["world_matrix"]
+        joints.append(entry)
+    return joints
+
+
+def rounded(value, digits=5):
+    return round(float(value), digits)
+
+
+def collect_skins(clusters):
+    transforms = []
+    for node in cmds.ls(type="transform") or []:
+        if cmds.nodeType(node) == "joint":
+            continue
+        history = [leaf(item) for item in (cmds.listHistory(node, type="skinCluster") or [])]
+        if any(skin in history for skin in clusters):
+            transforms.append(leaf(node))
+    skins = []
+    for skin in sorted(clusters):
+        for mesh in sorted(transforms):
+            history = [leaf(item) for item in (cmds.listHistory(mesh, type="skinCluster") or [])]
+            if skin not in history:
+                continue
+            shapes = visible_shapes(mesh)
+            if not shapes:
+                continue
+            shape = leaf(shapes[0])
+            sid = node_id(shapes[0], shape)
+            if sid is None:
+                continue
+            import _aztek
+
+            influence_order = [leaf(item) for item in (cmds.skinCluster(skin, query=True, inf=True) or [])]
+            influences = sorted(influence_order)
+            arrays = _aztek.mesh_arrays(sid)
+            points = decode_doubles(arrays["points"])
+            matrix = [float(value) for value in (cmds.xform(mesh, query=True, matrix=True, worldSpace=True) or [])]
+            count = len(points) // 3
+            by_position = {}
+            rows = set()
+            max_influences = 0
+            sums = []
+            for index in range(count):
+                flat = cmds.skinPercent(skin, "%s.vtx[%d]" % (mesh, index), query=True, v=True) or []
+                if isinstance(flat, (int, float)):
+                    flat = [flat]
+                weights = {}
+                for slot, value in enumerate(flat):
+                    if slot < len(influence_order) and value is not None and float(value) > 1e-6:
+                        weights[influence_order[slot]] = rounded(value)
+                if not weights:
+                    continue
+                row = tuple(sorted(weights.items()))
+                rows.add(row)
+                max_influences = max(max_influences, len(weights))
+                sums.append(sum(weights.values()))
+                x, y, z = points[index * 3:index * 3 + 3]
+                wx = matrix[0] * x + matrix[4] * y + matrix[8] * z + matrix[12]
+                wy = matrix[1] * x + matrix[5] * y + matrix[9] * z + matrix[13]
+                wz = matrix[2] * x + matrix[6] * y + matrix[10] * z + matrix[14]
+                key = (round(wx, 3), round(wy, 3), round(wz, 3))
+                record = {"position": [rounded(wx, 4), rounded(wy, 4), rounded(wz, 4)], "weights": {name: weight for name, weight in row}}
+                previous = by_position.get(key)
+                if previous is None:
+                    by_position[key] = record
+                elif previous["weights"] != record["weights"]:
+                    suffix = 1
+                    while (key, suffix) in by_position:
+                        suffix += 1
+                    by_position[(key, suffix)] = record
+            ordered_positions = [
+                by_position[key] for key in sorted(by_position, key=lambda item: (item[0], item[1] if len(item) > 1 else 0))
+            ]
+            unique_rows = [{"weights": {name: weight for name, weight in row}} for row in sorted(rows)]
+            skins.append({
+                "mesh": mesh,
+                "influences": influences,
+                "weights": {
+                    "influences": influences,
+                    "unique_rows": unique_rows,
+                    "by_position": ordered_positions,
+                    "max_influences": max_influences,
+                    "weight_sum_min": rounded(min(sums)) if sums else None,
+                    "weight_sum_max": rounded(max(sums)) if sums else None,
+                },
+            })
+    skins.sort(key=lambda item: item["mesh"])
+    return skins
+
+
+def scene_report(roots):
+    """roots are short names of the top transforms to walk."""
+    entries = []
+    materials = {}
+    seen = set()
+
+    def visit(node):
+        name = leaf(node)
+        if name in seen:
+            return
+        seen.add(name)
+        is_joint = cmds.nodeType(node) == "joint"
+        if not is_joint:
+            entry, found = object_entry(name)
+            entries.append(entry)
+            materials.update(found)
+        children = cmds.listRelatives(name, children=True, type="transform", fullPath=True) or []
+        for child in sorted(children, key=leaf):
+            visit(child)
+
+    for root in sorted(roots):
+        visit(root)
+    entries.sort(key=lambda item: item["name"])
+    current_joints = joint_matrices("world_matrix")
+    clusters = [leaf(item) for item in (cmds.ls(type="skinCluster") or [])]
+    if clusters:
+        for pose in cmds.ls(type="dagPose") or []:
+            try:
+                cmds.dagPose(pose, restore=True)
+            except TypeError:
+                cmds.dagPose(pose, r=True)
+        for entry in entries:
+            if entry["mesh"] is not None:
+                entry["rest_bounds"] = bounds_for_nodes([entry["name"]])
+        joints = merge_joints(current_joints, joint_matrices("bind_world_matrix"))
+        skins = collect_skins(clusters)
+    else:
+        joints = merge_joints(current_joints, {})
+        skins = []
+    return {
+        "source": "aztek",
+        "version": "aztek",
+        "units": "centimetres",
+        "up_axis": "Z",
+        "objects": entries,
+        "joints": joints,
+        "skins": skins,
+        "materials": {name: materials[name] for name in sorted(materials)},
+        "resources": resource_report(),
+    }
+
+
+def clean_scene():
+    cmds.file(new=True, force=True)
+    cmds.upAxis(ax="z")
+
+
+def write_report(report_path, report):
+    directory = os.path.dirname(os.path.abspath(report_path))
+    if directory:
+        os.makedirs(directory, exist_ok=True)
+    with open(report_path, "w", encoding="utf-8") as handle:
+        json.dump(report, handle, indent=2, sort_keys=True)
+        handle.write("\n")
+
+
+def action_import():
+    source = os.environ["AZTEK_GLTF_INPUT"]
+    report_path = os.environ["AZTEK_GLTF_REPORT"]
+    clean_scene()
+    made = cmds.importGltf(source)
+    if isinstance(made, str):
+        made = [made]
+    top_nodes = [leaf(name) for name in (made or [])]
+    report = scene_report(top_nodes)
+    report["top_nodes"] = top_nodes
+    report["imported"] = {"file": os.path.basename(source)}
+    write_report(report_path, report)
+
+
+def set_vec(node, attr, values, attr_type="double3"):
+    cmds.setAttr(node + "." + attr, values[0], values[1], values[2], type=attr_type)
+
+
+def fixture_dir():
+    configured = os.environ.get("AZTEK_GLTF_FIXTURE_DIR", "")
+    if configured:
+        return configured
+    here = os.path.dirname(os.path.abspath(__file__))
+    return os.path.normpath(os.path.join(here, "..", "..", "..", "crates", "aztek_host", "tests", "fixtures", "gltf"))
+
+
+def texture_dir():
+    configured = os.environ.get("AZTEK_GLTF_TEXTURE_DIR", "")
+    if configured:
+        return configured
+    here = os.path.dirname(os.path.abspath(__file__))
+    return os.path.join(here, "fixtures")
+
+
+def action_export():
+    out_dir = os.environ["AZTEK_GLTF_OUTDIR"]
+    report_path = os.environ["AZTEK_GLTF_REPORT"]
+    os.makedirs(out_dir, exist_ok=True)
+    clean_scene()
+
+    cmds.polyCube(n="Block", w=200.0, h=200.0, d=200.0)
+    cmds.polyCube(n="Trim", w=100.0, h=100.0, d=100.0)
+    cmds.group(em=True, n="FixtureRoot")
+    cmds.parent("Block", "FixtureRoot")
+    cmds.parent("Trim", "Block")
+
+    set_vec("FixtureRoot", "translate", [50.0, -25.0, 100.0])
+    set_vec("FixtureRoot", "rotate", [0.0, 0.0, 20.0])
+    set_vec("Block", "translate", [100.0, 50.0, 25.0])
+    set_vec("Block", "rotate", [0.0, 0.0, 15.0])
+    set_vec("Block", "scale", [1.2, 0.9, 0.75])
+    set_vec("Trim", "translate", [-75.0, 80.0, 50.0])
+    set_vec("Trim", "rotate", [0.0, 0.0, 35.0])
+    set_vec("Trim", "scale", [0.75, 0.5, 1.25])
+
+    clay = cmds.shadingNode("standardSurface", asShader=True, n="Clay")
+    cmds.setAttr(clay + ".baseColor", 0.8, 0.25, 0.1, type="double3")
+    cmds.setAttr(clay + ".metalness", 0.25)
+    cmds.setAttr(clay + ".specularRoughness", 0.40)
+    glossy = cmds.shadingNode("standardSurface", asShader=True, n="Glossy")
+    cmds.setAttr(glossy + ".baseColor", 0.1, 0.3, 0.8, type="double3")
+    cmds.setAttr(glossy + ".metalness", 0.75)
+    cmds.setAttr(glossy + ".specularRoughness", 0.25)
+    cmds.select("BlockShape")
+    cmds.hyperShade(assign=clay)
+    cmds.select("TrimShape")
+    cmds.hyperShade(assign=glossy)
+
+    report = scene_report(["FixtureRoot"])
+    exports = {}
+    for ext in ("glb", "gltf"):
+        path = os.path.join(out_dir, "aztek_baseline." + ext)
+        exports[ext] = cmds.exportGltf(path, "FixtureRoot")
+    report["exports"] = exports
+    write_report(report_path, report)
+
+
+def action_export_geometry():
+    out_dir = os.environ["AZTEK_GLTF_OUTDIR"]
+    report_path = os.environ["AZTEK_GLTF_REPORT"]
+    os.makedirs(out_dir, exist_ok=True)
+    clean_scene()
+
+    cmds.group(em=True, n="GeoExportRoot")
+    set_vec("GeoExportRoot", "translate", [50.0, -25.0, 125.0])
+    set_vec("GeoExportRoot", "rotate", [20.0, -15.0, 35.0])
+
+    source = os.path.join(fixture_dir(), "geometry_attributes.gltf")
+    made = cmds.importGltf(source)
+    if isinstance(made, str):
+        made = [made]
+    imported = leaf(made[0])
+    cmds.parent(imported, "GeoExportRoot")
+    set_vec(imported, "translate", [100.0, 50.0, 25.0])
+    set_vec(imported, "rotate", [15.0, -10.0, 25.0])
+    set_vec(imported, "scale", [1.2, 0.9, 0.75])
+
+    cmds.polyCube(n="CubeHard", w=200.0, h=100.0, d=50.0)
+    cmds.parent("CubeHard", "GeoExportRoot")
+    set_vec("CubeHard", "translate", [-75.0, 80.0, 50.0])
+    set_vec("CubeHard", "rotate", [0.0, 0.0, 35.0])
+    set_vec("CubeHard", "scale", [0.75, 0.5, 1.25])
+    cmds.polyUVSet("CubeHard", copy=True, uvSet="map1", newUVSet="uvSet1")
+    cmds.polyEditUV("CubeHard.map[*]", uvs="uvSet1", scaleU=0.5, scaleV=0.25, pivotU=0.0, pivotV=0.0)
+    for vertex, colour, alpha in (
+        (0, (0.9, 0.1, 0.1), 1.0),
+        (1, (0.1, 0.9, 0.1), 0.5),
+        (2, (0.1, 0.1, 0.9), 0.75),
+        (3, (0.9, 0.9, 0.1), 1.0),
+    ):
+        cmds.polyColorPerVertex("CubeHard.vtx[%d]" % vertex, rgb=colour, a=alpha)
+
+    mat = cmds.shadingNode("standardSurface", asShader=True, n="GeoClay")
+    cmds.setAttr(mat + ".baseColor", 0.2, 0.6, 0.4, type="double3")
+    cmds.setAttr(mat + ".metalness", 0.10)
+    cmds.setAttr(mat + ".specularRoughness", 0.55)
+    cmds.select("geometry_attributesShape")
+    cmds.hyperShade(assign=mat)
+    cmds.select("CubeHardShape")
+    cmds.hyperShade(assign=mat)
+
+    report = scene_report(["GeoExportRoot"])
+    exports = {}
+    for ext in ("glb", "gltf"):
+        path = os.path.join(out_dir, "aztek_geometry." + ext)
+        exports[ext] = cmds.exportGltf(path, "GeoExportRoot")
+    report["exports"] = exports
+    write_report(report_path, report)
+
+
+
+
+def build_joint_chain(specs):
+    nodes = []
+    for name, parent, translate, rotate in specs:
+        cmds.select(clear=True)
+        made = cmds.joint(n=name)
+        node = leaf(made[0] if isinstance(made, (list, tuple)) else made)
+        nodes.append(node)
+    for (name, parent, translate, rotate), node in zip(specs, nodes):
+        if parent is not None:
+            cmds.parent(node, parent)
+    for (name, parent, translate, rotate), node in zip(specs, nodes):
+        set_vec(node, "translate", translate)
+        set_vec(node, "rotate", rotate)
+    return nodes
+
+
+def pose_joints(specs):
+    for name, rotate in specs:
+        set_vec(name, "rotate", rotate)
+
+
+def assign_material(shape, material_name, base_color, metallic, roughness):
+    mat = cmds.shadingNode("standardSurface", asShader=True, n=material_name)
+    cmds.setAttr(mat + ".baseColor", base_color[0], base_color[1], base_color[2], type="double3")
+    cmds.setAttr(mat + ".metalness", metallic)
+    cmds.setAttr(mat + ".specularRoughness", roughness)
+    cmds.select(shape)
+    cmds.hyperShade(assign=mat)
+    return mat
+
+
+def action_export_skin():
+    out_dir = os.environ["AZTEK_GLTF_OUTDIR"]
+    report_path = os.environ["AZTEK_GLTF_REPORT"]
+    os.makedirs(out_dir, exist_ok=True)
+    clean_scene()
+
+    specs = [
+        ("SkinRoot", None, [10.0, -40.0, 15.0], [10.0, -15.0, 25.0]),
+        ("SkinMid", "SkinRoot", [0.0, 45.0, 12.0], [-20.0, 10.0, 5.0]),
+        ("SkinTip", "SkinMid", [10.0, 35.0, 18.0], [15.0, 0.0, -25.0]),
+    ]
+    joints = build_joint_chain(specs)
+    cmds.polyCube(n="SkinBody", w=24.0, h=120.0, d=20.0)
+    assign_material("SkinBodyShape", "SkinClay", (0.55, 0.25, 0.65), 0.15, 0.45)
+    cmds.select(clear=True)
+    cmds.skinCluster(joints[0], joints[1], joints[2], "SkinBody", tsb=False, mi=3, n="SkinCluster")
+    cmds.setAttr("SkinCluster.normalizeWeights", 0)
+    patterns = [
+        [(joints[0], 1.0)],
+        [(joints[0], 0.5), (joints[1], 0.5)],
+        [(joints[1], 0.5), (joints[2], 0.5)],
+        [(joints[2], 1.0)],
+    ]
+    vertices = int(round(float(cmds.polyEvaluate("SkinBody", vertex=True))))
+    for index in range(vertices):
+        pattern = patterns[index % len(patterns)]
+        cmds.skinPercent("SkinCluster", "SkinBody.vtx[%d]" % index, tv=pattern, zeroRemainingInfluences=True, normalize=True)
+    pose_joints([
+        ("SkinRoot", [18.0, -10.0, 32.0]),
+        ("SkinMid", [10.0, 15.0, -10.0]),
+        ("SkinTip", [-15.0, 35.0, 10.0]),
+    ])
+
+    exports = {}
+    for ext in ("glb", "gltf"):
+        path = os.path.join(out_dir, "aztek_skin." + ext)
+        exports[ext] = cmds.exportGltf(path, "SkinBody", "SkinRoot")
+    report = scene_report(["SkinBody", "SkinRoot"])
+    report["exports"] = exports
+    write_report(report_path, report)
+
+
+def action_export_skin_multi():
+    out_dir = os.environ["AZTEK_GLTF_OUTDIR"]
+    report_path = os.environ["AZTEK_GLTF_REPORT"]
+    os.makedirs(out_dir, exist_ok=True)
+    clean_scene()
+
+    specs = [
+        ("MultiRoot", None, [8.0, -30.0, 12.0], [10.0, -15.0, 25.0]),
+        ("MultiJ1", "MultiRoot", [0.0, 24.0, 5.0], [-15.0, 8.0, 4.0]),
+        ("MultiJ2", "MultiJ1", [12.0, 22.0, 8.0], [12.0, -5.0, 10.0]),
+        ("MultiJ3", "MultiJ2", [-8.0, 24.0, 6.0], [-8.0, 12.0, -6.0]),
+        ("MultiJ4", "MultiJ3", [10.0, 20.0, 4.0], [14.0, 0.0, 8.0]),
+        ("MultiJ5", "MultiJ4", [0.0, 18.0, 10.0], [-10.0, 18.0, 0.0]),
+    ]
+    joints = build_joint_chain(specs)
+    cmds.polyCube(n="MultiBody", w=24.0, h=120.0, d=20.0)
+    assign_material("MultiBodyShape", "MultiClay", (0.25, 0.45, 0.7), 0.2, 0.35)
+    cmds.select(clear=True)
+    cmds.skinCluster(*joints, "MultiBody", tsb=False, mi=6, n="MultiSkin")
+    cmds.setAttr("MultiSkin.normalizeWeights", 0)
+    patterns = [
+        [(joints[0], 0.2), (joints[1], 0.2), (joints[2], 0.2), (joints[3], 0.2), (joints[4], 0.1), (joints[5], 0.1)],
+        [(joints[0], 0.5), (joints[1], 0.5)],
+        [(joints[2], 0.5), (joints[3], 0.5)],
+        [(joints[4], 0.5), (joints[5], 0.5)],
+    ]
+    vertices = int(round(float(cmds.polyEvaluate("MultiBody", vertex=True))))
+    for index in range(vertices):
+        pattern = patterns[index % len(patterns)]
+        cmds.skinPercent("MultiSkin", "MultiBody.vtx[%d]" % index, tv=pattern, zeroRemainingInfluences=True, normalize=True)
+    pose_joints([
+        ("MultiRoot", [15.0, -8.0, 30.0]),
+        ("MultiJ1", [-5.0, 14.0, 12.0]),
+        ("MultiJ2", [20.0, 0.0, 18.0]),
+        ("MultiJ3", [-12.0, 22.0, -4.0]),
+        ("MultiJ4", [22.0, 6.0, 12.0]),
+        ("MultiJ5", [-8.0, 30.0, 8.0]),
+    ])
+
+    exports = {}
+    for ext in ("glb", "gltf"):
+        path = os.path.join(out_dir, "aztek_skin_multi." + ext)
+        exports[ext] = cmds.exportGltf(path, "MultiBody", "MultiRoot")
+    report = scene_report(["MultiBody", "MultiRoot"])
+    report["exports"] = exports
+    write_report(report_path, report)
+
+def setup_morph_mel_scene(lift_weight):
+    clean_scene()
+
+    cmds.group(em=True, n="MorphExportRoot")
+    set_vec("MorphExportRoot", "translate", [50.0, -25.0, 125.0])
+    set_vec("MorphExportRoot", "rotate", [20.0, -15.0, 35.0])
+
+    run_mel("""
+        polyCube -n MorphBase -w 100 -h 80 -d 60;
+        polyCube -n LiftTarget -w 100 -h 80 -d 60;
+        move -r 10 20 5 LiftTarget.vtx[0];
+        move -r -8 12 4 LiftTarget.vtx[2];
+        move -r 6 18 -6 LiftTarget.vtx[5];
+        polyCube -n TwistTarget -w 100 -h 80 -d 60;
+        move -r -15 5 12 TwistTarget.vtx[1];
+        move -r 12 14 -8 TwistTarget.vtx[3];
+        move -r 0 -10 16 TwistTarget.vtx[4];
+        move -r 8 6 10 TwistTarget.vtx[6];
+        polyCube -n MidTarget -w 100 -h 80 -d 60;
+        move -r 5 12 0 MidTarget.vtx[0];
+        move -r 0 18 0 MidTarget.vtx[2];
+        blendShape -n MorphBS LiftTarget TwistTarget MorphBase;
+        blendShape -e -ib -t MorphBase 0 MidTarget 0.5 MorphBS;
+    """)
+    cmds.setAttr("MorphBS.weight[0]", float(lift_weight))
+    cmds.setAttr("MorphBS.weight[1]", 0.75)
+    cmds.parent("MorphBase", "MorphExportRoot")
+    set_vec("MorphBase", "translate", [10.0, 20.0, -5.0])
+    set_vec("MorphBase", "rotate", [5.0, 10.0, -15.0])
+    set_vec("MorphBase", "scale", [1.1, 0.9, 1.2])
+
+    mat = cmds.shadingNode("standardSurface", asShader=True, n="MorphClay")
+    cmds.setAttr(mat + ".baseColor", 0.35, 0.65, 0.25, type="double3")
+    cmds.setAttr(mat + ".metalness", 0.10)
+    cmds.setAttr(mat + ".specularRoughness", 0.40)
+    cmds.select("MorphBaseShape")
+    cmds.hyperShade(assign=mat)
+
+
+def export_morph_scene(stem, lift_weight):
+    out_dir = os.environ["AZTEK_GLTF_OUTDIR"]
+    report_path = os.environ["AZTEK_GLTF_REPORT"]
+    os.makedirs(out_dir, exist_ok=True)
+    setup_morph_mel_scene(lift_weight)
+
+    report = scene_report(["MorphExportRoot"])
+    exports = {}
+    for ext in ("glb", "gltf"):
+        path = os.path.join(out_dir, stem + "." + ext)
+        exports[ext] = cmds.exportGltf(path, "MorphExportRoot")
+    report["exports"] = exports
+    write_report(report_path, report)
+
+
+def action_export_morph():
+    export_morph_scene("aztek_morph", 1.0)
+
+
+def action_export_morph_in_between():
+    export_morph_scene("aztek_morph_in_between", 0.4)
+
+
+def action_export_morph_sparse():
+    out_dir = os.environ["AZTEK_GLTF_OUTDIR"]
+    report_path = os.environ["AZTEK_GLTF_REPORT"]
+    os.makedirs(out_dir, exist_ok=True)
+    clean_scene()
+
+    cmds.group(em=True, n="MorphSparseRoot")
+    set_vec("MorphSparseRoot", "translate", [25.0, -40.0, 60.0])
+    set_vec("MorphSparseRoot", "rotate", [10.0, -20.0, 30.0])
+
+    source = os.path.join(fixture_dir(), "morph_sparse_deltas.gltf")
+    made = cmds.importGltf(source)
+    if isinstance(made, str):
+        made = [made]
+    imported = leaf(made[0])
+    cmds.parent(imported, "MorphSparseRoot")
+    set_vec(imported, "translate", [15.0, 10.0, -5.0])
+    set_vec(imported, "rotate", [5.0, 10.0, -15.0])
+    set_vec(imported, "scale", [1.1, 0.9, 1.2])
+
+    mat = cmds.shadingNode("standardSurface", asShader=True, n="MorphSparseClay")
+    cmds.setAttr(mat + ".baseColor", 0.3, 0.5, 0.7, type="double3")
+    cmds.setAttr(mat + ".metalness", 0.15)
+    cmds.setAttr(mat + ".specularRoughness", 0.5)
+    for shape in visible_shapes(imported):
+        cmds.select(shape)
+        cmds.hyperShade(assign=mat)
+
+    report = scene_report(["MorphSparseRoot"])
+    exports = {}
+    for ext in ("glb", "gltf"):
+        path = os.path.join(out_dir, "aztek_morph_sparse." + ext)
+        exports[ext] = cmds.exportGltf(path, "MorphSparseRoot")
+    report["exports"] = exports
+    write_report(report_path, report)
+
+
+def action_export_morph_node_weights():
+    out_dir = os.environ["AZTEK_GLTF_OUTDIR"]
+    report_path = os.environ["AZTEK_GLTF_REPORT"]
+    os.makedirs(out_dir, exist_ok=True)
+    clean_scene()
+
+    cmds.group(em=True, n="MorphWeightsRoot")
+    set_vec("MorphWeightsRoot", "translate", [-20.0, 35.0, 45.0])
+    set_vec("MorphWeightsRoot", "rotate", [12.0, -18.0, 24.0])
+
+    source = os.path.join(fixture_dir(), "morph_node_weights.gltf")
+    made = cmds.importGltf(source)
+    if isinstance(made, str):
+        made = [made]
+    imported = [leaf(name) for name in made]
+    for name in imported:
+        cmds.parent(name, "MorphWeightsRoot")
+        set_vec(name, "translate", [10.0, 5.0, -8.0])
+        set_vec(name, "rotate", [4.0, -6.0, 9.0])
+        set_vec(name, "scale", [1.05, 0.95, 1.1])
+
+    mat = cmds.shadingNode("standardSurface", asShader=True, n="MorphWeightClay")
+    cmds.setAttr(mat + ".baseColor", 0.6, 0.4, 0.2, type="double3")
+    cmds.setAttr(mat + ".metalness", 0.05)
+    cmds.setAttr(mat + ".specularRoughness", 0.6)
+    for name in imported:
+        for shape in visible_shapes(name):
+            cmds.select(shape)
+            cmds.hyperShade(assign=mat)
+
+    report = scene_report(["MorphWeightsRoot"])
+    exports = {}
+    for ext in ("glb", "gltf"):
+        path = os.path.join(out_dir, "aztek_morph_node_weights." + ext)
+        exports[ext] = cmds.exportGltf(path, "MorphWeightsRoot")
+    report["exports"] = exports
+    write_report(report_path, report)
+
+
+def make_texture_material(name, file_node, base_color, metallic, roughness, texture_path, wrap_u=None, mirror_v=False):
+    mat = cmds.shadingNode("standardSurface", asShader=True, n=name)
+    cmds.setAttr(mat + ".baseColor", base_color[0], base_color[1], base_color[2], type="double3")
+    cmds.setAttr(mat + ".metalness", metallic)
+    cmds.setAttr(mat + ".specularRoughness", roughness)
+    tex = cmds.shadingNode("file", asTexture=True, n=file_node)
+    cmds.setAttr(tex + ".fileTextureName", texture_path, type="string")
+    if wrap_u is not None:
+        cmds.setAttr(tex + ".wrapU", 1 if wrap_u else 0)
+    if mirror_v:
+        cmds.setAttr(tex + ".mirrorV", 1)
+    cmds.connectAttr(tex + ".outColor", mat + ".baseColor", force=True)
+    return mat
+
+
+def make_textured_cube(name, material, width, height, depth, translate, rotate, scale):
+    cmds.polyCube(n=name, w=width, h=height, d=depth)
+    cmds.parent(name, "TexExportRoot")
+    set_vec(name, "translate", translate)
+    set_vec(name, "rotate", rotate)
+    set_vec(name, "scale", scale)
+    shapes = visible_shapes(name)
+    cmds.select(leaf(shapes[0]))
+    cmds.hyperShade(assign=material)
+
+
+def action_export_textures():
+    out_dir = os.environ["AZTEK_GLTF_OUTDIR"]
+    report_path = os.environ["AZTEK_GLTF_REPORT"]
+    os.makedirs(out_dir, exist_ok=True)
+    clean_scene()
+
+    sources = texture_dir()
+    png = os.path.join(sources, "Checker One.png")
+    jpg = os.path.join(sources, "pixel.jpg")
+    if not (os.path.isfile(png) and os.path.isfile(jpg)):
+        raise RuntimeError("texture source images are missing under " + sources)
+
+    cmds.group(em=True, n="TexExportRoot")
+    set_vec("TexExportRoot", "translate", [50.0, -25.0, 125.0])
+    set_vec("TexExportRoot", "rotate", [20.0, -15.0, 35.0])
+
+    png_clay = make_texture_material("PngClay", "PngTex", [1.0, 1.0, 1.0], 0.10, 0.40, png, wrap_u=False, mirror_v=True)
+    jpg_clay = make_texture_material("JpgClay", "JpgTex", [1.0, 1.0, 1.0], 0.20, 0.50, jpg, wrap_u=False, mirror_v=True)
+    png_shared = make_texture_material("PngSharedClay", "PngSharedTex", [1.0, 1.0, 1.0], 0.15, 0.45, png)
+    png_shared2 = make_texture_material("PngShared2Clay", "PngShared2Tex", [1.0, 1.0, 1.0], 0.25, 0.35, png)
+
+    make_textured_cube("PngBody", png_clay, 100.0, 80.0, 60.0, [90.0, 40.0, 20.0], [5.0, 10.0, -15.0], [1.1, 0.9, 1.2])
+    make_textured_cube("JpgBody", jpg_clay, 100.0, 80.0, 60.0, [-70.0, 50.0, -15.0], [-8.0, 5.0, 22.0], [0.8, 1.0, 0.9])
+    make_textured_cube("PngShared", png_shared, 80.0, 60.0, 50.0, [20.0, -60.0, 30.0], [12.0, -10.0, 5.0], [1.0, 1.0, 1.0])
+    make_textured_cube("PngShared2", png_shared2, 60.0, 50.0, 40.0, [100.0, -50.0, -20.0], [-5.0, 15.0, -20.0], [0.9, 1.1, 0.8])
+
+    report = scene_report(["TexExportRoot"])
+    exports = {}
+    for filename, extra in (
+        ("aztek_textures.glb", {}),
+        ("aztek_textures.gltf", {}),
+        ("aztek_textures_separate.gltf", {"separateBuffer": True}),
+    ):
+        path = os.path.join(out_dir, filename)
+        exports[filename] = cmds_export(path, extra)
+    report["exports"] = exports
+    write_report(report_path, report)
+
+
+def cmds_export(path, extra):
+    if extra:
+        return cmds.exportGltf(path, "TexExportRoot", **extra)
+    return cmds.exportGltf(path, "TexExportRoot")
+
+
+MATERIAL_EXPORTS = {
+    "pbr_core_channels.gltf": "aztek_pbr_core",
+    "pbr_alpha_mask.gltf": "aztek_pbr_alpha_mask",
+    "pbr_texture_transform_unlit.gltf": "aztek_pbr_unlit",
+    "pbr_material_extensions.gltf": "aztek_pbr_extensions",
+    "pbr_unsupported_material.gltf": "aztek_pbr_unsupported",
+    "pbr_gradient_mapping.gltf": "aztek_pbr_gradient",
+}
+
+
+def action_export_materials():
+    out_dir = os.environ["AZTEK_GLTF_OUTDIR"]
+    report_path = os.environ["AZTEK_GLTF_REPORT"]
+    fixture_name = os.environ["AZTEK_GLTF_MATERIAL_FIXTURE"]
+    if fixture_name not in MATERIAL_EXPORTS:
+        raise RuntimeError("unknown material fixture: " + fixture_name)
+    stem = MATERIAL_EXPORTS[fixture_name]
+    os.makedirs(out_dir, exist_ok=True)
+    clean_scene()
+
+    source = os.path.join(fixture_dir(), fixture_name)
+    made = cmds.importGltf(source)
+    if isinstance(made, str):
+        made = [made]
+    roots = [leaf(name) for name in (made or [])]
+    if not roots:
+        raise RuntimeError("importGltf made no top node for " + fixture_name)
+
+    report = scene_report(roots)
+    exports = {}
+    for ext in ("glb", "gltf"):
+        path = os.path.join(out_dir, stem + "." + ext)
+        exports[ext] = cmds.exportGltf(path, roots[0])
+    report["exports"] = exports
+    write_report(report_path, report)
+
+
+def main():
+    action = os.environ.get("AZTEK_GLTF_ACTION", "")
+    if action == "import":
+        action_import()
+    elif action == "export":
+        action_export()
+    elif action == "export_geometry":
+        action_export_geometry()
+    elif action == "export_skin":
+        action_export_skin()
+    elif action == "export_skin_multi":
+        action_export_skin_multi()
+    elif action == "export_morph":
+        action_export_morph()
+    elif action == "export_morph_in_between":
+        action_export_morph_in_between()
+    elif action == "export_morph_sparse":
+        action_export_morph_sparse()
+    elif action == "export_morph_node_weights":
+        action_export_morph_node_weights()
+    elif action == "export_textures":
+        action_export_textures()
+    elif action == "export_materials":
+        action_export_materials()
+    else:
+        raise SystemExit(
+            "AZTEK_GLTF_ACTION must be import, export, export_geometry, export_skin, export_skin_multi, "
+            "export_morph, export_morph_in_between, export_morph_sparse, export_morph_node_weights, "
+            "export_textures or export_materials"
+        )
+
+
+main()
