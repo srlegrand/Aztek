@@ -523,6 +523,26 @@
           "UNRESOLVED_REFERENCE"
         ]
       }
+    },
+    {
+      "file": "skin_parent_transform.gltf",
+      "provenance": "synthetic: two-joint skin with a skinned mesh under a rotated and translated parent transform",
+      "description": "A skinned mesh under a non-identity parent transform ignores the node and ancestor transforms; rest and posed bounds, bind pose and inverse bind matrices follow the glTF skinning space.",
+      "import": {
+        "outcome": "ok",
+        "nodes": [
+          "Rig"
+        ],
+        "meshes": 1,
+        "warnings": [],
+        "warning_count": 0
+      },
+      "validator": {
+        "outcome": "pass",
+        "codes": [
+          "NODE_SKINNED_MESH_NON_ROOT"
+        ]
+      }
     }
   ]
 }

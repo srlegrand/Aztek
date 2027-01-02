@@ -5,11 +5,12 @@
 //! surface. Core accessors with `byteStride`, normalized integer components and sparse overrides are decoded, keeping
 //! each corner's index mapping, normals, tangents, colours and UV sets. Skins read every `JOINTS_n`/`WEIGHTS_n` set,
 //! normalize weights, read column-major `inverseBindMatrices` (identity when absent), keep multiple skins and make a
-//! skinCluster with the joints' bind pre-matrices, weights and bind pose. The file is metres and Y up: lengths come in
-//! as centimetres, and into a Z-up scene everything changes basis, so nothing carries a turn the file did not have.
-//! Nodes a skin names come in as joints. Not read: animation, textures, cameras, lights, morph targets,
-//! `KHR_mesh_quantization`, point and line primitives. Features the importer leaves out are logged as warnings, once
-//! each and in a fixed order.
+//! skinCluster with the joints' bind pre-matrices, weights and bind pose. A skinned mesh uses glTF's skin space: the
+//! mesh node's own and ancestor transforms are ignored for skinning, while non-skinned meshes keep theirs. The file is
+//! metres and Y up: lengths come in as centimetres, and into a Z-up scene everything changes basis, so nothing carries
+//! a turn the file did not have. Nodes a skin names come in as joints. Not read: animation, textures, cameras, lights,
+//! morph targets, `KHR_mesh_quantization`, point and line primitives. Features the importer leaves out are logged as
+//! warnings, once each and in a fixed order.
 //!
 //! A file that requires an extension cannot be read here: no extension changes what the importer applies, so its
 //! `extensionsRequired` makes the import fail with the extension named.
@@ -1037,9 +1038,11 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
                     continue;
                 }
                 let ibm = sk.ibm_scene[slot];
+                // glTF ignores the skinned mesh node and its ancestors, so an inverse bind matrix maps skin/world
+                // space to joint bind space and its inverse is the joint's bind world matrix by itself.
                 let bind_world = if ibm.determinant().abs() > 1e-15 {
                     let inv = ibm.inverse();
-                    if inv.is_finite() { geom * inv } else { node_world[joint_node] }
+                    if inv.is_finite() { inv } else { node_world[joint_node] }
                 } else {
                     node_world[joint_node]
                 };
@@ -1048,6 +1051,11 @@ pub fn import_with(s: &mut Session, path: &str, file_up: FileUp) -> CmdResult {
             if let Some(mesh) = &nodes[k].mesh {
                 let weights = mesh.weights.clone();
                 if weights.len() == mesh.points.len() && weights.iter().any(|w| !w.is_empty()) {
+                    // The skin deforms glTF skin/world-space positions as `joint * inverseBind * position` without
+                    // the mesh node or ancestor transforms. Aztek's skinCluster works in mesh-local space and its
+                    // output then passes through the mesh node's world matrix, so store the node's world matrix as
+                    // `geom` and fold its inverse into `bind_pre`; the effective skin matrix and exported inverse
+                    // bind matrices stay exactly the glTF ones.
                     let bind_pre: Vec<DMat4> = sk.ibm_scene.iter().map(|ibm| *ibm * geom_inv).collect();
                     extras.skins.push(ImpSkin {
                         mesh: k,
