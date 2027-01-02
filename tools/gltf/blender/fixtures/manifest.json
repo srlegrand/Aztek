@@ -34382,6 +34382,34 @@
       }
     },
     {
+      "file": "required_meshopt_empty_buffer.gltf",
+      "source": "crates/aztek_host/tests/fixtures/gltf/required_meshopt_empty_buffer.gltf",
+      "description": "#2257 follow-up fixture: required EXT_meshopt_compression over an empty unresolvable 840-byte buffer must fail with the actionable required-extension diagnostic before buffer loading.",
+      "aztek_import": {
+        "outcome": "error",
+        "error_contains": [
+          "unsupported required extension: EXT_meshopt_compression",
+          "meshopt-compressed buffers are not decoded"
+        ],
+        "error_equals": "importGltf: unsupported required extension: EXT_meshopt_compression (EXT_meshopt_compression: meshopt-compressed buffers are not decoded; provide uncompressed buffer data or convert the asset)",
+        "warning_count": 0
+      }
+    },
+    {
+      "file": "required_meshopt_empty_buffer.glb",
+      "source": "crates/aztek_host/tests/fixtures/gltf/required_meshopt_empty_buffer.glb",
+      "description": "#2257 follow-up fixture: required EXT_meshopt_compression in a JSON-only GLB with a missing 840-byte BIN chunk must fail with the actionable required-extension diagnostic before the buffer check.",
+      "aztek_import": {
+        "outcome": "error",
+        "error_contains": [
+          "unsupported required extension: EXT_meshopt_compression",
+          "meshopt-compressed buffers are not decoded"
+        ],
+        "error_equals": "importGltf: unsupported required extension: EXT_meshopt_compression (EXT_meshopt_compression: meshopt-compressed buffers are not decoded; provide uncompressed buffer data or convert the asset)",
+        "warning_count": 0
+      }
+    },
+    {
       "file": "duplicate_extensions_used.gltf",
       "source": "crates/aztek_host/tests/fixtures/gltf/duplicate_extensions_used.gltf",
       "description": "#2257 duplicate extensionsUsed entry rejected deterministically.",

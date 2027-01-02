@@ -35,7 +35,7 @@ rigged skin, morph targets, UV fallback, animation, Z-up and no-mesh extension-l
 and export in `.glb`/`.gltf`/`-separateBuffer` with Blender WebP import and a Blender-authored WebP fixture, synthetic
 extension-negotiation fixtures (malformed/duplicate/inconsistent extension lists, optional warnings, exact required
 rejection for Draco/meshopt/KTX2/Basis, unmarked quantization and WebP missing/corrupt/non-WebP/undeclared diagnostics),
-Blender-authored Draco and meshopt exports, and validator checks for the updated 66-file synthetic fixture manifest.
+Blender-authored Draco and meshopt exports, and validator checks for the updated 68-file synthetic fixture manifest.
 It is a local test tool; the normal Aztek build and test tools do not use Blender or Node.
 
 ## Prerequisites
@@ -78,8 +78,9 @@ tools/gltf/blender/run.sh
    light, node-extras, visibility, WebP texture and combined static properties against `source_raw` in the manifest.
 2. Imports the #2257/#2261 extension and compressed fixtures (`mesh_quantization.gltf`,
    `mesh_quantization_morph.gltf`, `webp_texture.gltf`, `compressed_optional.gltf`, `compressed_required.gltf`,
-   `duplicate_extensions_used.gltf` and the synthetic malformed/duplicate/inconsistent extension, unmarked
-   quantization and missing/corrupt/non-WebP/undeclared-WebP diagnostics fixtures under
+   `duplicate_extensions_used.gltf`, `required_meshopt_empty_buffer.gltf`/`.glb` and the synthetic malformed/
+   duplicate/inconsistent extension, unmarked quantization and missing/corrupt/non-WebP/undeclared-WebP diagnostics
+   fixtures under
    `tools/gltf/blender/fixtures/extensions/`) with Aztek `importGltf` and checks top nodes, world bounds, UV/normal
    values, blendShape/morph values, cached WebP/PNG resources and exact warning/error messages. The quantized and WebP
    fixtures are also imported into headless Blender and compared against expected bounds, UVs, normals, morph targets
@@ -186,7 +187,7 @@ tools/gltf/blender/run.sh
 17. Runs the Khronos validator in `--manifest` mode on the Blender fixture manifest (26 fixtures including the WebP
     and Blender Draco/meshopt exports), on a generated manifest covering every Aztek export (including the
     quantization and WebP export cases) and regenerated Blender outputs, on the #2257 synthetic fixture manifest
-    (66 fixtures including the skin, morph, resource, PBR material, animation, scene node/camera/light, quantization,
+    (68 fixtures including the skin, morph, resource, PBR material, animation, scene node/camera/light, quantization,
     WebP and compressed-extension fixtures) and checks the synthetic manifest summary. It also runs file-mode
     validation on each Aztek export case and checks expected counts and issue codes.
 
@@ -499,7 +500,7 @@ fixtures reproducible.
 - The synthetic #2255 animation fixtures in `crates/aztek_host/tests/fixtures/gltf` cover TRS, morph weights, STEP/
   LINEAR/CUBICSPLINE, multiple takes with generated names, offset ranges, joint animation, float32 STEP key times
   near integer frame boundaries (`animation_step_boundaries.gltf`) and the three invalid channel/accessor/target
-  diagnostics. They are imported with Aztek and checked for clip ranges/channels and exact warnings, and all 66
+  diagnostics. They are imported with Aztek and checked for clip ranges/channels and exact warnings, and all 68
   fixtures are checked by the Khronos validator in `--manifest` mode.
 
 ### Aztek animation exports (#2255)
@@ -685,7 +686,7 @@ animation slices as regression coverage:
 | Images, textures and resources | `blender_textures.*`, `blender_materials.*`, `blender_static_matrix.*` and the #2253 synthetic resource fixtures cover PNG/JPEG, embedded GLB bufferView, data URIs, percent-encoded external URIs, shared/deduplicated images, clamp/mirror/repeat samplers, place2dTexture metadata, missing/unreadable/unsupported diagnostics | `aztek_textures.*` (including `-separateBuffer`), `aztek_pbr_*.*`, `aztek_static_matrix.*` raw buffer/image/texture/sampler/URI safety checks, Blender image loading and validator | Combined fixture shares `Checker One.png` across MASK and MIRROR materials, shares `Pbr Normal` across base and clearcoat normal maps, uses PNG RGBA/MR/normal/emissive plus JPEG base colour and a Blender-packed ORM PNG; Aztek exports seven textures and portable relative/embedded images |
 | PBR materials | `blender_materials.*`, `blender_static_matrix.*` and the #2254 synthetic PBR fixtures cover factors, textures, UV sets, texture transforms, alpha BLEND/MASK, double-sidedness, normal/occlusion/emissive channels and clearcoat/transmission/IOR/specular/sheen/anisotropy | `aztek_pbr_core`, `pbr_alpha_mask`, `pbr_unlit`, `pbr_extensions`, `pbr_unsupported`, `pbr_gradient` and `aztek_static_matrix.*` raw material/extension checks, Blender graph checks and validator | Combined fixture puts core PBR on `MatrixBody` (MR on UV2), extensions on `MatrixExtBody`, MASK on `MatrixMaskBody` and shared texture on `MatrixSharedBody`; Aztek export preserves all four material graphs and extensions |
 | Scene nodes, empties, cameras and lights | `blender_scene.*`, `blender_static_matrix.*` and the #2256 synthetic scene fixtures cover hierarchy, extras, `KHR_node_visibility`, perspective/orthographic cameras, `KHR_lights_punctual` types/ranges/cones and Z-up conversion | `aztek_scene`, `aztek_scene_selection`, `aztek_scene_metadata` and `aztek_static_matrix.*` raw node/camera/light checks, Blender import and validator | Combined fixture places four meshes, nested empties, two cameras, three lights and extras under one transformed root; Aztek export adds a hidden marker and preserves the full hierarchy, cameras, lights and extras |
-| Validator coverage | Blender fixture manifest (`tools/gltf/blender/fixtures/manifest.json`, 26 fixtures including the WebP and Blender Draco/meshopt fixtures), regenerated Blender outputs and synthetic #2249-#2257 manifest (66 fixtures) | Generated exports manifest and per-case file-mode validation for every Aztek export including `aztek_static_matrix.*`, the quantization cases and the WebP/compressed-fallback cases | All expected-valid files have 0 errors; expected invalid synthetic fixtures and exact informational codes are checked by `verify.py` |
+| Validator coverage | Blender fixture manifest (`tools/gltf/blender/fixtures/manifest.json`, 26 fixtures including the WebP and Blender Draco/meshopt fixtures), regenerated Blender outputs and synthetic #2249-#2257 manifest (68 fixtures) | Generated exports manifest and per-case file-mode validation for every Aztek export including `aztek_static_matrix.*`, the quantization cases and the WebP/compressed-fallback cases | All expected-valid files have 0 errors; expected invalid synthetic fixtures and exact informational codes are checked by `verify.py` |
 
 ### Extensions, quantization and WebP (#2257/#2261)
 
@@ -726,20 +727,23 @@ animation slices as regression coverage:
   `WebP Tile.webp` in `.gltf` and embedded `image/webp` in `.glb`), a Draco-compressed cube and a meshopt-compressed
   cube. Aztek imports `blender_webp.glb`/`.gltf` and checks the file node, hash, material texture link and scene
   transforms; it must reject the Blender Draco exports with the actionable required-extension diagnostic. The harness
-  also checks `blender_meshopt.glb`/`.gltf` expect the same actionable required `EXT_meshopt_compression` diagnostic;
-  the current #2257 implementation instead reports a buffer-size error before extension negotiation (see known
-  limitations).
+  also checks `blender_meshopt.glb`/`.gltf` reject with the exact actionable required `EXT_meshopt_compression`
+  diagnostic before buffer loading; both pass after the #2257 follow-up `d8ee89d35` validates extensions before
+  buffers are read.
 - **Extension negotiation and compressed rejection**: `extension_fixtures` imports `compressed_optional.gltf`
   (three exact optional warnings and fallback geometry/PNG), `compressed_required.gltf` (required Draco/meshopt/KTX2
-  diagnostic) and `duplicate_extensions_used.gltf` (duplicate rejection), plus synthetic fixtures for malformed
+  diagnostic), `required_meshopt_empty_buffer.gltf`/`.glb` (required meshopt over an unresolvable or missing 840-byte
+  buffer fails with the exact required-extension diagnostic before buffer loading) and `duplicate_extensions_used.gltf`
+  (duplicate rejection), plus synthetic fixtures for malformed
   `extensionsUsed`/`extensionsRequired` (not an array, non-string, invalid name), duplicate entries, required-not-used
   inconsistency, optional unknown extension warning, all-supported extension lists, unmarked quantized accessors
   (seven exact warnings while values still decode), and WebP missing, corrupt, non-WebP source and undeclared WebP
   image diagnostics. `compressed_optional` also round-trips through Aztek export to `.glb`/`.gltf` with no compressed
   extension emitted and the fallback PNG preserved.
-- **Validator coverage**: the #2257 synthetic manifest (`crates/aztek_host/tests/fixtures/gltf/manifest.json`, 66
+- **Validator coverage**: the #2257 synthetic manifest (`crates/aztek_host/tests/fixtures/gltf/manifest.json`, 68
   fixtures including `mesh_quantization.gltf`, `mesh_quantization_morph.gltf`, `duplicate_extensions_used.gltf`,
-  `webp_texture.gltf`, `compressed_optional.gltf` and `compressed_required.gltf`) validates with
+  `webp_texture.gltf`, `compressed_optional.gltf`, `compressed_required.gltf` and
+  `required_meshopt_empty_buffer.gltf`/`.glb`) validates with
   `tools/gltf/validate.sh --manifest`; the Blender fixture manifest (26 fixtures), regenerated Blender outputs and
   every new Aztek export are also validated, with expected pass/issue codes and counts checked by `verify.py`.
 
@@ -795,11 +799,13 @@ animation slices as regression coverage:
 | `aztek_webp_fixture.glb` / `.gltf` (Aztek) | 0 | 0 | 1 | `UNUSED_MESH_TANGENT` |
 | `aztek_compressed_optional.glb` / `.gltf` (Aztek) | 0 | 0 | 1 | `UNUSED_MESH_TANGENT` |
 
-The synthetic fixture manifest (`crates/aztek_host/tests/fixtures/gltf/manifest.json`, 66 fixtures including the
+The synthetic fixture manifest (`crates/aztek_host/tests/fixtures/gltf/manifest.json`, 68 fixtures including the
 #2250 geometry, #2251 skin, #2252 morph, #2253 resource, #2254 PBR material, #2255 animation and #2256 scene/
-camera/light fixtures) keeps its own expectations, including fifteen expected invalid skin/malformed/morph/resource/
-animation/scene-property files with their validator codes (45 expected-valid files with 0 errors); no expected-valid
-fixture has validator errors. The #2251 skin fixtures added to that corpus are `skin_multi_set.gltf`, `skin_ibm_bind_pose.gltf`,
+camera/light fixtures) keeps its own expectations, including seventeen expected invalid skin/malformed/morph/resource/
+animation/scene-property/compressed files with their validator codes (51 expected-valid files with 0 errors); no
+expected-valid fixture has validator errors. `required_meshopt_empty_buffer.gltf` passes the validator with one
+`UNSUPPORTED_EXTENSION` info; `required_meshopt_empty_buffer.glb` is expected to fail with `BUFFER_MISSING_GLB_DATA`
+and `UNSUPPORTED_EXTENSION`. The #2251 skin fixtures added to that corpus are `skin_multi_set.gltf`, `skin_ibm_bind_pose.gltf`,
 `skin_missing_ibm.gltf`, `skin_multiple.gltf`, `skin_parent_transform.gltf` (valid) and
 `skin_invalid_weights.gltf`, `skin_invalid_ibm.gltf`, `skin_missing_weights.gltf`, `skin_invalid_joints.gltf`
 (invalid expectations). The #2252 morph fixtures added to that corpus are `morph_multiple_targets.gltf`,
@@ -829,7 +835,7 @@ added to that corpus are `scene_nodes_metadata.gltf`, `cameras.gltf` and `lights
 extension fixtures added to that corpus are `mesh_quantization.gltf`, `mesh_quantization_morph.gltf`,
 `webp_texture.gltf`, `compressed_optional.gltf` (valid pass; `compressed_optional.gltf` has one
 `IMAGE_UNRECOGNIZED_FORMAT` info) and `duplicate_extensions_used.gltf` and `compressed_required.gltf` (expected fail
-with `DUPLICATE_ELEMENTS` and `UNSUPPORTED_EXTENSION` codes). The Rust fixture tests cover all 66 manifests and the
+with `DUPLICATE_ELEMENTS` and `UNSUPPORTED_EXTENSION` codes). The Rust fixture tests cover all 68 manifests and the
 #2254 material round-trip exports validate with 0 errors as recorded in `tools/gltf/BASELINE.md`; the #2255
 animation, #2256 scene and #2257 quantization/WebP export fixtures and their raw inspection expectations are in
 `tools/gltf/blender/fixtures/manifest.json`.
@@ -1188,12 +1194,11 @@ These are recorded as expected behavior, not hidden:
   placeholder extension payloads and errors. The harness therefore does not import that optional fixture into Blender
   and verifies the Aztek round-trip fallback in both formats instead.
 - Blender 5.3 exports valid required Draco and meshopt files, but its meshopt files use
-  `EXT_meshopt_compression` with no fallback buffer data. Aztek's #2257 importer rejects the Blender Draco files with
-  the actionable required-extension diagnostic; for the Blender meshopt files it currently fails earlier in buffer
-  loading with `buffer 0/1: has 0 bytes, not ...` instead of the required-extension message because buffers are read
-  before extension declarations are validated. The harness records the expected required-extension diagnostics for
-  both formats and will pass the meshopt checks once #2257 moves extension validation ahead of buffer loading (or
-  handles unsupported compression buffers without failing on missing fallback data).
+  `EXT_meshopt_compression` with no fallback buffer data. Aztek's #2257 importer rejects both the Blender Draco and
+  meshopt files with the exact actionable required-extension diagnostic before loading buffers, and the
+  `required_meshopt_empty_buffer.gltf`/`.glb` regression fixtures cover the same ordering for missing/empty buffers.
+  Blender itself can decode its meshopt files; Aztek does not decode Draco/meshopt/KTX2 content and always reports
+  the required-extension diagnostic instead.
 
 ## Artifacts
 
