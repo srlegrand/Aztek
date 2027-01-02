@@ -1471,6 +1471,7 @@ fn imported_step_and_cubic_clips_export_as_resampled_linear_channels() {
     let mut c = Core::new();
     c.mel_checked(&format!("importGltf {};", support::mel_path(&fixture("animation_interpolation_modes.gltf"))))
         .unwrap();
+    c.mel_checked("currentTime 12;").unwrap();
     let out = dir.join("interp.glb");
     let r = c
         .mel_checked(&format!("select -r interp_node; exportGltf -materials false -animation true {};", support::mel_path(&out)))
@@ -1479,6 +1480,9 @@ fn imported_step_and_cubic_clips_export_as_resampled_linear_channels() {
     let (doc, bin) = glb(&out);
     let names: Vec<&str> = doc["animations"].as_array().unwrap().iter().map(|a| a["name"].as_str().unwrap()).collect();
     assert_eq!(names, ["Interp", "CubicSpin"]);
+    let static_node = node_named(&doc, "interp_node");
+    assert!(static_node.get("translation").is_none() && static_node.get("rotation").is_none() && static_node.get("scale").is_none(),
+        "static node keeps its rest transform, not the Interp pose at frame 12: {static_node}");
     let anim = doc["animations"].as_array().unwrap().iter().find(|a| a["name"] == "Interp").unwrap();
     let channel = |path: &str| {
         anim["channels"]
@@ -1542,5 +1546,45 @@ fn clip_cycles_export_over_the_looped_span() {
     let x = |i: usize| vals[i * 3];
     assert!(x(0).abs() < 1e-5 && (x(12) - 2.0).abs() < 1e-4 && (x(23) - 46.0 / 12.0).abs() < 1e-4, "{vals:?}");
     assert!(x(24).abs() < 1e-4 && (x(36) - 2.0).abs() < 1e-4 && (x(48) - 4.0).abs() < 1e-4, "the cycle restarts: {vals:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+
+#[test]
+fn clip_export_uses_base_transform_for_channels_a_take_does_not_animate() {
+    let dir = std::env::temp_dir().join(format!("aztek_gltf_clip_base_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let source = fixture("animation_interpolation_modes.gltf");
+    let mut doc: Value = serde_json::from_slice(&std::fs::read(&source).unwrap()).unwrap();
+    // A multi-take scene with a non-identity base transform: Interp animates scale, CubicSpin does not.
+    doc["nodes"][0]["translation"] = json!([0.5, 0.0, 0.0]);
+    doc["nodes"][0]["scale"] = json!([1.5, 1.0, 1.0]);
+    let path = dir.join("base.gltf");
+    std::fs::write(&path, serde_json::to_vec_pretty(&doc).unwrap()).unwrap();
+    let mut c = Core::new();
+    c.mel_checked(&format!("importGltf {};", support::mel_path(&path))).unwrap();
+    c.mel_checked("currentTime 12;").unwrap();
+    let out = dir.join("base_out.glb");
+    let r = c
+        .mel_checked(&format!("exportGltf -materials false -animation true {} interp_node;", support::mel_path(&out)))
+        .unwrap();
+    assert_eq!(r["animations"], json!(2), "{r}");
+    let (exported, bin) = glb(&out);
+    let node = node_named(&exported, "interp_node");
+    assert!(close(triple(&node["translation"]), [0.5, 0.0, 0.0]), "base translation kept: {node}");
+    assert!(close(triple(&node["scale"]), [1.5, 1.0, 1.0]), "base scale kept, not frame 12 pose: {node}");
+    assert!(node.get("rotation").is_none(), "base rotation identity kept: {node}");
+    let anims = exported["animations"].as_array().unwrap();
+    let spin = anims.iter().find(|a| a["name"] == "CubicSpin").unwrap();
+    let channels = spin["channels"].as_array().unwrap();
+    assert_eq!(channels.len(), 1, "CubicSpin stays a rotation-only take: {spin}");
+    assert_eq!(channels[0]["target"]["path"], json!("rotation"));
+    let interp = anims.iter().find(|a| a["name"] == "Interp").unwrap();
+    let paths: Vec<&str> = interp["channels"].as_array().unwrap().iter().map(|ch| ch["target"]["path"].as_str().unwrap()).collect();
+    assert_eq!(paths, ["translation", "rotation", "scale"]);
+    let scale_ch = interp["channels"].as_array().unwrap().iter().find(|ch| ch["target"]["path"] == "scale").unwrap();
+    let s = &interp["samplers"][scale_ch["sampler"].as_u64().unwrap() as usize];
+    let scale_vals = floats(&exported, &bin, s["output"].as_u64().unwrap() as usize);
+    assert!((scale_vals[0] - 1.0).abs() < 1e-5 && (scale_vals[3 * 12] - 2.125).abs() < 1e-4, "{scale_vals:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }

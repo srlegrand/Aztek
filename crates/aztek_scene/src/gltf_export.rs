@@ -108,6 +108,8 @@ struct Doc {
     needed: HashSet<NodeId>,
     /// The glTF node of each transform written.
     node_of: HashMap<NodeId, usize>,
+    /// Local and world matrices with every scheduled clip disabled, for static node transforms the clips do not own.
+    rest_tf: HashMap<NodeId, (DMat4, DMat4)>,
     /// (glTF node carrying the mesh, skinCluster) for each bound mesh written with weights.
     bound: Vec<(usize, NodeId)>,
     /// The morph weights of the mesh just written, for the node that carries it.
@@ -1722,8 +1724,13 @@ fn note_omitted_transform(doc: &mut Doc, g: &Graph, id: NodeId) {
 /// A transform and what is under it. `matrix` is the node's own, or its world one for the top of what is exported.
 fn node(doc: &mut Doc, s: &mut Session, id: NodeId, top: bool, out_dir: &Path, embed: bool, counts: &mut (usize, usize)) -> usize {
     let n = s.graph.node(id).unwrap();
-    // In the file's axes and metres: the same turn and scale seen from there, the offset a hundredth.
-    let m: DMat4 = doc.matrix(n.matrix(if top { Transform::WORLD_MATRIX } else { Transform::MATRIX }));
+    // In the file's axes and metres: the same turn and scale seen from there, the offset a hundredth. A node whose
+    // channels clips drive keeps its authored rest/base transform in the static node, not the pose at export time.
+    let base = doc.rest_tf.get(&id).map_or_else(
+        || n.matrix(if top { Transform::WORLD_MATRIX } else { Transform::MATRIX }),
+        |&(local, world)| if top { world } else { local },
+    );
+    let m: DMat4 = doc.matrix(base);
     let name = leaf(&s.graph, id);
     let mut out = json!({"name": name});
     let (scale, rotation, translation) = m.to_scale_rotation_translation();
@@ -2144,7 +2151,25 @@ pub fn export(s: &mut Session, path: &str, objects: &[NodeId], opts: &Options) -
     };
     // Skeletons go out with the meshes bound to them: a joint's top-most parent is exported if nothing asked for holds it.
     let needed = if opts.skins { skeletons(&s.graph, &tops) } else { HashSet::new() };
-    let mut doc = Doc { basis, needed, opts: Some(opts.clone()), ..Default::default() };
+    let rest_tf: HashMap<NodeId, (DMat4, DMat4)> = if crate::characters::scheduled_clips(&s.graph).is_empty() {
+        HashMap::new()
+    } else {
+        let rest = crate::characters::with_all_clips_disabled(&mut s.graph, |g| {
+            g.evaluate();
+            let mut maps = HashMap::new();
+            for id in g.nodes() {
+                if let Some(n) = g.node(id) {
+                    if n.ty().is_a("transform") {
+                        maps.insert(id, (n.matrix(Transform::MATRIX), n.matrix(Transform::WORLD_MATRIX)));
+                    }
+                }
+            }
+            maps
+        });
+        s.graph.evaluate();
+        rest
+    };
+    let mut doc = Doc { basis, needed, opts: Some(opts.clone()), rest_tf, ..Default::default() };
     for &t in &requested {
         if !has_mesh_below(&s.graph, t) && !doc.needed.contains(&t) {
             note_omitted_transform(&mut doc, &s.graph, t);

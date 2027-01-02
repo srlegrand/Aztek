@@ -76,6 +76,7 @@ unsupported features diagnosed by the importer.
 | `animation_invalid_channels.gltf` | Unsupported path, missing target, invalid node, weights without morph targets and missing sampler diagnosed deterministically. |
 | `animation_invalid_accessors.gltf` | Wrong input/output formats and counts, non-increasing/negative times, unsupported interpolation and non-finite values diagnosed deterministically. |
 | `animation_missing_targets.gltf` | Weight animation on a node without morph targets and a weight accessor with the wrong per-target count. |
+| `animation_step_boundaries.gltf` | STEP translation, morph weight and joint channels with float32 key times near frames 1 and 13; frame 13 snaps inclusively. |
 
 The Rust host test `crates/aztek_host/tests/gltf_fixtures.rs` reads `manifest.json` and checks every fixture's import
 outcome, visible mesh count, warning set and count through `importGltf`, plus bound weights, bind poses and deformation
@@ -84,7 +85,7 @@ names, ranges, interpolation values and diagnostics for the animation fixtures, 
 resource loading, cached image bytes, file-node deduplication and sampler placement for the texture fixtures, and
 material graph wiring, factors, transforms, alpha modes, extensions, lossy notes and material export JSON for the PBR
 material fixtures. The `textures/` folder holds the synthetic 1x1 PNG/JPEG/GIF inputs, the corrupt PNG and the 4x1
-gradient PNG; `buffers/` holds the external little-endian geometry buffer. The corpus has 55 fixtures.
+gradient PNG; `buffers/` holds the external little-endian geometry buffer. The corpus has 56 fixtures.
 
 From the repository root, the Khronos validator runner checks the same expectations with the pinned package:
 

@@ -355,6 +355,31 @@ pub(crate) struct ScheduledClip {
     pub members: Vec<i32>,
 }
 
+/// Run `f` with every scheduled clip disabled, restoring every schedule after. When a channel has base keys they
+/// play; otherwise its rest value does, giving the authored transform without a clip's pose.
+pub(crate) fn with_all_clips_disabled<R>(g: &mut Graph, f: impl FnOnce(&mut Graph) -> R) -> R {
+    let chars: Vec<NodeId> = g.nodes().into_iter().filter(|&n| is_character(g, n)).collect();
+    let mut saved: Vec<(NodeId, Value)> = Vec::new();
+    for ch in chars {
+        let Some(sched) = scheduler_of(g, ch) else { continue };
+        let old = node_json(g, sched, SCHED_CLIPS);
+        let mut list = old.as_array().cloned().unwrap_or_default();
+        for clip in list.iter_mut() {
+            if let Some(o) = clip.as_object_mut() {
+                o.insert("enabled".into(), json!(false));
+            }
+        }
+        if set_json(g, sched, SCHED_CLIPS, Value::Array(list)).is_ok() {
+            saved.push((sched, old));
+        }
+    }
+    let r = f(g);
+    for (sched, old) in saved {
+        let _ = set_json(g, sched, SCHED_CLIPS, old);
+    }
+    r
+}
+
 /// Every scheduled clip in the scene, by character path and clip index, for exporters.
 pub(crate) fn scheduled_clips(g: &Graph) -> Vec<ScheduledClip> {
     let mut chars: Vec<NodeId> = g.nodes().into_iter().filter(|&n| is_character(g, n)).collect();

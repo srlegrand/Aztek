@@ -62,7 +62,8 @@ Read:
 - Animations: every `animations[]` entry becomes a named source clip and scheduled take on a generated character named
   after the file stem plus `Character`. Channels targeting node `translation`, `rotation`, `scale` and morph
   `weights` are read for skinned joints, mesh nodes and blendShape targets; `STEP`, `LINEAR` and `CUBICSPLINE`
-  interpolation, `input`/`output` accessors and key times are converted from seconds to frames at the scene rate.
+  interpolation, `input`/`output` accessors and key times are converted from seconds to frames at the scene rate;
+  float32 times within 1e-3 frames of a whole frame snap to it so STEP keys at frame boundaries are inclusive.
   Clip names come from `animation.name` (unnamed takes use `Take 001`, `Take 002`, ...); the first take is enabled
   and later takes are scheduled disabled on their own tracks with their own source ranges, and the playback range is
   set to the union of the imported takes' ranges. Translation, scale and weight curves keep their key times and
@@ -198,7 +199,8 @@ Written:
   using the same exported node and target mappings. A scene without such clips samples the requested frame range as
   `Take 001`. Both paths sample once per frame with LINEAR samplers from the evaluated scene curves, so imported STEP,
   LINEAR and CUBICSPLINE keys and clip loop/range behavior are preserved at frame samples and resampled on export;
-  explicit `-startTime`/`-endTime` limit timeline sampling and also clip clip animations to that range. Empty,
+  explicit `-startTime`/`-endTime` limit timeline sampling and also clip clip animations to that range; static node
+  transforms use each node's authored rest/base values rather than the current clip pose. Empty,
   non-varying, out-of-range, non-exported and curve-less clips are diagnosed deterministically in `notes`.
 
 Reported in `notes` (and shown as warnings by File > Export), deduplicated and deterministic:
@@ -238,7 +240,7 @@ mode/cutoff, emissive strength, occlusion strength) is stored as user attributes
 
 Fixture corpus (`tools/gltf/validate.sh --manifest crates/aztek_host/tests/fixtures/gltf/manifest.json`):
 
-- 55 files, 55 passed expectations: 41 expected valid (0 validator errors), 14 expected invalid: `malformed_json.gltf`
+- 56 files, 56 passed expectations: 42 expected valid (0 validator errors), 14 expected invalid: `malformed_json.gltf`
   (`INVALID_JSON`), `truncated_glb.glb` (`GLB_UNEXPECTED_END_OF_CHUNK_DATA`), `skin_invalid_weights.gltf`
   (`ACCESSOR_JOINTS_INDEX_OOB`, `ACCESSOR_WEIGHTS_NEGATIVE`, `ACCESSOR_WEIGHTS_NON_NORMALIZED`),
   `skin_invalid_ibm.gltf` (`INVALID_IBM_ACCESSOR_COUNT`), `skin_missing_weights.gltf`
@@ -254,9 +256,10 @@ Fixture corpus (`tools/gltf/validate.sh --manifest crates/aztek_host/tests/fixtu
   `ACCESSOR_ANIMATION_INPUT_NON_INCREASING`, `ACCESSOR_ANIMATION_INPUT_NEGATIVE`, `ACCESSOR_INVALID_FLOAT`,
   `UNRESOLVED_REFERENCE`, `VALUE_NOT_IN_LIST`) and `animation_missing_targets.gltf`
   (`ANIMATION_CHANNEL_TARGET_NODE_WEIGHTS_NO_MORPHS`, `ANIMATION_SAMPLER_OUTPUT_ACCESSOR_INVALID_COUNT`).
-- No expected-valid fixture has validator errors. The five expected-valid animation fixtures
+- No expected-valid fixture has validator errors. The six expected-valid animation fixtures
   (`animation_trs_linear.gltf`, `animation_morph_weights.gltf`, `animation_interpolation_modes.gltf`,
-  `animation_multiple_takes.gltf`, `animation_range.gltf`) have 0 errors, 0 warnings and 0 infos.
+  `animation_multiple_takes.gltf`, `animation_range.gltf`, `animation_step_boundaries.gltf`) have 0 errors, 0 warnings
+  and 0 infos.
   `missing_position.gltf` has 1 warning
   (`MESH_PRIMITIVE_NO_POSITION`) beside its valid primitive, `skin_parent_transform.gltf` has 1 warning
   (`NODE_SKINNED_MESH_NON_ROOT`) for its skinned mesh under a transformed parent, and `unsupported_image.gltf` has 1
@@ -272,19 +275,20 @@ Fixture corpus (`tools/gltf/validate.sh --manifest crates/aztek_host/tests/fixtu
   sampler-dedup texture fixtures (`external_textures.gltf`, `data_uri_image.gltf`, `glb_buffer_view_image.glb`,
   `sampler_dedup.gltf`), the valid skin/morph fixtures and the valid animation fixtures have 0 errors, 0 warnings and
   0 infos; the remaining fixtures also have no errors.
-- Import expectations for all 55 fixtures pass in `crates/aztek_host/tests/gltf_fixtures.rs`, including exact warning
+- Import expectations for all 56 fixtures pass in `crates/aztek_host/tests/gltf_fixtures.rs`, including exact warning
   text and counts, plus an export round-trip after each successful import. The transformed-parent fixture checks rest
   and posed world bounds, bind pose, inverse bind matrices, weights and joint hierarchy; the morph fixtures check
   target names, weights, order, deformations and diagnostics; the animation fixtures check clip names, take ranges,
   frame conversion, STEP/LINEAR/CUBICSPLINE values (including slerp and quaternion Hermite rotation and cubic weight
-  tangents), morph-weight curves, joint animation import and deterministic invalid channel/accessor/target diagnostics.
+  tangents), morph-weight curves, joint animation import, float32 near-frame STEP boundaries and deterministic
+  invalid channel/accessor/target diagnostics.
   The texture fixtures check external percent-encoded
   paths, data-URI and GLB bufferView image decoding, cached image bytes, shared file nodes, sampler wrap/mirror
   placement, and deterministic missing/unreadable/unsupported/unsafe resource diagnostics. The PBR material fixtures
   check graph wiring, factors, texture transform conversion (including rotation and texCoord), alpha modes/cutoffs,
   doubleSided, emissive strength, supported extensions, lossy diagnostics and exported JSON; a gradient PNG fixture
   checks exact byte round-trip through shared base-color/metallic-roughness channels.
-- Round-trip exports (with `-materials false`) of all 51 fixtures that import successfully (51 `.glb` files generated by
+- Round-trip exports (with `-materials false`) of all 52 fixtures that import successfully (52 `.glb` files generated by
   the fixture loop) validate with 0 errors, carrying only the known `NODE_SKINNED_MESH_NON_ROOT` warning for
   `skin_parent_transform.gltf` and the unused tangent/UV infos noted above.
 - Material round-trip exports (with materials on) of `pbr_core_channels.gltf`, `pbr_alpha_mask.gltf`,
@@ -305,7 +309,9 @@ Fixture corpus (`tools/gltf/validate.sh --manifest crates/aztek_host/tests/fixtu
   stay exact. Animation round-trip exports of the imported animation fixtures (named takes, STEP/CUBICSPLINE
   resampled `Interp` and `CubicSpin`, and a clip cycle export) validate with 0 errors; joint/skin and morph-weight
   clip exports validate with 0 errors (the usual skinned-mesh local-transform warning and tangent/UV infos) and report
-  non-varying or out-of-range clips deterministically in `notes`.
+  non-varying or out-of-range clips deterministically in `notes`. Static node transforms in clip exports use the
+  authored rest/base transform (clips disabled), not the current evaluated take pose, so a take that does not animate
+  a channel keeps that channel at its base value.
 - Exports in `gltf_export.rs` cover out-of-tree images copied beside the `.gltf` with collision-free relative
   percent-encoded URIs and no absolute source paths, in-tree nested relative image URIs, image/texture/sampler
   deduplication (including shared PNG and JPEG entries and distinct sampler placement), embedded `.glb` PNG/JPEG

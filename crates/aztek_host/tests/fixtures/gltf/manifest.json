@@ -1090,6 +1090,26 @@
           "ANIMATION_SAMPLER_OUTPUT_ACCESSOR_INVALID_COUNT"
         ]
       }
+    },
+    {
+      "file": "animation_step_boundaries.gltf",
+      "provenance": "synthetic: STEP translation, morph weight and joint channels with float32 key times near frames 1 and 13",
+      "description": "Float32 glTF times near integer frames snap to frames so STEP keys at 13 take effect inclusively.",
+      "import": {
+        "outcome": "ok",
+        "nodes": [
+          "step_box",
+          "step_morph",
+          "skinned_triangle",
+          "step_root"
+        ],
+        "meshes": 3,
+        "warnings": [],
+        "warning_count": 0
+      },
+      "validator": {
+        "outcome": "pass"
+      }
     }
   ]
 }
