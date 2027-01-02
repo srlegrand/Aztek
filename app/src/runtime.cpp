@@ -927,7 +927,7 @@ void MainWindow::set_pivot_mode(bool on) {
     help_line_->setText(on ? "Edit Pivot: drag the manipulator to move the pivot. D or Insert leaves." : QString());
 }
 
-bool MainWindow::hotkey(QKeyEvent* k, bool press, bool only_hotbox) {
+bool MainWindow::hotkey(QKeyEvent* k, bool press, HotkeyScope scope) {
     int code = k->key();
     QString key = key_name(code);
     if (k->isAutoRepeat()) return held_.contains(code);
@@ -944,7 +944,8 @@ bool MainWindow::hotkey(QKeyEvent* k, bool press, bool only_hotbox) {
     bool ctrl = m & Qt::ControlModifier, shift = (m & Qt::ShiftModifier) && !shifted_symbol(code), alt = m & Qt::AltModifier;
     for (const HotkeyBinding& h : hotkeys_) {
         if (h.key.compare(key, Qt::CaseInsensitive) != 0 || h.ctrl != ctrl || h.shift != shift || h.alt != alt) continue;
-        if (only_hotbox && h.press != "HotBoxPress") return false;
+        if (scope == HotkeyScope::Hotbox && h.press != "HotBoxPress") return false;
+        if (scope == HotkeyScope::History && h.press != "Undo" && h.press != "Redo") return false;
         // Modelling tools take Tab themselves.
         held_[code] = h.release;
         run_command(h.press);
