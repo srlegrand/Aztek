@@ -938,3 +938,83 @@ fn morph_fixtures_round_trip_names_weights_deltas_and_normal_tangent_deltas() {
     assert_eq!(nodes.iter().filter(|n| n.get("mesh").is_some()).count(), 2, "two morphed instances written");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn in_between_at_half_with_fractional_hero_weight_keeps_rest_base() {
+    let dir = std::env::temp_dir().join(format!("aztek_gltf_morph_in_between_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let out = dir.join("fractional.glb");
+    let mut c = Core::new();
+    c.mel("polyCube -n MorphBase -w 100 -h 80 -d 60;");
+    c.mel("polyCube -n LiftTarget -w 100 -h 80 -d 60; move -r 10 20 5 LiftTarget.vtx[0]; move -r -8 12 4 LiftTarget.vtx[2]; move -r 6 18 -6 LiftTarget.vtx[5];");
+    c.mel("polyCube -n TwistTarget -w 100 -h 80 -d 60; move -r -15 5 12 TwistTarget.vtx[1]; move -r 12 14 -8 TwistTarget.vtx[3]; move -r 0 -10 16 TwistTarget.vtx[4]; move -r 8 6 10 TwistTarget.vtx[6];");
+    c.mel("polyCube -n MidTarget -w 100 -h 80 -d 60; move -r 5 12 0 MidTarget.vtx[0]; move -r 0 18 0 MidTarget.vtx[2];");
+    c.mel("blendShape -n MorphBS LiftTarget TwistTarget MorphBase;");
+    c.mel_checked("blendShape -e -ib -t MorphBase 0 MidTarget 0.5 MorphBS;").unwrap();
+    c.mel_checked("setAttr MorphBS.weight[0] 0.4; setAttr MorphBS.weight[1] 0.75;").unwrap();
+    let r = c.mel_checked(&format!("select MorphBase; exportGltf -materials false {};", support::mel_path(&out))).unwrap();
+    let notes = strings(&r["notes"]);
+    assert!(
+        notes.iter().any(|n| n == "MorphBS: in-between shapes of LiftTarget are left out"),
+        "in-between skip note: {notes:?}"
+    );
+    let (doc, bin) = glb(&out);
+    let mesh = &doc["meshes"][0];
+    assert_eq!(mesh["extras"]["targetNames"], json!(["LiftTarget", "TwistTarget"]));
+    let weights: Vec<f64> = mesh["weights"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+    assert!((weights[0] - 0.4).abs() < 1e-6 && (weights[1] - 0.75).abs() < 1e-6, "hero weights: {weights:?}");
+    let prim = &mesh["primitives"][0];
+    let targets = prim["targets"].as_array().unwrap();
+    assert_eq!(targets.len(), 2, "in-between is not an exported target");
+    let pos_acc = prim["attributes"]["POSITION"].as_u64().unwrap() as usize;
+    let base = floats(&doc, &bin, pos_acc);
+    let expected_corners = [
+        [-0.5f32, -0.4, -0.3],
+        [-0.5, -0.4, 0.3],
+        [-0.5, 0.4, -0.3],
+        [-0.5, 0.4, 0.3],
+        [0.5, -0.4, -0.3],
+        [0.5, -0.4, 0.3],
+        [0.5, 0.4, -0.3],
+        [0.5, 0.4, 0.3],
+    ];
+    assert_eq!(base.len(), 24 * 3, "cube hard edges split it into 24 corners");
+    for row in base.chunks_exact(3) {
+        assert!(
+            expected_corners.iter().any(|c| (0..3).all(|k| (row[k] - c[k]).abs() < 1e-4)),
+            "base POSITION is a rest corner: {row:?}"
+        );
+    }
+    for corner in expected_corners {
+        assert!(has_chunk(&base, 3, &corner), "rest corner {corner:?} missing from {base:?}");
+    }
+    let nrm = floats(&doc, &bin, prim["attributes"]["NORMAL"].as_u64().unwrap() as usize);
+    let tan = floats(&doc, &bin, prim["attributes"]["TANGENT"].as_u64().unwrap() as usize);
+    assert_eq!(nrm.len(), base.len());
+    assert_eq!(tan.len() / 4, base.len() / 3);
+    for (n, t) in nrm.chunks_exact(3).zip(tan.chunks_exact(4)) {
+        let axis = n.iter().filter(|x| x.abs() > 1e-4).count();
+        assert_eq!(axis, 1, "rest cube normal is axis aligned: {n:?}");
+        assert!((n.iter().map(|x| x * x).sum::<f32>() - 1.0).abs() < 1e-4, "unit normal: {n:?}");
+        let tlen = t[0] * t[0] + t[1] * t[1] + t[2] * t[2];
+        assert!((tlen - 1.0).abs() < 1e-4 && (t[3].abs() - 1.0).abs() < 1e-6, "unit tangent: {t:?}");
+        let dot = n[0] * t[0] + n[1] * t[1] + n[2] * t[2];
+        assert!(dot.abs() < 1e-3, "rest tangent is perpendicular to its normal: dot {dot}");
+    }
+    let lift = floats(&doc, &bin, targets[0]["POSITION"].as_u64().unwrap() as usize);
+    let twist = floats(&doc, &bin, targets[1]["POSITION"].as_u64().unwrap() as usize);
+    for delta in [[0.1f32, 0.2, 0.05], [-0.08, 0.12, 0.04], [0.06, 0.18, -0.06]] {
+        assert!(has_chunk(&lift, 3, &delta), "LiftTarget delta {delta:?} in {lift:?}");
+    }
+    for delta in [[-0.15f32, 0.05, 0.12], [0.12, 0.14, -0.08], [0.0, -0.1, 0.16], [0.08, 0.06, 0.1]] {
+        assert!(has_chunk(&twist, 3, &delta), "TwistTarget delta {delta:?} in {twist:?}");
+    }
+    assert_eq!(lift.len(), base.len());
+    assert_eq!(twist.len(), base.len());
+    let restored: Vec<f64> = c.mel("blendShape -q -w MorphBS;").as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+    assert!(
+        restored.len() == 2 && (restored[0] - 0.4).abs() < 1e-9 && (restored[1] - 0.75).abs() < 1e-9,
+        "export restores the live blendShape weights: {restored:?}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

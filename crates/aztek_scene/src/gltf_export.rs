@@ -384,6 +384,38 @@ fn bound(s: &mut Session, shape: NodeId, points: usize) -> Option<(NodeId, aztek
     (cage.num_points() as usize == points && bind.weights.len() == points).then(|| (sk, (*cage).clone(), bind))
 }
 
+/// A shape's mesh with every blendShape on its history at zero weight, so skipped in-betweens and other unexported
+/// parts do not leak into the base mesh. A bound mesh takes its skin input in that state, matching the bind pose the
+/// skin already exports. None when the shape has no blendShape targets to neutralize.
+fn blend_shape_rest(s: &mut Session, shape: NodeId, skin: Option<NodeId>) -> Option<aztek_geo::mesh::Mesh> {
+    let overrides: Vec<(crate::plug::PlugRef, f64)> = {
+        let g = &s.graph;
+        let mut out = Vec::new();
+        for bs in crate::history::history_of(g, shape) {
+            if g.node(bs).is_none_or(|x| x.ty().name != "blendShape") {
+                continue;
+            }
+            for t in crate::deform_blend::blend_of(g, bs).targets {
+                out.push((crate::plug::PlugRef::element(bs, crate::deform_blend::WEIGHT as i32, t.index), 0.0));
+            }
+        }
+        out
+    };
+    if overrides.is_empty() {
+        return None;
+    }
+    s.graph
+        .with_scalar_overrides(&overrides, |g| {
+            if let Some(sk) = skin {
+                g.evaluate();
+                g.value(&crate::plug::PlugRef::new(sk, crate::skin::SK_IN as i32)).ok().and_then(|v| v.as_mesh().cloned())
+            } else {
+                crate::modifiers::export_mesh(g, shape)
+            }
+        })
+        .map(|m| (*m).clone())
+}
+
 /// Writes a shape's mesh. The second value is its skinCluster when the mesh went out bound: in its bind pose, with
 /// JOINTS_0 and WEIGHTS_0.
 fn mesh(doc: &mut Doc, s: &mut Session, shape: NodeId, out_dir: &Path, embed: bool) -> Option<(usize, Option<NodeId>)> {
@@ -401,18 +433,17 @@ fn mesh(doc: &mut Doc, s: &mut Session, shape: NodeId, out_dir: &Path, embed: bo
         // The bind pose is what the joints move.
         m = cage.clone();
     }
-    // Blend shapes: the mesh goes out with each target at nothing, each target its deltas.
-    let morphs = if opts.blend_shapes { morph_targets(doc, &s.graph, shape, &m) } else { Vec::new() };
-    if !morphs.is_empty() {
-        let pts = m.positions_mut();
-        for t in &morphs {
-            for (p, d) in pts.iter_mut().zip(&t.deltas) {
-                *p -= *d * t.weight;
-            }
+    // Blend shapes: the mesh goes out with every target at nothing, its rest shape, and each target its deltas.
+    // In-betweens and any other target parts the file does not carry are neutralized with the rest of the blendShape
+    // evaluation, rather than by subtracting the exported weights from the evaluated mesh.
+    let morphs = if opts.blend_shapes {
+        if let Some(base) = blend_shape_rest(s, shape, skin.as_ref().map(|(sk, _, _)| *sk)) {
+            m = base;
         }
-        // The base geometry is back at zero targets: stored base normals (an imported file's) match it again.
-        m.mark_normals_current();
-    }
+        morph_targets(doc, &s.graph, shape, &m)
+    } else {
+        Vec::new()
+    };
     let groups = crate::shading::membership_of(&s.graph, shape);
     let of_face = crate::shading::face_groups(&m, &groups);
     {

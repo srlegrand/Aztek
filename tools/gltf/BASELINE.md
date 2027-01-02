@@ -116,10 +116,12 @@ Written:
   another deformer are written as they stand without weights and noted.
 - Blend shapes as dense morph targets with `extras.targetNames` and current weights (envelope included): hero-target
   `POSITION` deltas times per-point weights, plus `NORMAL` and `TANGENT` deltas when the base mesh has them (stored
-  imported deltas, otherwise computed relative to the base normals/tangents from the deformed target shape). Multiple
-  blendShapes on a mesh are combined in history order and each blendShape's targets in target index order; in-betweens
-  are skipped and noted per target with no silent loss. Dense deltas are valid glTF; imported sparse targets are
-  written dense.
+  imported deltas, otherwise computed relative to the base normals/tangents from the deformed target shape). The base
+  mesh is evaluated with every blendShape on the history at zero weight, so skipped in-betweens and other unexported
+  target parts never contaminate base `POSITION`/`NORMAL`/`TANGENT`, even when the exported hero weight is not 1.
+  Multiple blendShapes on a mesh are combined in history order and each blendShape's targets in target index order;
+  in-betweens are skipped and noted per target with no silent loss. Dense deltas are valid glTF; imported sparse targets
+  are written dense.
 - Sampled animation of node translation/rotation/scale and morph weights over the requested frame range.
 
 Reported in `notes` (and shown as warnings by File > Export), deduplicated and deterministic:
@@ -179,7 +181,9 @@ Fixture corpus (`tools/gltf/validate.sh --manifest crates/aztek_host/tests/fixtu
   and `morph_unequal_targets.gltf`) in both `.glb` and `.gltf` validate with 0 errors and only the same unused-UV/tangent
   infos, preserving names, weights and dense morph deltas. A morphed scene with an in-between, morph-weight animation
   and multiple blendShapes evaluates and exports with 0 validator errors; the in-between skip is reported in the
-  export notes.
+  export notes. The `gltf_export.rs` regression test with an in-between at 0.5 and hero weights 0.4/0.75 checks the
+  exported base corners, normals and tangents are the rest shape while the hero deltas, weights and in-between note
+  stay exact.
 
 Exported scene baseline (produced through `crates/aztek_host/examples/run_mel.rs` with a box plus sphere, a
 `standardSurface`, a Z-up export and a skinned/animated arm; validated with `tools/gltf/validate.sh`):
