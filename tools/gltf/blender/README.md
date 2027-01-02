@@ -58,7 +58,7 @@ tools/gltf/blender/run.sh
    `WEIGHTS_n`, normalization, `skins`, `inverseBindMatrices` and `skeleton`, validates them, imports both formats
    into headless Blender and compares armature, joint hierarchy, weights, rest/posed bounds, materials and meshes.
 6. Runs the Khronos validator in `--manifest` mode on the Blender fixture manifest, on a generated manifest covering
-   the Aztek exports and regenerated Blender outputs, and on the #2249/#2251 synthetic fixture manifest (27 fixtures
+   the Aztek exports and regenerated Blender outputs, and on the #2249/#2251 synthetic fixture manifest (28 fixtures
    including the skin fixtures). It also runs file-mode validation on each Aztek export case and checks expected
    counts and issue codes.
 
@@ -174,12 +174,12 @@ fixtures reproducible.
 | `aztek_skin.glb` / `.gltf` (Aztek) | 0 | 0 | 2 | `UNUSED_MESH_TANGENT`, `UNUSED_OBJECT` (`TEXCOORD_0`) |
 | `aztek_skin_multi.glb` / `.gltf` (Aztek) | 0 | 0 | 2 | `UNUSED_MESH_TANGENT`, `UNUSED_OBJECT` (`TEXCOORD_0`) |
 
-The synthetic fixture manifest (`crates/aztek_host/tests/fixtures/gltf/manifest.json`, 27 fixtures including the
+The synthetic fixture manifest (`crates/aztek_host/tests/fixtures/gltf/manifest.json`, 28 fixtures including the
 #2250 geometry and #2251 skin fixtures) keeps its own expectations, including six expected invalid skin/malformed
 files with their validator codes; no expected-valid fixture has validator errors. The #2251 skin fixtures added to
-that corpus are `skin_multi_set.gltf`, `skin_ibm_bind_pose.gltf`, `skin_missing_ibm.gltf`, `skin_multiple.gltf` (valid)
-and `skin_invalid_weights.gltf`, `skin_invalid_ibm.gltf`, `skin_missing_weights.gltf`,
-`skin_invalid_joints.gltf` (invalid expectations).
+that corpus are `skin_multi_set.gltf`, `skin_ibm_bind_pose.gltf`, `skin_missing_ibm.gltf`, `skin_multiple.gltf`,
+`skin_parent_transform.gltf` (valid) and `skin_invalid_weights.gltf`, `skin_invalid_ibm.gltf`,
+`skin_missing_weights.gltf`, `skin_invalid_joints.gltf` (invalid expectations).
 
 ## Expected differences and known limitations
 
@@ -248,13 +248,6 @@ These are recorded as expected behavior, not hidden:
 - Both Aztek skin exports include `TANGENT` because the mesh has UVs and exported normals; the material has no
   normal texture, so the validator reports the expected `UNUSED_MESH_TANGENT` and `UNUSED_OBJECT` (`TEXCOORD_0`)
   infos (2 infos per file) and zero errors/warnings.
-- Current #2251 implementation finding (captured for routing): `importGltf` applies the skinned mesh node's world
-  transform (`geom = node_world[k]`) to `bind_pre`, the derived bind pose and the evaluated mesh. For
-  `blender_skin.glb`/`.gltf` the skinned `SkinBody` node is a child of the transformed `Rig` armature, so Aztek's
-  rest and posed bounds, rest-position weights and joint bind matrices are all multiplied by `Rig`'s transform and
-  fail against the Blender source; joint current matrices, hierarchy, influence names, weight rows, materials and
-  zero warnings still pass. The harness encodes the Blender source expectations so the import check fails until the
-  importer ignores the skinned mesh node transform.
 - This harness covers the #2251 skin slice of the Blender rigging/morph/animation matrix (the #2260 note). The full
   Blender static matrix for cameras, lights, textures, animation, morph targets, sparse accessors, non-triangle
   primitives and extra attributes remains covered by the synthetic #2249/#2251 corpus; the broader #2259 static
