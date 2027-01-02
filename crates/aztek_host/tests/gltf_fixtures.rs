@@ -83,7 +83,7 @@ fn manifest_fixtures_have_the_expected_import_and_export_outcomes() {
             other => panic!("{file}: unknown import outcome {other}"),
         }
     }
-    assert_eq!(seen.len(), 66, "the corpus has all sixty-six fixtures");
+    assert_eq!(seen.len(), 68, "the corpus has all sixty-eight fixtures");
 }
 
 #[test]
@@ -1035,6 +1035,37 @@ fn webp_fixture_imports_and_round_trips_in_gltf_and_glb() {
         assert!(path.ends_with(".webp"), "{path}");
         assert_eq!(std::fs::read(&path).unwrap(), std::fs::read(fixtures_dir().join("textures/pixel.webp")).unwrap());
     }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn required_compressed_extension_is_checked_before_buffer_loading() {
+    let _guard = warning_lock();
+    let dir = std::env::temp_dir().join(format!("aztek_gltf_required_meshopt_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let expected = "importGltf: unsupported required extension: EXT_meshopt_compression (EXT_meshopt_compression: meshopt-compressed buffers are not decoded; provide uncompressed buffer data or convert the asset)";
+    let mut c = Core::new();
+    for file in ["required_meshopt_empty_buffer.gltf", "required_meshopt_empty_buffer.glb"] {
+        c.mel("file -f -new;");
+        c.log.clear();
+        let err = c
+            .mel_checked(&format!("importGltf {};", support::mel_path(&fixtures_dir().join(file))))
+            .expect_err("a required unsupported extension fails");
+        assert_eq!(err, expected, "{file}");
+        assert!(!err.contains("buffer 0: has"), "{file}: no misleading buffer diagnostic: {err}");
+        assert!(import_warnings(&c).is_empty(), "{file}: {:?}", import_warnings(&c));
+    }
+
+    // Malformed extension declarations are still reported before any buffer error.
+    let mut doc: Value = serde_json::from_slice(&std::fs::read(fixtures_dir().join("required_meshopt_empty_buffer.gltf")).unwrap()).unwrap();
+    doc["extensionsUsed"] = json!(["EXT_meshopt_compression", "EXT_meshopt_compression"]);
+    let malformed = dir.join("malformed_empty_buffer.gltf");
+    std::fs::write(&malformed, serde_json::to_vec_pretty(&doc).unwrap()).unwrap();
+    c.mel("file -f -new;");
+    c.log.clear();
+    let err = c.mel_checked(&format!("importGltf {};", support::mel_path(&malformed))).unwrap_err();
+    assert!(err.contains("duplicate extension EXT_meshopt_compression"), "{err}");
+    assert!(!err.contains("buffer"), "no buffer error before extension list validation: {err}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
