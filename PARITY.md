@@ -1610,8 +1610,11 @@ glTF 2.0 (issue 26): `exportGltf path [objects]`, `-all`, and File > Export All 
   metalness/roughness B/G, tangent-space normal and scale, occlusion and strength, emission factor/texture and
   emissive strength), material-driven doubleSided from the shape, alpha OPAQUE/MASK/BLEND with cutoff, rotation-capable
   `KHR_texture_transform`, `KHR_materials_unlit` and the supported extensions, reusing #2253 image/texture/sampler
-  deduplication and portable URI handling. Lossy or unsupported graph mappings emit deterministic notes instead of
-  dropping channels silently. Existing flags/options and import/export result shapes are unchanged.
+  deduplication and portable URI handling. Base colour is read from the material's base-colour input (scaled by its
+  base weight on standardSurface/aiStandardSurface/openPBRSurface), not the renderer's transmission-tinted preview
+  colour, so transmission extensions keep `baseColorFactor` exact. Lossy or unsupported graph mappings emit
+  deterministic notes instead of dropping channels silently. Existing flags/options and import/export result shapes are
+  unchanged.
 - The synthetic fixture corpus now has 47 assets, adding `pbr_core_channels.gltf`, `pbr_alpha_mask.gltf`,
   `pbr_texture_transform_unlit.gltf`, `pbr_material_extensions.gltf`, `pbr_unsupported_material.gltf`,
   `pbr_gradient_mapping.gltf` and a synthetic gradient PNG; #2253 material-channel warning expectations were updated.

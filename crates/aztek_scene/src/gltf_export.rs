@@ -783,18 +783,18 @@ fn material(doc: &mut Doc, s: &mut Session, sg: NodeId, double_sided: bool, out_
     let (color_attr, trans_attr) = material_texture_attrs(&ty);
     let mut notes: Vec<String> = Vec::new();
 
-    // Base colour texture and factor: a multiplyDivide with a constant input2 carries the factor.
+    // Base colour texture and factor from the material's base-colour input, kept separate from the renderer's
+    // transmission-tinted preview colour. A multiplyDivide with a constant input2 carries the texture factor.
+    let base_weight = match ty.as_str() {
+        "standardSurface" | "aiStandardSurface" => crate::shading::value_f(g, mat, "base").unwrap_or(1.0),
+        "openPBRSurface" => crate::shading::value_f(g, mat, "baseWeight").unwrap_or(1.0),
+        _ => 1.0,
+    };
     let base_trace = trace_color(g, mat, color_attr, [0.5, 0.5, 0.5]);
     let (base_rgb, base_file) = match base_trace {
-        ColorTrace::Const(_) => ([d.color[0] as f64, d.color[1] as f64, d.color[2] as f64], None),
+        ColorTrace::Const(c) => ([c[0] * base_weight, c[1] * base_weight, c[2] * base_weight], None),
         ColorTrace::Map { file, factor } => {
-            let weight = match ty.as_str() {
-                "standardSurface" => crate::shading::value_f(g, mat, "base").unwrap_or(1.0),
-                "aiStandardSurface" => crate::shading::value_f(g, mat, "base").unwrap_or(1.0),
-                "openPBRSurface" => crate::shading::value_f(g, mat, "baseWeight").unwrap_or(1.0),
-                _ => 1.0,
-            };
-            ([factor[0] * weight, factor[1] * weight, factor[2] * weight], Some(file))
+            ([factor[0] * base_weight, factor[1] * base_weight, factor[2] * base_weight], Some(file))
         }
         ColorTrace::Lossy { value, note } => {
             let baked = d.color_map.as_ref().is_some_and(|t| t.baked.is_some());

@@ -1286,8 +1286,12 @@ fn common_material_extensions_import_and_round_trip() {
 
     let dir = std::env::temp_dir().join(format!("aztek_gltf_pbr_ext_rt_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let (doc, _) = export_gltf_json(&mut c, "pbr_extensions_triangle", &dir, "ext.gltf");
+    let (doc, out) = export_gltf_json(&mut c, "pbr_extensions_triangle", &dir, "ext.gltf");
     let m = material_by_name(&doc, "ext_mat");
+    let pbr = &m["pbrMetallicRoughness"];
+    assert_eq!(pbr["baseColorFactor"], json!([1.0, 1.0, 1.0, 1.0]), "transmission must not tint base colour: {m}");
+    assert_eq!(pbr["metallicFactor"], json!(0.0));
+    assert_eq!(pbr["roughnessFactor"], json!(0.5));
     let exts = &m["extensions"];
     let cc = &exts["KHR_materials_clearcoat"];
     assert!((cc["clearcoatFactor"].as_f64().unwrap() - 0.8).abs() < 1e-6);
@@ -1296,7 +1300,8 @@ fn common_material_extensions_import_and_round_trip() {
     assert!(cc.get("clearcoatTexture").is_some() && cc.get("clearcoatRoughnessTexture").is_some());
     let tr = &exts["KHR_materials_transmission"];
     assert!((tr["transmissionFactor"].as_f64().unwrap() - 0.6).abs() < 1e-6);
-    assert!(tr.get("transmissionTexture").is_some());
+    let tr_tex = tr.get("transmissionTexture").unwrap_or_else(|| panic!("transmission texture missing: {tr}"));
+    assert_eq!(texture_image_uri(&doc, tr_tex["index"].as_u64().unwrap()), Some("checker.png"));
     assert!((exts["KHR_materials_ior"]["ior"].as_f64().unwrap() - 1.33).abs() < 1e-6);
     let sp = &exts["KHR_materials_specular"];
     assert!((sp["specularFactor"].as_f64().unwrap() - 0.7).abs() < 1e-6);
@@ -1321,6 +1326,29 @@ fn common_material_extensions_import_and_round_trip() {
     ] {
         assert!(used.contains(&name.to_string()), "{name} missing from {used:?}");
     }
+
+    // Re-import the exported material and export it again: base colour stays [1, 1, 1, 1] and transmission keeps its
+    // factor and texture through the round trip.
+    c.mel_checked("file -f -new;").unwrap();
+    c.log.clear();
+    let made = c.mel_checked(&format!("importGltf {};", support::mel_path(&out))).unwrap();
+    assert_eq!(strings(&made), ["pbr_extensions_triangle"]);
+    assert_eq!(
+        import_warnings(&c),
+        ["material 0 (ext_mat): anisotropyTexture direction channels are not represented; its strength channel is used"]
+    );
+    assert_eq!(c.mel("nodeType ext_mat"), json!("standardSurface"));
+    assert_close_list(&json_numbers(&c.mel("getAttr ext_mat.baseColor;")), &[1.0, 1.0, 1.0], 1e-6);
+    let rt_trans_src = strings(&c.mel("listConnections -s 1 -d 0 ext_mat.transmission"));
+    assert_eq!(rt_trans_src.len(), 1, "{rt_trans_src:?}");
+    assert_close_list(&json_numbers(&c.mel(&format!("getAttr {}.input2", rt_trans_src[0]))), &[0.6, 1.0, 1.0], 1e-6);
+    let (doc2, _) = export_gltf_json(&mut c, "pbr_extensions_triangle", &dir, "ext_rt.gltf");
+    let m2 = material_by_name(&doc2, "ext_mat");
+    assert_eq!(m2["pbrMetallicRoughness"]["baseColorFactor"], json!([1.0, 1.0, 1.0, 1.0]), "{m2}");
+    let tr2 = &m2["extensions"]["KHR_materials_transmission"];
+    assert!((tr2["transmissionFactor"].as_f64().unwrap() - 0.6).abs() < 1e-6);
+    let tr2_tex = tr2.get("transmissionTexture").unwrap_or_else(|| panic!("transmission texture missing on re-export: {tr2}"));
+    assert_eq!(texture_image_uri(&doc2, tr2_tex["index"].as_u64().unwrap()), Some("checker.png"));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

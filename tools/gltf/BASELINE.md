@@ -154,13 +154,15 @@ Written:
   finite and usable; otherwise MikkTSpace tangents are computed from the first exported UV set. A mesh without UVs or
   stored tangents writes normals but no `TANGENT`.
 - Materials as metallic-roughness mapped from supported shading graphs: base colour factor and texture (including
-  multiplyDivide factors), metalness/roughness factors and the packed B/G `metallicRoughnessTexture` (same file node on
-  both channels), tangent-space normal map and `scale` from a bump2d, occlusion texture and `strength` from the
-  occlusion attribute, emission factor/texture and `KHR_materials_emissive_strength` (with exact factor/strength split
-  preserved from import metadata), material-driven `doubleSided` from the shape, `alphaMode` OPAQUE/MASK/BLEND with
-  `alphaCutoff` (from `gltfAlphaMode`/`gltfAlphaCutoff` metadata attributes when present, else inferred),
-  `KHR_texture_transform` with repeat, offset, rotation and `texCoord`, `KHR_materials_unlit` for surfaceShader, and the
-  supported `KHR_materials_clearcoat`, `KHR_materials_transmission`, `KHR_materials_ior`, `KHR_materials_specular`,
+  multiplyDivide factors; read from the base-colour input and its base weight, without the renderer's
+  transmission-tinted preview colour, so transmission extensions keep `baseColorFactor` exact), metalness/roughness
+  factors and the packed B/G `metallicRoughnessTexture` (same file node on both channels), tangent-space normal map and
+  `scale` from a bump2d, occlusion texture and `strength` from the occlusion attribute, emission factor/texture and
+  `KHR_materials_emissive_strength` (with exact factor/strength split preserved from import metadata), material-driven
+  `doubleSided` from the shape, `alphaMode` OPAQUE/MASK/BLEND with `alphaCutoff` (from
+  `gltfAlphaMode`/`gltfAlphaCutoff` metadata attributes when present, else inferred), `KHR_texture_transform` with
+  repeat, offset, rotation and `texCoord`, `KHR_materials_unlit` for surfaceShader, and the supported
+  `KHR_materials_clearcoat`, `KHR_materials_transmission`, `KHR_materials_ior`, `KHR_materials_specular`,
   `KHR_materials_sheen` and `KHR_materials_anisotropy` extensions with their textures/factors and normal scale.
 - Skins: joints as nodes in their hierarchy, bind-pose mesh with normalized `JOINTS_n`/`WEIGHTS_n` in sets of four
   (all influences kept, duplicates merged, invalid entries dropped, unweighted points bound to the first joint and
