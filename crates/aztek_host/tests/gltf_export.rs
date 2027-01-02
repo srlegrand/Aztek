@@ -1303,3 +1303,24 @@ fn lossy_material_mappings_emit_deterministic_notes_and_double_sided_follows_the
     assert_eq!(cut["alphaCutoff"], json!(0.25));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn ai_standard_surface_base_colour_is_exported_without_transmission_tint() {
+    let dir = std::env::temp_dir().join(format!("aztek_gltf_ai_base_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut c = Core::new();
+    c.mel("polyCube -n box; shadingNode -asShader aiStandardSurface -n aiMat;");
+    c.mel_checked("setAttr aiMat.base_color -type double3 0.2 0.4 0.6; setAttr aiMat.transmission 0.5;").unwrap();
+    c.mel_checked("select -r box.f[0]; hyperShade -assign aiMat;").unwrap();
+    let out = dir.join("ai.gltf");
+    c.mel_checked(&format!("exportGltf {} box;", support::mel_path(&out))).unwrap();
+    let doc: Value = serde_json::from_slice(&std::fs::read(&out).unwrap()).unwrap();
+    let m = doc["materials"].as_array().unwrap().iter().find(|m| m["name"] == "aiMat").expect("aiMat material");
+    let base = m["pbrMetallicRoughness"]["baseColorFactor"].as_array().unwrap();
+    let got: Vec<f64> = base.iter().map(|v| v.as_f64().unwrap()).collect();
+    assert!(close([got[0], got[1], got[2]], [0.2, 0.4, 0.6]), "{got:?}");
+    assert!((got[3] - 1.0).abs() < 1e-6);
+    assert_eq!(m["extensions"]["KHR_materials_transmission"]["transmissionFactor"], json!(0.5));
+    assert!(m["pbrMetallicRoughness"].get("baseColorTexture").is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+}
