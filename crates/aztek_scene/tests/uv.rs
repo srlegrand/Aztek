@@ -1184,3 +1184,20 @@ fn layout_keeps_requested_padding_when_a_grid_fits() {
         close(coords[8] - coords[7], 0.8, "shell spacing");
     }
 }
+
+#[test]
+fn layout_stacks_similar_shells_only_within_their_center_tile() {
+    let mut s = Session::new();
+    for name in ["a", "b", "c"] {
+        run(&mut s, "polyPlane", json!({"name": name, "subdivisionsX": 1, "subdivisionsY": 1}));
+    }
+    run(&mut s, "polyEditUV", json!({"args": ["a.map[*]"], "u": -1.0, "v": -1.0}));
+    run(&mut s, "u3dLayout", json!({
+        "args": ["a", "b", "c"], "stackSimilar": true, "tileAssignMode": 1,
+        "packBox": [-1., 0., -1., 0.], "tileU": 2, "tileV": 2, "tileMargin": 0.05
+    }));
+    let (a, b, c) = (uvs(&mut s, "a"), uvs(&mut s, "b"), uvs(&mut s, "c"));
+    assert!(a.iter().all(|&x| x < 0.), "{a:?}");
+    assert!(b.iter().all(|&x| x > 0.), "{b:?}");
+    uv_close(&b, &c, "duplicates in the same tile still stack");
+}

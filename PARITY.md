@@ -8676,6 +8676,9 @@ Checked by `imager.rs`'s and `fog.rs`'s own tests and `lens_effects_wait_for_a_w
 
 ## Layout UVs Options window (01/01/2027)
 
+On 02/01/2027 (#2187), Shell Centers assigns each shell by its original bounding box center.
+Stack Similar only stacks shells assigned to the same tile in this mode.
+
 On 01/01/2027 (#2187), packing iterations after the fourth try different starting shells in each sorted order.
 Layout keeps the best fit across the trials.
 
