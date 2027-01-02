@@ -28,9 +28,9 @@ def check_undo():
         x.selectAll()
         QTest.keyClicks(x, "7")
         # Committing X rebuilds the page. Find Y again after the focus change.
-        focus(attribute("pCube1.translateY"))
+        QTest.keyClick(x, Qt.Key_Tab)
+        QTest.qWait(250)
         y = attribute("pCube1.translateY")
-        focus(y)
         original = y.text()
         y.selectAll()
         QTest.keyClicks(y, "42")
@@ -52,7 +52,8 @@ def check_undo():
         focus(width)
         width.selectAll()
         QTest.keyClicks(width, "1234")
-        focus(height)
+        QTest.keyClick(width, Qt.Key_Tab)
+        QTest.qWait(250)
         assert height.hasFocus()
         assert cmds.getAttr("defaultResolution.width") == 1234
         QTest.keyClick(height, Qt.Key_Z, Qt.ControlModifier)
