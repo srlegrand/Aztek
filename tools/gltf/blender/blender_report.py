@@ -80,12 +80,16 @@ def _sync_pose():
     bpy.context.view_layer.update()
 
 
-def animation_report():
+def animation_report(animation_base=None):
     """Evaluate each NLA track name as a take at deterministic sample frames in the Z-up scene.
 
     Returns takes with world matrices and bounds for scene objects, joint-frame world matrices for armature
     bones, and shape key weights in target order. Actions and NLA track metadata are included for Blender
     import checks. The scene frame, active actions and rest values are restored before returning.
+
+    When animation_base is given (Blender glTF import reports), the base transforms and morph weights parsed from
+    the glTF file replace Blender's current evaluated properties so channels absent from a take use the node's
+    static base transform instead of the first imported action's pose.
     """
     scene = bpy.context.scene
     saved_frame = scene.frame_current
@@ -97,10 +101,12 @@ def animation_report():
         saved_actions.append(data.action)
         saved_slots.append(getattr(data, "action_slot", None))
         saved_use_nla.append(getattr(data, "use_nla", True))
+    base_objects = (animation_base or {}).get("objects", {}) if animation_base else {}
+    base_morphs = (animation_base or {}).get("morphs", {}) if animation_base else {}
     rest_objects = {}
     rest_shape_keys = {}
     for obj in scene.objects:
-        rest_objects[obj.name] = {
+        state = {
             "location": tuple(obj.location),
             "rotation_euler": tuple(obj.rotation_euler),
             "rotation_quaternion": tuple(obj.rotation_quaternion),
@@ -116,10 +122,35 @@ def animation_report():
                 for bone in (obj.pose.bones if obj.type == "ARMATURE" else [])
             },
         }
+        if animation_base is not None:
+            for bone in (obj.pose.bones if obj.type == "ARMATURE" else []):
+                state["bones"][bone.name] = {
+                    "location": (0.0, 0.0, 0.0),
+                    "rotation_euler": (0.0, 0.0, 0.0),
+                    "rotation_quaternion": (1.0, 0.0, 0.0, 0.0),
+                    "scale": (1.0, 1.0, 1.0),
+                }
+            base = base_objects.get(obj.name)
+            if base is not None:
+                state["location"] = base["location"]
+                state["rotation_euler"] = base["rotation_euler"]
+                state["rotation_quaternion"] = base["rotation_quaternion"]
+                state["scale"] = base["scale"]
+        rest_objects[obj.name] = state
         if obj.type == "MESH" and obj.data.shape_keys is not None:
-            rest_shape_keys[obj.name] = {
-                block.name: float(block.value) for block in obj.data.shape_keys.key_blocks
-            }
+            if animation_base is not None and obj.name in base_morphs:
+                weights = base_morphs[obj.name]
+                values = {}
+                blocks = list(obj.data.shape_keys.key_blocks)
+                for index, block in enumerate(blocks):
+                    values[block.name] = (
+                        float(weights[index - 1]) if 0 < index <= len(weights) else float(block.value)
+                    )
+                rest_shape_keys[obj.name] = values
+            else:
+                rest_shape_keys[obj.name] = {
+                    block.name: float(block.value) for block in obj.data.shape_keys.key_blocks
+                }
 
     def restore_rest():
         for obj in scene.objects:
@@ -1054,7 +1085,7 @@ def _armature_data(arm_obj):
     return joints, skins
 
 
-def scene_report(source, version, units="metres"):
+def scene_report(source, version, units="metres", animation_base=None):
     bpy.context.view_layer.update()
     entries = []
     mats = {}
@@ -1091,5 +1122,5 @@ def scene_report(source, version, units="metres"):
         "skins": skins,
         "materials": {name: mats[name] for name in sorted(mats)},
         "images": sorted((_image_info(image) for image in bpy.data.images), key=lambda item: item["name"]),
-        "animations": animation_report(),
+        "animations": animation_report(animation_base),
     }

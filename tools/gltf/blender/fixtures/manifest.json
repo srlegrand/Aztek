@@ -18135,6 +18135,65 @@
           "takes": {}
         }
       }
+    },
+    {
+      "file": "animation_step_boundaries.gltf",
+      "source": "crates/aztek_host/tests/fixtures/gltf/animation_step_boundaries.gltf",
+      "description": "Float32 glTF times near integer frames snap to frames so STEP keys at 13 take effect inclusively.",
+      "aztek_import": {
+        "top_nodes": [
+          "step_box",
+          "step_morph",
+          "skinned_triangle",
+          "step_root"
+        ],
+        "meshes": 3,
+        "warnings": [],
+        "warning_count": 0,
+        "animation": {
+          "character_count": 1,
+          "clips": [
+            {
+              "name": "StepBoundaries",
+              "start": 1.0,
+              "source_start": 1.0,
+              "source_end": 13.0,
+              "scale": 1.0,
+              "pre_cycle": 0.0,
+              "post_cycle": 1.0,
+              "hold": 0.0,
+              "enabled": true,
+              "track": 0,
+              "index": 0
+            }
+          ],
+          "sources": [
+            "StepBoundariesSource"
+          ],
+          "channels": [
+            "blendShape1.weight[0]",
+            "step_box.translateX",
+            "step_box.translateY",
+            "step_box.translateZ",
+            "step_joint.translateX",
+            "step_joint.translateY",
+            "step_joint.translateZ"
+          ],
+          "takes": {
+            "StepBoundaries": {
+              "frame_start": 1.0,
+              "frame_end": 13.0,
+              "steps": [
+                0,
+                3,
+                6,
+                9,
+                12
+              ]
+            }
+          }
+        }
+      }
     }
   ]
 }

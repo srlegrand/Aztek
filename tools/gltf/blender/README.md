@@ -110,10 +110,11 @@ tools/gltf/blender/run.sh
    extensions) and `pbr_gradient_mapping.gltf` (shared gradient image). Raw-inspects materials, texture info and
    extensions, UV transforms/factors/alpha modes/cutoff/doubleSided, resources and image bytes, validates every
    export, imports each into headless Blender and compares Blender's material graph and scene with the Aztek report.
-10. Imports nine #2255 synthetic animation fixtures (the five valid TRS/morph/interpolation/multiple-take/range
-    fixtures, `ignored_skin_animation.gltf` with an animated joint, and the three invalid channel/accessor/target
-    fixtures) with Aztek `importGltf` and checks top nodes, mesh counts, character clip names/ranges/channels,
-    sampled takes and the exact deterministic animation diagnostics.
+10. Imports ten #2255 synthetic animation fixtures (the five valid TRS/morph/interpolation/multiple-take/range
+    fixtures, `ignored_skin_animation.gltf` with an animated joint, `animation_step_boundaries.gltf` with float32
+    STEP key times near frames 1 and 13, and the three invalid channel/accessor/target fixtures) with Aztek
+    `importGltf` and checks top nodes, mesh counts, character clip names/ranges/channels, sampled takes and the exact
+    deterministic animation diagnostics.
 11. Exports five Aztek animation cases as `.glb` and `.gltf` with `-animation`: the imported #2255 multiple-takes,
     interpolation-modes and morph-weight fixtures, the #2255 range fixture with its `Late` clip scheduled over two
     cycles, and a MEL rig/morph/transform scene with two named clips `Walk` (two cycles) and `Wave`. Raw-inspects
@@ -121,7 +122,7 @@ tools/gltf/blender/run.sh
     and imports both formats into headless Blender to compare imported actions, objects, joints and shape key
     values against the Aztek report at the same sample steps.
 12. Runs the Khronos validator in `--manifest` mode on the Blender fixture manifest, on a generated manifest covering
-    the Aztek exports and regenerated Blender outputs, on the #2255 synthetic fixture manifest (55 fixtures including
+    the Aztek exports and regenerated Blender outputs, on the #2255 synthetic fixture manifest (56 fixtures including
     the skin, morph, resource, PBR material and animation fixtures) and checks the synthetic manifest summary. It
     also runs file-mode validation on each Aztek export case and checks expected counts and issue codes.
 
@@ -432,9 +433,10 @@ fixtures reproducible.
   Tolerances: translation `4e-3` m, scale `4e-3`, rotation matrix `6e-2`, bounds `6e-2` m, morph weights `2e-3`
   (LINEAR/CUBICSPLINE Euler F-curves in Blender interpolate components while glTF quaternion samplers slerp).
 - The synthetic #2255 animation fixtures in `crates/aztek_host/tests/fixtures/gltf` cover TRS, morph weights, STEP/
-  LINEAR/CUBICSPLINE, multiple takes with generated names, offset ranges, joint animation and the three invalid
-  channel/accessor/target diagnostics. They are imported with Aztek and checked for clip ranges/channels and exact
-  warnings, and all 55 fixtures are checked by the Khronos validator in `--manifest` mode.
+  LINEAR/CUBICSPLINE, multiple takes with generated names, offset ranges, joint animation, float32 STEP key times
+  near integer frame boundaries (`animation_step_boundaries.gltf`) and the three invalid channel/accessor/target
+  diagnostics. They are imported with Aztek and checked for clip ranges/channels and exact warnings, and all 56
+  fixtures are checked by the Khronos validator in `--manifest` mode.
 
 ### Aztek animation exports (#2255)
 
@@ -494,10 +496,10 @@ pose restored before the clip sampler runs.
 | `aztek_animation_range_cycle.glb` / `.gltf` (Aztek) | 0 | 0 | 0 | none |
 | `aztek_animation_clips.glb` / `.gltf` (Aztek) | 0 | 0 | 6 | `UNUSED_MESH_TANGENT`, `UNUSED_OBJECT` (three meshes) |
 
-The synthetic fixture manifest (`crates/aztek_host/tests/fixtures/gltf/manifest.json`, 55 fixtures including the
+The synthetic fixture manifest (`crates/aztek_host/tests/fixtures/gltf/manifest.json`, 56 fixtures including the
 #2250 geometry, #2251 skin, #2252 morph, #2253 resource, #2254 PBR material and #2255 animation fixtures) keeps its
 own expectations, including fourteen expected invalid skin/malformed/morph/resource/animation files with their
-validator codes (41 expected-valid files with 0 errors); no expected-valid fixture has
+validator codes (42 expected-valid files with 0 errors); no expected-valid fixture has
 validator errors. The #2251 skin fixtures added to that corpus are `skin_multi_set.gltf`, `skin_ibm_bind_pose.gltf`,
 `skin_missing_ibm.gltf`, `skin_multiple.gltf`, `skin_parent_transform.gltf` (valid) and
 `skin_invalid_weights.gltf`, `skin_invalid_ibm.gltf`, `skin_missing_weights.gltf`, `skin_invalid_joints.gltf`
@@ -517,9 +519,10 @@ The #2254 PBR fixtures added to that corpus are `pbr_core_channels.gltf`, `pbr_a
 PBR fixtures have 0 validator messages. The #2255 animation fixtures added to that corpus are
 `animation_trs_linear.gltf`, `animation_morph_weights.gltf`, `animation_interpolation_modes.gltf`,
 `animation_multiple_takes.gltf` and `animation_range.gltf` (valid with 0 validator issues),
-`ignored_skin_animation.gltf` (now imports its joint animation) and `animation_invalid_channels.gltf`,
+`ignored_skin_animation.gltf` (now imports its joint animation), `animation_step_boundaries.gltf` (float32 STEP key
+times near frames 1 and 13 snap inclusively) and `animation_invalid_channels.gltf`,
 `animation_invalid_accessors.gltf` and `animation_missing_targets.gltf` (invalid expectations with their validator
-codes). The Rust fixture tests cover all 55 manifests and the #2254 material round-trip exports validate with 0
+codes). The Rust fixture tests cover all 56 manifests and the #2254 material round-trip exports validate with 0
 errors as recorded in `tools/gltf/BASELINE.md`; the #2255 animation export fixtures and their raw inspection
 expectations are in `tools/gltf/blender/fixtures/manifest.json`.
 
@@ -764,26 +767,19 @@ These are recorded as expected behavior, not hidden:
   export cases.
 - Blender shape key actions and weights are reported by target name and value; the modes fixture uses `CONSTANT`
   keyframes for STEP morph weights, and the harness samples key frames 13 and 25 as well as intermediates. Blender
-  states (and the harness expects) that `CONSTANT` holds the previous value until the next key time; the Aztek
-  STEP import path currently evaluates the previous value at the exact key frame because the Blender float32 times
-  convert to key frames slightly above the integer frame (see the #2255 defect notes below).
+  states (and the harness expects) that `CONSTANT` holds the previous value until the next key time; if a float32
+  glTF key snaps to frame 13, frame 13 itself takes the new value.
 - The #2255 synthetic invalid animation fixtures intentionally emit animation diagnostics that mention morph
   targets or weights; the harness checks their exact warning list and exempts those animation-prefixed warnings from
   the legacy "stale skin/morph warning" guards. Valid animation fixtures expect no warnings at all.
-- #2255 defects observed by this harness (not masked by expected-difference tolerances):
-  - Aztek STEP import at exact key frames: Blender exports STEP keys at frame times such as 13/24 s as float32
-    `0.5416666865`; Aztek converts seconds to frames without snapping and stores the key at `13.0000004768`, so
-    sampling integer frame 13 is slightly before the key and `STEP` returns the previous key's value.
-    `blender_animation_modes.glb`/`.gltf` show `StepSlide` frame 13 translation `[0, 0, 0]` instead of
-    `[100, 200, 300]` cm, `StepSwell` weight `0` instead of `0.5`, and `StepJoint` pose still at the first key;
-    `verify.py` fails the `StepSlide`, `StepSwell` and `StepJoint` transform/morph/joint checks with these details.
-  - Aztek clip export writes the node's current animated transform as the static node TRS: importing the #2255
-    interpolation-modes fixture leaves `interp_node` at the first `Interp` frame when exporting, so
-    `aztek_animation_modes.glb`/`.gltf` writes static `scale: [1.048394, 1, 1]` while `CubicSpin` animates only
-    rotation. The `Interp` clip matches Blender, but `CubicSpin` evaluates with that leaked scale (Blender import
-    reports scale `1.048394` against the Aztek report's `1.0`); `verify.py` reports the `CubicSpin` scale check
-    failure. The exported static rotation is also taken from the current clip pose even though `CubicSpin`
-    overrides rotation.
+- The two #2255 follow-up fixes in `ffc5e1e6b70472af7f5cb69fd965e4437f6a9431` are covered by this harness:
+  - `blender_animation_modes.glb`/`.gltf` frame-13 checks (`StepSlide`, `StepSwell`, `StepJoint`) now pass because
+    `sec_to_frame` snaps float32 near-integer times and `animation_step_boundaries.gltf` imports with clip range
+    1..13 and inclusive STEP values.
+  - `aztek_animation_modes.glb`/`.gltf` `CubicSpin` now passes because clip export snapshots rest/base TRS with all
+    clips disabled; its static `interp_node` transform is identity and the non-animated scale channel no longer
+    leaks the `Interp` pose. The Blender import report reads the node's static base transform and morph weights
+    from the glTF document so resets do not inherit a stale active action pose.
 
 ## Artifacts
 
@@ -802,7 +798,7 @@ Everything is written under `ARTIFACTS` (`build/gltf-blender` by default, ignore
 - `aztek-import-resources/<fixture>/`: the same import reports and logs for the synthetic #2253 resource fixtures
   (`external_textures.gltf`, `data_uri_image.gltf`, `glb_buffer_view_image.glb`, `sampler_dedup.gltf`,
   `missing_image.gltf`, `unreadable_image.gltf`, `unsupported_image.gltf`).
-- `aztek-import-animations/<fixture>/`: the same import reports and logs for the nine #2255 synthetic animation
+- `aztek-import-animations/<fixture>/`: the same import reports and logs for the ten #2255 synthetic animation
   fixtures, including character clips, channel lists, sampled takes and exact animation diagnostics.
 - `aztek-export/`: `aztek_baseline.glb`, `aztek_baseline.gltf`, `report.json`, `baseline-stdout.log`,
   `baseline-stderr.log`; `aztek_geometry.glb`, `aztek_geometry.gltf`, `report-geometry.json`,
